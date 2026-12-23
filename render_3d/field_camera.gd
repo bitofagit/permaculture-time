@@ -1,5 +1,6 @@
 class_name FieldCamera
 extends Camera3D
+const Form:=preload("res://render_3d/plant_form.gd")
 const V:=preload("res://sim/valley.gd")
 const Walk:=preload("res://sim/walk.gd")
 const Grove:=preload("res://render_3d/orchard.gd")
@@ -318,7 +319,10 @@ func pick(pixel:Vector2,w:Walk) -> Vector2:
         if kind==Kind.LENS:
             if diff>0. and diff<5.5:
                 var i:=w.garden.nearest(p,.32)
-                if i>=0 and diff<=w.garden.card(i).height*maxf(.2,w.garden.progress(i)*.01):return w.garden.sites[i]
+                if i>=0:
+                    var card:=w.garden.card(i)
+                    var height:=card.height*Form.scale_at(card,card.phase(w.garden.ages[i]))
+                    if diff<=maxf(.12,card.height if i==0 else height):return w.garden.sites[i]
             for plant:Vector2 in [V.MINT,V.NETTLE]:
                 var h:=.51 if plant==V.MINT else .82
                 if p.distance_to(plant)<.31 and diff<h and diff>=0.:return plant

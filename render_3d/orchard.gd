@@ -23,6 +23,10 @@ static func obj(asset:String) -> Node3D:
 
 func place(asset:String,p:Vector2,size:float=1.,angle:float=0.) -> Node3D:
     var n := obj(asset)
+    if asset.begins_with("crops/"):
+        for part:Node in n.get_children():
+            if part is MeshInstance3D:
+                (part as MeshInstance3D).material_override=preload("res://render_3d/botanical.tres")
     add_child(n)
     props.append(n)
     n.position=V.point(p)
@@ -73,8 +77,8 @@ func setup(custom:String) -> void:
     place("butt",V.BUTT)
     place("logstore",Steps.LOG_STORE)
     place("butt",Steps.BARREL,1.,PI)
-    place("nettle",V.NETTLE)
-    place("mint",V.MINT)
+    place("crops/nettle",V.NETTLE,.89,.4)
+    place("crops/water_mint",V.MINT,.54,-.3)
     for spot:Vector2 in [V.BARN,V.SHED]:
         var lamp:=OmniLight3D.new()
         lamp.light_color=Color("ffcf83")

@@ -67,7 +67,7 @@ func _ready() -> void:
     print("PLANTS ",g.sites," player ",game.state.player," aim ",c.aim)
     test(g.sites.size()==3 and g.stage(1)==0 and g.stage(2)==0 and g.guild[0]<0,"seeds start underground")
     key(KEY_T)
-    game.clock.days(2)
+    game.clock.days(30)
     for n:int in 90:
         await frames(1)
         if not game.clock.waiting:break

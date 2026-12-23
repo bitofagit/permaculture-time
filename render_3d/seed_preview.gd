@@ -1,5 +1,6 @@
 extends Node3D
 ## One transient specimen per planting brush. Nothing here touches farm state.
+const Form:=preload("res://render_3d/plant_form.gd")
 const G:=preload("res://sim/garden.gd")
 var kind:=-1
 var plant:Node3D
@@ -51,4 +52,6 @@ func place(root:Vector3,distance:float,legal:bool) -> void:
 
 func grow(amount:float) -> void:
     plant.visible=amount>.012
+    Form.parts(plant,amount*5.)
+    plant.scale=Vector3.ONE*G.cards[kind].height*Form.scale_at(G.cards[kind],amount*5.)
     for mat:ShaderMaterial in [leaves,flowers]:mat.set_shader_parameter("growth",amount)

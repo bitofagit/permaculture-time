@@ -16,6 +16,15 @@ func plants_open() -> void:
     hud.specimen_view.show_plant(hud.selected)
 
 func plant_key(key:Key) -> void:
+    if hud.study:
+        match key:
+            KEY_K,KEY_ESCAPE:plant_command("book_back")
+            KEY_SPACE:plant_command("spin")
+            KEY_RIGHT,KEY_UP:plant_command("age"+str(mini(5,hud.study_age+1)))
+            KEY_LEFT,KEY_DOWN:plant_command("age"+str(maxi(1,hud.study_age-1)))
+            KEY_PLUS,KEY_EQUAL,KEY_KP_ADD:plant_command("closer")
+            KEY_MINUS,KEY_KP_SUBTRACT:plant_command("further")
+        return
     match key:
         KEY_K,KEY_ESCAPE:plant_command("shut")
         KEY_E,KEY_ENTER,KEY_KP_ENTER:
@@ -29,6 +38,9 @@ func plant_key(key:Key) -> void:
             else:plant_command("crop_"+str(hud.ORDER[posmod(hud.ORDER.find(hud.selected)+step,33)]))
 
 func plant_command(id:String) -> void:
+    if id=="study" or hud.study:
+        hud.study_command(id)
+        return
     if id=="shut" or id=="carry":
         hud.menu=""
         hud.hits.clear()
@@ -125,7 +137,7 @@ func tend_by_hand() -> void:
             sound.play("bloom")
             hud.crop_focus=-1
             changed=true
-        else:hud.toast(name+"   ·   "+g.status(i,state.water)+"   ·   K for details")
+        else:hud.toast(name+"   ·   "+g.status(i,state.water,state.minute)+"   ·   K for details")
         return
     if hud.packet<0 or not clock.editable():return
     var p:=hud.aim_point

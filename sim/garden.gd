@@ -2,13 +2,18 @@ class_name KitchenGarden
 extends RefCounted
 const V:=preload("res://sim/valley.gd")
 const Field:=preload("res://sim/rain_field.gd")
+const Season:=preload("res://sim/season.gd")
 const TYPES:=33
 const LIMIT:=96
 const NAMES:Array[String]=["Orchard Trinity","Shade Garden","Three Sisters","Berry Thicket","Pioneer Blast"]
 const GROUPS:Array[Array]=[["apple","broad_bean","daikon"],["lettuce","apple"],["sweetcorn","climbing_bean","squash"],["gooseberry","blackcurrant","comfrey_b14"],["white_clover","daikon","dandelion"]]
 const MULT:Array[int]=[20,15,25,18,15]
 const BONUS:Array[int]=[2,1,3,2,0]
-const STAGES:Array[String]=["Seed","Start","Leaf","Bud","Flower","Mature"]
+const STAGES:Array[String]=["Planted","Shoot","Leaves","Growing","Filling out","Mature"]
+const FRUIT:Array[String]=["Seed","Shoot","Leaves","Flowers","Fruit set","Harvest"]
+const BEAN:Array[String]=["Seed","Shoot","Leaves","Flowers","Pods","Harvest"]
+const TREE:Array[String]=["Planted","Shoot","Sapling","Young tree","Established","Mature"]
+const ROOT:Array[String]=["Seed","Shoot","Leaves","Swelling","Filling out","Harvest"]
 const PLANT:=6
 const DRY:=1
 const WET:=2
@@ -21,7 +26,9 @@ class Card:
     var observe:String
     var height:float
     var radius:float
-    var days:int
+    var season:String
+    var levels:=PackedInt32Array()
+    var labels:Array[String]=STAGES
     var minimum:int
     var maximum:int
     var units:int
@@ -33,12 +40,28 @@ class Card:
         observe=row["observe"]
         height=row["height"]
         radius=row["spread"]
-        days=row["days"]
+        season=row["season"]
+        var stages:Array=row["stages"]
+        for day:int in stages:levels.append(day*Season.UNIT)
+        if id in ["broad_bean","climbing_bean"]:labels=BEAN
+        elif id in ["tomato","squash","alpine_strawberry"]:labels=FRUIT
+        elif id in ["carrot","daikon"]:labels=ROOT
+        elif row["shape"]=="tree":labels=TREE
         minimum=row["low"]*1000
         maximum=row["high"]*1000
         units=row["units"]
         perennial=row["perennial"]
-    func span() -> int:return days*14400
+    func span() -> int:return levels[5]
+    func stage_at(age:int) -> int:
+        for k:int in range(1,6):
+            if age<levels[k]:return k-1
+        return 5
+    func phase(age:int) -> float:
+        var k:=stage_at(age)
+        if k==5:return 5.
+        return k+float(age-levels[k])/(levels[k+1]-levels[k])
+    func estimate(minute:int,k:int) -> int:
+        return Season.target(season,minute,levels[k])
 
 static var cards:Array[Card]=[]
 static var ids:Dictionary[String,int]={}
@@ -72,7 +95,7 @@ static func recipe(kind:int) -> int:
     return -1
 
 func card(i:int) -> Card:return cards[kinds[i]]
-func stage(i:int) -> int:return mini(5,floori(5.*ages[i]/card(i).span()))
+func stage(i:int) -> int:return card(i).stage_at(ages[i])
 func progress(i:int) -> int:return floori(100.*ages[i]/card(i).span())
 func discoveries() -> int:
     var n:=0
@@ -122,7 +145,7 @@ func plant(kind:int,p:Vector2,initial:int) -> bool:
     if not allowed(kind,p) or initial<0 or initial>5:return false
     kinds.append(kind)
     sites.append(p)
-    ages.append(cards[kind].days*2880*initial)
+    ages.append(cards[kind].levels[initial])
     strain.append(0)
     guild.append(-1)
     journal|=1<<5
@@ -140,7 +163,7 @@ func harvest(i:int) -> int:
     basket[kinds[i]]+=amount
     journal|=1<<6
     if card(i).perennial:
-        ages[i]=card(i).days*2880*3
+        ages[i]=maxi(card(i).levels[3],card(i).span()-155*Season.UNIT)
     else:
         kinds.remove_at(i)
         sites.remove_at(i)
@@ -156,14 +179,16 @@ func condition(i:int,water:Field) -> int:
     if water.absorbed[cell]<card(i).minimum:return DRY
     return DAMP
 
-func status(i:int,water:Field) -> String:
+func status(i:int,water:Field,minute:int) -> String:
     if stage(i)==5:return "Ready  ·  %d units"%yield_count(i) if yield_count(i)>0 else "Mature  ·  habitat"
     match condition(i,water):
         WET:return "Standing water"
         DRY:return "Dry  ·  waiting for water"
-    return "Growing  ·  %.1f×"%(rate(i)*.1)
+    var seasonal:=Season.factor(card(i).season,minute)
+    if seasonal==0:return "Waiting for warmer days"
+    return "Growing  ·  %.1f×"%(rate(i)*seasonal*.01)
 
-func advance(water:Field,minutes:int=1) -> void:
+func advance(water:Field,start:int,minutes:int=1) -> void:
     var update:=false
     for i:int in sites.size():
         var was:=stage(i)
@@ -175,7 +200,7 @@ func advance(water:Field,minutes:int=1) -> void:
             continue
         if strain[i]>=30:journal|=1<<9
         strain[i]=maxi(0,strain[i]-2*minutes)
-        ages[i]=mini(card(i).span(),ages[i]+rate(i)*minutes)
+        ages[i]=mini(card(i).span(),ages[i]+Season.gain(card(i).season,start,minutes,rate(i)))
         if stage(i)!=was:
             journal|=1<<10
             if was==0:update=true

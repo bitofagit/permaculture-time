@@ -56,6 +56,8 @@ var growth_time:=0.
 var ghost_kind:=-1
 var gem:=Vector3.ZERO
 var seed_stage:=5
+var study:=false
+var study_age:=5
 var log_open:=false
 var entry:=0
 var crop_focus:=-1
@@ -82,6 +84,9 @@ func tabs(o:Vector2) -> void:
     draw_line(o+Vector2(33,85),o+Vector2(1036,85),EDGE,1.5)
 
 func book_view() -> void:
+    if study:
+        field_study()
+        return
     var o:=size*.5-Vector2(535,329)
     tabs(o)
     if log_open:
@@ -111,19 +116,22 @@ func book_view() -> void:
     draw_circle(pic+Vector2(160,176),137.,Color("e5d4a4"),true,-1,true)
     draw_arc(pic+Vector2(160,176),145.,0.,TAU,90,Color("b9ac7b"),1.4,true)
     draw_texture_rect(specimen_view.get_texture(),Rect2(pic+Vector2(0,16),Vector2(320,320)),false)
+    panel(Rect2(pic+Vector2(94,7),Vector2(132,31)),INK,14)
+    centre(pic+Vector2(160,29),"Inspect in 3D",16,BRASS)
+    hits["study"]=Rect2(pic,Vector2(320,398))
     centre(pic+Vector2(160,348),card.layer.capitalize()+"   ·   "+("Perennial" if card.perennial else "Annual"),17,INK)
     centre(pic+Vector2(160,377),"Root radius   %.2f m"%card.radius,16,Color("625636"))
     var a:=o+Vector2(664,139)
     txt(a,card.title,30,SNOW,display)
     txt(a+Vector2(1,40),"IN THIS GAME",14,BRASS,caps)
-    txt(a+Vector2(1,74),"%d days from seed in good conditions"%card.days,18,PALE)
+    txt(a+Vector2(1,74),card.labels[5]+"   ·   "+date_label(card,5),18,PALE)
     txt(a+Vector2(1,104),"Soil target   %.1f mm or more"%(card.minimum*.001),18,PALE)
     txt(a+Vector2(1,134),"Harvest   %d units"%card.units if card.units else "Habitat plant   ·   No crop",18,PALE)
     txt(a+Vector2(1,179),"SPOT IT OUTSIDE",14,MINT,caps)
-    para(a+Vector2(0,210),card.observe,362.,SNOW)
+    draw_multiline_string(ui,a+Vector2(0,207),card.observe,HORIZONTAL_ALIGNMENT_LEFT,362.,19,-1,SNOW)
     if state.mode!=W.Mode.FARM:
-        button("stage",Rect2(o+Vector2(664,400),Vector2(368,38)),"Stage %d   ·   %s    ▸"%[start_stage,G.STAGES[start_stage]])
-    else:txt(o+Vector2(664,424),"Farm   ·   Seed   ·   Hold Z to preview growth",17,MINT,bold)
+        button("stage",Rect2(o+Vector2(664,400),Vector2(368,38)),"Stage %d   ·   %s    ▸"%[start_stage,card.labels[start_stage]])
+    else:txt(o+Vector2(664,424),"Farm   ·   Hold Z to preview growth",17,MINT,bold)
     button("carry",Rect2(o+Vector2(664,452),Vector2(368,52)),("Plan planting" if cam.overhead() else ("Take seed" if start_stage==0 else "Take plant"))+"     E",true)
     panel(Rect2(o+Vector2(32,527),Vector2(1003,103)),TILE,15)
     var group:=-1
@@ -173,8 +181,8 @@ func plant_summary() -> Array[String]:
         return [G.cards[packet].title,prompt if can_sow else seed_hint]
     if crop_focus>=0:
         var i:=crop_focus
-        var label:=g.card(i).title+"   ·   "+G.STAGES[g.stage(i)]
-        var detail:=g.status(i,state.water)
+        var label:=g.card(i).title+"   ·   "+g.card(i).labels[g.stage(i)]
+        var detail:=g.status(i,state.water,state.minute)
         if g.guild[i]>=0:detail=G.NAMES[g.guild[i]]+"   ·   "+detail
         if g.stage(i)<5 and g.guild[i]<0:detail+="   ·   %d%%"%g.progress(i)
         if g.stage(i)==5 and g.yield_count(i)>0:
@@ -182,6 +190,13 @@ func plant_summary() -> Array[String]:
             if i==0:label="E   Pick apples"
         return [label,detail]
     return ["",""]
+
+func date_label(card:G.Card,k:int) -> String:
+    var target:=card.estimate(state.minute,k)
+    var days:=floori(target/1440.)-floori(state.minute/1440.)
+    var date:=W.stamp(target).split("   ")[0]
+    if days>=365:return "%s   %.1f yr"%[date,days/365.]
+    return "%s   +%dd"%[date,days] if days>0 else date
 
 func planting_overlay() -> void:
     if cam.overhead() and cam.view>.96:
@@ -223,7 +238,7 @@ func planting_overlay() -> void:
             star.append(shine+d*(2.2 if i%2 else 6.+pulse*5.))
         draw_colored_polygon(star,Color("fff9bc"))
     if not growing:return
-    var date:=W.stamp(state.minute+roundi(G.cards[ghost_kind].days*1440.*seed_stage/5.)).split("   ")[0]
+    var date:=date_label(G.cards[ghost_kind],seed_stage)
     var right:=pt.x<size.x*.5
     var x:=clampf(pt.x+(100. if right else -376.),275.,size.x-550.)
     var lift:=198. if inset else 0.
@@ -236,10 +251,71 @@ func planting_overlay() -> void:
         draw_circle(c,93.,Color("b8e0cb99"),false,1.3,true)
         draw_texture_rect(specimen_view.get_texture(),Rect2(c-Vector2(96,96),Vector2(192,192)),false)
         draw_circle(c+Vector2(0,72),5,BRASS,true,-1,true)
-    txt(o+Vector2(17,30),G.STAGES[seed_stage],22,SNOW,display)
-    txt(o+Vector2(149,30),date,20,BRASS,bold,HORIZONTAL_ALIGNMENT_RIGHT,110.)
+    txt(o+Vector2(17,30),G.cards[ghost_kind].labels[seed_stage],20,SNOW,display)
+    txt(o+Vector2(121,30),date,17,BRASS,bold,HORIZONTAL_ALIGNMENT_RIGHT,138.)
     draw_line(o+Vector2(22,52),o+Vector2(252,52),Color(MINT,.32),2.,true)
     draw_line(o+Vector2(22,52),o+Vector2(22.+230.*clampf((growth_time-.45)/5.60,0.,1.),52),MINT,2.,true)
     for i:int in 6:
         draw_circle(o+Vector2(22+46*i,52),6. if i==seed_stage else 3.5,BRASS if i==seed_stage else (MINT if i<seed_stage else DIM),true,-1,true)
-    txt(o+Vector2(17,83),"Ideal conditions   ·   Game date",16,Color(PALE,.91))
+    txt(o+Vector2(17,83),"Estimate   ·   If watered",16,Color(PALE,.91))
+
+func study_command(id:String) -> void:
+    match id:
+        "study","book_back":
+            study=id=="study"
+            study_age=5
+            specimen_view.study_mode(study)
+            hits.clear()
+        "spin":specimen_view.spinning=not specimen_view.spinning
+        "closer":specimen_view.zoom_to(specimen_view.magnification*1.28)
+        "further":specimen_view.zoom_to(specimen_view.magnification/1.28)
+        "fit":specimen_view.zoom_to(1.)
+        _:
+            if id.begins_with("age"):
+                study_age=clampi(id.trim_prefix("age").to_int(),1,5)
+                specimen_view.study_stage(study_age)
+
+func field_study() -> void:
+    var card:=G.cards[selected]
+    var o:=size*.5-Vector2(565,365)
+    var pic:=o+Vector2(24,24)
+    var right:=o+Vector2(710,0)
+    draw_rect(Rect2(Vector2.ZERO,size),Color("061b1ac4"))
+    plate(Rect2(o,Vector2(1130,730)),25)
+    panel(Rect2(pic,Vector2(652,682)),Color("f1e7c8"),17,BRASS)
+    var c:=pic+Vector2(326,313)
+    for i:int in range(12,0,-1):
+        draw_circle(c,24.*i,Color("a4833b08"),true,-1,true)
+    draw_circle(c,289,Color("bda472"),false,1.3,true)
+    var box:=Rect2(pic+Vector2(0,1),Vector2(652,616))
+    hits["specimen"]=box
+    draw_texture_rect(specimen_view.get_texture(),Rect2(pic+Vector2(18,1),Vector2(616,616)),false)
+    var cm:=maxi(1,roundi(100.*specimen_view.height_m))
+    panel(Rect2(pic+Vector2(16,17),Vector2(167,35)),Color("112d2be8"),15)
+    centre(pic+Vector2(99,40),"Model   ·   ~%d cm"%cm,16,SNOW)
+    var controls:=pic+Vector2(16,625)
+    button("spin",Rect2(controls,Vector2(124,40)),"Pause turn" if specimen_view.spinning else "Auto turn",false,false,16)
+    txt(controls+Vector2(141,26),"Drag to turn   ·   Scroll to zoom",16,INK,bold)
+    button("further",Rect2(controls+Vector2(412,0),Vector2(50,40)),"−",false,false,22)
+    button("fit",Rect2(controls+Vector2(469,0),Vector2(94,40)),"Fit  %.1f×"%specimen_view.magnification,false,false,16)
+    button("closer",Rect2(controls+Vector2(570,0),Vector2(50,40)),"+",false,false,22)
+    txt(right+Vector2(0,54),"PLANT STUDY     /     %02d"%[selected+1],15,BRASS,caps)
+    button("book_back",Rect2(right+Vector2(251,25),Vector2(141,43)),"Back   Esc")
+    txt(right+Vector2(0,118),card.title,31 if card.title.length()<19 else 25,SNOW,display)
+    var sow:=W.stamp(state.minute).split("   ")[0]
+    txt(right+Vector2(0,161),"Planted "+sow+"   ·   "+("Perennial" if card.perennial else "Annual"),19,MINT,bold)
+    draw_line(right+Vector2(0,187),right+Vector2(390,187),EDGE,1.5)
+    txt(right+Vector2(0,222),"GROWTH STAGE",14,BRASS,caps)
+    txt(right+Vector2(230,222),"ESTIMATED DATE",14,BRASS,caps)
+    for i:int in range(1,6):
+        var a:=right+Vector2(0,240+55*(i-1))
+        var active:=study_age==i
+        button("age"+str(i),Rect2(a,Vector2(391,47)),"",active)
+        txt(a+Vector2(16,30),card.labels[i],19,INK if active else SNOW,bold)
+        txt(a+Vector2(190,30),date_label(card,i),18,INK if active else MINT,ui,HORIZONTAL_ALIGNMENT_RIGHT,181)
+    var hint:="Timing assumes adequate moisture. Cold months slow growth."
+    if card.season=="warm":hint="Warm-season growth pauses through winter. Frost damage isn’t modelled."
+    if card.id=="broad_bean" and W.Season.month(state.minute) in [8,9,10]:hint="In a sheltered bed, autumn shoots can overwinter and crop in early summer."
+    draw_multiline_string(ui,right+Vector2(0,549),hint,HORIZONTAL_ALIGNMENT_LEFT,390,18,-1,PALE)
+    draw_line(right+Vector2(0,597),right+Vector2(390,597),EDGE,1.5)
+    draw_multiline_string(ui,right+Vector2(0,630),card.observe,HORIZONTAL_ALIGNMENT_LEFT,390,19,-1,MINT)

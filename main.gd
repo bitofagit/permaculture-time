@@ -70,6 +70,7 @@ func _ready() -> void:
         if "--climb" in OS.get_cmdline_user_args():test="climb"
         if "--garden" in OS.get_cmdline_user_args():test="garden"
         if "--pace" in OS.get_cmdline_user_args():test="pace"
+        if "--study" in OS.get_cmdline_user_args():test="study"
         if "--seed" in OS.get_cmdline_user_args():test="seed"
         if "--pin" in OS.get_cmdline_user_args():test="pin"
         if "--sky" in OS.get_cmdline_user_args():test="sky"
@@ -298,7 +299,7 @@ func verify_release() -> void:
     command("trial")
     clock.days(30)
     while clock.waiting:clock.seek_step()
-    ok=ok and clock.estimated() and state.garden.stage(1)==5 and state.water.balance_error()==0
+    ok=ok and clock.estimated() and state.garden.stage(1) in [1,2] and state.water.balance_error()==0
     command("pin")
     while clock.waiting:clock.seek_step()
     command("trial")

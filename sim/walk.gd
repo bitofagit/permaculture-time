@@ -7,7 +7,8 @@ const TOOLS:Array[String]=["Hands","Spade","Rake","Hoe","Rotavator","Hosepipe"]
 const PURPOSE:Array[String]=["Observe","Dig 20 cm","Level beds","Cut furrows","Loosen soil","Water · 8 L"]
 const MODES:Array[String]=["Farm","Creative","Dev"]
 const MONTHS:Array[String]=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
-const DAYS:Array[int]=[31,28,31,30,31,30,31,31,30,31,30,31]
+const Season:=preload("res://sim/season.gd")
+const DAYS:=Season.DAYS
 const START:=7*60+40
 const STORM:=9*60
 const USES:=3
@@ -70,7 +71,7 @@ static func stamp(time:int,with_day:bool=true) -> String:
     var hour:=floori(time/60.)%24
     var s:="%02d:%02d"%[hour,time%60]
     if not with_day:return s
-    var day_id:=(floori(time/1440.)+272)%365
+    var day_id:=Season.day_of_year(time)
     for m:int in 12:
         if day_id<int(DAYS[m]):return "%d %s   %s"%[day_id+1,MONTHS[m],s]
         day_id-=int(DAYS[m])
@@ -227,7 +228,7 @@ func advance() -> void:
     crew()
     tick_rain=shower_at(minute)
     water.advance(tick_rain)
-    garden.advance(water)
+    garden.advance(water,minute)
     if flag>=0:
         flag_peak=maxi(flag_peak,water.surface[flag])
         flag_flow+=water.flow[flag]

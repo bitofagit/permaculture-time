@@ -1,4 +1,5 @@
 extends Node3D
+const Form:=preload("res://render_3d/plant_form.gd")
 const V:=preload("res://sim/valley.gd")
 const W:=preload("res://sim/walk.gd")
 const G:=preload("res://sim/garden.gd")
@@ -18,6 +19,9 @@ static func model(kind:int) -> Node3D:
     var entry:=G.cards[kind]
     var packed:=load("res://art/crops/"+entry.id+".glb") as PackedScene
     var node:=packed.instantiate() as Node3D
+    for part:Node in node.get_children():
+        if part is MeshInstance3D:
+            (part as MeshInstance3D).material_override=preload("res://render_3d/botanical.tres")
     node.set_meta("kind",kind)
     return node
 
@@ -52,8 +56,8 @@ func tend(w:W) -> void:
         plant.rotation=Vector3(.22*g.strain[i]/360.,p.x*4.+p.y,.0)
         var phase:=g.stage(i)
         var h:=g.card(i).height
-        var early:=minf(.46,h*.68)
-        var scale_y:=lerpf(early,h,clampf((g.progress(i)-20.)/80.,0.,1.))
+        var growth:=g.card(i).phase(g.ages[i])
+        var scale_y:=h*Form.scale_at(g.card(i),growth)
         plant.visible=phase>0
         if phase==0:
             if kernels==seeds.size():
@@ -65,9 +69,7 @@ func tend(w:W) -> void:
             seeds[kernels].visible=true
             kernels+=1
         plant.scale=Vector3.ONE*scale_y
-        for piece:Node in plant.get_children():
-            if piece is Node3D and str(piece.name).begins_with("Display"):
-                (piece as Node3D).visible=phase>=4
+        Form.parts(plant,growth)
 
     for j:int in range(kernels,seeds.size()):seeds[j].visible=false
 

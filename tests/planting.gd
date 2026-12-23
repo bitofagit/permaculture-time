@@ -83,16 +83,20 @@ func _initialize() -> void:
     var cell:=V.cell(spot)
     w.water.absorbed[cell]=8000
     var age:=g.ages[1]
-    g.advance(w.water)
+    g.advance(w.water,0)
     check(g.ages[1]>age,"adequate moisture resumes growth")
     age=g.ages[1]
     w.water.surface[cell]=15000
-    g.advance(w.water)
+    g.advance(w.water,0)
     check(g.ages[1]==age,"deep standing water pauses growth")
     var bed:=Garden.new(false)
     bed.plant(bean,Vector2.ZERO,0)
     w.water.absorbed[V.cell(Vector2.ZERO)]=8000
-    for minute:int in 4*1440:bed.advance(w.water)
+    # June through August have ample light in the teaching model.
+    var june:=244*1440
+    bed.advance(w.water,june,5*1440)
+    check(bed.stage(0)==0 and bed.harvest(0)==0,"day five remains below ground")
+    bed.advance(w.water,june+5*1440,110*1440)
     check(bed.stage(0)==5 and bed.harvest(0)==10 and bed.kinds.is_empty(),"annual reaches harvest then frees its place")
     print(n," gardening checks passed")
     quit(2 if failed else 0)

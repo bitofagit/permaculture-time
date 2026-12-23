@@ -264,7 +264,7 @@ func layers() -> void:
     if layer==2 and crop_focus>=0:
         var g:=state.garden
         a=g.card(crop_focus).title
-        b=g.status(crop_focus,f)
+        b=g.status(crop_focus,f,state.minute)
     if layer==3:
         a="Aquifer   ·   schematic"
         b="Well   %d / 2400 L"%roundi(f.aquifer*.001)

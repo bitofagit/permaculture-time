@@ -182,7 +182,7 @@ func readings() -> Array[String]:
     var plant:=state.garden.nearest(p,.62)
     if plant>=0 and cam.specimen=="":
         var g:=state.garden
-        return [g.card(plant).title,"%s   ·   %d%%   ·   K for notes"%[g.STAGES[g.stage(plant)],g.progress(plant)],g.status(plant,f)]
+        return [g.card(plant).title,"%s   ·   %d%%   ·   K for notes"%[g.card(plant).labels[g.stage(plant)],g.progress(plant)],g.status(plant,f,state.minute)]
     var title:=cam.specimen if cam.specimen!="" else ("Clay" if V.clay(p.x,p.y)>.43 else "Grassland")
     var detail:="Fine teeth, rounded leaves" if title=="Mint" else "Deep teeth, pointed leaves"
     if cam.specimen=="":detail="Water   %.1f mm"%(f.surface[i]*.001)

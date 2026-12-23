@@ -106,6 +106,9 @@ func _unhandled_input(event:InputEvent) -> void:
             else:action(key.keycode)
             sync_pointer()
         return
+    if hud.menu=="Plants" and hud.study:
+        study_input(event)
+        return
     var motion:=event as InputEventMouseMotion
     if looking() and motion:
         var travel_by:=motion.screen_relative
@@ -207,3 +210,28 @@ func stroke(pixel:Vector2) -> void:
             paint(paint_from.lerp(point,float(i)/steps))
     paint_from=point
     paint(point)
+
+func study_input(event:InputEvent) -> void:
+    var view:=hud.specimen_view
+    if event is InputEventMouseButton:
+        var b:=event as InputEventMouseButton
+        hud.pointer=b.position
+        if not b.pressed:
+            dragging=""
+            return
+        var id:=hud.clicked(b.position)
+        if b.button_index==MOUSE_BUTTON_LEFT:
+            if id=="specimen":
+                if b.double_click:view.zoom_to(1.)
+                else:dragging="study"
+            elif id!="":command(id)
+        elif b.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+            view.zoom_to(view.magnification*pow(1.19,(1. if b.button_index==MOUSE_BUTTON_WHEEL_UP else -1.)*b.factor))
+    elif event is InputEventMouseMotion:
+        var motion:=event as InputEventMouseMotion
+        hud.pointer=motion.position
+        if dragging=="study":view.turn(motion.relative)
+    elif event is InputEventPanGesture:
+        view.zoom_to(view.magnification*pow(1.12,-(event as InputEventPanGesture).delta.y))
+    elif event is InputEventMagnifyGesture:
+        view.zoom_to(view.magnification*(event as InputEventMagnifyGesture).factor)

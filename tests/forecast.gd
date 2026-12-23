@@ -73,6 +73,8 @@ func _initialize() -> void:
     check(w.snapshot()==later,"full year reproducible")
     seek(18.+201.32*1440.)
     check(w.snapshot()==middle,"arbitrary date reproducible")
+    check(w.garden.harvest(1)==0,"an autumn bean is still developing in April")
+    seek(18.+301.32*1440.)
     check(w.garden.harvest(1)>0,"harvest in projection")
     c.remember(["pick",1])
     var edited:=w.snapshot()

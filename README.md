@@ -1,6 +1,12 @@
-# P4S · Mossbeck 0.2.12
+# P4S · Mossbeck 0.2.13
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## Through the seasons
+
+Press **K**, choose a species and click **Inspect in 3D** on the specimen. Drag to turn and tilt. Scroll or pinch for a closer view. Use the stage buttons or arrow keys to compare stages. Space toggles automatic rotation. Escape takes you back to the book.
+
+Plant a broad bean at the September start. With adequate water, expect a small shoot in October and pods the following spring. Compare it with an April sowing by moving through time before you open the book. The flower and pod models follow the plant's age. The [simulation notes](docs/CONTRACTS.md) describe the game estimates, sources and limitations.
 
 ## Pin a moment
 
@@ -22,12 +28,12 @@ Click the speed beside Pause or press F. Watch the sheep graze and step between 
 
 ## The plant book
 
-Walk through the gate and turn right to the apple beyond the herbs. Before picking any fruit, press K for the plant book. Take a broad bean seed. Look down at clear ground, then click or press E to sow it. Step sideways and do the same with daikon. Connect both root circles to the apple. A gold line previews a match. Let both seeds sprout first. Try T, +7 days and T again to keep the result. Press 0, step back until the ring reaches the tree, then press E when Pick apples appears. The Orchard Trinity brings the first harvest to 27 apples. Check the basket in the book.
+Walk through the gate and turn right to the apple beyond the herbs. Before picking any fruit, press K for the plant book. Take a broad bean seed. Look down at clear ground, then click or press E to sow it. Step sideways and do the same with daikon. Connect both root circles to the apple. A gold line previews a match. Let both seeds sprout first. Try T, +30 days and T again to keep the result. Press 0, step back until the ring reaches the tree, then press E when Pick apples appears. The Orchard Trinity brings the first harvest to 27 apples. Check the basket in the book.
 
 * Browse 33 plants using arrows or clicks. K opens the book and J inside it swaps to the field journal. Each of its 12 challenges reveals an outdoor observation. The five companion groups each extend trial time by an hour on first discovery.
 * G then X lets you inspect a plant. Soil water and standing water affect growth separately. Water takes time to soak in. Growth uses farm days, with a simplified model for teaching. The book is unsuitable for real plant identification.
 * Survey with G, press P for Ponder, press K and choose Plan planting. Click surveyed ground to send Nell. Root zone shows the group links. Right-drag pans and 0 ends painting. Returning to the pin restores the plants, basket and journal.
-* Hold Z with a planting spot in view. Each specimen grows from the gold seed to a translucent mature plant over six stages. The date uses the game calendar and assumes uninterrupted growth at the standard rate. The clock and farm stand still, and releasing Z restores the mature preview.
+* Hold Z with a planting spot in view. Each specimen grows from the gold seed to a translucent mature plant over six stages. Dates use monthly growth rates, assuming sufficient water and no bonus from neighbours. The clock and farm stand still, and releasing Z restores the mature preview.
 * In Farm you sow seeds. In Creative or Dev click the Stage button before selecting a plant to choose anything from seed to a mature crop. Only the existing orchard tree has a climbing route. Closing the game resets garden progress.
 
 ## Moonrise at Mossbeck
@@ -136,7 +142,7 @@ godot --headless --script res://tests/yard.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
 
-With SHOT set to a writable directory, use `--fixed-fps 30 -- --capture --pin` for compass, map lock, queue replay, scrubbing and confirmation tests. Use `--fixed-fps 30 -- --capture --seed` for all 33 previews and the sowing workflow. Append `--demonstrate` to the seed run for the short walkthrough.
+Run `godot --headless --script res://tests/seasons.gd` for timing checks. With SHOT set to a writable directory, use `--fixed-fps 30 -- --capture --study` for the viewer and growth test or append `--demonstrate` to record the tour. Use `--fixed-fps 30 -- --capture --pin` for compass, map lock, queue replay, scrubbing and confirmation tests. Use `--fixed-fps 30 -- --capture --seed` for all 33 previews and the sowing workflow. Append `--demonstrate` to the seed run for the short walkthrough.
 
 With SHOT set to a writable directory, run `--fixed-fps 30 -- --capture --garden` for the apple challenge and trial. Append `--atlas` for all plant previews or `--demonstrate` for the walkthrough. Blender can regenerate the new models with `blender -b -P tools/crops.py`.
 

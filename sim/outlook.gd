@@ -68,6 +68,6 @@ func step(w:Walk,minutes:int,age:int) -> void:
     w.minute+=minutes
     w.water.tick+=minutes
     if age%DAY==0:soil_day(w)
-    if age%60==0:w.garden.advance(w.water,60)
+    if age%60==0:w.garden.advance(w.water,w.minute-60,60)
     w.tick_rain=w.shower_at(w.minute)
     if w.flag>=0:w.flag_flow=0
