@@ -1,4 +1,4 @@
-# Mossbeck 0.2.6 simulation notes
+# Mossbeck 0.2.7 simulation notes
 
 Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool responses are for comparing experiments in play. The two plants illustrate different leaf shapes. The farm and its schematic groundwater section are unsuitable for real site design or plant identification.
 
@@ -47,3 +47,11 @@ The wall list has five physical slots. It saves only the preferred tool names an
 Only grounded jumps add vertical velocity. A second Space during flight requests a handhold for 0.4 seconds. The first reachable obstacle in the movement direction, or straight ahead when stationary, can start a pull. The walker can stand, walk off, or jump again after contact. The contact heights in sim/footholds.gd follow the model dimensions in tools/craft.py and tools/homestead.py. These are simplified surfaces for play. The indoor floor remains separate from the pitched roof above it.
 
 Ground work, field markings and access to stored tools require a grounded walker. Tree climbing remains a separate single-press action. The climbing rig temporarily parts foliage around the player, then restores the normal tree and walking rig. The existing tree survey reward is unchanged. Camera and traversal state pause while overhead. Home clears the movement state.
+
+## Yard and rain
+
+The well has separate surfaces at 0.915 m for the rim and 2.235 m for the wooden beam. A fall over the gap between the beam and the rim settles the character onto the nearest stone. The support query takes world foot height so a roof and the furniture under it can share a footprint. Only authored static surfaces are considered. Trees still have their separate climb action.
+
+The barrel approach curves around the corner of the shed. During a jump the camera retains the exterior view even if the path grazes the indoor footprint. The camera samples clearance along its line of sight to ease around the eaves, well and gate. tests/yard.gd covers eleven approach angles and a full camera rotation at each landing.
+
+The rain loop follows precipitation. Cloud cover still anticipates the next shower visually. Soft is the initial level. Faint attenuates rain by 8 dB and Off pauses the rain track. A roof attenuates rain by 6 dB. Running water, birds and music have separate sources. Changing the audio mix leaves all water accounting unchanged.

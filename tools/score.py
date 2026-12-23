@@ -39,24 +39,37 @@ def noise(n, lo, hi):
     data = np.fft.irfft(s, n)
     return data / np.std(data)
 
-def winds(buf, rain=False):
+def winds(buf):
     n = len(buf)
     phase = 2*np.pi*np.arange(n)/n
     for ch in range(2):
         gust = 1+.17*np.cos(phase*3+ch*.8)+.05*np.sin(7*phase+ch)
         buf[:,ch] = noise(n,95,450)*gust
-        buf[:,ch] += noise(n,550,3200)*gust**2*(.62 if rain else .085)
+        buf[:,ch] += noise(n,550,3200)*gust**2*.085
 
-rain = bed(10)
-winds(rain, True)
-for _ in range(3100):
-    t = np.arange(1200)/HZ
-    f = rng.uniform(750,3500)
-    wet = np.sin(2*np.pi*f*t*(1+5*t))
-    snap = rng.standard_normal(len(t))
-    drop = (snap*.48+wet*.52)*(1-np.exp(-2400*t))*np.exp(-t*rng.uniform(130,370))
-    add(rain,drop*rng.uniform(.7,4.),rng.random()*10,rng.uniform(-1,1))
-write('shower',rain,.65)
+def patter(seconds):
+    # A distant layer of rain and separate drops on leaves and timber.
+    # Wrap tails across the loop point and keep each close drop in one place.
+    rain = bed(seconds)
+    phase = 2*np.pi*np.arange(len(rain))/len(rain)
+    for ch in range(2):
+        swell = 1+.16*np.sin(phase*3+ch*.3)+.09*np.cos(phase*7)
+        rain[:,ch] = swell*(.031*noise(len(rain),400,2600)+.013*noise(len(rain),1700,5200))
+    t = np.arange(int(.125*HZ))/HZ
+    for count, level, lo, hi in [(86,.105,820,3600),(16,.275,520,1900)]:
+        for _ in range(seconds*count):
+            time = rng.uniform(0,seconds)
+            pan = rng.uniform(-.87,.87)
+            pitch = rng.uniform(lo,hi)
+            decay = rng.uniform(58,132)
+            envelope = (1-np.exp(-780*t))*np.exp(-decay*t)
+            splash = noise(len(t),.48*pitch,1.85*pitch)
+            tick = np.sin(2*np.pi*pitch*t*(1+rng.uniform(-1.5,1.9)*t))
+            drop = envelope*(.76*splash+.24*tick)
+            add(rain,drop*rng.uniform(.35,1.12)*level,time,pan)
+    return rain
+
+write('shower',patter(18),.37)
 
 breeze = bed(24)
 winds(breeze)

@@ -63,12 +63,13 @@ static func at_rack(p:Vector2) -> bool:
     var q:=p-SHED
     return absf(q.x)<1.98 and q.y>=-.6 and q.y<=2.55
 
-static func blocked(p:Vector2) -> bool:
+static func blocked(p:Vector2,furniture:bool=true) -> bool:
     var q:=p-BARN
     if absf(q.x)<4.27 and absf(q.y)<3.25:
         if absf(q.x)>3.62 or q.y< -2.62:return true
         if q.y>2.62 and absf(q.x)>.90:return true
-        if absf(q.x)>2.18 and q.y<1.:return true
+        if furniture and absf(q.x)>2.18 and q.y<1.:return true
+        if q.x>3.15 and q.y>-.39 and q.y<1.:return true
     var s:=p-SHED
     if absf(s.x)<2.48 and absf(s.y)<1.96 and (absf(s.x)>1.91 or s.x>1.61 or s.y< -.42):return true
-    return p.distance_to(WELL)<.66 or p.distance_to(BUTT)<.62
+    return p.distance_to(WELL)<.66 or p.distance_to(BUTT)<.56

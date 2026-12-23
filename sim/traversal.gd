@@ -39,18 +39,31 @@ func jump() -> void:
 func find_hold(w:Walk,g:Grove,dir:Vector2,preview:bool=false) -> int:
     var p:=w.player
     var feet:=floor_y(w,p)+up
-    if support==Steps.NONE and (V.shed(p) or V.inside(p)):return Steps.NONE
+    if support==Steps.NONE and V.shed(p) and not V.blocked(p):return Steps.NONE
+    var room:=V.inside(p) and feet<V.height(V.BARN.x,V.BARN.y)+2.65
+    # The barrel and the well are close neighbours. A glancing pass along
+    # the stone edge should not override a straight reach for the lid.
+    var lid:=V.BUTT-p
+    var aim_lid:=lid.length_squared()<1.64*1.64 and dir.dot(lid.normalized())>.975 and absf(dir.cross(V.WELL-p))>.67
     var reach:=REACH
     if preview and not airborne:reach+=TAKEOFF*TAKEOFF/(2.*GRAVITY)
     for n:int in range(1,12):
         var q:=p+dir*(n*.10)
-        if not g.open_air(q) or q.distance_to(V.WELL)<.66:return Steps.NONE
-        var id:=Steps.at(q)
+        if not g.open_air(q):return Steps.NONE
+        var id:=Steps.at(q,feet)
+        if room:
+            if V.blocked(q,false):return Steps.NONE
+            if id==Steps.HOUSE:continue
         if not id or id==support:continue
+        if aim_lid and id in [Steps.RIM,Steps.BEAM]:continue
+        if id==Steps.RIM and support in [Steps.BEAM,Steps.BUTT]:continue
         var end:=Steps.landing(q,id,dir)
-        if Steps.at(end)!=id or not g.open_air(end) or p.distance_to(end)>1.64:return Steps.NONE
+        if Steps.at(end,feet)!=id or not g.open_air(end) or p.distance_to(end)>1.64:return Steps.NONE
         var rise:=Steps.height_at(end,id)-feet
-        if rise<-.18 or rise>reach:return Steps.NONE
+        # A tap near the apex may be above a low lip. Let the boots come
+        # down on that surface without granting any extra height.
+        var low:=-1.18 if airborne and support==Steps.NONE else -.18
+        if rise<low or rise>reach:return Steps.NONE
         if not preview:destination=end
         return id
     return Steps.NONE
@@ -60,7 +73,13 @@ func mantle(w:Walk,dt:float) -> void:
     var rise:=smoothstep(0.,.75,pull)
     var across:=smoothstep(.27,1.,pull)
     w.player=origin.lerp(destination,across)
-    var y:=lerpf(origin_y,Steps.height_at(destination,ledge),rise)+.136*sin(PI*pull)
+    if ledge==Steps.BUTT and origin.x<V.BUTT.x and origin.y>V.BUTT.y:
+        # Draw the boots around the corner before crossing the eaves.
+        var corner:=Vector2(destination.x,origin.y)
+        w.player=origin.bezier_interpolate(corner,corner,destination,across)
+    var end_y:=Steps.height_at(destination,ledge)
+    var y:=lerpf(origin_y,end_y,rise)+.136*sin(PI*pull)
+    if end_y<origin_y:y=lerpf(origin_y,end_y,smoothstep(.05,1.,pull))
     up=y-floor_y(w,w.player)
     if pull>=1.:
         pull=0.
@@ -101,13 +120,17 @@ func move(w:Walk,g:Grove,dt:float) -> void:
         if is_zero_approx(w.pace[axis]):continue
         var p:=w.player
         p[axis]+=w.pace[axis]*dt
-        var id:=Steps.at(p)
+        var id:=Steps.at(p,feet)
         var lip:=Steps.height_at(p,id)
         var roof:=id in [Steps.SHED,Steps.HOUSE]
         var under:=roof and feet<lip-1.5
-        if not g.open_air(p) or p.distance_to(V.WELL)<.66:
+        if under:
+            id=Steps.NONE
+            lip=-INF
+        var gap:=not id and p.distance_squared_to(V.WELL)<.40*.40
+        if not g.open_air(p) or (gap and not airborne and support!=Steps.BEAM):
             w.pace[axis]=0.
-        elif under and V.blocked(p):
+        elif under and V.blocked(p,false):
             w.pace[axis]=0.
         elif id and not under and feet<lip-.075 and id!=support:
             w.pace[axis]=0.
@@ -120,18 +143,25 @@ func move(w:Walk,g:Grove,dt:float) -> void:
                 else:
                     support=id
                     feet=lip
+    # On a short drop beside the beam, plant the boots on the nearest
+    # stone instead of inventing a floor across the open shaft.
+    var radial:=w.player-V.WELL
+    if airborne and radial.length_squared()<.40*.40 and absf(radial.y)>=Steps.BEAM_HALF_WIDTH:
+        if feet<=Steps.height_at(w.player,Steps.RIM):
+            w.player=V.WELL+radial.normalized()*.59
+            w.pace=Vector2.ZERO
     var floor_height:=floor_y(w,w.player)
-    var at:=Steps.at(w.player)
+    var at:=Steps.at(w.player,feet)
     var top:=Steps.height_at(w.player,at)
     # The door and the loft share a footprint. Keep indoor jumps below the beams.
     if at in [Steps.SHED,Steps.HOUSE] and support!=at and feet<top-1.5:
-        if V.shed(w.player) or V.inside(w.player):
-            var ceiling:=floor_height+(.73 if at==Steps.SHED else 1.27)
-            if feet>ceiling:
-                feet=ceiling
-                vertical=minf(0.,vertical)
         at=Steps.NONE
         top=-INF
+    if at in [Steps.NONE,Steps.TABLE,Steps.BED] and (V.shed(w.player) or V.inside(w.player)):
+        var ceiling:=floor_height+(.73 if V.shed(w.player) else 1.27)
+        if feet>ceiling:
+            feet=ceiling
+            vertical=minf(0.,vertical)
     var base:=maxf(floor_height,top)
     if not airborne or (feet<=base and vertical<=0.):
         support=at

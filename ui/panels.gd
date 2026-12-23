@@ -18,6 +18,8 @@ var menu:=""
 var clean:=false
 var high:=true
 var muted:=false
+const RAIN_LEVELS:Array[String]=["Soft","Faint","Off"]
+var rain_level:=0
 var analogue:=true
 var invert_scroll:=false
 var gain:=1
@@ -147,7 +149,7 @@ func modal() -> void:
             choice("gain",b+Vector2(316,0),"Mouse look   ·   "+FEEL[gain],292.)
             choice("invert",b+Vector2(316,65),"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),292.)
             choice("zoom_gain",b+Vector2(316,130),"Zoom speed   ·   "+FEEL[zoom_gain],292.)
-            para(b+Vector2(316,213),"Fine for close work, Quick for broad sweeps.",285.,MINT)
+            choice("rain_mix",b+Vector2(316,195),"Rain   ·   "+RAIN_LEVELS[rain_level],292.)
             txt(b+Vector2(0,306),"H hides the interface. Home returns to the gate.",20,BRASS)
 
 func grade_slope(p:Vector2) -> float:

@@ -1,6 +1,12 @@
-# P4S · Mossbeck 0.2.6
+# P4S · Mossbeck 0.2.7
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## The well in the rain
+
+Face the well from a step in front of the stones. Tap Space twice and release movement to land on the stone rim. Repeat to reach the wooden beam. You can move along the beam or jump back down. Use E from the ground to check supplies. The player can also stand on the farmhouse table, bed and chimney cap. Animals and small plants offer no foothold.
+
+The shower starts at 09:00. Escape opens the menu. In Settings, click Rain to cycle through Soft, Faint and Off. The choice lasts for this play session and affects only the shower track. Rainfall, irrigation, runoff and the water budget continue independently.
 
 ## From the gate to the rooftops
 
@@ -86,6 +92,7 @@ godot --headless --script res://tests/balance.gd
 godot --headless --script res://tests/time.gd
 godot --headless --script res://tests/controls.gd
 godot --headless --script res://tests/traversal.gd
+godot --headless --script res://tests/yard.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
 
@@ -94,6 +101,8 @@ The release switch `-- --verify` checks a timed shower, field gauge, catchment, 
 With SHOT set to a writable directory, use `--fixed-fps 30 -- --capture --climb` in the editor build for the camera, climb and descent checks. Add `--demonstrate` to play the route.
 
 Use `--fixed-fps 30 -- --capture --focus` on a desktop to check return to mouse look. This briefly opens a second native window.
+
+The `--fixed-fps 30 -- --capture --surfaces` route demonstrates the well, the two barrel approaches and the shed roof in a simulated shower.
 
 An editor build also accepts `--fixed-fps 30 -- --capture --mouse` to exercise the HUD or `--fixed-fps 30 -- --capture --all` for a visual tour. Use `--fixed-fps 30 -- --capture --optics` in a focused game window to check scroll, mouse capture and lenses. Set SHOT to a writable image directory before launching. Use `--fixed-fps 30 -- --capture --rotavator` for a continuous curved pass, camera control and a time-trial replay. Use `--fixed-fps 30 -- --capture --shed` to check individual pickups, the wall list, favourites, returns and an isolated preference reload. These routes and the art generators are excluded from release builds.
 

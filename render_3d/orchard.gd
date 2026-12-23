@@ -161,8 +161,6 @@ func clear_position(p:Vector2) -> bool:
 
 func open_air(p:Vector2) -> bool:
     if absf(p.x)>37.5 or absf(p.y)>37.5:return false
-    var stack:=(p-Steps.CHIMNEY).abs()
-    if stack.x<.76 and stack.y<.81:return false
     for c:Vector3 in solids:
         if p.distance_squared_to(Vector2(c.x,c.y))<c.z*c.z:return false
     return true
@@ -232,15 +230,35 @@ func sow() -> void:
             colors.append(c.srgb_to_linear())
         vegetation.append(instances(plant,ts,colors))
 
-func obstructed(q:Vector3) -> bool:
+# Finite clearance beside a roof edge lets the camera ease inward before
+# its sightline hits the building. Use the physical eaves, not the larger
+# collision footprint that keeps boots outside the walls.
+var eaves:=Steps.height_at(V.SHED,Steps.SHED)
+var beam_top:=Steps.height_at(V.WELL,Steps.BEAM)
+var lid:=Steps.height_at(V.BUTT,Steps.BUTT)
+var rail_top:=V.height(0.,V.GATE)+1.78
+func yard_clearance(q:Vector3) -> float:
+    var x:=absf(q.x-V.SHED.x)
+    var z:=absf(q.z-V.SHED.y)
+    var roof:=maxf(x-2.46,maxf(z-2.05,q.y-(eaves+.03-.366*minf(x,2.46))))
+    var dx:=absf(q.x-V.WELL.x)
+    var dz:=absf(q.z-V.WELL.y)
+    var beam:=maxf(dx-.88,maxf(dz-.135,q.y-beam_top))
+    var barrel:=maxf(Vector2(q.x,q.z).distance_to(V.BUTT)-.48,q.y-lid)
+    var rail:=maxf(absf(q.z-V.GATE)-.22,maxf(1.6-absf(q.x),q.y-rail_top))
+    var gate:=maxf(absf(q.x+1.56)-.16,maxf(absf(q.z-V.GATE+1.71)-1.71,q.y-rail_top+.20))
+    return minf(minf(rail,gate),minf(roof,minf(beam,barrel)))
+
+func obstructed(q:Vector3,soft_yard:bool=false) -> bool:
     var p:=Vector2(q.x,q.z)
     var h:=q.y-V.height(q.x,q.z)
     if h<.31:return true
     # The gate is a rigid model on one foundation, even where the hill falls away.
-    if absf(p.y-V.GATE)<3.7 and q.y<V.height(0,V.GATE)+2.05:
+    if not soft_yard and absf(p.y-V.GATE)<3.7 and q.y<V.height(0,V.GATE)+2.05:
         if absf(p.y-V.GATE)<.38 and absf(p.x)>1.52 and absf(p.x)<7.17:return true
         if absf(p.x+1.56)<.33 and p.y<=V.GATE:return true
     var ledge:=Steps.at(p)
+    if soft_yard and ledge in [Steps.SHED,Steps.RIM,Steps.BEAM,Steps.BUTT,Steps.FENCE,Steps.LEAF]:ledge=Steps.NONE
     if ledge and q.y<Steps.height_at(p,ledge)+.11:return true
     var chimney:=(p-Steps.CHIMNEY).abs()
     if chimney.x<.7 and chimney.y<.8 and h<8.2:return true

@@ -76,6 +76,8 @@ func travel(p:Vector2) -> void:
     cam.clamber=0.
     cam.climbing=false
     cam.feet=Cam.Travel.new()
+    cam.doorway=-1.
+    cam.distance=cam.follow_distance
     previous_tip=Vector2.INF
     dragging=""
     cam.yaw=0.
@@ -211,6 +213,9 @@ func command(id:String) -> void:
         "sound":
             sound.mute()
             hud.muted=sound.muted
+        "rain_mix":
+            hud.rain_level=(hud.rain_level+1)%hud.RAIN_LEVELS.size()
+            sound.set_rain_level(hud.rain_level)
         "quality":
             hud.high=!hud.high
             weather.set_quality(hud.high)

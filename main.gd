@@ -63,6 +63,7 @@ func _ready() -> void:
     elif captured:
         var test:="optics" if "--optics" in OS.get_cmdline_user_args() else "tour"
         if "--climb" in OS.get_cmdline_user_args():test="climb"
+        if "--surfaces" in OS.get_cmdline_user_args():test="surfaces"
         if "--focus" in OS.get_cmdline_user_args():test="focus"
         if "--shed" in OS.get_cmdline_user_args():test="shed"
         if "--rotavator" in OS.get_cmdline_user_args():test="rotavator"
@@ -124,7 +125,7 @@ func _process(delta:float) -> void:
         if hud.resting and state.minute>=wake:command("wake")
         present(dt)
     sound.flow(dt,rills.centre,rills.strength,1. if freeze else cam.view)
-    sound.sync(dt,cloud,cam.view,state.pace.length(),mini(16,clock.speed()),freeze)
+    sound.sync(dt,state.rain(),cam.view,state.pace.length(),mini(16,clock.speed()),freeze,cam.indoors)
     hud.queue_redraw()
 
 func present(dt:float) -> void:

@@ -39,7 +39,7 @@ func _draw() -> void:
             shelf_prompt()
         elif context!="" or climb_hint!="":
             var t:=climb_hint
-            if context=="house":t="E    Field atlas       R    Rest until dawn"
+            if context=="house" and t=="":t="E    Field atlas       R    Rest until dawn"
             elif context=="water" and t=="":t="E    Inspect water stores"
             panel(Rect2(size.x*.5-191,size.y-206,382,47),NIGHT,22)
             centre(Vector2(size.x*.5,size.y-175),t,19,BRASS)

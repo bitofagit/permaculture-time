@@ -4,6 +4,7 @@ var players:Dictionary[String,AudioStreamPlayer]={}
 var rill:=AudioStreamPlayer3D.new()
 var muted:=false
 var next_step:=.0
+var rain_trim:=0.
 var rain_source:="built-in"
 
 func add_sound(id:String, repeating:bool, replacement:AudioStream=null) -> void:
@@ -50,15 +51,21 @@ func setup(folder:String) -> void:
 func play(id:String) -> void:
     if DisplayServer.get_name()!="headless":players[id].play()
 
+func set_rain_level(level:int) -> void:
+    rain_trim=-8. if level==1 else 0.
+    players["shower"].stream_paused=level==2
+
 func mute() -> void:
     muted=!muted
     AudioServer.set_bus_mute(0,muted)
 
-func sync(dt:float,rain:float,aerial:float,pace:float,rate:int,menu:bool) -> void:
+func sync(dt:float,rain:float,aerial:float,pace:float,rate:int,menu:bool,sheltered:bool=false) -> void:
     var dim:float=-9. if menu else 0.
     var damp:=aerial*5.
     fade("larks",-14.-rain*19.-damp+dim,dt)
-    fade("shower",linear_to_db(.0001+rain*.63)-damp+dim,dt)
+    var drops:=clampf(rain,0.,1.)
+    var cover:=6. if sheltered else 0.
+    fade("shower",linear_to_db(.0001+drops*.39)-damp-cover+dim+rain_trim,dt,.98)
     fade("beck",-13.-rain*4.+dim,dt)
     players["beck"].pitch_scale=lerpf(players["beck"].pitch_scale,1.+.15*log(float(rate))/log(2.),minf(1.,dt*2.))
     next_step-=dt*pace
@@ -68,13 +75,13 @@ func sync(dt:float,rain:float,aerial:float,pace:float,rate:int,menu:bool) -> voi
         players["boot"].pitch_scale=.94+.16*randf()
         play("boot")
 
-func fade(id:String,db:float,dt:float) -> void:
+func fade(id:String,db:float,dt:float,speed:float=5.) -> void:
     var player:=players[id]
-    player.volume_db=lerpf(player.volume_db,db,minf(1.,dt*5.))
+    player.volume_db=lerpf(player.volume_db,db,1.-exp(-dt*speed))
 
 func flow(dt:float,centre:Vector3,strength:float,aerial:float) -> void:
     if strength>.001:
         if rill.volume_db< -40.:rill.position=centre
         else:rill.position=rill.position.lerp(centre,minf(1.,dt*8.))
-    var gain:=linear_to_db(.001+.74*strength*(1.-aerial))
+    var gain:=linear_to_db(.001+.28*strength*(1.-aerial))
     rill.volume_db=lerpf(rill.volume_db,gain,minf(1.,dt*4.))

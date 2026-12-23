@@ -45,6 +45,7 @@ var tree:=Vector2()
 var ground:=Vector2()
 var hidden:=false
 var indoors:=false
+var doorway:=-1.
 var scan_delay:=0.
 var specimen:=""
 var angle_home:=0.
@@ -213,8 +214,14 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     lift=move_toward(lift,1. if watch else 0.,dt*.72)
     view=smoothstep(.35,1.,lift)
     thought=smoothstep(.0,.21,lift)*(1.-smoothstep(.33,.61,lift))
-    indoors=up<1.45 and (V.inside(p) or V.shed(p) or V.at_rack(p))
-    var close:=1. if first or indoors else maxf(smoothstep(.0,1.,lens),smoothstep(.875,1.,clamber))
+    var house:=V.inside(p) and up<2.65
+    var in_shed:=(V.shed(p) or V.at_rack(p)) and not V.blocked(p) and up<1.45
+    # A jump that grazes the footprint of a building is still outdoors.
+    if not feet.airborne or house:indoors=house or in_shed
+    if feet.pull>0. and feet.ledge in [Grove.Steps.BUTT,Grove.Steps.SHED]:indoors=false
+    var interior:=1. if indoors else 0.
+    doorway=interior if doorway<0. else move_toward(doorway,interior,dt*4.2)
+    var close:=1. if first else maxf(smoothstep(.0,1.,doorway),maxf(smoothstep(.0,1.,lens),smoothstep(.875,1.,clamber)))
     close*=1.-smoothstep(0.,.19,lift)
     var tilt:=lerpf(pitch,-.28,smoothstep(0.,.31,lift))
     if macro and kind==Kind.LENS:tilt=pitch
@@ -222,16 +229,43 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     var eye:=base+Vector3.UP*(1.66+sin(stride)*.017)
     var behind:=Vector3(front.x*cos(pitch),sin(pitch),front.y*cos(pitch))
     var side:=Vector3(cos(view_yaw),0,-sin(view_yaw))
-    var third:=base+Vector3.UP*1.26
+    var yard:=p.distance_squared_to(V.BUTT)<121.
+    var rise:=.32*(1.-smoothstep(1.,3.,p.distance_to(V.BUTT))) if yard else 0.
+    var third:=base+Vector3.UP*(1.26+rise)
     var lateral:=1.65
+    if yard:
+        # The open gate runs beside the well. Pass on its clear side.
+        var well_side:=(1.-smoothstep(1.44,3.25,p.distance_to(V.WELL)))*smoothstep(-1.10,-.26,p.x-V.WELL.x)
+        lateral-=2.74*well_side*smoothstep(.19,.92,-front.y)
     var desired:=third-behind*follow_distance+side*lateral
     var ratio:=1.
-    if close<.99 and view<.99 and not indoors:
-        for i:int in range(1,17):
-            if g.obstructed(third.lerp(desired,i/16.)):
-                ratio=maxf(.09,i/16.-.08)
+    var stop:=1.
+    if close<.99 and view<.99:
+        # Reduce the margin when the boom points away from the eaves.
+        # The hard contact limit still applies at every angle.
+        var outward:=smoothstep(.55,.93,-front.y)*smoothstep(.6,1.5,p.y-V.SHED.y)
+        var count:=44 if yard else 16
+        for i:int in range(1,count+1):
+            var along:=float(i)/count
+            if along>maxf(ratio,distance/follow_distance)+.08:break
+            var sample:=third.lerp(desired,along)
+            if yard:
+                var gap:=g.yard_clearance(sample)
+                if gap<.04:
+                    stop=maxf(0.,along-1./count)
+                    ratio=minf(ratio,stop)
+                    break
+                var width:=clampf((along*follow_distance-.41*outward)*.65,.055,1.15)
+                var ease:=smoothstep(.05,.05+width,gap)
+                ratio=minf(ratio,lerpf(maxf(0.,along-1./count),1.,ease))
+            if (not yard or i%3==0) and g.obstructed(sample,yard):
+                stop=maxf(.05,along-.08)
+                ratio=minf(ratio,stop)
                 break
-    distance=minf(ratio*follow_distance,move_toward(distance,follow_distance,dt*7.))
+    var ideal:=ratio*follow_distance
+    var speed:=12. if ideal<distance else 7.
+    distance=minf(stop*follow_distance,move_toward(distance,ideal,dt*speed))
+    if yard and not first:close=maxf(close,1.-smoothstep(.18,.93,distance))
     var extra:=atan2(lateral*distance/follow_distance,reach(w)+cos(pitch)*distance)
     var near_pos:=third.lerp(desired,distance/follow_distance).lerp(eye,close)
     near_pos.y=maxf(near_pos.y,V.height(near_pos.x,near_pos.z)+.39)
