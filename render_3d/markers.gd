@@ -49,19 +49,19 @@ func _ready() -> void:
     stream.albedo_color=Color("aeffff")
     stream.cull_mode=BaseMaterial3D.CULL_DISABLED
 
-func sync(walk:Walk,aim:Vector2,hover:float,hud:bool) -> void:
+func sync(walk:Walk,aim:Vector2,hover:float,elapsed:float,hud:bool) -> void:
     flag.visible=walk.flag>=0
     if flag.visible:flag.position=V.point(V.position_of(walk.flag),walk.water.offset(V.position_of(walk.flag)))
     cursor.visible=hud
     cursor.position=V.point(aim,.21+walk.water.offset(aim)+walk.volume_at(aim))
     var slope:=Vector3(V.height(aim.x-.5,aim.y)-V.height(aim.x+.5,aim.y),1.,V.height(aim.x,aim.y-.5)-V.height(aim.x,aim.y+.5))
     cursor.quaternion=Quaternion(Vector3.UP,slope.normalized())
-    cursor.scale=Vector3.ONE*(.94+.043*sin(walk.elapsed*3.)+hover)
+    cursor.scale=Vector3.ONE*(.94+.043*sin(elapsed*3.)+hover)
     var mat:=ring_material
     mat.albedo_color=Color("ffda71") if walk.flag<0 else Color("aee2dd")
     flows.visible=hover>.55 and hud
 
-func draw_streams(walk:Walk) -> void:
+func draw_streams(walk:Walk,elapsed:float) -> void:
     flow_mesh.clear_surfaces()
     if not flows.visible:return
     var engaged:=false
@@ -79,7 +79,7 @@ func draw_streams(walk:Walk) -> void:
             if not engaged:
                 flow_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES,stream)
                 engaged=true
-            var point:=p+d*(fmod(walk.elapsed*.8,1.)-.5)
+            var point:=p+d*(fmod(elapsed*.8,1.)-.5)
             for s:float in [-1.,1.]:
                 var arm:=point-d*.72+d.orthogonal()*.43*s
                 for q:Vector2 in [point,arm,point-d*.32]:

@@ -78,7 +78,7 @@ func modal() -> void:
         plate(Rect2(o,Vector2(732,270)),22)
         txt(o+Vector2(33,43),"NEW TIMELINE",16,BRASS,caps)
         txt(o+Vector2(33,92),"Are you sure you want to jump off into the present?",25,SNOW,display)
-        para(o+Vector2(33,139),W.stamp(state.minute)+" becomes now. The old timeline will be discarded.",670.)
+        para(o+Vector2(33,139),clock.stamp()+" becomes now. The old timeline will be discarded.",670.)
         choice("no",o+Vector2(34,195),"Keep exploring",269)
         choice("yes",o+Vector2(330,195),"Make this my present",365,true)
         return
@@ -128,7 +128,7 @@ func modal() -> void:
             txt(b+Vector2(0,345),entries,18,MINT)
         "Time":
             txt(a,"Explore a possible future",33,SNOW,display)
-            para(b,"Press T or drag the clock to start a trial. Paint a job and press Play. Drag the gold bead to scrub. From stays fixed. To marks the furthest minute explored.")
+            para(b,"1× runs in real time. F cycles speeds. Shift + F goes back one speed. Press T to try a plan. Paint a job, press Play or drag the gold bead.")
             para(b+Vector2(0,138),"Double-click the line to choose a new present. You must confirm before the old timeline disappears. Discard restores the starting moment.")
             para(b+Vector2(0,263),"One point buys one hour of foresight. Survey, climb, practise and study the atlas to extend it. Creative and Dev have no point limit.",603.,BRASS)
         "Rules":

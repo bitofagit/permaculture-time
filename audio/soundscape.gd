@@ -59,10 +59,10 @@ func mute() -> void:
     muted=!muted
     AudioServer.set_bus_mute(0,muted)
 
-func sync(dt:float,rain:float,aerial:float,pace:float,rate:int,menu:bool,sheltered:bool=false) -> void:
+func sync(dt:float,rain:float,aerial:float,pace:float,rate:int,menu:bool,sheltered:bool,dusk:float) -> void:
     var dim:float=-9. if menu else 0.
     var damp:=aerial*5.
-    fade("larks",-14.-rain*19.-damp+dim,dt)
+    fade("larks",-14.-rain*19.-damp+dim-32.*dusk,dt)
     var drops:=clampf(rain,0.,1.)
     var cover:=6. if sheltered else 0.
     fade("shower",linear_to_db(.0001+drops*.39)-damp-cover+dim+rain_trim,dt,.98)

@@ -38,7 +38,7 @@ func measure(walk:Walk) -> void:
     if strength>0.:centre/=strength
     strength=clampf(strength/7.,0.,1.)
 
-func animate(walk:Walk,lift:float) -> void:
+func animate(walk:Walk,lift:float,elapsed:float) -> void:
     mesh.clear_surfaces()
     if streaks.is_empty() or lift>.6:return
     var f:=walk.water
@@ -46,7 +46,7 @@ func animate(walk:Walk,lift:float) -> void:
     for i:int in streaks:
         var p:=V.position_of(i)
         var dest:=V.position_of(f.target[i])
-        var phase:=fmod(walk.elapsed*1.68+i*.717,1.)
+        var phase:=fmod(elapsed*1.68+i*.717,1.)
         var across:=(dest-p).orthogonal()
         var w:=.032*(1.-absf(phase*2.-1.))
         var pos:=p.lerp(dest,phase)+.165*sin(i*23.)*across

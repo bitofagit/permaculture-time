@@ -2,6 +2,7 @@ extends "res://ui/gestures.gd"
 var climbing_rig:=preload("res://render_3d/climbing.gd").new()
 var last_tick:=-1
 var frame_elapsed:=0.
+var last_play_usec:=0
 var last_mode:=-1
 func assets(files:Array[String]) -> String:
     var folder:=OS.get_executable_path().get_base_dir()
@@ -63,6 +64,7 @@ func _ready() -> void:
     elif captured:
         var test:="optics" if "--optics" in OS.get_cmdline_user_args() else "tour"
         if "--climb" in OS.get_cmdline_user_args():test="climb"
+        if "--sky" in OS.get_cmdline_user_args():test="sky"
         if "--surfaces" in OS.get_cmdline_user_args():test="surfaces"
         if "--focus" in OS.get_cmdline_user_args():test="focus"
         if "--shed" in OS.get_cmdline_user_args():test="shed"
@@ -76,6 +78,7 @@ func _notification(what:int) -> void:
     if what==NOTIFICATION_WM_CLOSE_REQUEST:finish()
     if not is_node_ready():return
     if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+        last_play_usec=0
         leave_window()
     elif what==NOTIFICATION_WM_WINDOW_FOCUS_IN or (what==NOTIFICATION_APPLICATION_FOCUS_IN and get_window().has_focus()):
         return_to_window()
@@ -102,6 +105,11 @@ func _process(delta:float) -> void:
     var dt:=minf(delta,.10)
     sync_pointer()
     var freeze:=away or hud.menu!="" or clock.confirm
+    # Movement is bounded for collision safety. The clock uses the full
+    # interval between active frames, even on a slower display.
+    var now:=Time.get_ticks_usec()
+    var play_dt:=delta if captured or checking else ((now-last_play_usec)*1e-6 if last_play_usec else 0.)
+    last_play_usec=0 if freeze else now
     if not freeze:
         hud.tip_left-=dt
         hold-=dt
@@ -115,7 +123,7 @@ func _process(delta:float) -> void:
             state.pace=player_pace
         if dragging=="work":work()
         var last_stamps:=state.stamps
-        clock.update(dt)
+        clock.update(play_dt,wake if hud.resting else -1)
         if state.stamps!=last_stamps and not clock.testing:
             sound.play("bloom")
             hud.toast("New field stamp   ·   "+state.last_stamp+"   ·   +1 hour")
@@ -125,7 +133,7 @@ func _process(delta:float) -> void:
         if hud.resting and state.minute>=wake:command("wake")
         present(dt)
     sound.flow(dt,rills.centre,rills.strength,1. if freeze else cam.view)
-    sound.sync(dt,state.rain(),cam.view,state.pace.length(),mini(16,clock.speed()),freeze,cam.indoors)
+    sound.sync(dt,state.rain(),cam.view,state.pace.length(),mini(16,clock.speed()),freeze,cam.indoors,weather.dusk)
     hud.queue_redraw()
 
 func present(dt:float) -> void:
@@ -167,19 +175,21 @@ func present(dt:float) -> void:
     if state.held and cam.kind==Cam.Kind.WALK and cam.on_field():
         farmer.rotation.y=cam.yaw
     var here:=state.helper
-    if not clock.paused and not clock.waiting and clock.rate==0 and state.pace_helper.length()>0.:
-        here-=state.pace_helper*.25*clampf(1.-clock.remainder,0.,1.)
-    mate.move_to(here,state.pace_helper,dt if not clock.paused else 0.)
-    equipment.sync(state,cam,farmer,mate,dt,hud.layer)
+    var stride:=clock.fraction()*60./clock.speed()
+    var moving:=stride<.25 and not clock.waiting and not clock.reverse and not clock.paused
+    if moving:here-=state.pace_helper*(.25-stride)
+    mate.move_to(here,state.pace_helper if moving else Vector2.ZERO,0. if clock.paused else dt)
+    frame_elapsed+=dt
+    equipment.sync(state,cam,farmer,mate,dt,hud.layer,frame_elapsed)
     climbing_rig.sync(farmer,cam,grove)
     var wet:=state.rain()
     var clouds:=wet
     for lead:int in [4,12,24]:clouds=maxf(clouds,state.shower_at(state.minute+lead)*.0027)
     cloud=clampf(clouds,0.,1.)
     weather.sync(wet,cloud,cam.position,cam.view)
-    weather.daylight(state.sun_direction())
+    weather.daylight(state.sun_direction(clock.fraction()))
+    grove.lanterns.sync(weather.dusk)
     weather.drops.visible=not cam.indoors and cam.view<.8
-    frame_elapsed+=dt
     wildlife.sync(frame_elapsed,cloud,cam.view,cam.position)
     var filter_layer:=cam.overlay()
     var intensity:=cam.lens*.88 if filter_layer>=0 else 0.
@@ -195,7 +205,7 @@ func present(dt:float) -> void:
     wildlife.visible=not cut and hud.context!="shed"
     marks.visible=not cut
     rills.visible=not cut
-    marks.sync(state,subject,cam.view,not hud.clean and not lens and not cam.indoors and (cam.on_field() or overhead) and cam.kind!=Cam.Kind.BIRD)
+    marks.sync(state,subject,cam.view,frame_elapsed,not hud.clean and not lens and not cam.indoors and (cam.on_field() or overhead) and cam.kind!=Cam.Kind.BIRD)
     if state.held==4 and not overhead:marks.cursor.visible=false
     marks.flows.visible=not hud.clean and ((planning and cam.view>.62 and hud.layer<2) or filter_layer==1)
     flow_time-=dt
@@ -209,9 +219,9 @@ func present(dt:float) -> void:
         changed=false
     if flow_time<0. or updated:
         flow_time=.12
-        marks.draw_streams(state)
+        marks.draw_streams(state,frame_elapsed)
         rills.measure(state)
-    rills.animate(state,cam.view)
+    rills.animate(state,cam.view,frame_elapsed)
     land.survey(cam.view if planning else intensity,hud.layer if planning else filter_layer,cam.focus)
     grove.meadow_mat.set_shader_parameter("tracks",land.traces)
     land.parcel.sync(state,cam.focus,cut and cam.view>.4)
@@ -233,5 +243,14 @@ func verify_release() -> void:
     ok=ok and prev==state.snapshot()
     command("trial")
     ok=ok and start==state.snapshot()
-    print("CHECK ", "PASS" if ok else "FAIL", " timeline, water and cancel")
+    ok=ok and clock.speed()==1
+    var start_minute:=state.minute
+    var start_fraction:=clock.fraction()
+    clock.update(60.)
+    ok=ok and state.minute==start_minute+1 and is_equal_approx(clock.fraction(),start_fraction)
+    state.minute=1440
+    clock.paused=true
+    present(0.)
+    ok=ok and weather.moon.visible and not weather.sun.visible and grove.lanterns.level>.99
+    print("CHECK ", "PASS" if ok else "FAIL", " timeline, water, cancel, real time and moonlight")
     finish(0 if ok else 2)

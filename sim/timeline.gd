@@ -2,7 +2,7 @@ class_name FarmTime
 extends RefCounted
 const Walk:=preload("res://sim/walk.gd")
 const V:=preload("res://sim/valley.gd")
-const RATES:Array[int]=[1,4,16,48]
+const RATES:Array[int]=[1,4,16,48,240,960,2880]
 var state:Walk
 var testing:=false
 var paused:=false
@@ -28,7 +28,13 @@ var window:=360
 
 func _init(s:Walk) -> void:state=s
 func speed() -> int:return int(RATES[rate])
-func cycle() -> void:rate=(rate+1)%RATES.size()
+func cycle(step:int=1) -> void:rate=posmod(rate+step,RATES.size())
+
+# A minute is the unit of the farm ledger. Carry the partial minute between
+# frames, including across speed changes and switches in playback direction.
+func fraction() -> float:return clampf(remainder,0.,.999999999)
+func seconds() -> int:return mini(59,floori(fraction()*60.+1e-7))
+func stamp() -> String:return "%s:%02d"%[Walk.stamp(state.minute),seconds()]
 
 func begin() -> void:
     if testing:return
@@ -38,7 +44,6 @@ func begin() -> void:
     rate=0
     paused=true
     reverse=false
-    remainder=0.
     testing=true
     anchor=state.minute
     original=state.snapshot()
@@ -59,7 +64,7 @@ func leave(commit:bool) -> void:
     reverse=false
     confirm=false
     rate=0 if commit else was_rate
-    remainder=0. if commit else was_remainder
+    if not commit:remainder=was_remainder
     waiting=false
     plans.clear()
     archive.clear()
@@ -85,7 +90,7 @@ func reapply() -> void:
 func seek(t:int) -> void:
     if not testing or confirm:return
     paused=true
-    remainder=0.
+    remainder=was_remainder
     requested=clampi(t,0,limit)
     waiting=cursor!=requested
 
@@ -120,30 +125,40 @@ func advance() -> void:
                     break
     reapply()
 
-func update(dt:float) -> void:
+func update(dt:float,stop_at:int=-1) -> void:
     if waiting:
         seek_step()
         return
     if paused or confirm:return
-    remainder+=dt*speed()*4.
-    var n:=mini(12,floori(remainder))
-    if n<=0:return
-    remainder-=n
-    if testing and reverse:
-        requested=maxi(0,cursor-n)
-        waiting=true
-        seek_step()
-        if requested==0:paused=true
+    var backwards:=testing and reverse
+    remainder+=dt*speed()/60.*(-1. if backwards else 1.)
+    if backwards:
+        var at_start:=cursor+remainder<=was_remainder+1e-9
+        var target:=0 if at_start else cursor+floori(remainder+1e-9)
+        if at_start:
+            paused=true
+            remainder=was_remainder
+        else:remainder+=cursor-target
+        if target!=cursor:
+            requested=target
+            waiting=true
+            seek_step()
         return
+    var n:=mini(12,floori(remainder+1e-9))
     for k:int in n:
         if testing and cursor>=limit:
             if unlimited:limit+=window
-            else:
-                paused=true
-                remainder=0.
-                break
+            else:break
         advance()
-    if testing:requested=cursor
+        remainder=maxf(0.,remainder-1.)
+        if stop_at>=0 and state.minute>=stop_at:
+            remainder=0.
+            break
+    if testing:
+        requested=cursor
+        if not unlimited and cursor>=limit and remainder>=was_remainder:
+            paused=true
+            remainder=was_remainder
 
 func undo() -> void:
     if waiting or confirm or state.orders.is_empty():return

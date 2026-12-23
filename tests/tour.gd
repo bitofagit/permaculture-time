@@ -73,7 +73,7 @@ func _ready() -> void:
         game.hud.menu=""
         game.travel(Vector2(2.,0.))
         game.cam.pitch=-.56
-        game.clock.rate=3
+        game.clock.rate=game.clock.RATES.size()-1
         for k:int in 60:
             if game.state.minute>=620:break
             await get_tree().process_frame
@@ -164,6 +164,7 @@ func gesture_test() -> void:
     await frames(3)
     click("undo")
     expect(s.orders.size()==n-1,"undo last tile")
+    for step:int in time.RATES.find(240):click("speed")
     click("play")
     await frames(14)
     click("speed")

@@ -43,7 +43,6 @@ var stamps:=0
 var last_stamp:=""
 var net:=AStarGrid2D.new()
 var valid:=PackedByteArray()
-var elapsed:=0.
 var tick_rain:=0
 var reason:=""
 var home_read:=false
@@ -209,7 +208,9 @@ func advance() -> void:
             last_stamp="Pool" if result==4 else ("Runoff" if result==2 else "Soak")
             stamps|=result
     minute+=1
-    elapsed=(minute-START)*.25
+    # Show the weather for the minute that just began. The ledger above
+    # only books a minute of rain once that full minute has elapsed.
+    tick_rain=shower_at(minute)
 
 # A byte snapshot owns copies of all value data. The immutable navigation grid stays local.
 func values(obj:Object) -> Dictionary:

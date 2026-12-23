@@ -65,11 +65,16 @@ func goggles(p:Vector2) -> void:
         draw_circle(c,9.,Color("246e77"),true,-1,true)
         draw_arc(c,6.,3.4,4.95,16,SNOW,2,true)
 
-func mood(p:Vector2,wet:bool) -> void:
+func mood(p:Vector2,wet:bool,night:bool) -> void:
     if wet:
         for x:int in [-12,0,12]:
             draw_circle(p+Vector2(x,-5 if x!=0 else -11),8. if x else 11.,SNOW,true,-1,true)
             draw_line(p+Vector2(x,7),p+Vector2(x-4,16),MINT,3,true)
+    elif night:
+        draw_circle(p+Vector2(-3,3),12.,Color("d7e9fc"),true,-1,true)
+        for star:Vector2 in [Vector2(11,-11),Vector2(17,2),Vector2(-12,-14)]:
+            draw_line(p+star-Vector2.UP*4,p+star+Vector2.UP*4,SNOW,1.5,true)
+            draw_line(p+star-Vector2.RIGHT*3,p+star+Vector2.RIGHT*3,SNOW,1.5,true)
     else:
         draw_circle(p,11.,BRASS,true,-1,true)
         for k:int in 8:

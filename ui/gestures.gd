@@ -65,6 +65,7 @@ func _unhandled_input(event:InputEvent) -> void:
             return
         if key.pressed and not key.echo:
             if key.keycode==KEY_X and key.shift_pressed and hud.menu=="" and not clock.confirm:select_lens(cam.optic-1)
+            elif key.keycode==KEY_F and key.shift_pressed and hud.menu=="" and not clock.confirm:clock.cycle(-1)
             else:action(key.keycode)
             sync_pointer()
         return

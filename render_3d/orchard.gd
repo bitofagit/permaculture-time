@@ -13,6 +13,7 @@ var oak: Node3D
 var props:Array[Node3D]=[]
 var stones_group:MultiMeshInstance3D
 var cutaway:=false
+var lanterns:=preload("res://render_3d/lanterns.gd").new()
 var meadow_mat := ShaderMaterial.new()
 var vegetation: Array[MultiMeshInstance3D]=[]
 
@@ -64,9 +65,10 @@ func setup(custom:String) -> void:
     print("Orchard asset: ",tree_source)
     trees[V.TREE]=oak
     solids.append(Vector3(V.TREE.x,V.TREE.y,.7))
-    place("gate",Vector2(0,V.GATE),1.,0)
-    place("home",V.BARN)
-    place("shed",V.SHED)
+    var gate:=place("gate",Vector2(0,V.GATE),1.,0)
+    var house:=place("home",V.BARN)
+    var shed:=place("shed",V.SHED)
+    lanterns.setup(gate,house,shed)
     place("well",V.WELL)
     place("butt",V.BUTT)
     place("logstore",Steps.LOG_STORE)

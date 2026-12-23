@@ -62,7 +62,7 @@ func hose(w:Walk,hand:Vector3,tip:Vector2) -> void:
             bar(last,q,.027,Color("8ee4ff"))
             last=q
 
-func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int) -> void:
+func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:float) -> void:
     swing=move_toward(swing,0.,dt*1.7)
     var beat:=sin(swing*PI)
     var ratio:=maxf(.005,w.water.butt/240000.)
@@ -123,8 +123,8 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int) -> void:
             lever.rotation=Vector3(.7+.41*beat,cam.yaw,-.21)
     elif working:
         lever.position=mate.position+Vector3(.31,.9,0)
-        lever.rotation=Vector3(.47+.51*sin(w.elapsed*9.),mate.rotation.y,0)
-        mate.arms[1].rotation.x=1.14+.61*sin(w.elapsed*9.)
+        lever.rotation=Vector3(.47+.51*sin(elapsed*9.),mate.rotation.y,0)
+        mate.arms[1].rotation.x=1.14+.61*sin(elapsed*9.)
     stream.clear_surfaces()
     if not (show and w.held==5) and (w.orders.is_empty() or cam.kind!=Cam.Kind.PLAN):return
     stream.surface_begin(Mesh.PRIMITIVE_TRIANGLES,tint)

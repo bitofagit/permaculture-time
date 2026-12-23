@@ -1,9 +1,8 @@
 class_name RainField
 extends RefCounted
 ## Each sample represents one square metre. One micrometre of water = one mL.
-## Simulated storm time is compressed for the walk. No wall clock or RNG here.
+## One step is one farm minute. Playback speed belongs to FarmTime.
 const V := preload("res://sim/valley.gd")
-const DT := 0.25
 const END := 192
 const RAIN_END := 144
 var tick := 0

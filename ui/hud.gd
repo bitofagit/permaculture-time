@@ -54,8 +54,9 @@ func header() -> void:
     button("water",Rect2(372,31,126,40),"Water   ▾",readout)
     var end:=size.x-119
     plate(Rect2(end-306,20,306,62),30)
-    mood(Vector2(end-270,51),state.rain()>.01)
-    var label:="Rain" if state.rain()>0 else ("Daylight" if state.sun_direction().y>0 else "Night")
+    var night:=state.sun_direction(clock.fraction()).y<0.
+    mood(Vector2(end-270,51),state.rain()>0.,night)
+    var label:="Rain" if state.rain()>0 else ("Night" if night else "Daylight")
     txt(Vector2(end-236,58),label,18,SNOW,bold)
     txt(Vector2(end-139,58),"Tank  %d L"%roundi(state.water.butt*.001),18,MINT,bold)
     var c:=Vector2(size.x-65,58)
@@ -112,7 +113,7 @@ func bottom() -> void:
     txt(Vector2(31,y+39),title,25,SNOW,display)
     txt(Vector2(31,y+69),sub,17,PALE)
     txt(Vector2(31,y+100),"Nell    %d queued    ·    %d done    ·    %d stamina"%[state.orders.size(),state.finished,state.stamina],16,BRASS)
-    var t:=state.minute
+    var t:=state.minute+clock.fraction()
     if analogue:
         var c:=Vector2(x-169,y+62)
         roundel(c,42)
@@ -121,11 +122,13 @@ func bottom() -> void:
             draw_line(c+v*28,c+v*33,BRASS,1.8,true)
         draw_line(c,c+Vector2.UP.rotated(t*TAU/720.)*18,SNOW,4,true)
         draw_line(c,c+Vector2.UP.rotated(t*TAU/60.)*29,BRASS,2,true)
+        var hand:=Vector2.UP.rotated(clock.fraction()*TAU)
+        draw_line(c-hand*7,c+hand*32,MINT,1.5,true)
         draw_circle(c,3.,MINT)
         hits["clock"]=Rect2(c-Vector2(46,46),Vector2(92,92))
     var width:=222. if analogue else 298.
     var left:=x-109 if analogue else x-185
-    button("digital",Rect2(left,y+14,width,42),W.stamp(t),false,false,21 if analogue else 24)
+    button("digital",Rect2(left,y+14,width,42),clock.stamp(),false,false,19 if analogue else 24)
     button("play",Rect2(left,y+66,104,39),"Play" if clock.paused else "Pause",clock.paused)
     button("speed",Rect2(left+114,y+66,width-114,39),"%d×   F"%clock.speed())
     button("trial",Rect2(x+125,y+14,146,42),"Discard   T" if clock.testing else "Explore   T",clock.testing)

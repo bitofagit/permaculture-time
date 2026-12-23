@@ -65,7 +65,7 @@ func action(key:Key) -> void:
             elif hud.context=="house" and not cam.overhead():
                 wake=state.minute+1440-posmod(state.minute-385,1440)
                 hud.resting=true
-                clock.rate=3
+                clock.rate=clock.RATES.size()-1
                 clock.paused=false
         KEY_E,KEY_ENTER:interact()
 func travel(p:Vector2) -> void:
@@ -235,6 +235,7 @@ func command(id:String) -> void:
         "storm":
             if state.mode!=Walk.Mode.FARM and not clock.testing:
                 state.forced=state.minute
+                state.tick_rain=state.shower_at(state.minute)
                 hud.menu=""
                 clock.paused=false
         "lens","plan","bird":
@@ -252,5 +253,5 @@ func exit_trial(apply:bool) -> void:
     selecting=false
     changed=true
     cam.change(prev_kind,state)
-    hud.toast("New present   ·   "+Walk.stamp(state.minute) if apply else "Returned to the original present")
+    hud.toast("New present   ·   "+clock.stamp() if apply else "Returned to the original present")
     sound.play("leaf")

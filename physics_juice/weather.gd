@@ -1,6 +1,9 @@
 class_name FellWeather
 extends Node3D
 var sun:=DirectionalLight3D.new()
+var moon:=DirectionalLight3D.new()
+var dusk:=0.
+var overcast:=0.
 var sky_mat:=ShaderMaterial.new()
 var environment:=Environment.new()
 var drops:=GPUParticles3D.new()
@@ -15,6 +18,12 @@ func setup() -> void:
     sun.directional_shadow_max_distance=85
     sun.shadow_bias=.045
     sun.shadow_normal_bias=1.5
+    add_child(moon)
+    moon.light_color=Color("94c6ff")
+    moon.directional_shadow_max_distance=68
+    moon.shadow_bias=.05
+    moon.shadow_normal_bias=1.5
+    moon.shadow_blur=1.6
     var world:=WorldEnvironment.new()
     add_child(world)
     world.environment=environment
@@ -70,25 +79,36 @@ func set_quality(high:bool) -> void:
     get_viewport().msaa_3d=Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
     get_viewport().scaling_3d_scale=1. if high else .76
     sun.directional_shadow_max_distance=85 if high else 48
+    moon.directional_shadow_max_distance=68 if high else 38
 
 func sync(rain:float,cloud:float,focus:Vector3,aerial:float) -> void:
     drops.global_position=focus+Vector3(-1.5,13,-3)
     drops.amount_ratio=rain*(1.-aerial)
     drops.emitting=rain>.02 and aerial<.97
     sky_mat.set_shader_parameter("storm",snappedf(cloud,.05))
-    sun.light_energy=lerpf(1.26,.42,cloud)
-    environment.fog_light_color=Color("b5d1dc").lerp(Color("a1b5bf"),cloud)
-    environment.fog_density=(.0035+cloud*.009)*(1.-.91*aerial)
-    environment.ambient_light_color=Color("d2e1f5").lerp(Color("b4cde4"),cloud)
+    overcast=cloud
+    environment.fog_density=(.004+cloud*.009)*(1.-.91*aerial)
 
 func daylight(direction:Vector3) -> void:
-    var amount:=smoothstep(-.14,.13,direction.y)
-    var warm:=smoothstep(.04,.56,direction.y)
+    var amount:=smoothstep(-.185,.16,direction.y)
+    var warm:=smoothstep(.01,.48,direction.y)
+    var blush:=(1.-smoothstep(.03,.35,absf(direction.y)))*(1.-overcast)
+    dusk=1.-smoothstep(-.15,.055,direction.y)
+    # A low northern arc keeps the full moon above the fell as seen from the gate.
+    var lunar:=Vector3(-direction.x,-direction.y*.5,direction.y*.93).normalized()
     sky_mat.set_shader_parameter("daylight",amount)
     sky_mat.set_shader_parameter("direction",direction)
+    sky_mat.set_shader_parameter("lunar",lunar)
     sun.look_at(sun.global_position-direction,Vector3.UP)
-    sun.light_color=Color("ff994e").lerp(Color("ffe8bf"),warm)
-    sun.light_energy*=smoothstep(-.05,.22,direction.y)
-    environment.ambient_light_energy=lerpf(.19,.49,amount)
-    environment.ambient_light_color=Color("738fcb").lerp(environment.ambient_light_color,amount)
-    environment.fog_light_color=Color("172446").lerp(environment.fog_light_color,amount)
+    sun.light_color=Color("ff9957").lerp(Color("ffeac5"),warm)
+    sun.light_energy=lerpf(1.26,.42,overcast)*smoothstep(-.03,.18,direction.y)
+    sun.visible=sun.light_energy>0.
+    moon.look_at(moon.global_position-lunar,Vector3.UP)
+    moon.light_energy=lerpf(.71,.23,overcast)*smoothstep(.0,.18,lunar.y)
+    moon.visible=moon.light_energy>0.
+    moon.shadow_enabled=moon.visible
+    var sky_tint:=Color("d2e1f5").lerp(Color("b4cde4"),overcast)
+    environment.ambient_light_color=Color("799de2").lerp(sky_tint,amount)
+    environment.ambient_light_energy=lerpf(.56,.49,amount)
+    var haze:=Color("b5d1dc").lerp(Color("a1b5bf"),overcast)
+    environment.fog_light_color=Color("405986").lerp(haze,amount).lerp(Color("f5a877"),blush*.64)

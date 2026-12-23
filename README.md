@@ -1,6 +1,14 @@
-# P4S · Mossbeck 0.2.7
+# P4S · Mossbeck 0.2.8
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## Moonrise at Mossbeck
+
+The day begins at 07:40. At 1×, one real second of active play advances the farm by one second. The mint hand sweeps around the dial. C changes clock styles. Pausing, opening the menu or switching away stops the farm clock.
+
+To see the full moon from the gate, press Shift + F once at 1×. The clock jumps to 2880× speed. After about 20 seconds, press F once near midnight to return to 1×. Look up towards the north. H hides the interface and V switches to first person. The film in the playtest folder shows this route with staged camera positions.
+
+Fast forward affects rain, stored water, jobs and the calendar. To preview changes and then undo them, press T first and choose Play. Farm trials have a limited horizon. Creative and Dev can explore a whole night from the start.
 
 ## The well in the rain
 
@@ -78,7 +86,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 | Farmhouse | E reads the atlas and opens the budget. R advances towards the next 06:25, R again stops |
 | Water stores | E beside the butt or well, or open Water at the top |
 | Time | T or drag the clock to start. T discards. Click the clock or C for digital or analogue |
-| Playback | Play button, Space on the map, F cycles 1×, 4×, 16×, 48×. Y switches direction in a trial |
+| Playback | Play button, Space on the map, F cycles 1×, 4×, 16×, 48×, 240×, 960×, 2880×. Shift + F cycles backwards. Y switches direction in a trial |
 | Pause menu | Escape or J. Rules opens Farm, Creative and Dev. Q quits from the menu |
 | Other controls | Home to gate, H interface, M sound, L graphics, F11 full screen. Dev F6 shed, F7 farmhouse, F8 hollow |
 
@@ -96,9 +104,11 @@ godot --headless --script res://tests/yard.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
 
-The release switch `-- --verify` checks a timed shower, field gauge, catchment, exact rewind and discard. Look for CHECK PASS in the output or Godot log. Keep the Windows executable and its matching PCK together. Both presets need the matching official export templates and a fresh destination. The Mac playtest is signed locally without notarisation. The Windows executable is unsigned.
+The release switch `-- --verify` checks a timed shower, field gauge, catchment, exact rewind, discard, a real-time minute and the midnight lights. Look for CHECK PASS in the output or Godot log. Keep the Windows executable and its matching PCK together. Both presets need the matching official export templates and a fresh destination. The Mac playtest is signed locally without notarisation. The Windows executable is unsigned.
 
 With SHOT set to a writable directory, use `--fixed-fps 30 -- --capture --climb` in the editor build for the camera, climb and descent checks. Add `--demonstrate` to play the route.
+
+Use `--fixed-fps 30 -- --capture --sky` to inspect morning, sunset, the moonlit farm and lighter graphics. Add `--demonstrate` to run from morning to midnight via the speed controls.
 
 Use `--fixed-fps 30 -- --capture --focus` on a desktop to check return to mouse look. This briefly opens a second native window.
 

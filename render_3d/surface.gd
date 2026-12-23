@@ -47,6 +47,24 @@ func lens(amount:float) -> void:
     for mat: ShaderMaterial in [ground,water]:
         mat.set_shader_parameter("lens",amount)
 
+# Distant woods share one draw call with the hills. The two skirts overlap
+# below the crown and extend underground on steep slopes.
+func fir(mesh:SurfaceTool,foot:Vector3,rnd:RandomNumberGenerator) -> void:
+    var size:=rnd.randf_range(3.8,9.6)
+    var phase:=rnd.randf()*TAU
+    var needle:=Color("0b2731").lerp(Color("234d49"),rnd.randf())
+    for tier:int in 2:
+        var radius:=size*(.255-.09*tier)
+        var tip:=foot+Vector3.UP*size*(.73+.27*tier)
+        var base:=foot+Vector3.UP*(size*.50*tier-1.4)
+        for i:int in 5:
+            var a:=phase+i*TAU/5.
+            var b:=a+TAU/5.
+            mesh.set_color(needle.lightened(.024*tier))
+            mesh.add_vertex(tip)
+            mesh.add_vertex(base+Vector3(cos(a),0,sin(a))*radius)
+            mesh.add_vertex(base+Vector3(cos(b),0,sin(b))*radius)
+
 func horizon() -> void:
     var mat := StandardMaterial3D.new()
     mat.vertex_color_use_as_albedo=true
@@ -56,6 +74,8 @@ func horizon() -> void:
     outer.begin(Mesh.PRIMITIVE_TRIANGLES)
     var rnd := RandomNumberGenerator.new()
     rnd.seed=11888
+    var trees:=RandomNumberGenerator.new()
+    trees.seed=78284
     for ring: int in 3:
         var step:Array[int] = [2,6,14]
         var inc: int = int(step[ring])
@@ -81,7 +101,14 @@ func horizon() -> void:
                     points.append(Vector3(x,h,z))
                 var mix:=.5+.24*sin(i*.039+j*.04)+.24*cos(j*.1+i*.02)
                 var c:=Color("365941").lerp(Color("94a442"),mix).lightened(rnd.randf_range(0,.035))
-                c=c.lerp(Color("426175"),smoothstep(72,224,reach))
+                c=c.lerp(Color("395b72"),smoothstep(72,224,reach))
+                if reach>175:
+                    var snow:=smoothstep(55.,71.,points[0].y+sin(i*.13+j*.04)*4.)
+                    c=c.lerp(Color("caddec"),snow*.75)
+                if reach>48 and reach<202:
+                    var cover:=.46*sin(i*.11+j*.061)+.31*cos(j*.19-i*.027)+.23*cos(i*.215+j*.162)
+                    if cover>.20 and trees.randf()<(.36 if ring==0 else .93):
+                        fir(outer,points[0],trees)
                 for idx: int in [0,1,2,0,2,3]:
                     outer.set_color(c)
                     outer.add_vertex(points[idx])
