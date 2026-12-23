@@ -29,7 +29,7 @@ def hut():
         box((0,2.88,1.94),(.72,.058,.05),'f3cf88',s*.56)
         box((s*.34,2.67,1.94),(.22,.19,.06),'f3cf88',-s*.52)
     bar((2.42,2.86,-1.73),(2.42,2.86,1.7),.085,.085,iron)
-    bar((2.42,2.86,1.56),(2.74,1.1,1.56),.076,.076,iron)
+    bar((2.42,2.86,1.10),(2.53,1.16,1.10),.076,.076,iron)
     save('shed')
 hut()
 def house():
@@ -92,6 +92,11 @@ for y,w in [(.16,.45),(.78,.49),(1.13,.46)]:
     loft((0,0,0),[(y-.033,w,w),(y+.046,w,w)],iron,18)
 bar((0,.35,.42),(0,.35,.62),.045,.043,brass)
 bar((0,.35,.62),(0,.26,.62),.04,.04,brass)
+# Fitted timber lid with two battens, clear of the inlet.
+for i in range(-4,5):
+    x=i*.092
+    box((x,1.184,0),(.088,.036,2*(.425**2-x*x)**.5),color(light,1-.04*(i%3)))
+for z in [-.20,.20]:box((0,1.209,z),(.68,.022,.048),iron)
 save("butt")
 for j in range(4):
     for i in range(12):
@@ -172,3 +177,38 @@ for nettle in [False,True]:
                 p=top+V((cos(k*1.9)*.02,.006*k,sin(k*1.9)*.02))
                 oval(p,(.014,.012,.016),'cb9ed3',5,3)
     save("nettle" if nettle else "mint")
+
+# Winter fuel stacked under a plank cover at the farmhouse gable.
+R.seed(6917)
+for side in [-1,1]:
+    for z in [-.86,.86]:
+        box((side*.63,1.18,z),(.14,2.78,.14),dark)
+    box((side*.63,1.22,0),(.11,.12,1.89),oak)
+    box((side*.63,2.32,0),(.11,.12,1.89),oak)
+for j in range(11):
+    for k in range(8):
+        z=-.78+(j%2)*.045+k*.218
+        y=.14+j*.213
+        end=r(.51,.62)
+        bar((-end,y,z),(end,y,z),.117,.116,R.choice([dark,oak,'754b37']),9)
+        for s in [-1,1]:
+            bar((s*end,y,z),(s*(end+.009),y,z),.096,.096,'dda668',9)
+for k in range(8):
+    box((0,2.51,-.91+.26*k),(1.51,.12,.251),color('67736e',r(.85,1.15)))
+save("logstore")
+
+# The crown opens to reveal this central stem and old branch stubs during a climb.
+bark='674533'
+loft((0,0,0),[(.68,.237,.225),(1.4,.218,.218),(4.1,.196,.2),(6.6,.157,.152),(6.86,.141,.126)],bark,11,.034,.17)
+for i in range(1,21):
+    side=1 if i%2 else -1
+    p=(side*.08,i*.33-.14,.04)
+    tip=(.29*side,i*.33-.045,.225)
+    bar(p,tip,.089,.058,color(bark,r(.8,1.14)))
+    bar(tip,(.296*side,i*.33-.039,.231),.048,.041,'ba8750')
+    if i%4==0:
+        bar((0,i*.33-.16,0),(-.57*side,i*.33+.16,-.49),.13,.05,bark)
+bar((0,6.70,0),(0,6.75,-.77),.176,.12,bark)
+bar((0,6.24,0),(0,6.76,-.67),.128,.068,bark)
+for i in range(3):box((0,6.884,.08-i*.22),(.77,.084,.215),color(oak,1+i*.13))
+save('tree_perch')

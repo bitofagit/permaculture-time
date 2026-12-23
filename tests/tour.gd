@@ -46,7 +46,7 @@ func _ready() -> void:
         game.travel(V.TREE+Vector2(0,1.5))
         game.action(KEY_SPACE)
         game.cam.yaw=0.
-        await photo("perch",51)
+        await photo("perch",125)
         game.action(KEY_G)
         await photo("lens",23)
         game.action(KEY_TAB)

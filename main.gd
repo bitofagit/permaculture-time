@@ -1,4 +1,5 @@
 extends "res://ui/gestures.gd"
+var climbing_rig:=preload("res://render_3d/climbing.gd").new()
 var last_tick:=-1
 var frame_elapsed:=0.
 var last_mode:=-1
@@ -11,7 +12,26 @@ func assets(files:Array[String]) -> String:
             if FileAccess.file_exists(folder.path_join(filename)):return folder
     return "user://overrides"
 
+static func launch_size(usable:Vector2i,scale:float) -> Vector2i:
+    var units:=112 if scale>=1.5 else 100
+    units=mini(units,floori(minf(usable.x*.94/16.,usable.y*.91/10.)))
+    return Vector2i(16,10)*maxi(1,units)
+
+func fit_window() -> void:
+    var window:=get_window()
+    var args:=OS.get_cmdline_args()
+    if DisplayServer.get_name()=="headless" or window.is_embedded() or window.mode!=Window.MODE_WINDOWED:return
+    if "--resolution" in args or "--position" in args or "--capture" in OS.get_cmdline_user_args():return
+    var screen:=window.current_screen
+    var area:=DisplayServer.screen_get_usable_rect(screen)
+    if area.size.x<=0 or area.size.y<=0:return
+    var target:=launch_size(area.size,DisplayServer.screen_get_scale(screen))
+    window.size=target
+    window.position=area.position+Vector2i((area.size-target)*.5)
+    print("Launch window ",window.size," in ",area.size)
+
 func _ready() -> void:
+    fit_window()
     get_tree().auto_accept_quit=false
     for node:Node in [weather,land,grove,wildlife,rills,farmer,mate,cam,marks,sound,equipment]:add_child(node)
     weather.setup()
@@ -22,6 +42,8 @@ func _ready() -> void:
         if not grove.clear_position(V.position_of(i)):state.set_solid(i)
     wildlife.setup(grove)
     farmer.setup(false)
+    add_child(climbing_rig)
+    climbing_rig.setup(farmer)
     mate.setup(true)
     sound.setup(assets(["rain.wav","rain.ogg"]))
     var canvas:=CanvasLayer.new()
@@ -40,6 +62,7 @@ func _ready() -> void:
     if checking:verify_release()
     elif captured:
         var test:="optics" if "--optics" in OS.get_cmdline_user_args() else "tour"
+        if "--climb" in OS.get_cmdline_user_args():test="climb"
         if "--shed" in OS.get_cmdline_user_args():test="shed"
         if "--rotavator" in OS.get_cmdline_user_args():test="rotavator"
         var route:=load("res://tests/"+test+".gd") as Script
@@ -116,7 +139,7 @@ func present(dt:float) -> void:
         var point:=cam.pick(hud.pointer,state)
         if point.is_finite():subject=point
     hud.aim_point=subject
-    if overhead:hud.context=""
+    if overhead or not cam.on_field():hud.context=""
     elif V.inside(p):hud.context="house"
     elif V.at_rack(p):hud.context="shed"
     elif p.distance_to(V.WELL)<1.55 or p.distance_to(V.BUTT)<1.32:hud.context="water"
@@ -125,16 +148,26 @@ func present(dt:float) -> void:
     var can_pick:=hud.context=="shed" and cam.kind==Cam.Kind.WALK and cam.view<.02 and cam.clamber==0.
     hud.target=equipment.rack.under_sight(cam,state) if can_pick else 0
     equipment.rack.hover(hud.target)
-    hud.can_climb=(cam.near_tree(state,grove).is_finite() or cam.clamber>0.) and not overhead
+    hud.climb_hint=""
+    if not overhead and cam.kind==Cam.Kind.WALK:
+        if cam.climbing:hud.climb_hint="Space    Climb down"
+        elif cam.clamber==0. and cam.feet.pull==0.:
+            if cam.near_tree(state,grove).is_finite():hud.climb_hint="Space    Climb tree"
+            else:
+                var step:=cam.feet.find_hold(state,grove,cam.heading(),true)
+                if step:
+                    var key:="Space again" if cam.feet.airborne else "Space twice"
+                    hud.climb_hint=key+"    Climb "+cam.feet.Steps.NAMES[step]
     farmer.visible=not cam.hidden
     farmer.move_to(p,state.pace,dt)
-    if state.held and cam.kind==Cam.Kind.WALK and cam.clamber<=0.:
+    if state.held and cam.kind==Cam.Kind.WALK and cam.on_field():
         farmer.rotation.y=cam.yaw
     var here:=state.helper
     if not clock.paused and not clock.waiting and clock.rate==0 and state.pace_helper.length()>0.:
         here-=state.pace_helper*.25*clampf(1.-clock.remainder,0.,1.)
     mate.move_to(here,state.pace_helper,dt if not clock.paused else 0.)
     equipment.sync(state,cam,farmer,mate,dt,hud.layer)
+    climbing_rig.sync(farmer,cam,grove)
     var wet:=state.rain()
     var clouds:=wet
     for lead:int in [4,12,24]:clouds=maxf(clouds,state.shower_at(state.minute+lead)*.0027)
@@ -143,7 +176,7 @@ func present(dt:float) -> void:
     weather.daylight(state.sun_direction())
     weather.drops.visible=not cam.indoors and cam.view<.8
     frame_elapsed+=dt
-    wildlife.sync(frame_elapsed,cloud,cam.view)
+    wildlife.sync(frame_elapsed,cloud,cam.view,cam.position)
     var filter_layer:=cam.overlay()
     var intensity:=cam.lens*.88 if filter_layer>=0 else 0.
     grove.meadow_mat.set_shader_parameter("aerial",maxf(cam.view,intensity))
@@ -158,7 +191,7 @@ func present(dt:float) -> void:
     wildlife.visible=not cut and hud.context!="shed"
     marks.visible=not cut
     rills.visible=not cut
-    marks.sync(state,subject,cam.view,not hud.clean and not lens and not cam.indoors and cam.clamber==0. and cam.kind!=Cam.Kind.BIRD)
+    marks.sync(state,subject,cam.view,not hud.clean and not lens and not cam.indoors and (cam.on_field() or overhead) and cam.kind!=Cam.Kind.BIRD)
     if state.held==4 and not overhead:marks.cursor.visible=false
     marks.flows.visible=not hud.clean and ((planning and cam.view>.62 and hud.layer<2) or filter_layer==1)
     flow_time-=dt

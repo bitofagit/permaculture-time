@@ -76,7 +76,7 @@ func run() -> void:
     press(KEY_G)
     game.travel(V.TREE+Vector2(0.,1.6))
     press(KEY_SPACE)
-    for i:int in 110:cam.step(w,orchard,.02)
+    for i:int in 210:cam.step(w,orchard,.02)
     check(cam.clamber==1. and w.observer>0,"tree perch unlock")
     var before:=w.seen
     press(KEY_G)
@@ -100,7 +100,7 @@ func run() -> void:
     check(cam.kind==cam.Kind.BIRD and not game.marks.flows.visible,"bird view clears overlays")
     press(KEY_B)
     press(KEY_SPACE)
-    for i:int in 110:cam.step(w,orchard,.02)
+    for i:int in 210:cam.step(w,orchard,.02)
     check(cam.clamber==0. and not cam.climbing,"climb down")
     game.travel(V.SHED+Vector2(0,3))
     cam.movement=Vector2.UP

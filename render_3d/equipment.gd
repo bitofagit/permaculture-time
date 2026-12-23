@@ -87,12 +87,19 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int) -> void:
         farmer.arms[1].rotation.z=0.
     if cam.lens>0. and cam.lens<1.:
         for arm:Node3D in farmer.arms:arm.rotation.x=2.25*sin(cam.lens*PI)
-    if cam.clamber>0. and cam.clamber<1.:
+    if cam.feet.pull>0.:
+        var t:=cam.feet.pull
+        farmer.rotation.y=atan2(cam.feet.origin.x-cam.feet.destination.x,cam.feet.origin.y-cam.feet.destination.y)
+        farmer.rig.position.y-=.19*sin(PI*t)
         for j:int in 2:
-            farmer.arms[j].rotation.x=2.45+.62*sin(cam.clamber*19.+j*PI)
-            farmer.legs[j].rotation.x=-.81+.54*sin(cam.clamber*19.+j*PI)
+            farmer.arms[j].rotation.x=lerpf(2.34,.15,smoothstep(.07,1.,t))
+            farmer.legs[j].rotation.x=(.97 if j else -.42)*sin(PI*t)
+    elif cam.feet.airborne:
+        for j:int in 2:
+            farmer.arms[j].rotation.x=.6+(1. if j else -.2)*clampf(cam.feet.vertical*.18,-1.,1.)
+            farmer.legs[j].rotation.x=.41 if j else -.22
     var hand:=farmer.position+Vector3.UP*1.03+Vector3(cam.right().x,0,cam.right().y)*.43
-    var show:=w.held>0 and not V.at_rack(w.player) and not cam.overhead() and cam.kind!=Cam.Kind.LENS and cam.clamber<=0.
+    var show:=w.held>0 and not V.at_rack(w.player) and not cam.overhead() and cam.kind!=Cam.Kind.LENS and cam.on_field()
     var working:=not w.orders.is_empty() and w.duty>0
     lever.visible=show or working
     for t:int in spare.size():

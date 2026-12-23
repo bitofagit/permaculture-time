@@ -1,6 +1,16 @@
-# P4S · Mossbeck 0.2.4
+# P4S · Mossbeck 0.2.5
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## From the gate to the rooftops
+
+Stand a pace from a rail and face it. Tap Space to jump and Space again while rising to take hold. Release movement to balance on top or keep walking to cross. A missed grab leaves your jump unchanged. You can launch a new jump from any surface you land on.
+
+* At the shed, approach the barrel by the right-hand corner from the path. Climb it, turn left towards the tiles and repeat the two taps.
+* At the farmhouse, face the front door and look around the left side. Climb the barrel, then the covered log stack, then the roof.
+* Beside a tree press Space once. You see the climb from the side, then look out from the top. G raises the goggles. Space comes back down and restores your walking view.
+
+The game starts in a larger centred window. It fits the usable screen on smaller displays. F11 toggles full screen. Home returns you to the gate.
 
 ## Your tool shed
 
@@ -49,7 +59,9 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 | Action | Control |
 | --- | --- |
 | Walk, run, look | WASD, Shift, move the mouse or use arrows |
-| First or third person, jump or climb | V, Space |
+| First or third person | V |
+| Jump or climb a tree | Space |
+| Grab a reachable ledge | Space again during a jump |
 | Gauging flag | 0 for empty hands, then E on open ground |
 | Goggles, close or distance lens, zoom | G, X or click, scroll or pinch |
 | Ponder / Plan, Bird’s-eye | P, B. Repeat the active key to leave outside a trial |
@@ -73,10 +85,13 @@ godot --headless --import
 godot --headless --script res://tests/balance.gd
 godot --headless --script res://tests/time.gd
 godot --headless --script res://tests/controls.gd
+godot --headless --script res://tests/traversal.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
 
 The release switch `-- --verify` checks a timed shower, field gauge, catchment, exact rewind and discard. Look for CHECK PASS in the output or Godot log. Keep the Windows executable and its matching PCK together. Both presets need the matching official export templates and a fresh destination. The Mac playtest is signed locally without notarisation. The Windows executable is unsigned.
+
+With SHOT set to a writable directory, use `--fixed-fps 30 -- --capture --climb` in the editor build for the camera, climb and descent checks. Add `--demonstrate` to play the route.
 
 An editor build also accepts `--fixed-fps 30 -- --capture --mouse` to exercise the HUD or `--fixed-fps 30 -- --capture --all` for a visual tour. Use `--fixed-fps 30 -- --capture --optics` in a focused game window to check scroll, mouse capture and lenses. Set SHOT to a writable image directory before launching. Use `--fixed-fps 30 -- --capture --rotavator` for a continuous curved pass, camera control and a time-trial replay. Use `--fixed-fps 30 -- --capture --shed` to check individual pickups, the wall list, favourites, returns and an isolated preference reload. These routes and the art generators are excluded from release builds.
 

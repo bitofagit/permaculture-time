@@ -31,7 +31,7 @@ var layer:=0
 var tip:=""
 var tip_left:=0.
 var context:=""
-var can_climb:=false
+var climb_hint:=""
 var track:=Rect2()
 var pointer:=Vector2(-300,-300)
 var aim_point:=Vector2.ZERO
@@ -96,9 +96,9 @@ func modal() -> void:
     match menu:
         "Walk":
             txt(a,"Read the hillside",33,SNOW,display)
-            para(b,"Walk with WASD. Shift runs. Move the mouse to look. V swaps views. Tab frees the pointer. Space jumps or climbs a nearby tree.")
+            para(b,"WASD walks, Shift runs. Mouse looks, V swaps views, Tab frees the pointer. Space jumps or climbs a tree. Tap Space again near a ledge to pull up.")
             para(b+Vector2(0,132),"Plant a measuring flag with E while your hands are empty. Clouds bring the rain. Follow the bright streaks to a dark pool. Check the flag for depth.")
-            para(b+Vector2(0,261),"The shed is left of the path below the gate. Enter the farmhouse to read the field atlas or rest until dawn.",599.,BRASS)
+            para(b+Vector2(0,261),"Try climbing the water barrel beside the shed, then the roof. At the farmhouse, climb the barrel and log stack or go inside to study and rest.",599.,BRASS)
         "Survey":
             txt(a,"Learn by looking",33,SNOW,display)
             para(b,"G puts on goggles. Move the mouse to look and scroll to zoom. X or click cycles lenses. Tab frees the pointer. Shift lets you walk faster.")

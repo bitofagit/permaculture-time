@@ -33,15 +33,14 @@ func _draw() -> void:
         var width:=minf(840.,bold.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+48)
         panel(Rect2((size.x-width)*.5,93,width,46),NIGHT,20)
         centre(Vector2(size.x*.5,123),tip,19,BRASS)
-    if not cam.overhead() and cam.kind!=Camera.Kind.LENS:
+    if not cam.overhead() and cam.kind!=Camera.Kind.LENS and cam.climb_shot()<.15:
         places()
         if context=="shed":
             shelf_prompt()
-        elif context!="" or can_climb:
-            var t:="Space    Climb tree"
-            if cam.clamber>0.:t="Space    Climb down"
-            elif context=="house":t="E    Field atlas       R    Rest until dawn"
-            elif context=="water":t="E    Inspect water stores"
+        elif context!="" or climb_hint!="":
+            var t:=climb_hint
+            if context=="house":t="E    Field atlas       R    Rest until dawn"
+            elif context=="water" and t=="":t="E    Inspect water stores"
             panel(Rect2(size.x*.5-191,size.y-206,382,47),NIGHT,22)
             centre(Vector2(size.x*.5,size.y-175),t,19,BRASS)
     if resting:
@@ -88,6 +87,18 @@ func bottom() -> void:
         sub="Hold click   Work     Option   Glance     Tab   Pointer"
         if cam.free_pointer:sub="Tab   Resume aiming     0   Stow tool"
         elif cam.glancing:sub="Looking around    ·    Release to face the row"
+    if cam.clamber>0.:
+        title="Tree lookout" if cam.clamber>=1. else ("Climbing up" if cam.climbing else "Climbing down")
+        sub="G   Survey     Space   Climb down" if cam.climbing else "Returning to the ground"
+    elif cam.feet.pull>0.:
+        title="Pulling up"
+        sub="Walk on or jump from the top"
+    elif cam.feet.airborne:
+        title="In the air"
+        sub="Space   Grab a ledge within reach"
+    elif cam.feet.support:
+        title=cam.feet.Steps.NAMES[cam.feet.support].capitalize()
+        sub="WASD   Walk     Space   Jump     G   Survey"
     if context=="shed" and cam.kind==Camera.Kind.WALK:
         title="Tool shed" if state.held==0 else W.TOOLS[state.held]+"   ·   Equipped"
         sub="E   Pick up      I   Tool list      0   Stow" if not cam.free_pointer else "Tab   Return to mouse look"

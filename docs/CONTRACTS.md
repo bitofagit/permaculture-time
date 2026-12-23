@@ -1,4 +1,4 @@
-# Mossbeck 0.2.4 simulation notes
+# Mossbeck 0.2.5 simulation notes
 
 Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool responses are for comparing experiments in play. The two plants illustrate different leaf shapes. The farm and its schematic groundwater section are unsuitable for real site design or plant identification.
 
@@ -41,3 +41,9 @@ Tests in tests/time.gd cover repeatability, revised plans, checkpoint eviction, 
 The Farm kit is a set of tools taken during the session. A new game starts with empty hands and an empty kit. Taking an implement equips it. Stowing leaves it in the kit, returning removes it. The number keys equip tools already in the kit. Creative and Dev retain free equipment access. Manual practice remains separate from possession and favourites.
 
 The wall list has five physical slots. It saves only the preferred tool names and their order to `user://mossbeck_tool_rack.json` on this device. Empty slots are allowed. The presentation skips tools already checked out. The catalogue can show additional pages independently of hook count. A reticle ray tests the tool heads, handles and the wall board within reach. Pickup and catalogue actions are confined to the shed. The local rack preference is outside time-trial history. Automated shed checks use a separate test preferences file.
+
+## Footing and reach
+
+Only grounded jumps add vertical velocity. A second Space during flight requests a handhold for 0.4 seconds. The first reachable obstacle in the movement direction, or straight ahead when stationary, can start a pull. The walker can stand, walk off, or jump again after contact. The contact heights in sim/footholds.gd follow the model dimensions in tools/craft.py and tools/homestead.py. These are simplified surfaces for play. The indoor floor remains separate from the pitched roof above it.
+
+Ground work, field markings and access to stored tools require a grounded walker. Tree climbing remains a separate single-press action. The climbing rig temporarily parts foliage around the player, then restores the normal tree and walking rig. The existing tree survey reward is unchanged. Camera and traversal state pause while overhead. Home clears the movement state.

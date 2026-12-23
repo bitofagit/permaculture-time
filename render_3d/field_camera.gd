@@ -31,8 +31,14 @@ var angle:=1.21
 var lift:=0.
 var thought:=0.
 var pose:=0
-var up:=0.
-var vertical:=0.
+const Travel:=preload("res://sim/traversal.gd")
+var feet:=Travel.new()
+var up:float:
+    get:return feet.up
+var climb_axis:=Vector2.UP
+var climb_start:=0.
+var climb_height:=0.
+var climb_angle:=0.
 var climbing:=false
 var clamber:=0.
 var tree:=Vector2()
@@ -121,27 +127,46 @@ func drag(delta:Vector2,rotate:bool,tilting:bool) -> void:
     var top:=1.49 if kind==Kind.LENS else (.92 if first or indoors else .26)
     pitch=clampf(pitch-delta.y*.0031/damping,-1.51 if kind==Kind.LENS or first or indoors else -1.,top)
 
+func on_field() -> bool:
+    return feet.on_field() and clamber==0. and not climbing
+
 func near_tree(w:Walk,g:Grove) -> Vector2:
+    if not on_field():return Vector2.INF
     var best:=Vector2.INF
+    var reach:=2.12
     for t:Vector3 in g.solids:
         var q:=Vector2(t.x,t.y)
-        if w.player.distance_to(q)<2.12:best=q
+        var d:=w.player.distance_to(q)
+        if d<reach:
+            var stand:=q+q.direction_to(w.player)*.57
+            if V.blocked(stand) or Grove.Steps.at(stand)!=Grove.Steps.NONE:continue
+            if d>1.3 and not g.clear_position(w.player.lerp(stand,.44)):continue
+            best=q
+            reach=d
     return best
 
+func heading() -> Vector2:
+    return forward() if movement.is_zero_approx() else movement.normalized().rotated(-yaw)
+
 func jump(w:Walk,g:Grove) -> void:
-    if overhead() or up>.03:return
+    if overhead():return
     if climbing:
         climbing=false
         pitch=-.35
         return
+    if clamber>0.:return
     var q:=near_tree(w,g)
-    if q.is_finite() and clamber==0.:
+    if q.is_finite():
         climbing=true
         tree=q
         ground=w.player
+        climb_axis=ground.direction_to(tree)
+        climb_angle=atan2(-climb_axis.x,-climb_axis.y)
+        climb_start=feet.floor_y(w,ground)
+        climb_height=V.height(tree.x,tree.y)+6.93-climb_start
         pitch=-.46
-    elif clamber==0.:
-        vertical=5.65
+        w.pace=Vector2.ZERO
+    else:feet.jump()
 
 func step(w:Walk,g:Grove,dt:float) -> void:
     var sprint:=Input.is_key_pressed(KEY_SHIFT)
@@ -151,32 +176,32 @@ func step(w:Walk,g:Grove,dt:float) -> void:
         focus=(focus+d*clampf(altitude*.39,4.,32.)*dt).clamp(Vector2(-38,-38),Vector2(38,38))
         return
     if climbing or clamber>0.:
-        clamber=move_toward(clamber,1. if climbing else 0.,dt*.64)
+        clamber=move_toward(clamber,1. if climbing else 0.,dt/3.95)
         w.pace=Vector2.ZERO
-        w.player=ground.lerp(tree,.59*smoothstep(0.,1.,clamber))
+        w.player=ground.lerp(tree-climb_axis*.57,smoothstep(0.,.12,clamber))
+        var mount:=smoothstep(.895,.99,clamber)
+        w.player=w.player.lerp(tree+climb_axis*.06,mount)
+        var height:=climb_height*smoothstep(.06,.93,clamber)+.09*sin(mount*PI)
+        feet.up=climb_start+height-feet.floor_y(w,w.player)
+        if clamber==0.:feet.up=0.
         if clamber>=1. and not shown_high:
             shown_high=true
             w.observer=2
         return
-    vertical-=dt*14.
-    up=maxf(0.,up+vertical*dt)
-    if up==0.:vertical=0.
     var start:=w.player
     var slow:=1.-clampf(w.volume_at(start)*1.5,0.,.56)
     var pace:=6.2 if sprint else 3.42
     if kind==Kind.LENS:pace=3.42 if sprint else 1.45
     var vel:=d*pace*slow
     w.pace=w.pace.move_toward(vel,dt*18.)
-    for k:int in 3:
-        for axis:int in 2:
-            var q:=w.player
-            q[axis]+=w.pace[axis]*dt/3.
-            if g.clear_position(q):w.player=q
-            else:w.pace[axis]=0.
+    feet.advance(w,g,heading(),dt)
     stride+=w.player.distance_to(start)*3.5
 
+func climb_shot() -> float:
+    return smoothstep(0.,.125,clamber)*(1.-smoothstep(.875,1.,clamber))*(1.-lens)*(1.-lift)
+
 func eye_height() -> float:
-    return up+clamber*6.93
+    return up
 
 func refresh(w:Walk,g:Grove,dt:float) -> void:
     var p:=w.player
@@ -188,8 +213,8 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     lift=move_toward(lift,1. if watch else 0.,dt*.72)
     view=smoothstep(.35,1.,lift)
     thought=smoothstep(.0,.21,lift)*(1.-smoothstep(.33,.61,lift))
-    indoors=V.inside(p) or V.shed(p) or V.at_rack(p)
-    var close:=1. if first or indoors or clamber>.0 else smoothstep(.0,1.,lens)
+    indoors=up<1.45 and (V.inside(p) or V.shed(p) or V.at_rack(p))
+    var close:=1. if first or indoors else maxf(smoothstep(.0,1.,lens),smoothstep(.875,1.,clamber))
     close*=1.-smoothstep(0.,.19,lift)
     var tilt:=lerpf(pitch,-.28,smoothstep(0.,.31,lift))
     if macro and kind==Kind.LENS:tilt=pitch
@@ -217,6 +242,17 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     rotation=Vector3(lerpf(tilt,-angle,view),view_yaw+extra*(1.-close)*(1.-view),0.)
     fov=lerpf(lerpf(61.,70.,close),rad_to_deg(2.*atan(.63/mag)),smoothstep(.15,1.,lens))
     fov=lerpf(fov,54.,view)
+    var framing:=climb_shot()
+    if framing>0.:
+        var radial:=Vector3(-climb_axis.x,0.,-climb_axis.y)
+        var centre:=base+Vector3.UP*.97-radial*.16
+        var offset:=radial*1.42+Vector3.UP.cross(radial)*2.24+Vector3.UP*.27
+        var shot:=centre+offset
+        position=position.lerp(shot,framing)
+        rotation.y=lerp_angle(rotation.y,atan2(offset.x,offset.z),framing)
+        rotation.x=lerpf(rotation.x,-atan2(offset.y,Vector2(offset.x,offset.z).length()),framing)
+        fov=lerpf(fov,59.,framing)
+        if framing>.36:hidden=false
     aim=focus if watch else target(w)
     if kind==Kind.LENS:
         var hit:=pick(get_viewport().get_visible_rect().size*.5,w)

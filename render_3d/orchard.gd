@@ -1,9 +1,11 @@
 class_name Orchard
 extends Node3D
 const V := preload("res://sim/valley.gd")
-const WALLS: Array[float]=[V.GATE,-20.,8.,-32.]
+const Steps:=preload("res://sim/footholds.gd")
+const WALLS:=Steps.WALLS
 const CHANCES := ["ash","poplar","ash","rowan"]
 var rnd := RandomNumberGenerator.new()
+var trees:Dictionary[Vector2,Node3D]={}
 var solids: Array[Vector3] = []
 var flocks: Array[Node3D] = []
 var tree_source := "built-in"
@@ -60,12 +62,15 @@ func setup(custom:String) -> void:
     if not oak: oak=place("apple",V.TREE,1.10,.18)
     if not props.has(oak):props.append(oak)
     print("Orchard asset: ",tree_source)
+    trees[V.TREE]=oak
     solids.append(Vector3(V.TREE.x,V.TREE.y,.7))
     place("gate",Vector2(0,V.GATE),1.,0)
     place("home",V.BARN)
     place("shed",V.SHED)
     place("well",V.WELL)
     place("butt",V.BUTT)
+    place("logstore",Steps.LOG_STORE)
+    place("butt",Steps.BARREL,1.,PI)
     place("nettle",V.NETTLE)
     place("mint",V.MINT)
     for spot:Vector2 in [V.BARN,V.SHED]:
@@ -77,14 +82,14 @@ func setup(custom:String) -> void:
         add_child(lamp)
     for p: Vector2 in [Vector2(-9,21),Vector2(-17,6),Vector2(-24,-8),Vector2(-25,-14),Vector2(-7,-18),Vector2(14,-1),Vector2(21,11),Vector2(9,-18),Vector2(14,-22),Vector2(-11,33)]:
         var size:=rnd.randf_range(.84,1.26)
-        place("ash" if p.x!=-17 else "rowan",p,size,rnd.randf()*TAU)
+        trees[p]=place("ash" if p.x!=-17 else "rowan",p,size,rnd.randf()*TAU)
         solids.append(Vector3(p.x,p.y,size*.6))
     for i:int in 84:
         var p:=Vector2(rnd.randf_range(-38,38),rnd.randf_range(-38,38))
         if absf(p.x)<23. and p.y > -24.: continue
         if absf(p.x-V.channel(p.y))<4.:continue
         var name_index:=rnd.randi_range(0,3) if i%6==1 else i%3
-        place(str(CHANCES[name_index]),p,rnd.randf_range(.74,1.55),i*2.4)
+        trees[p]=place(str(CHANCES[name_index]),p,rnd.randf_range(.74,1.55),i*2.4)
         solids.append(Vector3(p.x,p.y,.65))
     for i:int in 13:
         var p:=Vector2(rnd.randf_range(13,24),rnd.randf_range(-16,9)) if i>3 else Vector2(-rnd.randf_range(7,12),rnd.randf_range(3,11))
@@ -122,7 +127,7 @@ func make_walls() -> void:
                 var width:=rnd.randf_range(.35,.8) if tier<4 else rnd.randf_range(.16,.31)
                 var dz:=(0. if line==0 else sin(.16*x)*2.8)
                 var p:=Vector2(x,z+dz)
-                if wall_at(line,x):
+                if Steps.wall_at(line,x):
                     var h:=.28 if tier<4 else .39
                     var t:=Basis.from_euler(Vector3(rnd.randf_range(-.11,.11),rnd.randf_range(-.19,.19),rnd.randf_range(-.21,.21)))
                     t=t.scaled_local(Vector3(width*1.03,h*rnd.randf_range(.86,1.23),(.52-.043*tier)*rnd.randf_range(.95,1.21)))
@@ -149,21 +154,15 @@ func make_walls() -> void:
         colors.append(Color("524737").lerp(Color("c6b48e"),rnd.randf()).srgb_to_linear())
     stones_group=instances(pebbles,stones,colors)
 
-static func wall_at(line:int,x:float) -> bool:
-    match line:
-        0:return absf(x)>6.85
-        1:return x < -19 or (x > -5 and x<1) or x>7
-        2:return x < -21 or x>15
-        _:return (absf(x)>9)
-
 func clear_position(p:Vector2) -> bool:
-    if absf(p.x)>37.5 or absf(p.y)>37.5:return false
     if V.blocked(p):return false
-    if absf(p.y-V.GATE)<.54 and absf(p.x)>1.39:return false
-    if absf(p.x+1.56)<.37 and p.y>V.GATE-3.58 and p.y<V.GATE:return false
-    for j:int in range(1,4):
-        var z:float=WALLS[j]
-        if absf(p.y-z-sin(p.x*.16)*2.8)<.58 and wall_at(j,p.x):return false
+    if Steps.at(p) not in [Steps.NONE,Steps.SHED,Steps.HOUSE]:return false
+    return open_air(p)
+
+func open_air(p:Vector2) -> bool:
+    if absf(p.x)>37.5 or absf(p.y)>37.5:return false
+    var stack:=(p-Steps.CHIMNEY).abs()
+    if stack.x<.76 and stack.y<.81:return false
     for c:Vector3 in solids:
         if p.distance_squared_to(Vector2(c.x,c.y))<c.z*c.z:return false
     return true
@@ -241,9 +240,10 @@ func obstructed(q:Vector3) -> bool:
     if absf(p.y-V.GATE)<3.7 and q.y<V.height(0,V.GATE)+2.05:
         if absf(p.y-V.GATE)<.38 and absf(p.x)>1.52 and absf(p.x)<7.17:return true
         if absf(p.x+1.56)<.33 and p.y<=V.GATE:return true
-    var house:=(p-V.BARN).abs()
-    if V.shed(p) and h<3.6:return true
-    if house.x<4.8 and house.y<3.88 and h<6.25:return true
+    var ledge:=Steps.at(p)
+    if ledge and q.y<Steps.height_at(p,ledge)+.11:return true
+    var chimney:=(p-Steps.CHIMNEY).abs()
+    if chimney.x<.7 and chimney.y<.8 and h<8.2:return true
     for c:Vector3 in solids:
         var r:=c.z+.24 if h<2.31 else c.z*3.56
         if h<8. and p.distance_squared_to(Vector2(c.x,c.y))<r*r:return true

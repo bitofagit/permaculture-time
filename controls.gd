@@ -56,7 +56,10 @@ func action(key:Key) -> void:
                 travel(V.SHED if key==KEY_F6 else (V.BARN if key==KEY_F7 else V.HOLLOW))
         KEY_SPACE:
             if cam.overhead():command("play")
-            else:cam.jump(state,grove)
+            else:
+                dragging=""
+                previous_tip=Vector2.INF
+                cam.jump(state,grove)
         KEY_R:
             if hud.resting:command("wake")
             elif hud.context=="house" and not cam.overhead():
@@ -72,7 +75,9 @@ func travel(p:Vector2) -> void:
     state.pace=Vector2.ZERO
     cam.clamber=0.
     cam.climbing=false
-    cam.up=0.
+    cam.feet=Cam.Travel.new()
+    previous_tip=Vector2.INF
+    dragging=""
     cam.yaw=0.
     cam.pitch=-.33
     farmer.rotation.y=0.
@@ -80,7 +85,7 @@ func interact() -> void:
     if cam.kind==Cam.Kind.PLAN:
         paint(cam.focus)
         return
-    if cam.overhead() or cam.clamber>0.:return
+    if cam.overhead() or not cam.on_field():return
     if hud.context=="shed":
         if cam.kind!=Cam.Kind.WALK or not V.at_rack(state.player):return
         if hud.target==equipment.rack.BOARD:show_book()
@@ -98,7 +103,7 @@ func interact() -> void:
         sound.play("stake")
 func work() -> void:
     var tool:=state.held
-    if tool==0 or cam.clamber>0. or cam.kind!=Cam.Kind.WALK or hud.context!="":
+    if tool==0 or not cam.on_field() or cam.kind!=Cam.Kind.WALK or hud.context!="":
         previous_tip=Vector2.INF
         return
     var tip:=cam.target(state)

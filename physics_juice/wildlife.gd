@@ -56,12 +56,13 @@ func bird(t:float,i:int) -> void:
         triangle(p+v*.23,p-v*.22+along*.087,p-v*.14,dark)
         triangle(p,p-v*.4+along*.15,p-v*.24,dark)
 
-func butterflies(t:float) -> void:
+func butterflies(t:float,eye:Vector3) -> void:
     for i:int in 14:
         var a:=t+i*2.46
         var pivot:=V.TREE if i<7 else Vector2(-4,17)
         var q:=pivot+Vector2(2.8*cos(.7*a)+cos(i*3.),2.2*sin(1.32*a))
         var p:=V.point(q,1.13+.28*sin(a*3.2))
+        if p.distance_squared_to(eye)<.36:continue
         var up:=Vector3.UP*cos(24.*a)
         for s:float in [-1.,1.]:
             var side:=(up+Vector3(s,.22,.05)).normalized()
@@ -69,7 +70,7 @@ func butterflies(t:float) -> void:
             triangle(p,tip+Vector3(0,0,-.066),tip+Vector3(0,.012,.065),Color("ffba41") if i%2 else Color("fff3c2"))
             triangle(p,tip+Vector3(0,0,.035),p+Vector3(0,0,.076),Color("f77333") if i%2 else Color("ffd485"))
 
-func sync(t:float,rain:float,lift:float) -> void:
+func sync(t:float,rain:float,lift:float,eye:Vector3) -> void:
     for i:int in grazing.size():
         var tr:=grazers[i]
         var slow:=cos(.41*t+i*3.)*.5+.5
@@ -88,5 +89,5 @@ func sync(t:float,rain:float,lift:float) -> void:
     shapes.clear_surfaces()
     shapes.surface_begin(Mesh.PRIMITIVE_TRIANGLES,plumage)
     for i:int in 4:bird(t,i)
-    if rain<.33:butterflies(t)
+    if rain<.33:butterflies(t,eye)
     shapes.surface_end()

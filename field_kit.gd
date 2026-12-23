@@ -61,7 +61,7 @@ func choose(t:int) -> void:
     sound.play("brass")
 
 func near_shed() -> bool:
-    return cam.kind==Cam.Kind.WALK and V.at_rack(state.player) and not clock.testing and cam.clamber==0.
+    return cam.kind==Cam.Kind.WALK and V.at_rack(state.player) and not clock.testing and cam.on_field()
 
 func take(t:int) -> void:
     if not near_shed() or t<1 or t>=Walk.TOOLS.size():return
