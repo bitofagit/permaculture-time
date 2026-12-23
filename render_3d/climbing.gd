@@ -10,6 +10,7 @@ var body:=Node3D.new()
 var stem:Node3D
 var tree_parts:Array[MeshInstance3D]=[]
 var foliage:=ShaderMaterial.new()
+var apple_mat:=ShaderMaterial.new()
 var limbs:Array[Node3D]=[]
 var joints:Array[Node3D]=[]
 var hands:Array[Node3D]=[]
@@ -42,13 +43,18 @@ func bone(shade:String,width:float) -> void:
     mesh.top_radius=width*.87
     limbs.append(part(shade,mesh))
 
-func setup(farmer:Walker) -> void:
+func setup(farmer:Walker,grove:Grove) -> void:
     farmer.rig.add_child(body)
     body.visible=false
     stem=Grove.obj("tree_perch")
     add_child(stem)
     stem.visible=false
     foliage.shader=preload("res://render_3d/canopy.gdshader")
+    if grove.tree_source=="built-in":
+        apple_mat.shader=foliage.shader
+        apple_mat.set_shader_parameter("orchard",true)
+        for piece:Node in grove.oak.find_children("*","MeshInstance3D",true,false):
+            (piece as MeshInstance3D).material_override=apple_mat
     for i:int in 2:
         bone("f5ac21",.102)
         bone("30545a",.086)
@@ -99,7 +105,13 @@ func animate(farmer:Walker,cam:Cam) -> void:
         bend(i*2+1,Vector3(.118*s,.683,0.),ankle,Vector3(s*.66,.1,-1.),.305)
         boots[i].position=ankle+Vector3.FORWARD*.054
 
-func sync(farmer:Walker,cam:Cam,grove:Grove) -> void:
+func sync(farmer:Walker,cam:Cam,grove:Grove,ripe:bool,roots:bool) -> void:
+    if apple_mat.shader:
+        apple_mat.set_shader_parameter("harvested",not ripe)
+        apple_mat.set_shader_parameter("trace_roots",roots)
+        apple_mat.set_shader_parameter("boots",farmer.position)
+        apple_mat.set_shader_parameter("observer",cam.position)
+        apple_mat.set_shader_parameter("opening",cam.climb_shot() if cam.tree==V.TREE and cam.clamber>0. else 0.)
     var active:=cam.clamber>0.
     if active!=stem.visible:
         stem.visible=active

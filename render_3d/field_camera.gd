@@ -306,6 +306,9 @@ func pick(pixel:Vector2,w:Walk) -> Vector2:
         var p:=Vector2(v.x,v.z)
         var diff:=v.y-V.height(v.x,v.z)-w.water.offset(p)-w.volume_at(p)
         if kind==Kind.LENS:
+            if diff>0. and diff<5.5:
+                var i:=w.garden.nearest(p,.32)
+                if i>=0 and diff<=w.garden.card(i).height*maxf(.2,w.garden.progress(i)*.01):return w.garden.sites[i]
             for plant:Vector2 in [V.MINT,V.NETTLE]:
                 var h:=.51 if plant==V.MINT else .82
                 if p.distance_to(plant)<.31 and diff<h and diff>=0.:return plant

@@ -1,0 +1,102 @@
+extends Node3D
+const V:=preload("res://sim/valley.gd")
+const W:=preload("res://sim/walk.gd")
+const G:=preload("res://sim/garden.gd")
+const GOLD:=Color("ffd14f")
+const MINT:=Color("6ceec1")
+const CORAL:=Color("f08a62")
+var models:Array[Node3D]=[]
+var lines:=ImmediateMesh.new()
+var ink:=StandardMaterial3D.new()
+var trail:=MeshInstance3D.new()
+var lift:=.15
+
+static func model(kind:int) -> Node3D:
+    var entry:=G.cards[kind]
+    var packed:=load("res://art/crops/"+entry.id+".glb") as PackedScene
+    var node:=packed.instantiate() as Node3D
+    node.set_meta("kind",kind)
+    return node
+
+func _ready() -> void:
+    ink.vertex_color_use_as_albedo=true
+    ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    ink.cull_mode=BaseMaterial3D.CULL_DISABLED
+    ink.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+    trail.mesh=lines
+    trail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(trail)
+
+func tend(w:W) -> void:
+    var g:=w.garden
+    # The established apple is already modelled by the orchard.
+    while models.size()>g.sites.size()-1:
+        var gone:Node3D=models.pop_back()
+        gone.queue_free()
+    for i:int in range(1,g.sites.size()):
+        var p:=g.sites[i]
+        var k:=g.kinds[i]
+        if i>models.size():models.append(null)
+        var plant:=models[i-1]
+        if not plant or plant.get_meta("kind")!=k:
+            if plant:plant.queue_free()
+            plant=model(k)
+            models[i-1]=plant
+            add_child(plant)
+        plant.position=V.point(p,w.water.offset(p)-.008)
+        plant.rotation=Vector3(.22*g.strain[i]/360.,p.x*4.+p.y,.0)
+        var phase:=g.stage(i)
+        var h:=g.card(i).height
+        var early:=minf(.46,h*.68)
+        var scale_y:=lerpf(early,h,clampf((g.progress(i)-20.)/80.,0.,1.))
+        if phase==0:scale_y=.045+.002*g.progress(i)
+        plant.scale=Vector3.ONE*scale_y
+        for piece:Node in plant.get_children():
+            if piece is Node3D and str(piece.name).begins_with("Display"):
+                (piece as Node3D).visible=phase>=4
+
+func vertex(p:Vector2,c:Color,w:W) -> void:
+    lines.surface_set_color(c)
+    lines.surface_add_vertex(V.point(p,w.water.offset(p)+w.volume_at(p)+lift))
+
+func strip(a:Vector2,b:Vector2,width:float,tone:Color,w:W) -> void:
+    var d:=(b-a).normalized().orthogonal()*width
+    for p:Vector2 in [a+d,a-d,b+d,a-d,b-d,b+d]:vertex(p,tone,w)
+
+func ring(p:Vector2,r:float,c:Color,w:W,wide:bool=false) -> void:
+    var a:=p+Vector2.RIGHT*r
+    for j:int in range(1,49):
+        var b:=p+Vector2.from_angle(TAU*j/48.)*r
+        strip(a,b,.024 if wide else .014,c,w)
+        a=b
+
+func link(a:Vector2,b:Vector2,w:W) -> void:
+    for j:int in 12:
+        strip(a.lerp(b,j/12.),a.lerp(b,(j+.72)/12.),.03,GOLD,w)
+
+func roots(w:W,aim:Vector2,kind:int,enabled:bool,legal:bool,overhead:bool) -> void:
+    lines.clear_surfaces()
+    var g:=w.garden
+    if not enabled or (kind<0 and not overhead and g.nearest(aim,5.)<0):return
+    lift=.31 if overhead else .14
+    lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES,ink)
+    if kind>=0 and g.nearest(aim,.69)<0:
+        ring(aim,G.cards[kind].radius,MINT if legal else CORAL,w,true)
+        ring(aim,.18,GOLD if legal else CORAL,w)
+    for i:int in g.sites.size():
+        var p:=g.sites[i]
+        if not overhead and aim.distance_to(p)>5.:continue
+        var candidate:=false
+        if kind>=0 and G.overlap(kind,aim,g.kinds[i],p):
+            var a:=G.recipe(kind)
+            var b:=G.recipe(g.kinds[i])
+            candidate=(a>=0 and g.card(i).id in G.GROUPS[a] and kind!=g.kinds[i]) or (b>=0 and G.cards[kind].id in G.GROUPS[b] and kind!=g.kinds[i])
+        if candidate and legal:link(aim,p,w)
+        var active:=g.guild[i]>=0
+        ring(p,g.card(i).radius,GOLD if active or candidate else Color("93d8d8ae"),w,active)
+        if active:
+            for j:int in g.sites.size():
+                if i==j or g.kinds[j]==g.kinds[i] or g.stage(j)==0:continue
+                if g.card(j).id in G.GROUPS[g.guild[i]] and G.overlap(g.kinds[i],p,g.kinds[j],g.sites[j]):
+                    link(p,g.sites[j],w)
+    lines.surface_end()

@@ -34,7 +34,7 @@ func fit_window() -> void:
 func _ready() -> void:
     fit_window()
     get_tree().auto_accept_quit=false
-    for node:Node in [weather,land,grove,wildlife,rills,farmer,mate,cam,marks,sound,equipment]:add_child(node)
+    for node:Node in [weather,land,grove,crops,wildlife,rills,farmer,mate,cam,marks,sound,equipment]:add_child(node)
     weather.setup()
     land.build()
     land.horizon()
@@ -44,7 +44,7 @@ func _ready() -> void:
     wildlife.setup(grove)
     farmer.setup(false)
     add_child(climbing_rig)
-    climbing_rig.setup(farmer)
+    climbing_rig.setup(farmer,grove)
     mate.setup(true)
     sound.setup(assets(["rain.wav","rain.ogg"]))
     var canvas:=CanvasLayer.new()
@@ -64,6 +64,7 @@ func _ready() -> void:
     elif captured:
         var test:="optics" if "--optics" in OS.get_cmdline_user_args() else "tour"
         if "--climb" in OS.get_cmdline_user_args():test="climb"
+        if "--garden" in OS.get_cmdline_user_args():test="garden"
         if "--sky" in OS.get_cmdline_user_args():test="sky"
         if "--surfaces" in OS.get_cmdline_user_args():test="surfaces"
         if "--focus" in OS.get_cmdline_user_args():test="focus"
@@ -123,7 +124,9 @@ func _process(delta:float) -> void:
             state.pace=player_pace
         if dragging=="work":work()
         var last_stamps:=state.stamps
+        var previous_notes:=state.garden.journal
         clock.update(play_dt,wake if hud.resting else -1)
+        if previous_notes!=state.garden.journal and not clock.waiting and not clock.reverse:celebrate(previous_notes)
         if state.stamps!=last_stamps and not clock.testing:
             sound.play("bloom")
             hud.toast("New field stamp   ·   "+state.last_stamp+"   ·   +1 hour")
@@ -146,16 +149,20 @@ func present(dt:float) -> void:
     var planning:=cam.kind==Cam.Kind.PLAN
     var lens:=cam.kind==Cam.Kind.LENS
     var cut:=planning and hud.layer==3
+    if hud.packet>=0 and cam.kind==Cam.Kind.WALK:
+        cam.aim=(state.player+cam.forward()*1.85).clamp(Vector2(-37,-37),Vector2(37,37))
     var subject:=cam.aim
     if planning and hud.brush and hud.clicked(hud.pointer)=="":
         var point:=cam.pick(hud.pointer,state)
         if point.is_finite():subject=point
+    if planning and hud.brush>=6:subject=V.position_of(V.cell(subject))
     hud.aim_point=subject
     if overhead or not cam.on_field():hud.context=""
     elif V.inside(p):hud.context="house"
     elif V.at_rack(p):hud.context="shed"
     elif p.distance_to(V.WELL)<1.55 or p.distance_to(V.BUTT)<1.32:hud.context="water"
     else:hud.context=""
+    garden_view(subject,planning,cut)
     equipment.rack.arrange(state)
     var can_pick:=hud.context=="shed" and cam.kind==Cam.Kind.WALK and cam.view<.02 and cam.clamber==0.
     hud.target=equipment.rack.under_sight(cam,state) if can_pick else 0
@@ -181,7 +188,7 @@ func present(dt:float) -> void:
     mate.move_to(here,state.pace_helper if moving else Vector2.ZERO,0. if clock.paused else dt)
     frame_elapsed+=dt
     equipment.sync(state,cam,farmer,mate,dt,hud.layer,frame_elapsed)
-    climbing_rig.sync(farmer,cam,grove)
+    climbing_rig.sync(farmer,cam,grove,state.garden.stage(0)==5,planning and (hud.layer==2 or hud.brush>=6))
     var wet:=state.rain()
     var clouds:=wet
     for lead:int in [4,12,24]:clouds=maxf(clouds,state.shower_at(state.minute+lead)*.0027)
@@ -206,7 +213,7 @@ func present(dt:float) -> void:
     marks.visible=not cut
     rills.visible=not cut
     marks.sync(state,subject,cam.view,frame_elapsed,not hud.clean and not lens and not cam.indoors and (cam.on_field() or overhead) and cam.kind!=Cam.Kind.BIRD)
-    if state.held==4 and not overhead:marks.cursor.visible=false
+    if (state.held==4 or hud.packet>=0) and not overhead:marks.cursor.visible=false
     marks.flows.visible=not hud.clean and ((planning and cam.view>.62 and hud.layer<2) or filter_layer==1)
     flow_time-=dt
     var updated:=last_tick!=clock.changed or changed
@@ -252,5 +259,12 @@ func verify_release() -> void:
     clock.paused=true
     present(0.)
     ok=ok and weather.moon.visible and not weather.sun.visible and grove.lanterns.level>.99
-    print("CHECK ", "PASS" if ok else "FAIL", " timeline, water, cancel, real time and moonlight")
+    ok=ok and Garden.cards.size()==33
+    for card:Garden.Card in Garden.cards:
+        ok=ok and ResourceLoader.exists("res://art/crops/"+card.id+".glb")
+    ok=ok and state.grow(Garden.ids["broad_bean"],V.TREE+Vector2(-1.16,1.79),1,true)
+    ok=ok and state.grow(Garden.ids["daikon"],V.TREE+Vector2(.66,1.79),1,true)
+    present(0.)
+    ok=ok and crops.models.size()==2 and state.garden.harvest(0)==27 and state.garden.basket[0]==27
+    print("CHECK ", "PASS" if ok else "FAIL", " timeline, water, cancel, real time, moonlight, plant book and orchard harvest")
     finish(0 if ok else 2)

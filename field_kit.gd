@@ -43,6 +43,7 @@ var previous_tip:=Vector2.INF
 var previous_mode:=Walk.Mode.FARM
 
 func choose(t:int) -> void:
+    hud.packet=-1
     if cam.kind==Cam.Kind.PLAN:
         if not state.learned(t):
             hud.toast("Practise with this tool three times first")

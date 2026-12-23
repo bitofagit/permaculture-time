@@ -1,5 +1,5 @@
 class_name FieldHUD
-extends "res://ui/catalogue.gd"
+extends "res://ui/plant_book.gd"
 const BAND:=Color("102a28f4")
 const FAINT:=Color("46615a")
 
@@ -7,6 +7,9 @@ func _draw() -> void:
     hits.clear()
     blocks.clear()
     track=Rect2()
+    if menu=="Plants":
+        book_view()
+        return
     if menu=="Catalogue":
         catalogue()
         return
@@ -47,11 +50,12 @@ func _draw() -> void:
         button("wake",Rect2(size.x*.5-156,159,312,45),"Resting until dawn   ·   Stop",true)
 
 func header() -> void:
-    plate(Rect2(24,20,492,62),31)
+    plate(Rect2(24,20,611,62),31)
     drop(Vector2(58,55),13,MINT)
     txt(Vector2(87,61),"Mossbeck",29,SNOW,display)
     button("menu",Rect2(250,31,113,40),"Menu   ▾")
     button("water",Rect2(372,31,126,40),"Water   ▾",readout)
+    button("plants",Rect2(507,31,110,40),"Plants   K",packet>=0 or (brush>=6 and cam.kind==Camera.Kind.PLAN))
     var end:=size.x-119
     plate(Rect2(end-306,20,306,62),30)
     var night:=state.sun_direction(clock.fraction()).y<0.
@@ -68,7 +72,7 @@ func header() -> void:
     draw_colored_polygon(PackedVector2Array([c-north*18,c+right*6,c-right*6]),MINT)
     centre(c+north*24+Vector2(0,5),"N",14,SNOW)
     if state.mode!=W.Mode.FARM:
-        button("storm",Rect2(size.x*.5-117,30,234,42),W.MODES[state.mode]+"   ·   Test shower",false,clock.testing)
+        button("storm",Rect2(size.x*.5-66,30,234,42),W.MODES[state.mode]+"   ·   Test shower",false,clock.testing)
 
 func bottom() -> void:
     var y:=size.y-126.
@@ -88,6 +92,10 @@ func bottom() -> void:
         sub="Hold click   Work     Option   Glance     Tab   Pointer"
         if cam.free_pointer:sub="Tab   Resume aiming     0   Stow tool"
         elif cam.glancing:sub="Looking around    ·    Release to face the row"
+    if cam.kind==Camera.Kind.WALK and context=="" and cam.on_field() and not state.held and (crop_focus>=0 or packet>=0):
+        var summary:=plant_summary()
+        title=summary[0]
+        sub=summary[1]
     if cam.clamber>0.:
         title="Tree lookout" if cam.clamber>=1. else ("Climbing up" if cam.climbing else "Climbing down")
         sub="G   Survey     Space   Climb down" if cam.climbing else "Returning to the ground"
@@ -109,9 +117,12 @@ func bottom() -> void:
     if cam.overhead():
         title="Ponder  /  Plan" if cam.kind==Camera.Kind.PLAN else "Bird’s-eye"
         sub="Drag   Pan     Shift + drag   Tilt     Scroll   Zoom"
-        if brush and cam.kind==Camera.Kind.PLAN:sub="Paint  ·  "+W.TOOLS[brush]+"    Right-drag  ·  Pan"
-    txt(Vector2(31,y+39),title,25,SNOW,display)
-    txt(Vector2(31,y+69),sub,17,PALE)
+        if brush>=6 and cam.kind==Camera.Kind.PLAN:
+            title="Plant   ·   "+G.cards[G.species(brush)].title
+            sub="Click to queue     0   Pan     K   Choose"
+        elif brush and cam.kind==Camera.Kind.PLAN:sub="Paint  ·  "+W.TOOLS[brush]+"    Right-drag  ·  Pan"
+    txt(Vector2(31,y+39),title,21 if title.length()>26 else 25,SNOW,display)
+    txt(Vector2(31,y+69),sub,15 if sub.length()>45 else 17,PALE)
     txt(Vector2(31,y+100),"Nell    %d queued    ·    %d done    ·    %d stamina"%[state.orders.size(),state.finished,state.stamina],16,BRASS)
     var t:=state.minute+clock.fraction()
     if analogue:
@@ -183,6 +194,10 @@ func layers() -> void:
         b="Scan closer for soil"
         if level>=2:b="Water   %.1f mm"%(f.surface[id]*.001)
         if level>=3:b="Soil   %.1f mm"%(f.absorbed[id]*.001)
+    if layer==2 and crop_focus>=0:
+        var g:=state.garden
+        a=g.card(crop_focus).title
+        b=g.status(crop_focus,f)
     if layer==3:
         a="Aquifer   ·   schematic"
         b="Well   %d / 2400 L"%roundi(f.aquifer*.001)
@@ -195,7 +210,7 @@ func layers() -> void:
         plate(Rect2(24,494,246,94))
         txt(Vector2(44,530),"Blue   ·   Aquifer" if layer==3 else "Deep blue   ·   Pools",17,MINT,bold)
         txt(Vector2(44,562),"Streaks   ·   Recharge" if layer==3 else "Pale streaks   ·   Flow",17,PALE)
-    if layer==2 and level<3:txt(Vector2(44,469),"Inspect at close range",15,BRASS)
+    if layer==2 and level<3 and crop_focus<0:txt(Vector2(44,469),"Inspect at close range",15,BRASS)
 
 func tools() -> void:
     var x:=size.x-261
@@ -210,6 +225,8 @@ func tools() -> void:
         button("tool"+str(i),Rect2(x+15,167+dy+i*46,206,38),str(i)+"    "+name,(brush==i if planning else state.held==i),locked,17)
     if planning and not state.orders.is_empty():
         button("undo",Rect2(x+16,454+dy,202,47),"Undo last job   Z")
+    elif planning and brush>=6:
+        button("plants_side",Rect2(x+16,454+dy,202,47),"Change plant   K",true)
     elif planning:
         txt(Vector2(x+18,467+dy),"Use each tool 3 times",17,BRASS)
         txt(Vector2(x+18,494+dy),"to unlock its brush.",17,PALE)

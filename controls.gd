@@ -1,4 +1,4 @@
-extends "res://field_kit.gd"
+extends "res://gardening.gd"
 func select_lens(index:int) -> void:
     if cam.kind!=Cam.Kind.LENS:return
     var count:=Cam.OPTICS.size() if state.mode==Walk.Mode.DEV else 2
@@ -12,6 +12,9 @@ func action(key:Key) -> void:
     if clock.confirm:
         if key==KEY_ESCAPE:command("no")
         elif key==KEY_ENTER:command("yes")
+        return
+    if hud.menu=="Plants":
+        plant_key(key)
         return
     if hud.menu=="Catalogue":
         handle_book_key(key)
@@ -27,6 +30,7 @@ func action(key:Key) -> void:
         return
     if key>=KEY_0 and key<=KEY_5:command("tool"+str(key-KEY_0))
     match key:
+        KEY_K:plants_open()
         KEY_H:hud.clean=!hud.clean
         KEY_G:command("lens")
         KEY_P:command("plan")
@@ -99,6 +103,7 @@ func interact() -> void:
         state.home_read=true
         hud.menu="Water"
     elif state.held and cam.kind==Cam.Kind.WALK:work()
+    elif cam.kind==Cam.Kind.WALK and (hud.packet>=0 or hud.crop_focus>=0):tend_by_hand()
     elif cam.kind==Cam.Kind.WALK:
         state.mark(cam.aim)
         hud.toast("Measuring here   ·   Rain follows the weather")
@@ -132,6 +137,7 @@ func paint(q:Vector2) -> void:
     if id==last_tile and dragging=="paint":return
     last_tile=id
     if not clock.paint(id,hud.brush):
+        if hud.brush>=6:hud.toast("Leave space between plants and use clear surveyed ground")
         if state.survey[id]==0 and state.mode==Walk.Mode.FARM:hud.toast("Survey that ground through the goggles first")
         return
     sound.play("stake")
@@ -140,6 +146,9 @@ func scrub(x:float) -> void:
     if r.size.x>0.:clock.seek(roundi((x-r.position.x)/r.size.x*clock.limit))
 func command(id:String) -> void:
     if id=="block" or id=="":return
+    if hud.menu=="Plants":
+        plant_command(id)
+        return
     if hud.menu=="Catalogue":
         book_action(id)
         return
@@ -164,8 +173,10 @@ func command(id:String) -> void:
             survey.direction=Vector3.INF
         if not state.can_use(state.held):state.held=0
         hud.brush=0
+        hud.start_stage=1
         changed=true
     match id:
+        "plants","plants_side":plants_open()
         "yes","no":
             if id=="yes":exit_trial(true)
             clock.confirm=false
@@ -180,6 +191,7 @@ func command(id:String) -> void:
                 if hud.resting:command("wake")
                 prev_kind=cam.kind
                 clock.begin()
+                if hud.packet>=0:hud.brush=Garden.job(hud.packet,hud.start_stage)
                 cam.change(Cam.Kind.PLAN,state)
                 hud.clean=false
                 hud.toast("Time trial   ·   Paint a plan, then press Play")
@@ -245,6 +257,7 @@ func command(id:String) -> void:
             var next:=Cam.Kind.LENS if id=="lens" else (Cam.Kind.PLAN if id=="plan" else Cam.Kind.BIRD)
             if cam.kind==next and not clock.testing:next=Cam.Kind.WALK
             dragging=""
+            if next==Cam.Kind.PLAN and hud.packet>=0:hud.brush=Garden.job(hud.packet,hud.start_stage)
             cam.change(next,state)
             sound.play("brass")
             hud.readout=false

@@ -1,6 +1,6 @@
-# Mossbeck 0.2.8 simulation notes
+# Mossbeck 0.2.9 simulation notes
 
-Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool responses are for comparing experiments in play. The two plants illustrate different leaf shapes. The farm and its schematic groundwater section are unsuitable for real site design or plant identification.
+Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool responses are for comparing experiments in play. The plant book models growth and planting patterns with illustrative parameters. The farm and its schematic groundwater section are unsuitable for real site design or plant identification.
 
 ## State and time
 
@@ -11,6 +11,16 @@ Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool 
 * The simulation processes at most twelve forward minutes per rendered frame. Long jumps can take several frames. Farm mode starts with six forecast hours. The first climb and atlas each add two. Every fully practised tool adds two. New stamp types add one each. Survey area and detailed studies can supply up to twelve more. This allowance defines a trial horizon measured from its anchor. Creative and Dev extend the horizon by another day during playback at the end.
 * T captures the original WalkState and RainField value data. The navigation grid stays in place. The trial only permits map actions. Its minute-indexed log stores additions and undo operations. Each checkpoint precedes actions at its minute. Seeking restores the nearest earlier state, reapplies its commands once and advances in bounded batches. Editing a past minute discards later snapshots and keeps later commands for replay. Orders remain subject to normal validation.
 * The white point is the anchor. The turquoise endpoint retains the furthest reached minute. The gold bead is the currently simulated minute. Confirming keeps the selected world and its pending queue. Discard restores the original bytes, speed, partial step and pause setting. Both release the trial log and snapshot buffers. Up to 54 snapshots include the origin, with new copies every twelve minutes. Older seeks may require recomputation. The action log grows with edits. There is no disk save or undo after confirmation. Camera settings, cosmetic effects and audio are outside the snapshots.
+
+## Plants and discovery
+
+The 33 entries in data/plant_book.json retain the July P4S plants_v3.csv identifiers, names, layers, lifecycle, days to mature and base yields. Heights, root radii, visual palettes and observation prompts are editorial choices. The game interprets the old moisture bounds as minimum soil storage and maximum tolerated standing water in mm. These values, bonuses and short orchard cycles are for play. They have no predictive value for real gardens.
+
+* sim/garden.gd stores species indices, continuous planting positions, age, water stress, companion matches, basket totals and 12 discovery bits. The established apple occupies index zero. Space is limited to 96 plants including that tree. Centres must be more than 0.69 m apart. Hand planting uses the ground ring. Nell uses the target cell centre. The prepared planting spot is visual and leaves the soil drainage rate unchanged.
+* One day of active growth adds 14,400 tenths of a minute. Farm starts are at 20 percent. Creative and Dev can set stages zero to five. Dry soil or high standing water pauses development. Stress builds for up to six hours and a plant straightens when suitable moisture returns. Growth samples the existing water model without removing additional water. There is no seasonal or nutrient solver for crops.
+* A named group needs each distinct companion to overlap the core’s illustrative root radius. Seeds begin participating at the start stage. Only the core receives the July multiplier and harvest bonus, once. Mature perennials restart at bud after harvest. Annual crops leave a gap. Zero-yield plants provide scenery. Group discoveries add one forecast hour apiece.
+* Orders retain the existing integer format. Tool codes 1 to 5 are unchanged. Plant codes are 6 + species index × 6 + initial stage. Each trial snapshot includes the full garden and plant orders. Discard restores the earlier journal as well as the crop state. The open page and camera remain outside the snapshot.
+* tools/crops.py reads the book and makes a Blender GLB for each species. The cards show a rotating mature specimen. The five companion rules have 25 fixtures in tests/companion_cases.json covering overlap, separation, a missing partner, edge placement and repeated partners. The field test exercises 27 apples, goggles and a reversible worker planting.
 
 ## Water
 

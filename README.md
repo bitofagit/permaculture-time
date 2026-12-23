@@ -1,12 +1,21 @@
-# P4S · Mossbeck 0.2.8
+# P4S · Mossbeck 0.2.9
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## The plant book
+
+Walk through the gate and turn right to the apple beyond the herbs. Before picking any fruit, press K for the plant book. Take a broad bean start, look down and press E to plant it. Step sideways and do the same with daikon. Connect both root circles to the apple. A gold line previews a match. Press 0, step back until the ring reaches the tree, then press E when Pick apples appears. The Orchard Trinity brings the first harvest to 27 apples. Check the basket in the book.
+
+* Browse 33 plants using arrows or clicks. K opens the book and J inside it swaps to the field journal. Each of its 12 challenges reveals an outdoor observation. The five companion groups each extend trial time by an hour on first discovery.
+* G then X lets you inspect a plant. Soil water and standing water affect growth separately. Water takes time to soak in. Growth uses farm days, with a simplified model for teaching. The book is unsuitable for real plant identification.
+* Survey with G, enter Ponder or a trial, press K and choose Plan planting. Click surveyed ground to send Nell. Root zone shows the group links. Right-drag pans and 0 ends painting. Trial discard restores the plants, basket and journal.
+* In Farm you place young plants. In Creative or Dev click the Stage button before selecting a plant to choose anything from seed to a mature crop. Only the existing orchard tree has a climbing route. Closing the game resets garden progress.
 
 ## Moonrise at Mossbeck
 
 The day begins at 07:40. At 1×, one real second of active play advances the farm by one second. The mint hand sweeps around the dial. C changes clock styles. Pausing, opening the menu or switching away stops the farm clock.
 
-To see the full moon from the gate, press Shift + F once at 1×. The clock jumps to 2880× speed. After about 20 seconds, press F once near midnight to return to 1×. Look up towards the north. H hides the interface and V switches to first person. The film in the playtest folder shows this route with staged camera positions.
+To see the full moon from the gate, press Shift + F once at 1×. The clock jumps to 2880× speed. After about 20 seconds, press F once near midnight to return to 1×. Look up towards the north. H hides the interface and V switches to first person. The 0.2.8 playtest folder holds the moonrise film.
 
 Fast forward affects rain, stored water, jobs and the calendar. To preview changes and then undo them, press T first and choose Play. Farm trials have a limited horizon. Creative and Dev can explore a whole night from the start.
 
@@ -72,6 +81,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 
 | Action | Control |
 | --- | --- |
+| Plant book, field journal | K, then J for the journal. E takes a selection, plants on foot or collects a ready crop. 0 stows |
 | Walk, run, look | WASD, Shift, move the mouse or use arrows |
 | First or third person | V |
 | Jump or climb a tree | Space |
@@ -98,13 +108,16 @@ Open project.godot and press F5. The GLBs and WAVs are included. To test a clean
 godot --headless --import
 godot --headless --script res://tests/balance.gd
 godot --headless --script res://tests/time.gd
+godot --headless --script res://tests/planting.gd
 godot --headless --script res://tests/controls.gd
 godot --headless --script res://tests/traversal.gd
 godot --headless --script res://tests/yard.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
 
-The release switch `-- --verify` checks a timed shower, field gauge, catchment, exact rewind, discard, a real-time minute and the midnight lights. Look for CHECK PASS in the output or Godot log. Keep the Windows executable and its matching PCK together. Both presets need the matching official export templates and a fresh destination. The Mac playtest is signed locally without notarisation. The Windows executable is unsigned.
+With SHOT set to a writable directory, run `--fixed-fps 30 -- --capture --garden` for the apple challenge and trial. Append `--atlas` for all plant previews or `--demonstrate` for the walkthrough. Blender can regenerate the new models with `blender -b -P tools/crops.py`.
+
+The release switch `-- --verify` checks a timed shower, field gauge, catchment, exact rewind, discard, a real-time minute, the midnight lights, plant assets and the orchard harvest. Look for CHECK PASS in the output or Godot log. Keep the Windows executable and its matching PCK together. Both presets need the matching official export templates and a fresh destination. The Mac playtest is signed locally without notarisation. The Windows executable is unsigned.
 
 With SHOT set to a writable directory, use `--fixed-fps 30 -- --capture --climb` in the editor build for the camera, climb and descent checks. Add `--demonstrate` to play the route.
 

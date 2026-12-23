@@ -170,6 +170,10 @@ func readings() -> Array[String]:
             return ["%.2f mm in soil"%(f.absorbed[i]*.001),"Intake limit   %d mL/min"%f.drainage[i],"Ochre dry  ·  teal moist"]
         Camera.Optic.CONTOURS:
             return ["%.2f m elevation"%(f.grade[i]*.000001),"Local slope   %.1f°"%grade_slope(p),"Gold contours  ·  1 m rise"]
+    var plant:=state.garden.nearest(p,.62)
+    if plant>=0 and cam.specimen=="":
+        var g:=state.garden
+        return [g.card(plant).title,"%s   ·   %d%%   ·   K for notes"%[g.STAGES[g.stage(plant)],g.progress(plant)],g.status(plant,f)]
     var title:=cam.specimen if cam.specimen!="" else ("Clay" if V.clay(p.x,p.y)>.43 else "Grassland")
     var detail:="Fine teeth, rounded leaves" if title=="Mint" else "Deep teeth, pointed leaves"
     if cam.specimen=="":detail="Water   %.1f mm"%(f.surface[i]*.001)

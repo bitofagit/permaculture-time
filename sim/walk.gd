@@ -12,6 +12,7 @@ const START:=7*60+40
 const STORM:=9*60
 const USES:=3
 var water:=Field.new()
+var garden:=preload("res://sim/garden.gd").new()
 var mode:=Mode.FARM
 var minute:=START
 var forced:=-10000
@@ -99,7 +100,7 @@ func points() -> int:
     var bonus:=mini(12,floori(seen/180.)+floori(studied/24.))
     for i:int in range(1,6):
         if experience[i]>=USES:bonus+=2
-    return 6+bonus+observer+int(home_read)*2+int((stamps&1)!=0)+int((stamps&2)!=0)+int((stamps&4)!=0)
+    return 6+garden.discoveries()+bonus+observer+int(home_read)*2+int((stamps&1)!=0)+int((stamps&2)!=0)+int((stamps&4)!=0)
 
 func mark(q:Vector2) -> void:
     flag=V.cell(q)
@@ -122,7 +123,15 @@ func practicable(i:int) -> bool:
     var p:=V.position_of(i)
     return not V.inside(p) and not V.shed(p) and not water.roof.has(i)
 
+func grow(kind:int,p:Vector2,stage:int,by_hand:bool) -> bool:
+    if not practicable(V.cell(p)) or not garden.plant(kind,p,stage):return false
+    water.tracks.sweep(p,p,3)
+    if by_hand:note(V.cell(p),3)
+    else:garden.journal|=1<<11
+    return true
+
 func apply(i:int,t:int,by_hand:bool,tip:Vector2=Vector2.INF,previous:Vector2=Vector2.INF,practice:bool=true) -> bool:
+    if t>=6 and not by_hand:return grow(garden.species(t),V.position_of(i),garden.initial_stage(t),false)
     if t<1 or t>5 or not practicable(i):return false
     if by_hand and not can_use(t):return false
     if not water.work(i,t):return false
@@ -154,7 +163,13 @@ func loosen(a:Vector2,b:Vector2) -> void:
             if p.distance_squared_to(nearest)<=radius*radius:water.work(i,4)
 
 func queue_job(i:int,t:int) -> bool:
-    if t<1 or t>5 or not learned(t) or not practicable(i):return false
+    if t<1 or not practicable(i):return false
+    if t>=6:
+        if mode==Mode.FARM and garden.initial_stage(t)!=1:return false
+        if not garden.allowed(garden.species(t),V.position_of(i)):return false
+        for other:int in orders:
+            if other>=6*V.COUNT and other%V.COUNT==i:return false
+    elif not learned(t):return false
     if mode==Mode.FARM and survey[i]==0:return false
     var code:=t*V.COUNT+i
     if orders.has(code) or orders.size()>=120:return false
@@ -197,6 +212,7 @@ func advance() -> void:
     crew()
     tick_rain=shower_at(minute)
     water.advance(tick_rain)
+    garden.advance(water)
     if flag>=0:
         flag_peak=maxi(flag_peak,water.surface[flag])
         flag_flow+=water.flow[flag]
@@ -223,10 +239,12 @@ func values(obj:Object) -> Dictionary:
     return result
 
 func snapshot() -> PackedByteArray:
-    return var_to_bytes({"walk":values(self),"field":values(water),"traces":water.tracks.pack()})
+    return var_to_bytes({"garden":garden.pack(),"walk":values(self),"field":values(water),"traces":water.tracks.pack()})
 
 func restore(raw:PackedByteArray) -> void:
     var all:Dictionary=bytes_to_var(raw)
+    var crops:Array=all["garden"]
+    garden.restore(crops)
     var a:Dictionary=all["walk"]
     var b:Dictionary=all["field"]
     for key:String in a:set(key,a[key])
