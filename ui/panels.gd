@@ -15,6 +15,7 @@ var state:W
 var clock:Clock
 var cam:Camera
 var menu:=""
+var hop_error:=""
 var clean:=false
 var high:=true
 var muted:=false
@@ -76,8 +77,8 @@ func modal() -> void:
     blocks.append(Rect2(Vector2.ZERO,size))
     draw_rect(Rect2(Vector2.ZERO,size),Color("061819a1"))
     if clock.confirm:
-        var o:=size*.5-Vector2(366,135)
-        plate(Rect2(o,Vector2(732,270)),22)
+        var o:=size*.5-Vector2(392,169)
+        plate(Rect2(o,Vector2(784,338)),22)
         var original:=clock.at_pin()
         var title:="RETURN TO THE PIN" if original else ("ESTIMATED FUTURE" if clock.estimated() else "NEW PRESENT")
         txt(o+Vector2(33,43),title,16,BRASS,caps)
@@ -87,9 +88,12 @@ func modal() -> void:
         elif clock.estimated():
             var ahead:=floori(clock.position()/1440.)
             note="Keep the estimate at "+clock.stamp()+" ("+str(ahead)+" days ahead)? Soil and growth are approximate. This erases the timeline."
-        para(o+Vector2(33,133),note,653.)
-        choice("no",o+Vector2(34,195),"Keep exploring",269)
-        choice("yes",o+Vector2(330,195),"Restore the pin" if original else "Make this my present",365,true)
+        para(o+Vector2(33,133),note,713.)
+        var hint:="Your last hop saves will stay intact." if original else "Before hop and After hop will be saved together."
+        if hop_error!="":hint=hop_error
+        draw_multiline_string(bold,o+Vector2(33,215),hint,HORIZONTAL_ALIGNMENT_LEFT,717,17,2,BRASS)
+        choice("no",o+Vector2(34,262),"Keep exploring",269)
+        choice("yes",o+Vector2(330,262),"Restore the pin" if original else "Make this my present",365,true)
         return
     var o:=size*.5-Vector2(476,302)
     plate(Rect2(o,Vector2(952,604)),22)
@@ -100,7 +104,8 @@ func modal() -> void:
     for i:int in PAGES.size():
         choice("page"+str(i),o+Vector2(30,99+i*57),PAGES[i],196.,menu==PAGES[i])
     choice("close",o+Vector2(30,530),"Resume   Esc",196,true)
-    choice("quit",o+Vector2(763,530),"Quit game",155)
+    button("farms",Rect2(o+Vector2(282,530),Vector2(302,42)),"Return to present to save" if clock.testing else ("Wake to save" if resting else "Save & load   ·   F5"),false,clock.testing or resting)
+    choice("quit",o+Vector2(675,530),"Save pin & quit" if clock.testing else "Save & quit",243)
     draw_line(o+Vector2(248,92),o+Vector2(248,576),EDGE,1.)
     var a:=o+Vector2(282,131)
     var b:=a+Vector2(0,54)

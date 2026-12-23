@@ -1,4 +1,4 @@
-extends "res://village.gd"
+extends "res://farm_session.gd"
 func select_lens(index:int) -> void:
     if cam.kind!=Cam.Kind.LENS:return
     var count:=Cam.OPTICS.size() if state.mode==Walk.Mode.DEV else 2
@@ -9,6 +9,21 @@ func select_lens(index:int) -> void:
 
 func finish(_code:int=0) -> void:pass
 func action(key:Key) -> void:
+    if hud.menu=="Exit failed":
+        if key==KEY_ESCAPE:command("stay")
+        elif key==KEY_ENTER:command("retry_exit")
+        return
+    if hud.menu=="Farms":
+        if key==KEY_ESCAPE:
+            if hud.file_action!="":command("cancel_file")
+            elif not hud.welcome:command("back_file")
+        if key==KEY_ENTER:
+            if hud.file_action!="":command("file_ok")
+            elif hud.welcome and files.latest!="":command("continue_farm")
+        return
+    if key==KEY_F5 and hud.menu=="" and not clock.confirm:
+        command("farms")
+        return
     if hud.menu=="Village":
         if key in [KEY_ESCAPE,KEY_F2]:village_action("close")
         elif key in [KEY_LEFT,KEY_RIGHT]:village_action("previous_goods" if key==KEY_LEFT else "next_goods")
@@ -252,6 +267,25 @@ func scrub(x:float,fine:bool) -> void:
 
 func command(id:String) -> void:
     if id=="block" or id=="":return
+    if hud.menu=="Exit failed":
+        if id=="stay":
+            hud.menu=hud.return_menu
+            clock.confirm=hud.return_confirm
+            hud.hits.clear()
+        elif id=="retry_exit":finish()
+        elif id=="force_exit":
+            skip_exit_save=true
+            finish()
+        return
+    if hud.menu=="Farms":
+        if id=="quit":finish()
+        else:farm_command(id)
+        return
+    if id=="farms":
+        if clock.testing or hud.resting:
+            if hud.menu=="":hud.toast("Return to the present before saving or loading")
+        else:farm_menu()
+        return
     if hud.menu=="Village":
         village_action(id)
         return
@@ -303,7 +337,10 @@ func command(id:String) -> void:
     match id:
         "plants","plants_side":plants_open()
         "yes","no":
-            if id=="yes":exit_trial(true)
+            if id=="yes":
+                if not approve_hop():return
+                exit_trial(true)
+            hud.hop_error=""
             clock.confirm=false
         "wake":
             wake=-1
@@ -314,6 +351,10 @@ func command(id:String) -> void:
             else:
                 if hud.resting:command("wake")
                 begin_time()
+                # Also protect the pin against a crash during exploration.
+                # Never rotate the confirmed pair on entry or cancellation.
+                if not files.folder.is_empty() and not save_present("resume"):
+                    hud.toast(files.message)
         "pin":
             if clock.testing:
                 dragging=""

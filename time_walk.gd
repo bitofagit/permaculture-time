@@ -39,13 +39,18 @@ func place_actor(data:PackedByteArray) -> void:
     cam.doorway=-1.
     survey.direction=Vector3.INF
 
+func view_state() -> Dictionary:
+    return {"kind":cam.kind,"first":cam.first,"yaw":cam.yaw,"pitch":cam.pitch,"mag":cam.mag,"optic":cam.optic,
+        "focus":cam.focus,"angle":cam.angle,"altitude":cam.altitude,"packet":hud.packet,"distance":cam.distance,
+        "layer":hud.layer,"brush":hud.brush,"stage":hud.start_stage,"free":cam.free_pointer,
+        "visits":clock.preview_count,"previous":previous_mode,"plain":hud.plain,"follow":hud.following,"facing":farmer.rotation.y}
+
 func begin_time() -> void:
     dragging=""
     previous_tip=Vector2.INF
     prev_kind=cam.kind
-    pin_view={"first":cam.first,"yaw":cam.yaw,"pitch":cam.pitch,"mag":cam.mag,"optic":cam.optic,
-        "focus":cam.focus,"angle":cam.angle,"altitude":cam.altitude,"packet":hud.packet,
-        "layer":hud.layer,"brush":hud.brush,"stage":hud.start_stage,"free":cam.free_pointer}
+    pin_view=view_state()
+    hud.hop_error=""
     if state.live_actor:state.end_work()
     clock.begin(posture())
     clock.rate=clock.RATES.find(240)
@@ -94,6 +99,7 @@ func exit_trial(apply:bool) -> void:
     equipment.swing=0.
     survey.direction=Vector3.INF
     hud.toast("Back at the pin   ·   "+clock.stamp() if reset else "New present   ·   "+clock.stamp())
+    if not reset and hud.files:hud.toast("New present   ·   "+clock.stamp()+"   ·   Both moments saved")
     sound.play("leaf")
 
 func walk_frame(dt:float) -> void:

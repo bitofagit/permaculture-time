@@ -1,5 +1,5 @@
 class_name FieldHUD
-extends "res://ui/market.gd"
+extends "res://ui/farms.gd"
 const BAND:=Color("102a28f4")
 const FAINT:=Color("46615a")
 var fixed_light:=false
@@ -10,6 +10,9 @@ func _draw() -> void:
     hits.clear()
     blocks.clear()
     track=Rect2()
+    if menu in ["Farms","Exit failed"]:
+        farms_view()
+        return
     if menu=="Village":
         village_view()
         return

@@ -1,6 +1,14 @@
-# P4S · Mossbeck 0.2.22
+# P4S · Mossbeck 0.2.23
 
-A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+A field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Time stops when you leave.
+
+## Saving the farm
+
+**Esc → Save & load** or **F5** opens your saves. Use **Save here** in any of three manual slots. You’ll be asked before replacing one. On your next visit, **Continue** or **Enter** opens the most recent readable save. You can also load a particular moment or start a new farm. Loading while playing replaces unsaved changes after confirmation.
+
+Mossbeck autosaves every five minutes of active play, on normal exit and when you pin time with **T**. Quitting from a possible future saves the original present. To keep the future, confirm the hop first. **Before hop** and **After hop** hold both sides of your last confirmed change. Returning to the pin keeps that pair intact. To keep a particular moment beyond the next hop, load it and use a manual slot.
+
+The versioned T7 playtests share `Playtests/Farm saves` outside the app folders. Copy the whole folder with the game closed to back it up. A standalone app elsewhere and the editor use Godot’s `user://farms`. The [save format notes](docs/CONTRACTS.md) explain recovery and verification.
 
 ## Market Day
 
@@ -87,7 +95,7 @@ Walk through the gate and turn right to the apple beyond the herbs. Before picki
 * G then X lets you inspect a plant. Soil water and standing water affect growth separately. Water takes time to soak in. Growth uses farm days, with a simplified model for teaching. The book is unsuitable for real plant identification.
 * Survey with G, press P for Ponder, press K and choose Plan planting. Click surveyed ground to send Nell. Root zone shows the group links. Right-drag pans and 0 ends painting. Returning to the pin restores the plants, basket and journal.
 * Z estimates the current patch using moisture at the roots, standing water, soil texture, drainage, shelter, light and seasonal growth. X and the plant book use favourable conditions. Dates are illustrative. A farm has its own growing conditions and rewinding repeats the same history.
-* In Farm you sow seeds. In Creative or Dev click the Stage button before selecting a plant to choose anything from seed to a mature crop. Only the existing orchard tree has a climbing route. Closing the game resets garden progress.
+* In Farm you sow seeds. In Creative or Dev click the Stage button before selecting a plant to choose anything from seed to a mature crop. Only the existing orchard tree has a climbing route. The garden and basket are part of each farm save.
 
 ## Moonrise at Mossbeck
 
@@ -119,7 +127,7 @@ Walk into the open shed left of the path. Move the centre reticle over a model. 
 
 Look at the green list on the right wall and press E, or press I inside the shed. Select a row, then take a tool from the rack or from storage. Return to shed puts the selected tool back. Click a star or press F to change the five favourites. A favourite stays off its hook until you return it. Use All tools to recover an item you have unstarred. Up and down browse, E equips, Escape closes. Outside the shed I opens the usual sidebar.
 
-The rack layout is a local preference. It survives closing the game. Farm progress and your carried kit still reset on exit.
+The rack layout is a local preference. It survives closing the game. Farm progress and your carried kit belong to the saved farm.
 
 ## Mouse look
 
@@ -177,7 +185,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 | Weather | F3, or Ctrl and click the weather. Escape closes the outlook |
 | Time | T or drag the clock to start. T asks to hop off. Backspace rewinds to the pin. Click the clock or C for digital or analogue |
 | Playback | O, Play button or Space on the map, F cycles 1×, 4×, 16×, 48×, 240×, 960×, 2880×. Shift + F cycles backwards. Y switches direction in a trial |
-| Pause menu | Escape or J. Rules opens Farm, Creative and Dev. Q quits from the menu |
+| Pause menu | Escape or J. Rules opens Farm, Creative and Dev. Save & load or F5 opens saved farms. Q saves and quits from the guide |
 | Other controls | Home to gate, H interface, M sound, L graphics, F11 full screen. Dev F6 shed, F7 farmhouse, F8 hollow |
 
 ## Run and check

@@ -69,7 +69,11 @@ func _ready() -> void:
     print("READY | Mossbeck | ",OS.get_name()," | ",DisplayServer.get_name())
     captured=OS.has_feature("editor") and "--capture" in OS.get_cmdline_user_args() and OS.get_environment("SHOT")!=""
     checking="--verify" in OS.get_cmdline_user_args()
-    if checking:verify_release()
+    if not checking and not captured and DisplayServer.get_name()!="headless" and not "--capture" in OS.get_cmdline_user_args():
+        start_files(Files.location())
+    var trial_id:=OS.get_environment("MOSSBECK_SAVE_TEST").to_int()
+    if checking and trial_id>0:verify_files(trial_id,"--read-saves" in OS.get_cmdline_user_args())
+    elif checking:verify_release()
     elif captured:
         var test:="optics" if "--optics" in OS.get_cmdline_user_args() else "tour"
         if "--climb" in OS.get_cmdline_user_args():test="climb"
@@ -78,6 +82,7 @@ func _ready() -> void:
         if "--dig" in OS.get_cmdline_user_args():test="dig"
         if "--sun" in OS.get_cmdline_user_args():test="sun"
         if "--daylight" in OS.get_cmdline_user_args():test="daylight"
+        if "--saves" in OS.get_cmdline_user_args():test="saves"
         if "--market" in OS.get_cmdline_user_args():test="market"
         if "--branches" in OS.get_cmdline_user_args():test="branches"
         if "--woods" in OS.get_cmdline_user_args():test="woods"
@@ -114,6 +119,9 @@ func axis(left:Key,right:Key) -> float:
 
 func finish(result:int=0) -> void:
     if closing:return
+    if not captured and not checking and not safe_to_finish():
+        release_pointer()
+        return
     closing=true
     release_pointer()
     set_process(false)
@@ -131,6 +139,17 @@ func finish(result:int=0) -> void:
 func _process(delta:float) -> void:
     var dt:=minf(delta,.10)
     sync_pointer()
+    if fresh_load:
+        # Refresh all visible caches before accepting live movement. Time
+        # spent in a dialog or with the app closed is never farm time.
+        fresh_load=false
+        last_play_usec=0
+        motion.last_tick=-1
+        last_tick=-1
+        sky_direction=Vector3.ZERO
+        present(0.)
+        hud.queue_redraw()
+        return
     var freeze:=away or hud.menu!="" or clock.confirm or hud.growing
     if hud.growing:growth_frame(dt)
     # Movement is bounded for collision safety. The clock uses the full
@@ -173,6 +192,7 @@ func _process(delta:float) -> void:
             selecting=false
         if hud.resting and state.minute>=wake:command("wake")
         present(dt)
+        autosave(play_dt)
     sound.flow(dt,rills.centre,rills.strength,1. if freeze else cam.view)
     sound.sync(dt,sky_rain*(1.-weather.snowing),cam.view,state.pace.length(),mini(16,clock.speed()),freeze,cam.indoors,weather.dusk)
     sound.time_music(dt,clock.preview_count,clock.testing,freeze)
@@ -412,4 +432,51 @@ func verify_release() -> void:
     command("skip")
     ok=ok and state.trade.pennies==2 and state.trade.cart[0]==26 and cam.current and hud.menu==""
     print("CHECK ", "PASS" if ok else "FAIL", " load, travel, market, sale and return")
+    finish(0 if ok else 2)
+
+# A packaged build can exercise the real save path in two processes. Only
+# use a numbered verification subdirectory, never the player's slots.
+func verify_files(run:int,reading:bool) -> void:
+    var root:=Files.location().path_join(".test-"+str(run))
+    print("TEST FARM ",root)
+    if not reading and DirAccess.dir_exists_absolute(root):
+        finish(2)
+        return
+    start_files(root)
+    clock.paused=true
+    var ok:=true
+    if not reading:
+        state.minute=627
+        clock.remainder=.59
+        travel(Vector2(1,15.5))
+        cam.first=true
+        cam.yaw=.35
+        state.trade.accept(0)
+        ok=state.grow(20,Vector2(1,12),0,true) and state.garden.harvest(0)==25
+        ok=ok and save_present("one")
+        command("trial")
+        clock.days(365)
+        while clock.waiting:clock.seek_step()
+        command("trial")
+        command("yes")
+        ok=ok and not clock.testing and state.garden.stage(1)==5
+        state.trade.move_stock(state.garden,0,1,0,8)
+        state.trade.move_stock(state.garden,0,2,0,10)
+        state.trade.sell(0,3)
+        ok=ok and safe_to_finish()
+    else:
+        ok=hud.welcome and files.latest=="resume"
+        if ok:
+            await get_tree().process_frame
+            command("continue_farm")
+            await get_tree().process_frame
+            ok=hud.menu=="" and state.trade.pennies==6 and state.trade.barn[0]==8 and state.trade.cart[0]==7
+            ok=ok and state.minute==526227 and clock.seconds()==35 and cam.first and is_equal_approx(cam.yaw,.35)
+            ok=ok and state.garden.stage(1)==5 and state.player==Vector2(1,15.5) and state.water.balance_error()==0
+    print("FARM DIGEST ",Files.digest(state.snapshot()).hex_encode())
+    if reading and ok:
+        ok=load_present("before") and state.minute==627 and state.garden.stage(1)==0
+        ok=ok and load_present("after") and state.minute==526227 and state.trade.pennies==0
+        ok=ok and load_present("one") and state.garden.basket[0]==25 and state.minute==627
+    print("CHECK ", "PASS" if ok else "FAIL", " farm ", "reload" if reading else "write")
     finish(0 if ok else 2)
