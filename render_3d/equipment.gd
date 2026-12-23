@@ -14,6 +14,7 @@ var swing:=0.
 var meter:=MeshInstance3D.new()
 var job_preview:=PackedInt32Array()
 var lever:=Node3D.new()
+var sowing:=0.
 
 func _ready() -> void:
     add_child(lever)
@@ -101,9 +102,18 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
     var hand:=farmer.position+Vector3.UP*1.03+Vector3(cam.right().x,0,cam.right().y)*.43
     var show:=w.held>0 and not V.at_rack(w.player) and not cam.overhead() and cam.kind!=Cam.Kind.LENS and cam.on_field()
     var working:=not w.orders.is_empty() and w.duty>0
-    lever.visible=show or working
+    var planting:=working and w.orders[0]>=6*V.COUNT
+    sowing=move_toward(sowing,1. if planting else 0.,dt*6.5)
+    mate.rig.rotation.x=-.64*sowing
+    if sowing>0.:
+        mate.rig.position.y-=.23*sowing
+        mate.head.rotation.x-=.32*sowing
+        for i:int in 2:
+            mate.legs[i].rotation.x=lerpf(mate.legs[i].rotation.x,.49 if i==0 else 1.21,sowing)
+            mate.arms[i].rotation.x=lerpf(mate.arms[i].rotation.x,.78 if i==0 else 1.04+.25*sin(elapsed*7.),sowing)
+    lever.visible=show or (working and not planting)
     for t:int in spare.size():
-        spare[t].visible=(w.held==t+1) if show else (working and floori(w.orders[0]/6561.)==t+1)
+        spare[t].visible=(w.held==t+1) if show else (working and floori(float(w.orders[0])/V.COUNT)==t+1)
         spare[t].position.y=-.83
         spare[t].scale.x=1.
     if show:
@@ -121,7 +131,7 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
         elif cam.hidden and absf(cam.look_offset)<.01:
             lever.position=cam.position+cam.basis*Vector3(.34,-.43,-.71)
             lever.rotation=Vector3(.7+.41*beat,cam.yaw,-.21)
-    elif working:
+    elif working and not planting:
         lever.position=mate.position+Vector3(.31,.9,0)
         lever.rotation=Vector3(.47+.51*sin(elapsed*9.),mate.rotation.y,0)
         mate.arms[1].rotation.x=1.14+.61*sin(elapsed*9.)

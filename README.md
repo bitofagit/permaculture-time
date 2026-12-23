@@ -1,4 +1,4 @@
-# P4S · Mossbeck 0.2.11
+# P4S · Mossbeck 0.2.12
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
 
@@ -6,8 +6,8 @@ A single-session field experiment for Godot 4.6.2. Explore the farm on foot, col
 
 In Bird’s-eye or Ponder, click the compass or press N for a 56 m overview facing uphill. The gate is north, the low end of the beck is south, and the morning sun rises on the right of this view.
 
-1. Press **T** to pin the current second. Stay on foot, or press P to pause and plan. V, G, B and P remain available. In either walking view hold Control for the timeline.
-2. Take a broad bean from K. Plant with E, or queue a planting from Ponder and let Nell do the work. O plays or pauses. F changes normal playback speed. Y reverses it.
+1. Press **T** to pin this second. All experiments open paused on a bird’s-eye map with a free pointer. Choose P for survey layers or B for plain terrain. The landscape takes on a cool double image past the pin. Your original viewpoint comes back when you hop off.
+2. Choose Broad Bean in K or bring a seed with you from the ground. Click nearby clear soil or a spot previously surveyed with G. Numbered markers show the job order. Click **Follow Nell** and **Play**. Pan to stop following. Trials start at 240× so you can watch a job in a few seconds. O plays or pauses, F changes speed and Y reverses.
 3. For longer experiments press **U** to cycle through 2, 14 and 60 days per second, then pause at 1×. Forecast buttons add 1, 7, 30 or 365 days. Gold fades with distance into the estimate. Rapid multi-day playback holds the light steady until you pause.
 4. Drag the gold bead. Comma and period step backwards and forwards one second. Hold Shift for a minute or use [ and ] for an hour. End returns to the latest recorded moment. The first new action replaces the future after that point. Press **T** again to review the selected moment. Escape keeps the timeline open. Confirm to make this the new present and clear history.
 5. To undo everything, use **Backspace** or **To pin**, then T and confirm. The pin precedes even a planting made while paused. There is one timeline at a time. The music adds an answering phrase on repeated visits during this session.
@@ -22,12 +22,13 @@ Click the speed beside Pause or press F. Watch the sheep graze and step between 
 
 ## The plant book
 
-Walk through the gate and turn right to the apple beyond the herbs. Before picking any fruit, press K for the plant book. Take a broad bean start, look down and press E to plant it. Step sideways and do the same with daikon. Connect both root circles to the apple. A gold line previews a match. Press 0, step back until the ring reaches the tree, then press E when Pick apples appears. The Orchard Trinity brings the first harvest to 27 apples. Check the basket in the book.
+Walk through the gate and turn right to the apple beyond the herbs. Before picking any fruit, press K for the plant book. Take a broad bean seed. Look down at clear ground, then click or press E to sow it. Step sideways and do the same with daikon. Connect both root circles to the apple. A gold line previews a match. Let both seeds sprout first. Try T, +7 days and T again to keep the result. Press 0, step back until the ring reaches the tree, then press E when Pick apples appears. The Orchard Trinity brings the first harvest to 27 apples. Check the basket in the book.
 
 * Browse 33 plants using arrows or clicks. K opens the book and J inside it swaps to the field journal. Each of its 12 challenges reveals an outdoor observation. The five companion groups each extend trial time by an hour on first discovery.
 * G then X lets you inspect a plant. Soil water and standing water affect growth separately. Water takes time to soak in. Growth uses farm days, with a simplified model for teaching. The book is unsuitable for real plant identification.
 * Survey with G, press P for Ponder, press K and choose Plan planting. Click surveyed ground to send Nell. Root zone shows the group links. Right-drag pans and 0 ends painting. Returning to the pin restores the plants, basket and journal.
-* In Farm you place young plants. In Creative or Dev click the Stage button before selecting a plant to choose anything from seed to a mature crop. Only the existing orchard tree has a climbing route. Closing the game resets garden progress.
+* Hold Z with a planting spot in view. Each specimen grows from the gold seed to a translucent mature plant over six stages. The date uses the game calendar and assumes uninterrupted growth at the standard rate. The clock and farm stand still, and releasing Z restores the mature preview.
+* In Farm you sow seeds. In Creative or Dev click the Stage button before selecting a plant to choose anything from seed to a mature crop. Only the existing orchard tree has a climbing route. Closing the game resets garden progress.
 
 ## Moonrise at Mossbeck
 
@@ -99,7 +100,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 
 | Action | Control |
 | --- | --- |
-| Plant book, field journal | K, then J for the journal. E takes a selection, plants on foot or collects a ready crop. 0 stows |
+| Plant book, field journal | K, then J for the journal. E takes a selection. Hold Z for a preview. Click or E sows on foot. 0 stows, E picks a ready crop |
 | Walk, run, look | WASD, Shift, move the mouse or use arrows |
 | First or third person | V |
 | Use the HUD on foot or in goggles | Hold Control for a momentary pointer, or toggle with Tab |
@@ -107,11 +108,11 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 | Grab a reachable ledge | Space again during a jump |
 | Gauging flag | 0 for empty hands, then E on open ground |
 | Goggles, close or distance lens, zoom | G, X or click, scroll or pinch |
-| Ponder / Plan, Bird’s-eye | P, B. Repeat the active key to return on foot |
+| Ponder / Plan, Bird’s-eye | P, B. Outside a trial repeat the active key to return on foot |
 | Map pan, rotate and tilt, zoom | Drag or WASD, Shift + drag, scroll. Right-drag pans with a brush selected |
 | Face north | Click compass or N |
 | Tools | I for the shed catalogue or field sidebar. 1 spade, 2 rake, 3 hoe, 4 rotavator, 5 hosepipe, 0 hands or pan |
-| Work | E or hold left on foot. Left-drag to plan. Z removes last pending job |
+| Work | E or hold left on foot. Left-drag to plan. Undo on the panel or Ctrl/Cmd + Z removes the last queued job. Z alone also works without a seed selected |
 | Farmhouse | E reads the atlas and opens the budget. R advances towards the next 06:25, R again stops |
 | Water stores | E beside the butt or well, or open Water at the top |
 | Time | T or drag the clock to start. T asks to hop off. Backspace rewinds to the pin. Click the clock or C for digital or analogue |
@@ -135,7 +136,7 @@ godot --headless --script res://tests/yard.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
 
-With SHOT set to a writable directory, use `--fixed-fps 30 -- --capture --pin` for the compass, planting, walking, scrubbing and confirmation tests. Add `--demonstrate` for a short walkthrough.
+With SHOT set to a writable directory, use `--fixed-fps 30 -- --capture --pin` for compass, map lock, queue replay, scrubbing and confirmation tests. Use `--fixed-fps 30 -- --capture --seed` for all 33 previews and the sowing workflow. Append `--demonstrate` to the seed run for the short walkthrough.
 
 With SHOT set to a writable directory, run `--fixed-fps 30 -- --capture --garden` for the apple challenge and trial. Append `--atlas` for all plant previews or `--demonstrate` for the walkthrough. Blender can regenerate the new models with `blender -b -P tools/crops.py`.
 

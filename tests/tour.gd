@@ -58,6 +58,8 @@ func _ready() -> void:
         game.clock.seek(188)
         while game.clock.waiting:await get_tree().process_frame
         await photo("storm")
+        click("plan")
+        await frames(3)
         click("map3")
         await photo("aquifer")
         click("trial")
@@ -173,7 +175,7 @@ func gesture_test() -> void:
     await frames(3)
     click("undo")
     expect(s.orders.size()==n-1,"undo last tile")
-    for step:int in time.RATES.find(240):click("speed")
+    expect(time.speed()==240 and time.paused,"forecast ready for work at 240x")
     click("play")
     await frames(14)
     click("speed")

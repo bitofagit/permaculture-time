@@ -58,6 +58,7 @@ func _ready() -> void:
         hud.book.load_preferences(hud.book.FILE)
     hud.clock=clock
     hud.cam=cam
+    setup_time(canvas)
     canvas.add_child(hud)
     present(0.)
     print("READY | Mossbeck | ",OS.get_name()," | ",DisplayServer.get_name())
@@ -69,6 +70,7 @@ func _ready() -> void:
         if "--climb" in OS.get_cmdline_user_args():test="climb"
         if "--garden" in OS.get_cmdline_user_args():test="garden"
         if "--pace" in OS.get_cmdline_user_args():test="pace"
+        if "--seed" in OS.get_cmdline_user_args():test="seed"
         if "--pin" in OS.get_cmdline_user_args():test="pin"
         if "--sky" in OS.get_cmdline_user_args():test="sky"
         if "--surfaces" in OS.get_cmdline_user_args():test="surfaces"
@@ -110,7 +112,8 @@ func finish(result:int=0) -> void:
 func _process(delta:float) -> void:
     var dt:=minf(delta,.10)
     sync_pointer()
-    var freeze:=away or hud.menu!="" or clock.confirm
+    var freeze:=away or hud.menu!="" or clock.confirm or hud.growing
+    if hud.growing:growth_frame(dt)
     # Movement is bounded for collision safety. The clock uses the full
     # interval between active frames, even on a slower display.
     var now:=Time.get_ticks_usec()
@@ -146,22 +149,28 @@ func _process(delta:float) -> void:
 func present(dt:float) -> void:
     var w:=state.water
     var p:=state.player
+    time_view(dt)
     cam.refresh(state,grove,dt)
     survey.fresh=false
-    if not clock.testing or (clock.editable() and clock.position()>=clock.end and not clock.at_pin()):
-        survey.scan(cam,state,grove,dt)
-        if survey.fresh and clock.testing:clock.remember(["scan",survey.discoveries.duplicate()])
+    if not clock.testing:survey.scan(cam,state,grove,dt)
     if survey.covered:cam.sample_hit=false
     var overhead:=cam.overhead()
     var planning:=cam.kind==Cam.Kind.PLAN
     var lens:=cam.kind==Cam.Kind.LENS
-    var cut:=planning and hud.layer==3
-    if hud.packet>=0 and cam.kind==Cam.Kind.WALK:
-        cam.aim=(state.player+cam.forward()*1.85).clamp(Vector2(-37,-37),Vector2(37,37))
+    var cut:=planning and not hud.plain and hud.layer==3
+    hud.site_valid=false
     var subject:=cam.aim
-    if planning and hud.brush and hud.clicked(hud.pointer)=="":
+    if hud.packet>=0 and cam.kind==Cam.Kind.WALK and cam.view<.02:
+        var spot:=cam.pick(get_viewport().get_visible_rect().size*.5,state)
+        if spot.is_finite() and (spot-p).dot(cam.forward())>.05:
+            subject=p+(spot-p).limit_length(2.85)
+            cam.aim=subject
+            hud.site_valid=true
+    if planning and hud.brush and cam.view>.98 and hud.clicked(hud.pointer)=="" and hud.get_rect().has_point(hud.pointer):
         var point:=cam.pick(hud.pointer,state)
-        if point.is_finite():subject=point
+        if point.is_finite():
+            subject=point
+            hud.site_valid=true
     if planning and hud.brush>=6:subject=V.position_of(V.cell(subject))
     hud.aim_point=subject
     if overhead or not cam.on_field():hud.context=""
@@ -228,6 +237,7 @@ func present(dt:float) -> void:
     rills.visible=not cut
     marks.sync(state,subject,cam.view,frame_elapsed,not hud.clean and not lens and not cam.indoors and (cam.on_field() or overhead) and cam.kind!=Cam.Kind.BIRD)
     if (state.held==4 or hud.packet>=0) and not overhead:marks.cursor.visible=false
+    if planning and hud.brush>=6:marks.cursor.visible=false
     marks.flows.visible=not hud.clean and ((planning and cam.view>.62 and hud.layer<2) or filter_layer==1)
     flow_time-=dt
     var updated:=last_tick!=clock.changed or changed
@@ -243,7 +253,7 @@ func present(dt:float) -> void:
         marks.draw_streams(state,motion.weather)
         rills.measure(state)
     rills.animate(state,cam.view,motion.weather)
-    land.survey(cam.view if planning else intensity,hud.layer if planning else filter_layer,cam.focus)
+    land.survey(cam.view if planning and not hud.plain else intensity,hud.layer if planning else filter_layer,cam.focus)
     grove.meadow_mat.set_shader_parameter("tracks",land.traces)
     land.parcel.sync(state,cam.focus,cut and cam.view>.4)
     land.water.set_shader_parameter("storm",sky_rain)

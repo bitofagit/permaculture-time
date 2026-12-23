@@ -3,6 +3,8 @@ const Crops:=preload("res://render_3d/crops.gd")
 var plant:Node3D
 var pivot:=Node3D.new()
 var current:=-1
+var full_size:=Vector3.ONE
+var centre:=Vector3.ZERO
 
 func _ready() -> void:
     size=Vector2i(600,600)
@@ -46,6 +48,18 @@ func show_plant(id:int) -> void:
     plant.scale=Vector3.ONE*ratio
     plant.position=-bounds.get_center()*ratio
     pivot.rotation.y=.45
+    full_size=plant.scale
+    centre=plant.position
+
+func grow(age:float) -> void:
+    if not plant:return
+    plant.visible=age>.012
+    var amount:=maxf(age,.01)
+    plant.scale=full_size*Vector3(amount*amount,amount,amount*amount)
+    plant.position=centre*amount+Vector3.DOWN*.87*(1.-amount)
+    for child:Node in plant.get_children():
+        if child is Node3D and str(child.name).begins_with("Display"):
+            (child as Node3D).visible=age>=.72
 
 func _process(delta:float) -> void:
     if current>=0:pivot.rotation.y+=delta*.37

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform float farm_time;
+uniform vec2 preview_site = vec2(-999.);
 uniform float storm;
 uniform sampler2D tracks: filter_linear, repeat_disable;
 uniform float aerial;
@@ -15,7 +16,7 @@ void vertex(){
    vec2 pass_data=textureLod(tracks,(root.xz+40.5)/81.,0.).rg;
    float radius=mix(.78,1.44,smoothstep(.65,.77,pass_data.y));
    float verge=pass_data.x*radius-.24;
-   float cut=smoothstep(-.11,.045,verge);
+   float cut=max(smoothstep(-.11,.045,verge),1.-smoothstep(.18,.48,distance(root.xz,preview_site)));
    VERTEX.y*=1.-cut;
    VERTEX.y-=cut*.16;
    tip*=1.-cut;

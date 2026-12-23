@@ -10,6 +10,7 @@ var activation_frame:=-1
 
 func leave_window() -> void:
     if away or closing:return
+    end_growth()
     # Losing focus can swallow the key-up, especially on macOS.
     cam.hud_hold=false
     release_pointer()
@@ -62,7 +63,16 @@ func scroll(amount:float) -> void:
 func _unhandled_input(event:InputEvent) -> void:
     if closing or away:return
     var key:=event as InputEventKey
+    if hud.growing:
+        if event is InputEventMouseMotion and cam.overhead():hud.pointer=(event as InputEventMouseMotion).position
+        if key and ((key.keycode==KEY_Z and not key.pressed) or key.keycode==KEY_ESCAPE):
+            end_growth()
+        if not key or key.keycode!=KEY_CTRL:return
     if key:
+        if key.keycode==KEY_Z and key.pressed and not key.echo and hud.menu=="" and not clock.confirm:
+            if seed_selected() and not key.ctrl_pressed and not key.meta_pressed:
+                preview_hold()
+                return
         if key.keycode==KEY_CTRL or key.physical_keycode==KEY_CTRL:
             if key.echo:return
             if key.pressed:
@@ -116,6 +126,8 @@ func _unhandled_input(event:InputEvent) -> void:
             if b.button_index==MOUSE_BUTTON_LEFT:
                 if cam.kind==Cam.Kind.LENS:
                     if b.pressed:select_lens(cam.optic+1)
+                elif b.pressed and hud.packet>=0:
+                    if hud.context=="" and cam.on_field():tend_by_hand()
                 elif b.pressed and state.held!=0:
                     dragging="work"
                     previous_tip=Vector2.INF
@@ -156,6 +168,7 @@ func _unhandled_input(event:InputEvent) -> void:
                 elif b.shift_pressed:dragging="tilt"
                 elif b.button_index==MOUSE_BUTTON_RIGHT:dragging="right"
                 elif cam.kind==Cam.Kind.PLAN and hud.brush>0:
+                    if cam.view<.98:return
                     dragging="paint"
                     stroke(b.position)
                 else:dragging="move"

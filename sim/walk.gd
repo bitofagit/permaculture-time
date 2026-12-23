@@ -162,15 +162,30 @@ func loosen(a:Vector2,b:Vector2) -> void:
             var nearest:=a if a==b else Geometry2D.get_closest_point_to_segment(p,a,b)
             if p.distance_squared_to(nearest)<=radius*radius:water.work(i,4)
 
+func known_plot(i:int,t:int) -> bool:
+    if mode!=Mode.FARM or survey[i]>0:return true
+    # Soil within hand reach can also be used for a seed plan. This
+    # grants no survey knowledge, experience or points.
+    if t<6:return false
+    var gap:=V.position_of(i)-player
+    if gap.length()>3.55:return false
+    for n:int in range(1,8):
+        if not practicable(V.cell(player+gap*(n/8.))):return false
+    return true
+
+func reserved(i:int) -> bool:
+    for other:int in orders:
+        if other>=6*V.COUNT and other%V.COUNT==i:return true
+    return false
+
 func queue_job(i:int,t:int) -> bool:
     if t<1 or not practicable(i):return false
     if t>=6:
-        if mode==Mode.FARM and garden.initial_stage(t)!=1:return false
+        if mode==Mode.FARM and garden.initial_stage(t)>1:return false
         if not garden.allowed(garden.species(t),V.position_of(i)):return false
-        for other:int in orders:
-            if other>=6*V.COUNT and other%V.COUNT==i:return false
+        if reserved(i):return false
     elif not learned(t):return false
-    if mode==Mode.FARM and survey[i]==0:return false
+    if not known_plot(i,t):return false
     var code:=t*V.COUNT+i
     if orders.has(code) or orders.size()>=120:return false
     orders.append(code)

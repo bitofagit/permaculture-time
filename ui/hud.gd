@@ -18,6 +18,7 @@ func _draw() -> void:
         modal()
         return
     if clean:return
+    planting_overlay()
     if cam.lens>0.:glass()
     header()
     bottom()
@@ -28,7 +29,7 @@ func _draw() -> void:
         button("zoom_out",Rect2(x+9,119,53,41),"−",false,false,26)
         centre(Vector2(x+118,146),"%.1f m"%cam.altitude,18,MINT)
         button("zoom_in",Rect2(x+174,119,53,41),"+",false,false,26)
-    if cam.kind==Camera.Kind.PLAN:layers()
+    if cam.kind==Camera.Kind.PLAN and not plain:layers()
     if cam.kind==Camera.Kind.LENS:inspect()
     if (cam.kind==Camera.Kind.PLAN and not collapsed) or (not cam.overhead() and cam.kind!=Camera.Kind.LENS and kit):tools()
     if state.mode==W.Mode.DEV:debug_box()
@@ -36,7 +37,7 @@ func _draw() -> void:
     if tip_left>0.:
         var width:=minf(840.,bold.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+48)
         panel(Rect2((size.x-width)*.5,93,width,46),NIGHT,20)
-        centre(Vector2(size.x*.5,123),tip,19,BRASS)
+        txt(Vector2((size.x-width)*.5,123),tip,19,BRASS,bold,HORIZONTAL_ALIGNMENT_CENTER,width)
     if not cam.overhead() and cam.kind!=Camera.Kind.LENS and cam.climb_shot()<.15:
         places()
         if context=="shed":
@@ -73,7 +74,16 @@ func header() -> void:
     draw_colored_polygon(PackedVector2Array([c+north*17,c+right*6,c-right*6]),BRASS)
     draw_colored_polygon(PackedVector2Array([c-north*18,c+right*6,c-right*6]),MINT)
     centre(c+north*24+Vector2(0,5),"N",14,SNOW)
-    if state.mode!=W.Mode.FARM:
+    if clock.testing:
+        var p:=Vector2(size.x*.5+71.,51.)
+        panel(Rect2(p-Vector2(140,24),Vector2(280,48)),NIGHT,24,Color("99e1d6ac"))
+        var colour:=BRASS if clock.at_pin() else MINT
+        var centre_at:=p-Vector2(112,0)
+        draw_circle(centre_at,11,colour,false,1.4,true)
+        draw_arc(centre_at,16,.48,4.53,24,colour,1.3,true)
+        draw_circle(centre_at,4,colour,true,-1,true)
+        centre(p+Vector2(13,6),"TIME PIN" if clock.at_pin() else "POSSIBLE FUTURE",17,colour,caps)
+    elif state.mode!=W.Mode.FARM:
         button("storm",Rect2(size.x*.5-66,30,234,42),W.MODES[state.mode]+"   ·   Test shower",false,clock.testing)
 
 func bottom() -> void:
@@ -118,10 +128,11 @@ func bottom() -> void:
         sub="Tab    Return to mouse look" if cam.free_pointer else "Mouse   Look     X   Lens     Hold Ctrl   HUD"
     if cam.overhead():
         title="Ponder  /  Plan" if cam.kind==Camera.Kind.PLAN else "Bird’s-eye"
+        if clock.testing:title="Timey-wimey   ·   "+("At pin" if clock.at_pin() else "Forecast")
         sub="Drag   Pan     Shift + drag   Tilt     Scroll   Zoom"
         if brush>=6 and cam.kind==Camera.Kind.PLAN:
             title="Plant   ·   "+G.cards[G.species(brush)].title
-            sub="Click to queue     0   Pan     K   Choose"
+            sub="Click   Queue     Hold Z   Grow     0   Pan" if can_sow else seed_hint
         elif brush and cam.kind==Camera.Kind.PLAN:sub="Paint  ·  "+W.TOOLS[brush]+"    Right-drag  ·  Pan"
     elif cam.hud_hold and not cam.free_pointer:
         sub="Click the HUD    ·    Release Ctrl to look"
@@ -151,10 +162,12 @@ func bottom() -> void:
     var points:="Unlimited" if state.mode!=W.Mode.FARM else "%d time pts"%state.points()
     centre(Vector2(x+198,y+92),points,17,MINT)
     var a:=size.x-413
-    button("lens",Rect2(a,y+14,164,42),"G   Goggles",cam.kind==Camera.Kind.LENS)
-    button("plan",Rect2(a+174,y+14,210,42),"P   Ponder / Plan",cam.kind==Camera.Kind.PLAN)
+    if clock.testing:
+        button("follow",Rect2(a,y+14,164,42),"Following Nell" if following else "Follow Nell",following)
+    else:button("lens",Rect2(a,y+14,164,42),"G   Goggles",cam.kind==Camera.Kind.LENS)
+    button("plan",Rect2(a+174,y+14,210,42),"P   Survey layers" if clock.testing else "P   Ponder / Plan",cam.kind==Camera.Kind.PLAN and not plain)
     button("gear",Rect2(a,y+66,164,39),"I   Tool list" if context=="shed" else "Tools   ▴",kit)
-    button("bird",Rect2(a+174,y+66,210,39),"B   Bird’s-eye",cam.kind==Camera.Kind.BIRD)
+    button("bird",Rect2(a+174,y+66,210,39),"B   Bird’s-eye",plain or cam.kind==Camera.Kind.BIRD)
 
 func time_span(t:float) -> String:
     var s:=roundi(t*60.)
@@ -177,7 +190,7 @@ func line_of_time() -> void:
     plate(Rect2(left,y,1310,126),18)
     button("pin",Rect2(left+14,y+10,138,36),"To pin",false,false,17)
     button("back",Rect2(left+160,y+10,116,36),"Forward" if clock.reverse else "Reverse",clock.reverse,false,17)
-    var title:="Time pinned   ·   O to play" if span==0. else "Drag to replay   ·   T to hop off"
+    var title:="Queue jobs, then press Play" if span==0. else "Drag to replay   ·   T to hop off"
     if clock.waiting:title="Calculating   "+time_span(clock.position())
     elif estimate:title="Estimate   ·   "+("Paused" if clock.paused else "O to pause")
     elif not clock.unlimited and not coarse and shown>=clock.limit:title="Detail limit   ·   Try a forecast"
@@ -241,7 +254,8 @@ func layers() -> void:
     var f:=state.water
     txt(Vector2(44,381),"%d m² surveyed"%state.seen,17,BRASS,bold)
     var a:="Unsurveyed"
-    var b:="Look through G first"
+    var b:="Survey before T" if clock.testing else "Look through G first"
+    if not level and brush>=6 and state.known_plot(id,brush):b="Within sowing reach"
     if level>0:
         a="Height   %.1f m"%(f.grade[id]*.000001)
         b="Scan closer for soil"
@@ -277,7 +291,7 @@ func tools() -> void:
         if i and locked:name+=("  %d/3"%state.experience[i]) if planning else "  ·"
         button("tool"+str(i),Rect2(x+15,167+dy+i*46,206,38),str(i)+"    "+name,(brush==i if planning else state.held==i),locked,17)
     if planning and not state.orders.is_empty():
-        button("undo",Rect2(x+16,454+dy,202,47),"Undo last job   Z")
+        button("undo",Rect2(x+16,454+dy,202,47),"Undo last job" if brush>=6 else "Undo last job   Z")
     elif planning and brush>=6:
         button("plants_side",Rect2(x+16,454+dy,202,47),"Change plant   K",true)
     elif planning:

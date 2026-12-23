@@ -54,6 +54,7 @@ func action(key:Key) -> void:
         KEY_EQUAL,KEY_PLUS,KEY_KP_ADD:cam.zoom(-1.)
         KEY_MINUS,KEY_KP_SUBTRACT:cam.zoom(1.)
         KEY_V:
+            if clock.testing:return
             cam.first=!cam.first
             cam.change(Cam.Kind.WALK,state)
         KEY_HOME:travel(V.SPAWN)
@@ -67,7 +68,6 @@ func action(key:Key) -> void:
                 previous_tip=Vector2.INF
                 if clock.editable():
                     cam.jump(state,grove)
-                    walking_trial=true
         KEY_R:
             if hud.resting:command("wake")
             elif hud.context=="house" and not cam.overhead() and not clock.testing:
@@ -94,7 +94,8 @@ func travel(p:Vector2) -> void:
 func interact() -> void:
     if not clock.editable():return
     if cam.kind==Cam.Kind.PLAN:
-        paint(cam.focus)
+        if hud.brush<6:paint(cam.focus)
+        elif hud.site_valid:paint(hud.aim_point)
         return
     if cam.overhead() or not cam.on_field():return
     if hud.context=="shed":
@@ -145,11 +146,19 @@ func paint(q:Vector2) -> void:
     var id:=V.cell(q)
     if id==last_tile and dragging=="paint":return
     last_tile=id
+    if hud.brush>=6:
+        if not hud.plain and hud.layer==3:return
+        var reason:=blocked(V.position_of(id),Garden.species(hud.brush),true)
+        if reason!="":
+            hud.toast(reason)
+            return
     if not clock.paint(id,hud.brush):
-        if hud.brush>=6:hud.toast("Leave space between plants and use clear surveyed ground")
         if state.survey[id]==0 and state.mode==Walk.Mode.FARM:hud.toast("Survey that ground through the goggles first")
         return
     sound.play("stake")
+    if hud.brush>=6:
+        var help:="Press Play for Nell" if clock.paused else "Nell is on her way"
+        hud.toast(Garden.cards[Garden.species(hud.brush)].title+" queued   ·   "+help)
 func scrub(x:float) -> void:
     var r:=hud.track
     if r.size.x<=0.:return
@@ -167,6 +176,19 @@ func command(id:String) -> void:
         return
     if id in ["plan","lens","bird","menu"]:hud.tip_left=0.
     if clock.confirm and id not in ["yes","no"]:return
+    if clock.testing:
+        match id:
+            "lens":
+                hud.toast("Hop off with T before using the goggles")
+                return
+            "plan","bird":
+                hud.plain=id=="bird"
+                return
+            "follow":
+                hud.following=not hud.following
+                if hud.following:cam.altitude=clampf(cam.altitude,10.,19.)
+                return
+            "north":hud.following=false
     if id.begins_with("page"):hud.menu=hud.PAGES[id.trim_prefix("page").to_int()]
     if id.begins_with("map"):
         hud.layer=id.trim_prefix("map").to_int()
@@ -186,7 +208,7 @@ func command(id:String) -> void:
             survey.direction=Vector3.INF
         if not state.can_use(state.held):state.held=0
         hud.brush=0
-        hud.start_stage=1
+        hud.start_stage=0 if state.mode==Walk.Mode.FARM else 1
         changed=true
     match id:
         "plants","plants_side":plants_open()
@@ -278,7 +300,6 @@ func command(id:String) -> void:
             if cam.kind==next:next=Cam.Kind.WALK
             dragging=""
             if next==Cam.Kind.PLAN and hud.packet>=0:hud.brush=Garden.job(hud.packet,hud.start_stage)
-            if clock.testing and next==Cam.Kind.PLAN and not cam.overhead():clock.paused=true
             cam.change(next,state)
             sound.play("brass")
             hud.readout=false

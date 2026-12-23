@@ -28,6 +28,8 @@ const GAINS:Array[float]=[.54,1.,1.55]
 const FEEL:Array[String]=["Fine","Normal","Quick"]
 var kit:=false
 var collapsed:=false
+var plain:=false
+var following:=false
 var brush:=0
 var layer:=0
 var tip:=""
@@ -135,7 +137,7 @@ func modal() -> void:
             txt(b+Vector2(0,345),entries,18,MINT)
         "Time":
             txt(a,"Explore a possible future",33,SNOW,display)
-            para(b,"T pins this second. Walk and plant by hand, or press P to plan. O plays or pauses. F cycles speeds. Hold Ctrl to use the timeline on foot.")
+            para(b,"T pauses on a bird’s-eye map. Pick seeds with K or select a tool. Click land to give Nell jobs. Follow Nell and press Play. F changes speed.")
             para(b+Vector2(0,138),"Drag to revisit. Comma or period steps a second, Shift a minute, [ ] an hour. Edits replace later events. Backspace rewinds to T. T again asks to keep this moment.")
             para(b+Vector2(0,263),"Each point gives one detailed hour in Farm. Forecast buttons jump ahead. U runs at 2, 14 or 60 days per second. Fading gold marks estimates of soil and growth.",603.,BRASS)
         "Rules":

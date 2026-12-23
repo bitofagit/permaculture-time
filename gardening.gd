@@ -40,13 +40,15 @@ func plant_command(id:String) -> void:
                 hud.brush=Garden.job(hud.selected,hud.start_stage)
                 hud.packet=-1
                 hud.layer=2
-                hud.toast("Click surveyed ground to plant   ·   Right-drag to pan")
+                hud.toast("Click nearby or surveyed soil   ·   Hold Z to preview growth")
             else:
                 if cam.kind==Cam.Kind.LENS:cam.change(Cam.Kind.WALK,state)
-                choose(0)
+                if state.held:choose(0)
+                cam.free_pointer=false
+                hud.kit=false
                 hud.packet=hud.selected
                 hud.brush=0
-                hud.toast(Garden.cards[hud.packet].title+"   ·   E to plant   ·   0 to stow")
+                hud.toast(Garden.cards[hud.packet].title+"   ·   Hold Z to see it grow   ·   Click or E to plant")
         return
     if id=="stage" and state.mode!=Walk.Mode.FARM:hud.start_stage=(hud.start_stage+1)%6
     if id=="journal":hud.log_open=true
@@ -67,15 +69,54 @@ func plant_command(id:String) -> void:
         hud.selected=hud.ORDER[posmod(page+(1 if id=="next" else -1),6)*6]
     hud.specimen_view.show_plant(-1 if hud.log_open else hud.selected)
 
-func planting_place(p:Vector2,kind:int,planning:bool) -> bool:
-    if not state.garden.allowed(kind,p) or not state.practicable(V.cell(p)):return false
-    if planning:return state.mode!=Walk.Mode.FARM or state.survey[V.cell(p)]>0
-    return grove.tool_clear(state.player,p,false)
+func blocked(p:Vector2,kind:int,planning:bool) -> String:
+    if not clock.editable():return "Pause or wait for the timeline"
+    if state.garden.sites.size()>=Garden.LIMIT:return "Garden full   ·   Harvest an annual first"
+    if state.garden.nearest(p,.69)>=0:return "Already planted   ·   Leave room for roots"
+    var id:=V.cell(p)
+    if not state.garden.allowed(kind,p) or not state.practicable(id):return "Find clear, open ground"
+    if not planning:
+        return "" if grove.tool_clear(state.player,p,false) else "Move closer to clear soil"
+    if state.reserved(id):return "Seed queued here   ·   Play to watch Nell"
+    if not state.known_plot(id,hud.brush):
+        return "Try closer to home or survey with G before T" if clock.testing else "Use G to survey this spot first"
+    if state.orders.size()>=120:return "Queue full   ·   Let Nell catch up"
+    return ""
+
+func seed_selected() -> bool:
+    return hud.packet>=0 if cam.kind==Cam.Kind.WALK else cam.kind==Cam.Kind.PLAN and hud.brush>=6
+
+func preview_hold() -> void:
+    if not hud.site_valid or hud.ghost_kind<0 or not crops.preview.visible:
+        hud.toast("Point at a clear patch of ground to preview growth")
+        return
+    dragging=""
+    hud.growing=true
+    var height:=Garden.cards[hud.ghost_kind].height
+    hud.inset=cam.overhead() or height>1.38 or height<.52 or not cam.first
+    if hud.inset:hud.specimen_view.show_plant(hud.ghost_kind)
+    hud.growth_time=0.
+    hud.tip_left=0.
+    growth_frame(0.)
+
+func end_growth() -> void:
+    if not hud.growing:return
+    hud.growing=false
+    if hud.inset:hud.specimen_view.show_plant(-1)
+    hud.inset=false
+    crops.preview.grow(1.)
+
+func growth_frame(dt:float) -> void:
+    hud.growth_time+=dt
+    var phase:=clampf((hud.growth_time-.45)/1.12,0.,5.)
+    hud.seed_stage=roundi(phase)
+    crops.preview.grow(phase/5.)
+    if hud.inset:hud.specimen_view.grow(phase/5.)
 
 func tend_by_hand() -> void:
     var g:=state.garden
     var i:=hud.crop_focus
-    if i>=0:
+    if i>=0 and hud.packet<0:
         var name:=g.card(i).title
         var count:=g.harvest(i)
         if count>0:
@@ -86,15 +127,16 @@ func tend_by_hand() -> void:
             changed=true
         else:hud.toast(name+"   ·   "+g.status(i,state.water)+"   ·   K for details")
         return
-    var p:=cam.aim
+    if hud.packet<0 or not clock.editable():return
+    var p:=hud.aim_point
     var before:=g.journal
-    if not hud.can_sow or not state.grow(hud.packet,p,hud.start_stage,true):
-        hud.toast("Choose clear ground   ·   Leave space between stems")
+    if not hud.can_sow or blocked(p,hud.packet,false)!="" or not state.grow(hud.packet,p,hud.start_stage,true):
+        hud.toast(hud.seed_hint if hud.seed_hint!="" else "Leave room for the next seed")
         return
     clock.remember(["plant",hud.packet,p,hud.start_stage])
     sound.play("stake")
     changed=true
-    hud.toast(Garden.cards[hud.packet].title+" planted   ·   G to inspect   ·   K for more")
+    hud.toast(Garden.cards[hud.packet].title+" planted   ·   T to watch it grow")
     celebrate(before)
 
 func celebrate(before:int) -> void:
@@ -121,8 +163,21 @@ func garden_view(p:Vector2,planning:bool,cut:bool) -> void:
             var gap:=stem-state.player
             var edge:=stem-gap.normalized()*minf(gap.length(),.78)
             if not grove.tool_clear(state.player,edge,false):hud.crop_focus=-1
-    hud.can_sow=(walking or planting) and kind>=0 and planting_place(site,kind,planning)
+    hud.ghost_kind=kind if (walking or planting) and hud.site_valid and not cut else -1
+    hud.seed_hint="Point at nearby soil" if not planning else "Point at open soil   ·   0 to pan"
+    if hud.ghost_kind>=0:hud.seed_hint=blocked(site,kind,planning)
+    hud.can_sow=hud.ghost_kind>=0 and hud.seed_hint==""
+    if hud.ghost_kind>=0 and (hud.crop_focus>=0 or (planting and state.reserved(V.cell(site)))):hud.ghost_kind=-1
+    var show:=hud.ghost_kind>=0 and not hud.clean
+    grove.meadow_mat.set_shader_parameter("preview_site",site if show else Vector2(-999.,-999.))
+    crops.preview.visible=show
+    if show:
+        var root:=V.point(site,state.water.offset(site)-.008)
+        if crops.preview.kind!=kind:crops.preview.select(kind,crops.model(kind))
+        crops.preview.place(root,cam.position.distance_to(root),hud.can_sow)
+        hud.gem=crops.preview.seed.global_position
+        hud.seed_stage=5
     var roots:=(planning and (planting or hud.layer==2)) or (walking and kind>=0) or (lens and hud.crop_focus>=0 and cam.optic<=1)
     crops.visible=not cut
     crops.tend(state)
-    crops.roots(state,site,kind if walking or planting else -1,not hud.clean and not cut and roots,hud.can_sow,planning)
+    crops.roots(state,site,hud.ghost_kind,not hud.clean and not cut and roots,hud.can_sow,planning)

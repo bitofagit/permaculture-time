@@ -10,6 +10,9 @@ var lines:=ImmediateMesh.new()
 var ink:=StandardMaterial3D.new()
 var trail:=MeshInstance3D.new()
 var lift:=.15
+const SeedPreview:=preload("res://render_3d/seed_preview.gd")
+var preview:=SeedPreview.new()
+var seeds:Array[MeshInstance3D]=[]
 
 static func model(kind:int) -> Node3D:
     var entry:=G.cards[kind]
@@ -26,9 +29,11 @@ func _ready() -> void:
     trail.mesh=lines
     trail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(trail)
+    add_child(preview)
 
 func tend(w:W) -> void:
     var g:=w.garden
+    var kernels:=0
     # The established apple is already modelled by the orchard.
     while models.size()>g.sites.size()-1:
         var gone:Node3D=models.pop_back()
@@ -49,11 +54,22 @@ func tend(w:W) -> void:
         var h:=g.card(i).height
         var early:=minf(.46,h*.68)
         var scale_y:=lerpf(early,h,clampf((g.progress(i)-20.)/80.,0.,1.))
-        if phase==0:scale_y=.045+.002*g.progress(i)
+        plant.visible=phase>0
+        if phase==0:
+            if kernels==seeds.size():
+                var bean:=SeedPreview.kernel()
+                seeds.append(bean)
+                add_child(bean)
+                bean.scale=Vector3(.085,.064,.08)
+            seeds[kernels].position=plant.position+Vector3.UP*.084
+            seeds[kernels].visible=true
+            kernels+=1
         plant.scale=Vector3.ONE*scale_y
         for piece:Node in plant.get_children():
             if piece is Node3D and str(piece.name).begins_with("Display"):
                 (piece as Node3D).visible=phase>=4
+
+    for j:int in range(kernels,seeds.size()):seeds[j].visible=false
 
 func vertex(p:Vector2,c:Color,w:W) -> void:
     lines.surface_set_color(c)

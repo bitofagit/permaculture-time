@@ -65,6 +65,15 @@ func _ready() -> void:
     key(KEY_E)
     await frames(7)
     print("PLANTS ",g.sites," player ",game.state.player," aim ",c.aim)
+    test(g.sites.size()==3 and g.stage(1)==0 and g.stage(2)==0 and g.guild[0]<0,"seeds start underground")
+    key(KEY_T)
+    game.clock.days(2)
+    for n:int in 90:
+        await frames(1)
+        if not game.clock.waiting:break
+    key(KEY_T)
+    key(KEY_ENTER)
+    await frames(48)
     test(g.sites.size()==3 and g.guild[0]==0,"two companions join the established apple")
     await snap("trinity",66)
     key(KEY_K)
@@ -120,7 +129,7 @@ func _ready() -> void:
     await frames(4)
     test(game.state.orders.size()==1,"queue a planting by mouse")
     await snap("planbed",28)
-    key(KEY_F,true)
+    game.clock.rate=game.clock.RATES.size()-1
     key(KEY_SPACE)
     await frames(28)
     key(KEY_SPACE)

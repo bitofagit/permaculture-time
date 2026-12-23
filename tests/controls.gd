@@ -130,7 +130,7 @@ func run() -> void:
         check(w.learned(t),"manual unlock "+W.TOOLS[t])
     check(water.irrigated==24000 and water.balance_error()==0,"manual hose finite")
     press(KEY_T)
-    check(game.clock.testing and cam.kind==cam.Kind.WALK,"time pin preserves walk")
+    check(game.clock.testing and cam.kind==cam.Kind.PLAN and time.paused,"time pin opens overhead paused")
     press(KEY_P)
     check(cam.kind==cam.Kind.PLAN,"P plans while pinned")
     var saved:=w.snapshot()

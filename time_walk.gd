@@ -2,8 +2,26 @@ extends "res://field_kit.gd"
 
 const CLIMB:Array[String]=["climb_axis","climb_start","climb_height","climb_angle","climbing","clamber","tree","ground","shown_high"]
 var pin_view:Dictionary={}
-var walk_delay:=0.
-var walking_trial:=false
+var veil:=ColorRect.new()
+var refraction:=ShaderMaterial.new()
+
+func setup_time(canvas:CanvasLayer) -> void:
+    # Only refract the landscape. The HUD and the pointer stay pin sharp.
+    refraction.shader=preload("res://render_3d/time_glass.gdshader")
+    veil.material=refraction
+    veil.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    veil.visible=false
+    canvas.add_child(veil)
+    veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func time_view(dt:float) -> void:
+    veil.visible=clock.testing
+    if not clock.testing:return
+    if hud.following:
+        if not cam.movement.is_zero_approx() or dragging in ["move","right","tilt"]:
+            hud.following=false
+        else:cam.focus=cam.focus.lerp(state.helper,1.-exp(-dt*6.))
+    refraction.set_shader_parameter("future",not clock.at_pin())
 
 func posture() -> PackedByteArray:
     var tree:Dictionary={}
@@ -17,25 +35,38 @@ func place_actor(data:PackedByteArray) -> void:
     for key:String in CLIMB:cam.set(key,saved[1][key])
     cam.doorway=-1.
     survey.direction=Vector3.INF
-    walking_trial=false
 
 func begin_time() -> void:
     dragging=""
     previous_tip=Vector2.INF
     prev_kind=cam.kind
-    walking_trial=false
     pin_view={"first":cam.first,"yaw":cam.yaw,"pitch":cam.pitch,"mag":cam.mag,"optic":cam.optic,
         "focus":cam.focus,"angle":cam.angle,"altitude":cam.altitude,"packet":hud.packet,
         "layer":hud.layer,"brush":hud.brush,"stage":hud.start_stage,"free":cam.free_pointer}
     clock.begin(posture())
-    clock.paused=cam.overhead() or clock.was_paused
+    clock.rate=clock.RATES.find(240)
+    cam.hud_hold=false
+    cam.change(Cam.Kind.PLAN,state)
+    if prev_kind<Cam.Kind.PLAN:
+        cam.focus=hud.aim_point if hud.packet>=0 and hud.site_valid else state.player+cam.forward()*1.8
+        cam.altitude=12.
+        cam.angle=1.05
+        hud.brush=state.held if state.learned(state.held) else 0
+        if hud.packet>=0:hud.brush=hud.G.job(hud.packet,hud.start_stage)
+    hud.packet=-1
+    hud.readout=false
+    hud.kit=false
+    hud.layer=2 if hud.brush>=6 else 0
+    hud.plain=true
+    hud.following=false
+    hud.hits.clear()
     hud.clean=false
-    hud.toast("Time pinned   ·   Paint jobs and press Play" if cam.overhead() else "Time pinned   ·   Hold Ctrl for the timeline")
+    hud.toast("Time pinned   ·   Choose a job, click the land and press Play")
     sound.play("brass")
 
 func exit_trial(apply:bool) -> void:
     var reset:=not apply or clock.at_pin()
-    if reset and not pin_view.is_empty():
+    if not pin_view.is_empty():
         place_actor(clock.poses[0])
         cam.change(prev_kind,state)
         for key:String in ["first","yaw","pitch","mag","optic","focus","angle","altitude"]:
@@ -45,11 +76,14 @@ func exit_trial(apply:bool) -> void:
         hud.brush=pin_view.brush
         hud.layer=pin_view.layer
         hud.start_stage=pin_view.stage
+    hud.following=false
+    hud.plain=false
+    hud.hits.clear()
+    veil.visible=false
     clock.leave(apply)
     pin_view.clear()
     selecting=false
     changed=true
-    walking_trial=false
     dragging=""
     previous_tip=Vector2.INF
     hold=0.
@@ -62,24 +96,9 @@ func walk_frame(dt:float) -> void:
     if not clock.testing:
         cam.step(state,grove,dt)
         return
-    if cam.overhead():
-        var keep:=state.pace
-        cam.step(state,grove,dt)
-        state.pace=keep
-        return
-    if not clock.editable():return
-    var idle:=cam.movement.is_zero_approx() and not walking_trial
-    if idle and (clock.waiting or clock.position()<clock.end or clock.at_pin() and clock.paused):return
-    var start:=state.player
-    var height:=cam.up
-    var pace:=state.pace
+    var keep:=state.pace
     cam.step(state,grove,dt)
-    var moving:=start!=state.player or height!=cam.up or pace!=state.pace
-    walk_delay-=dt
-    if (moving and (walk_delay<=0. or not walking_trial)) or (walking_trial and not moving):
-        clock.remember(["walk",state.player,state.pace,posture(),state.observer])
-        walk_delay=.10
-    walking_trial=moving
+    state.pace=keep
 
 func after_seek() -> void:
     if not clock.events.relocated:return

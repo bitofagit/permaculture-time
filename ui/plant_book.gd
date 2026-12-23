@@ -47,7 +47,15 @@ const OUTSIDE:=[
 var specimen_view:=preload("res://render_3d/specimen.gd").new()
 var selected:=8 # Broad bean, the first page of the orchard challenge.
 var packet:=-1
-var start_stage:=1
+var start_stage:=0
+var site_valid:=false
+var seed_hint:=""
+var growing:=false
+var inset:=false
+var growth_time:=0.
+var ghost_kind:=-1
+var gem:=Vector3.ZERO
+var seed_stage:=5
 var log_open:=false
 var entry:=0
 var crop_focus:=-1
@@ -115,8 +123,8 @@ func book_view() -> void:
     para(a+Vector2(0,210),card.observe,362.,SNOW)
     if state.mode!=W.Mode.FARM:
         button("stage",Rect2(o+Vector2(664,400),Vector2(368,38)),"Stage %d   ·   %s    ▸"%[start_stage,G.STAGES[start_stage]])
-    else:txt(o+Vector2(664,424),"Farm   ·   Young plant supplied",17,MINT,bold)
-    button("carry",Rect2(o+Vector2(664,452),Vector2(368,52)),("Plan planting" if cam.overhead() else "Take plant")+"     E",true)
+    else:txt(o+Vector2(664,424),"Farm   ·   Seed   ·   Hold Z to preview growth",17,MINT,bold)
+    button("carry",Rect2(o+Vector2(664,452),Vector2(368,52)),("Plan planting" if cam.overhead() else ("Take seed" if start_stage==0 else "Take plant"))+"     E",true)
     panel(Rect2(o+Vector2(32,527),Vector2(1003,103)),TILE,15)
     var group:=-1
     for j:int in 5:
@@ -160,6 +168,9 @@ func notebook(o:Vector2) -> void:
 
 func plant_summary() -> Array[String]:
     var g:=state.garden
+    if packet>=0:
+        var prompt:="Click or E   Sow     Hold Z   Grow     0   Stow" if start_stage==0 else "Click or E   Plant     Hold Z   Grow     0   Stow"
+        return [G.cards[packet].title,prompt if can_sow else seed_hint]
     if crop_focus>=0:
         var i:=crop_focus
         var label:=g.card(i).title+"   ·   "+G.STAGES[g.stage(i)]
@@ -170,4 +181,65 @@ func plant_summary() -> Array[String]:
             label="E   Harvest "+g.card(i).title
             if i==0:label="E   Pick apples"
         return [label,detail]
-    return [G.cards[packet].title,"E   Plant here     K   Book     0   Stow" if can_sow else "Find a clear patch     0   Stow"]
+    return ["",""]
+
+func planting_overlay() -> void:
+    if cam.overhead() and cam.view>.96:
+        var index:=0
+        for job:int in state.orders:
+            index+=1
+            var place:=V.position_of(job%V.COUNT)
+            var top:=V.point(place,state.water.offset(place)+.24)
+            if cam.is_position_behind(top):continue
+            var at:=cam.unproject_position(top)
+            if at.y<85. or at.y>size.y-(270 if clock.testing else 135):continue
+            var tint:=BRASS if index==1 else PALE
+            var radius:=14. if index<100 else 18.
+            draw_circle(at,radius,NIGHT,true,-1,true)
+            draw_circle(at,radius,tint,false,1.7,true)
+            centre(at+Vector2(0,5),str(index),14,tint)
+        if clock.testing and (following or index>0):
+            var pos:=V.point(state.helper,2.45+state.water.offset(state.helper))
+            var dot_at:=cam.unproject_position(pos)
+            if not cam.is_position_behind(pos) and dot_at.y>=120. and dot_at.y<size.y-285:
+                var label:="Nell"
+                if not state.orders.is_empty() and state.duty>0:
+                    var work:=floori(float(state.orders[0])/V.COUNT)
+                    label+="   ·   "+("Planting" if work>=6 else W.TOOLS[work])
+                var width:=bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+28.
+                panel(Rect2(dot_at-Vector2(width*.5,26),Vector2(width,27)),NIGHT,13)
+                centre(dot_at-Vector2(0,7),label,16,MINT)
+                draw_colored_polygon(PackedVector2Array([dot_at-Vector2(5,0),dot_at+Vector2(5,0),dot_at+Vector2(0,6)]),MINT)
+    if ghost_kind<0 or cam.is_position_behind(gem):return
+    var pt:=cam.unproject_position(gem)
+    if can_sow:
+        var pulse:=sin(Time.get_ticks_msec()*.004)*.5+.5
+        var shine:=pt+Vector2(9,-11) if not cam.overhead() else pt+Vector2(6,-7)
+        for i:int in range(6,0,-1):
+            draw_circle(pt,(4.+pulse)*i,Color(BRASS,.045),true,-1,true)
+        var star:=PackedVector2Array()
+        for i:int in 8:
+            var d:=Vector2.from_angle(i*PI*.25)
+            star.append(shine+d*(2.2 if i%2 else 6.+pulse*5.))
+        draw_colored_polygon(star,Color("fff9bc"))
+    if not growing:return
+    var date:=W.stamp(state.minute+roundi(G.cards[ghost_kind].days*1440.*seed_stage/5.)).split("   ")[0]
+    var right:=pt.x<size.x*.5
+    var x:=clampf(pt.x+(100. if right else -376.),275.,size.x-550.)
+    var lift:=198. if inset else 0.
+    var y:=clampf(pt.y-134.,154.+lift,size.y-(375. if clock.testing else 253.))
+    var o:=Vector2(x,y)
+    panel(Rect2(o-Vector2(0,lift),Vector2(276,101+lift)),Color("0e282ad9"),16,Color("b1e9c58f"))
+    if inset:
+        var c:=o+Vector2(138,-95)
+        draw_circle(c,89.,Color("dfd6acd7"),true,-1,true)
+        draw_circle(c,93.,Color("b8e0cb99"),false,1.3,true)
+        draw_texture_rect(specimen_view.get_texture(),Rect2(c-Vector2(96,96),Vector2(192,192)),false)
+        draw_circle(c+Vector2(0,72),5,BRASS,true,-1,true)
+    txt(o+Vector2(17,30),G.STAGES[seed_stage],22,SNOW,display)
+    txt(o+Vector2(149,30),date,20,BRASS,bold,HORIZONTAL_ALIGNMENT_RIGHT,110.)
+    draw_line(o+Vector2(22,52),o+Vector2(252,52),Color(MINT,.32),2.,true)
+    draw_line(o+Vector2(22,52),o+Vector2(22.+230.*clampf((growth_time-.45)/5.60,0.,1.),52),MINT,2.,true)
+    for i:int in 6:
+        draw_circle(o+Vector2(22+46*i,52),6. if i==seed_stage else 3.5,BRASS if i==seed_stage else (MINT if i<seed_stage else DIM),true,-1,true)
+    txt(o+Vector2(17,83),"Ideal conditions   ·   Game date",16,Color(PALE,.91))
