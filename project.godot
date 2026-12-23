@@ -1,0 +1,38 @@
+config_version=5
+
+[application]
+config/name="P4S - Mossbeck"
+config/version="0.1.0"
+config/features=PackedStringArray("4.6", "Forward Plus")
+run/main_scene="res://main.tscn"
+config/icon="res://art/crest.svg"
+run/max_fps=60
+
+[display]
+window/size/viewport_width=1440
+window/size/viewport_height=900
+window/size/window_width_override=1280
+window/size/window_height_override=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
+window/dpi/allow_hidpi=true
+
+[physics]
+3d/physics_engine="Jolt Physics"
+
+[debug]
+gdscript/warnings/untyped_declaration=2
+gdscript/warnings/unsafe_method_access=2
+gdscript/warnings/unsafe_property_access=2
+gdscript/warnings/unsafe_cast=2
+gdscript/warnings/unsafe_call_argument=2
+gdscript/warnings/unsafe_void_return=2
+
+[rendering]
+renderer/rendering_method="forward_plus"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+anti_aliasing/quality/screen_space_aa=1
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
