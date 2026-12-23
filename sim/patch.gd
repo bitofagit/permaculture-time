@@ -25,7 +25,8 @@ func trees(grove:Dictionary) -> void:
     for p:Vector2 in grove:
         if p==V.TREE:continue
         var node:Node3D=grove[p]
-        screen(p,2.1*node.scale.y,5.1*node.scale.y)
+        var height:=7.18 if p in V.FIRS else 5.1
+        screen(p,2.1*node.scale.y,height*node.scale.y)
 
 func screen(at:Vector2,radius:float,height:float) -> void:
     var reach:=ceili(radius+height*2.4)

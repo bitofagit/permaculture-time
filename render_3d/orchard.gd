@@ -110,6 +110,10 @@ func setup(custom:String) -> void:
         var name_index:=rnd.randi_range(0,3) if i%6==1 else i%3
         trees[p]=place(str(CHANCES[name_index]),p,rnd.randf_range(.74,1.55),i*2.4)
         solids.append(Vector3(p.x,p.y,.65))
+    for p:Vector2 in V.FIRS:
+        var size:=1.14 if p==V.FIRS[0] else .95
+        trees[p]=place("fir",p,size,p.x*.77)
+        solids.append(Vector3(p.x,p.y,.59*size))
     for i:int in 13:
         var p:=Vector2(rnd.randf_range(13,24),rnd.randf_range(-16,9)) if i>3 else Vector2(-rnd.randf_range(7,12),rnd.randf_range(3,11))
         flocks.append(place("sheep",grazing_patch(p),rnd.randf_range(.7,1.05),rnd.randf()*TAU))

@@ -50,10 +50,12 @@ func lens(amount:float) -> void:
 
 # Distant woods share one draw call with the hills. The skirts overlap
 # below the crown and extend underground on steep slopes.
-func fir(mesh:SurfaceTool,foot:Vector3,rnd:RandomNumberGenerator) -> void:
+func fir(mesh:SurfaceTool,foot:Vector3,rnd:RandomNumberGenerator,reserved:bool) -> void:
     var size:=rnd.randf_range(3.8,9.6)
     var phase:=rnd.randf()*TAU
     var needle:=Color("0b2731").lerp(Color("234d49"),rnd.randf())
+    # Preserve the seeded layout of the surrounding evergreen woods.
+    if reserved:return
     for tier:int in 3:
         var radius:=size*(.25-.062*tier)
         var tip:=foot+Vector3.UP*size*(.56+.22*tier)
@@ -68,7 +70,34 @@ func fir(mesh:SurfaceTool,foot:Vector3,rnd:RandomNumberGenerator) -> void:
             mesh.add_vertex(base+Vector3(cos(a),0,sin(a))*radius)
             mesh.add_vertex(base+Vector3(cos(b),0,sin(b))*radius)
 
-func horizon() -> void:
+# Small groups of ash on the lower slopes. Coordinates are vertices of
+# the two-metre skirt, so roots start at its actual terrain elevation.
+const COPSES:Array[Vector2i]=[
+    Vector2i(-46,-58),Vector2i(-20,-66),Vector2i(8,-54),Vector2i(36,-68),
+    Vector2i(64,-70),Vector2i(62,-14),Vector2i(76,32),Vector2i(46,58),
+    Vector2i(6,60),Vector2i(-24,76),Vector2i(-56,80),Vector2i(-80,12),Vector2i(-64,-30)]
+var ashes:=MultiMesh.new()
+
+func plant_ashes(sites:Array[Vector3],foliage:ShaderMaterial) -> void:
+    var scene:=preload("res://art/fell_ash.glb").instantiate()
+    var canopy:=scene.get_child(0) as MeshInstance3D
+    ashes.mesh=canopy.mesh
+    scene.free()
+    ashes.transform_format=MultiMesh.TRANSFORM_3D
+    ashes.instance_count=sites.size()
+    var rnd:=RandomNumberGenerator.new()
+    rnd.seed=61184
+    for i:int in sites.size():
+        var scale_m:=rnd.randf_range(.85,1.32)
+        var basis_m:=Basis(Vector3.UP,rnd.randf()*TAU).scaled(Vector3.ONE*scale_m)
+        ashes.set_instance_transform(i,Transform3D(basis_m,sites[i]))
+    var stand:=MultiMeshInstance3D.new()
+    stand.multimesh=ashes
+    stand.material_override=foliage
+    stand.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(stand)
+
+func horizon(foliage:ShaderMaterial) -> void:
     fells.shader=preload("res://render_3d/fells.gdshader")
     var outer := SurfaceTool.new()
     outer.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -76,6 +105,23 @@ func horizon() -> void:
     rnd.seed=11888
     var trees:=RandomNumberGenerator.new()
     trees.seed=78284
+    var sites:Array[Vector3]=[]
+    var broadleaf:Dictionary[Vector2i,bool]={}
+    for k:int in COPSES.size():
+        var centre:=COPSES[k]
+        broadleaf[centre]=true
+        broadleaf[centre+Vector2i(4,4 if k%2 else -4)]=true
+        if k%3!=1:broadleaf[centre+Vector2i(-6,2)]=true
+    # Keep the nearest firs out of each crown and shade the ground at the
+    # roots. Bake the footprint once. Leaf cover sets its strength at draw time.
+    var shelter:Dictionary[Vector2i,float]={}
+    for root:Vector2i in broadleaf:
+        for dx:int in range(-4,5,2):
+            for dz:int in range(-4,5,2):
+                var vertex:=root+Vector2i(dx,dz)
+                var previous:float=shelter.get(vertex,0.)
+                var density:=1.-smoothstep(0.,4.8,Vector2(dx,dz).length())
+                shelter[vertex]=maxf(previous,density)
     for ring: int in 3:
         var step:Array[int] = [2,6,14]
         var inc: int = int(step[ring])
@@ -102,20 +148,28 @@ func horizon() -> void:
                 var mix:=.5+.24*sin(i*.039+j*.04)+.24*cos(j*.1+i*.02)
                 var c:=Color("365941").lerp(Color("94a442"),mix).lightened(rnd.randf_range(0,.035))
                 c=c.lerp(Color("395b72"),smoothstep(72,224,reach))
+                var ash:=ring==0 and Vector2i(i,j) in broadleaf
+                if ash:sites.append(points[0])
                 if reach>48 and reach<202:
                     var cover:=.46*sin(i*.11+j*.061)+.31*cos(j*.19-i*.027)+.23*cos(i*.215+j*.162)
                     if cover>.20 and trees.randf()<(.36 if ring==0 else .93):
-                        fir(outer,points[0],trees)
+                        var density:float=shelter.get(Vector2i(i,j),0.)
+                        fir(outer,points[0],trees,density>.24)
                 outer.set_uv(Vector2.ZERO)
                 for idx: int in [0,1,2,0,2,3]:
+                    var pt:=points[idx]
+                    if ring==0:
+                        var density:float=shelter.get(Vector2i(pt.x,pt.z),0.)
+                        outer.set_uv(Vector2(0.,density))
                     outer.set_color(c)
-                    outer.add_vertex(points[idx])
+                    outer.add_vertex(pt)
     outer.generate_normals()
     var hills:=MeshInstance3D.new()
     hills.mesh=outer.commit()
     hills.material_override=fells
     hills.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(hills)
+    plant_ashes(sites,foliage)
 
 var edits:=Image.create(V.N,V.N,false,Image.FORMAT_RGBAH)
 var mask:=ImageTexture.new()

@@ -19,7 +19,13 @@ void vertex() {
     // tools/craft.py labels the parts explicitly, including fruit stems.
     int part=int(round(UV.x));
     shade=COLOR.rgb;
-    if(part!=0){
+    if(part==6){
+        // Fir sprays keep their needles through leaf fall. Lighter new tips
+        // in spring, with snow settling on the upper faces like the wood.
+        float tip=smoothstep(.2,1.6,length(VERTEX.xz));
+        shade*=mix(vec3(1.),vec3(.74,.84,.96),season.y);
+        shade+=vec3(.044,.102,.018)*tip*season.z;
+    }else if(part!=0){
         vec3 joint=vec3(UV2.x,UV.y,UV2.y);
         float phase=.5+.5*sin(dot(joint+MODEL_MATRIX[3].xyz,vec3(3.1,2.5,1.7)));
         float amount=growth.z;
@@ -41,6 +47,7 @@ void vertex() {
         VERTEX=mix(joint,VERTEX,amount);
     }
     float upward=smoothstep(.13,.83,NORMAL.y);
+    if(part==6) upward*=smoothstep(.36,.85,NORMAL.y);
     shade=mix(shade,vec3(.78,.87,.95),upward*(.83*season.w+.12*rime));
     // Lift the low branches while keeping the trunk base and perch fixed.
     if (orchard) {

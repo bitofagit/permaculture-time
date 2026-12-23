@@ -9,6 +9,7 @@ const HALF := 40
 const N := 81
 const COUNT := N * N
 const TREE := Vector2(6.4, 17.8)
+const FIRS:Array[Vector2]=[Vector2(9,-6),Vector2(13,-9)]
 const BARN := Vector2(-16.0, -12.0)
 const SPAWN := Vector2(0.0, 27.2)
 const HOLLOW := Vector2(4.0, -4.0)

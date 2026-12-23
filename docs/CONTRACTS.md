@@ -1,4 +1,4 @@
-# Mossbeck 0.2.19 simulation notes
+# Mossbeck 0.2.20 simulation notes
 
 Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool responses are for comparing experiments in play. The plant book models growth and planting patterns with illustrative parameters. The farm and its schematic groundwater section are unsuitable for real site design or plant identification.
 
@@ -16,6 +16,12 @@ Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool 
 * Every Farm point supplies one hour of detailed playback. The initial six hours increase with surveying, climbing, discoveries and practice. Creative and Dev can continue in detail. U and the day buttons choose a separate, approximate extension in all modes. The existing recorded portion stays intact. The line fades logarithmically with estimated time. The fade conveys model limits without assigning statistical confidence.
 * sim/outlook.gd sums the dated weather in hourly sections within each forecast day. It splits at weather boundaries and transfers thawed water once. Each square metre can soak up to 144 minutes of its drainage rate per forecast day. Evaporation uses temperature, wind, cloud and sun. The aquifer can take surplus above 16 L and remaining soil storage is capped at 24 L. Excess leaves the model. Roof collection and hose use retain the same stores. The approximation omits detailed routing, within-day flooding and new gauge stamps. Growth checks run hourly. Nell’s queue still runs minute by minute. Monthly growth rates affect plants. The forecast omits frost damage, pests, succession and nutrient cycling.
 * Multi-day playback holds the last lighting and sky conditions. The clock and farm continue to advance. Pausing shows the selected sky. The optional answering phrase in audio/turning.wav shares the original eight-bar rhythm and enters more clearly with repeat pins in one session. tools/time_music.py regenerates it.
+
+## Mixed woodland
+
+* `tools/woods.py` bakes two original meshes. Part 6 in the shared canopy shader keeps the fir sprays evergreen. Their tips brighten in spring and upward faces catch snow. Both farm firs use the standard collision and climbing system. The permanent shelter map uses their scaled 7.18 m height. It does not model wind changes between branches.
+* The 35 background ash trees share a single MultiMesh and the farm canopy material. Their 13 groups follow the vertices of the lower slopes. Ground shading around the roots fades with leaf fall. The ash trees stay outside farm collision, planting and water calculations.
+* `tests/woods.gd` compares the farm with and without the two firs in the shelter model. It tests climbing and descending both and captures the woodland in four seasons.
 
 ## Seasonal scenery
 

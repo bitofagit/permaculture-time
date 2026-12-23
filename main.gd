@@ -40,7 +40,7 @@ func _ready() -> void:
     for node:Node in [weather,land,grove,crops,wildlife,rills,farmer,mate,cam,marks,sound,equipment]:add_child(node)
     weather.setup()
     land.build()
-    land.horizon()
+    land.horizon(climbing_rig.foliage)
     grove.setup(assets(["apple.glb"]))
     state.water.patch.trees(grove.trees)
     for i:int in V.COUNT:
@@ -76,6 +76,7 @@ func _ready() -> void:
         if "--dig" in OS.get_cmdline_user_args():test="dig"
         if "--sun" in OS.get_cmdline_user_args():test="sun"
         if "--daylight" in OS.get_cmdline_user_args():test="daylight"
+        if "--woods" in OS.get_cmdline_user_args():test="woods"
         if "--fell" in OS.get_cmdline_user_args():test="fell"
         if "--weather" in OS.get_cmdline_user_args():test="weather"
         if "--patch" in OS.get_cmdline_user_args():test="patch"

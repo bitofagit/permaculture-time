@@ -1,6 +1,12 @@
-# P4S · Mossbeck 0.2.19
+# P4S · Mossbeck 0.2.20
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## Mixed woodland
+
+Walk downhill from the gate, past the apple on the right. Two evergreen firs stand together in the sheep pasture. Press **Space** near either trunk to climb or descend. Try a planting preview nearby and compare it to open ground. Both trees provide shade and shelter in the farm model.
+
+Look beyond the farmhouse for small groups of ash among the pointed firs. Use **T** to compare their gold October crowns with the bare branches in January and green foliage in June.
 
 ## Seasons on the fell
 
@@ -171,6 +177,8 @@ godot --headless --script res://tests/traversal.gd
 godot --headless --script res://tests/yard.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
+
+For fir climbing, shade, shelter and distant ash checks, set SHOT to a writable directory and run `godot --fixed-fps 30 -- --capture --woods`. Append `--demonstrate` to record the staged seasonal comparisons.
 
 For a seasonal comparison, set SHOT to a writable directory and run `godot --fixed-fps 30 -- --capture --fell`. The route compares staged dates, then scrubs a 190-day timeline and rewinds. Add `--demonstrate` for a short comparison film.
 

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform vec4 season; // autumn, winter, spring, settled snow on the farm
 uniform float rime;
+uniform vec4 growth;
 varying vec3 point;
 varying float slope;
 
@@ -35,5 +36,6 @@ void fragment(){
     }
     vec3 powder=mix(vec3(.59,.71,.83),vec3(.88,.93,.98),clamp(.51+drift*.09,0.,1.));
     ALBEDO=mix(tint,powder,snow);
+    if(UV.x<.5) ALBEDO*=1.-UV.y*(.16+.39*growth.x);
     ROUGHNESS=1.;
 }
