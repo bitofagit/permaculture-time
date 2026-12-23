@@ -74,6 +74,7 @@ func _ready() -> void:
         if "--garden" in OS.get_cmdline_user_args():test="garden"
         if "--pace" in OS.get_cmdline_user_args():test="pace"
         if "--dig" in OS.get_cmdline_user_args():test="dig"
+        if "--sun" in OS.get_cmdline_user_args():test="sun"
         if "--weather" in OS.get_cmdline_user_args():test="weather"
         if "--patch" in OS.get_cmdline_user_args():test="patch"
         if "--study" in OS.get_cmdline_user_args():test="study"
@@ -227,11 +228,18 @@ func present(dt:float) -> void:
     for lead:int in [4,12,24]:clouds=maxf(clouds,state.shower_at(state.minute+lead)*.0027)
     # Never strobe through many noons and midnights a second. Compare
     # crops in the last stable light, then show the selected local time.
-    hud.fixed_light=clock.testing and ((clock.fast>0 and not clock.paused) or (clock.waiting and clock.forecast_from>=0) or (dragging=="scrub" and clock.end>=720.))
+    var fine:=hud.fine_step>0.
+    var catching_up:=clock.waiting and clock.forecast_from>=0
+    var sweeping:=dragging=="scrub" and clock.end>=720.
+    hud.fixed_light=clock.testing and ((clock.fast>0 and not clock.paused) or (not fine and (catching_up or sweeping)))
     if not hud.fixed_light or sky_direction.is_zero_approx():
-        cloud=clampf(clouds,0.,1.)
-        sky_rain=wet
-        sky_direction=state.sun_direction(clock.fraction())
+        if fine and clock.waiting:
+            # The selected sun can move immediately while the farm replays.
+            sky_direction=state.sun_at(clock.anchor+clock.was_remainder+clock.goal)
+        else:
+            cloud=clampf(clouds,0.,1.)
+            sky_rain=wet
+            sky_direction=state.sun_direction(clock.fraction())
     weather.seasons(air,w.snow,motion.weather,dt,hud.fixed_light)
     weather.sync(sky_rain,cloud,cam.position,cam.view)
     weather.flakes.visible=weather.flakes.emitting and not cam.indoors and cam.view<.8

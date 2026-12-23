@@ -172,13 +172,60 @@ func paint(q:Vector2) -> void:
     if hud.brush>=6:
         var help:="Press Play for Nell" if clock.paused else "Nell is on her way"
         hud.toast(Garden.cards[Garden.species(hud.brush)].title+" queued   ·   "+help)
-func scrub(x:float) -> void:
+var scrub_x:=0.
+var scrub_relative:=false
+
+func scrub_precision(fine:bool) -> void:
+    # Minutes per logical pixel. Cap the step at one minute even for a year.
+    # For shorter spans aim for at least four times the normal precision.
+    hud.fine_step=0.
+    if not fine or hud.track.size.x<=0.:return
+    # Suppress the normal hover preview until the pointer moves again.
+    hud.last_fine_pointer=hud.pointer
+    scrub_relative=true
+    var step:=clock.end/hud.track.size.x*.25
+    for unit:float in [1.,.5,.25,.1,1./60.]:
+        if unit<=step:
+            step=unit
+            break
+    hud.fine_step=step
+
+func start_scrub(x:float,fine:bool,twice:bool) -> void:
     var r:=hud.track
     if r.size.x<=0.:return
-    var ratio:=clampf((x-r.position.x)/r.size.x,0.,1.)
-    if x<=r.position.x+5.:ratio=0.
-    if x>=r.end.x-5.:ratio=1.
-    clock.seek(ratio*clock.end)
+    dragging="scrub"
+    scrub_x=x
+    scrub_relative=false
+    hud.last_fine_pointer=Vector2.INF
+    scrub_precision(fine)
+    # Shift takes the existing selection as its origin, even when the
+    # pointer misses the bead by a pixel or starts far from a window edge.
+    var here:=clock.goal if clock.waiting else clock.position()
+    var bead:=r.position.x+r.size.x*here/maxf(clock.EPS,clock.end)
+    if fine or absf(bead-x)<=12.:
+        clock.seek(minf(here,clock.end))
+    else:scrub(x,false)
+    if twice:
+        dragging=""
+        selecting=true
+
+func scrub(x:float,fine:bool) -> void:
+    var r:=hud.track
+    if r.size.x<=0.:return
+    scrub_precision(fine)
+    if scrub_relative:
+        # Keep the last requested instant across modifier changes, including
+        # when a long forecast is still catching up with the mouse.
+        var scale:=hud.fine_step if fine else clock.end/r.size.x
+        var here:=clock.goal if clock.waiting else clock.position()
+        clock.seek(clampf(here+(x-scrub_x)*scale,0.,clock.end))
+    else:
+        var ratio:=clampf((x-r.position.x)/r.size.x,0.,1.)
+        if x<=r.position.x+5.:ratio=0.
+        if x>=r.end.x-5.:ratio=1.
+        clock.seek(ratio*clock.end)
+    scrub_x=x
+
 func command(id:String) -> void:
     if id=="block" or id=="":return
     if hud.menu=="Plants":

@@ -30,7 +30,10 @@ var closing:=false
 var clock:=preload("res://sim/timeline.gd").new(state)
 var survey:=preload("res://render_3d/survey.gd").new()
 var equipment:=preload("res://render_3d/equipment.gd").new()
-var dragging:=""
+var dragging:="":
+    set(value):
+        dragging=value
+        if value!="scrub":hud.fine_step=0.
 var captured:=false
 var test_move:=Vector2.ZERO
 var changed:=true

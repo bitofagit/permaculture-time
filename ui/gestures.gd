@@ -63,6 +63,9 @@ func scroll(amount:float) -> void:
 func _unhandled_input(event:InputEvent) -> void:
     if closing or away:return
     var key:=event as InputEventKey
+    if key and (key.keycode==KEY_SHIFT or key.physical_keycode==KEY_SHIFT) and dragging=="scrub":
+        if not key.echo:scrub_precision(key.pressed)
+        return
     if hud.growing:
         if event is InputEventMouseMotion and cam.overhead():hud.pointer=(event as InputEventMouseMotion).position
         if key and key.keycode in [KEY_Z,KEY_X] and key.pressed and not key.echo:
@@ -171,9 +174,7 @@ func _unhandled_input(event:InputEvent) -> void:
                 dial_name=id
                 dial_minute=clock.position() if clock.testing else 0.
             elif id=="line":
-                scrub(b.position.x)
-                if b.double_click:selecting=true
-                else:dragging="scrub"
+                start_scrub(b.position.x,b.shift_pressed,b.double_click)
             elif id!="":command(id)
             elif hud.menu=="" and not clock.confirm:
                 if not cam.overhead():
@@ -190,6 +191,7 @@ func _unhandled_input(event:InputEvent) -> void:
             sync_pointer()
     if motion:
         hud.pointer=motion.position
+        if hud.pointer.distance_to(hud.last_fine_pointer)>5.:hud.last_fine_pointer=Vector2.INF
         if hud.menu!="" or clock.confirm:return
         match dragging:
             "dial":
@@ -198,7 +200,7 @@ func _unhandled_input(event:InputEvent) -> void:
                     dial_name=""
                     if not clock.testing:command("trial")
                     clock.seek(dial_minute+(delta.x-delta.y)*clock.window/480.)
-            "scrub":scrub(motion.position.x)
+            "scrub":scrub(motion.position.x,motion.shift_pressed)
             "paint":
                 if hud.clicked(motion.position)=="":stroke(motion.position)
                 else:paint_from=Vector2.INF

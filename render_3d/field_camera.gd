@@ -29,6 +29,9 @@ var look_offset:=0.
 var look_gain:=1.
 var view:=0.
 var altitude:=35.
+# Orbit down to the last safe elevation, then pivot in place to see the sky.
+const LOW_ORBIT:=.38
+const LOOK_UP:=1.55
 var angle:=1.21
 var lift:=0.
 var thought:=0.
@@ -124,20 +127,19 @@ func zoom(by:float) -> void:
 func drag(delta:Vector2,rotate:bool,tilting:bool) -> void:
     if overhead():
         if tilting:
-            angle=clampf(angle+delta.y*.005,.38,1.557)
+            angle=clampf(angle+delta.y*.005,-LOOK_UP,1.557)
             yaw=wrapf(yaw-delta.x*.005,-PI,PI)
         elif rotate:yaw=wrapf(yaw-delta.x*.005,-PI,PI)
         else:
             var units:=altitude/get_viewport().get_visible_rect().size.y
-            focus+=(forward()*delta.y/sin(angle)-right()*delta.x)*units
+            focus+=(forward()*delta.y/sin(maxf(angle,LOW_ORBIT))-right()*delta.x)*units
             focus=focus.clamp(Vector2(-38,-38),Vector2(38,38))
         return
     if not rotate:delta*=look_gain
     var damping:=maxf(1.,mag*.71) if kind==Kind.LENS else 1.
     if glancing:look_offset=wrapf(look_offset-delta.x*.0038,-PI,PI)
     else:yaw=wrapf(yaw-delta.x*.0038/damping,-PI,PI)
-    var top:=1.49 if kind==Kind.LENS else (.92 if first or indoors else .26)
-    pitch=clampf(pitch-delta.y*.0031/damping,-1.51 if kind==Kind.LENS or first or indoors else -1.,top)
+    pitch=clampf(pitch-delta.y*.0031/damping,-1.51 if kind==Kind.LENS or first or indoors else -1.,LOOK_UP)
 
 func on_field() -> bool:
     return feet.on_field() and clamber==0. and not climbing
@@ -233,12 +235,16 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     var interior:=1. if indoors else 0.
     doorway=interior if doorway<0. else move_toward(doorway,interior,dt*4.2)
     var close:=1. if first else maxf(smoothstep(.0,1.,doorway),maxf(smoothstep(.0,1.,lens),smoothstep(.875,1.,clamber)))
+    # Ease into eye level as the player looks up. Extending the chase
+    # camera below the feet would put the boom through the hillside.
+    close=maxf(close,smoothstep(.16,.69,pitch))
     close*=1.-smoothstep(0.,.19,lift)
     var tilt:=lerpf(pitch,-.28,smoothstep(0.,.31,lift))
     if macro and kind==Kind.LENS:tilt=pitch
     var base:=V.point(p,eye_height()+w.water.offset(p))
     var eye:=base+Vector3.UP*(1.66+sin(stride)*.017)
-    var behind:=Vector3(front.x*cos(pitch),sin(pitch),front.y*cos(pitch))
+    var boom:=minf(pitch,.22)
+    var behind:=Vector3(front.x*cos(boom),sin(boom),front.y*cos(boom))
     var side:=Vector3(cos(view_yaw),0,-sin(view_yaw))
     var yard:=p.distance_squared_to(V.BUTT)<121.
     var rise:=.32*(1.-smoothstep(1.,3.,p.distance_to(V.BUTT))) if yard else 0.
@@ -277,12 +283,14 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     var speed:=12. if ideal<distance else 7.
     distance=minf(stop*follow_distance,move_toward(distance,ideal,dt*speed))
     if yard and not first:close=maxf(close,1.-smoothstep(.18,.93,distance))
-    var extra:=atan2(lateral*distance/follow_distance,reach(w)+cos(pitch)*distance)
+    var extra:=atan2(lateral*distance/follow_distance,reach(w)+cos(boom)*distance)
     var near_pos:=third.lerp(desired,distance/follow_distance).lerp(eye,close)
     near_pos.y=maxf(near_pos.y,V.height(near_pos.x,near_pos.z)+.39)
     hidden=(close>.82 or distance<1.1) and view<.12
-    var high:=V.point(focus)+Vector3(-front.x*cos(angle),sin(angle),-front.y*cos(angle))*altitude
-    high.y=maxf(high.y,V.height(high.x,high.z)+1.9)
+    var orbit:=maxf(angle,LOW_ORBIT)
+    var high:=V.point(focus)+Vector3(-front.x*cos(orbit),sin(orbit),-front.y*cos(orbit))*altitude
+    var below:=Vector2(high.x,high.z)
+    high.y=maxf(high.y,V.height(high.x,high.z)+w.water.offset(below)+w.volume_at(below)+1.9)
     position=near_pos.lerp(high,view)
     rotation=Vector3(lerpf(tilt,-angle,view),view_yaw+extra*(1.-close)*(1.-view),0.)
     fov=lerpf(lerpf(61.,70.,close),rad_to_deg(2.*atan(.63/mag)),smoothstep(.15,1.,lens))

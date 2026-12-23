@@ -3,6 +3,8 @@ extends "res://ui/plant_book.gd"
 const BAND:=Color("102a28f4")
 const FAINT:=Color("46615a")
 var fixed_light:=false
+var fine_step:=0.
+var last_fine_pointer:=Vector2.INF
 
 func _draw() -> void:
     hits.clear()
@@ -270,6 +272,40 @@ func time_span(t:float) -> String:
     if days>0:return "+%d d   %02d:%02d:%02d"%[days,h,m,s%60]
     return "+%02d:%02d:%02d"%[h,m,s%60]
 
+func fine_ruler(x:float,y:float,shown:float) -> void:
+    var when:=clock.anchor+clock.was_remainder+shown
+    var sun:=state.sun_at(when)
+    var degrees:=rad_to_deg(asin(clampf(sun.y,-1.,1.)))
+    var light:="Sun below horizon" if degrees<0. else "Sun   %.1f° high"%degrees
+    panel(Rect2(x-345,y-86,690,78),DEEP,14,EDGE)
+    txt(Vector2(x-322,y-60),"FINE TIME",15,MINT,caps)
+    centre(Vector2(x,y-59),clock.label(shown),21,SNOW)
+    txt(Vector2(x+126,y-60),light,17,BRASS,bold,HORIZONTAL_ALIGNMENT_RIGHT,194.)
+    # Marks scroll under the fixed gold pointer at the same scale as the
+    # drag. Use wall-clock boundaries so midnight rolls over naturally.
+    var interval:=60.
+    for unit:float in [1./60.,.1,.25,.5,1.,5.,15.,30.,60.]:
+        if unit>=fine_step*(80. if unit<1. else 56.):
+            interval=unit
+            break
+    var spacing:=interval/fine_step
+    var origin:=floori(when/interval)
+    var phase:=when/interval-origin
+    var start:=clock.anchor+clock.was_remainder
+    for j:int in range(-6,7):
+        var at:=(origin+j)*interval
+        var dx:=(j-phase)*spacing
+        if absf(dx)>306. or at<start-clock.EPS or at>start+clock.end+clock.EPS:continue
+        var p:=Vector2(x+dx,y-43)
+        var seconds:=roundi(at*60.)
+        var label:=W.stamp(floori(seconds/60.),false)
+        if interval<1.:label+=":%02d"%(seconds%60)
+        draw_line(p,p+Vector2(0,9),MINT,2.,true)
+        centre(p+Vector2(0,27),label,15,PALE)
+    draw_line(Vector2(x-321,y-43),Vector2(x+321,y-43),FAINT,2.,true)
+    draw_line(Vector2(x,y-51),Vector2(x,y-32),BRASS,3.,true)
+    draw_circle(Vector2(x,y-43),4.,BRASS,true,-1.,true)
+
 func line_of_time() -> void:
     var y:=size.y-262.
     var x:=size.x*.5
@@ -283,9 +319,10 @@ func line_of_time() -> void:
     plate(Rect2(left,y,1310,126),18)
     button("pin",Rect2(left+14,y+10,138,36),"To pin",false,false,17)
     button("back",Rect2(left+160,y+10,116,36),"Forward" if clock.reverse else "Reverse",clock.reverse,false,17)
-    var title:="Queue jobs, then press Play" if span==0. else "Drag to replay   ·   T to hop off"
+    var title:="Queue jobs, then press Play" if span==0. else "Shift + drag   ·   Fine time"
     if clock.waiting:title="Calculating   "+time_span(clock.position())
-    elif estimate:title="Estimate   ·   "+("Paused" if clock.paused else "O to pause")
+    elif fine_step>0.:title="Release to pause here"
+    elif estimate:title="Shift + drag   ·   Fine time" if clock.paused else "Estimate   ·   O to pause"
     elif not clock.unlimited and not coarse and shown>=clock.limit:title="Detail limit   ·   Try a forecast"
     elif not clock.paused:title="Rewinding" if clock.reverse else "Playing   ·   O to pause"
     centre(Vector2(left+451,y+34),title,18,BRASS if estimate else MINT)
@@ -313,7 +350,9 @@ func line_of_time() -> void:
             var days:=maxf(0.,lo*span-reach)/1440.
             var fade:=clampf(log(1.+days)/log(366.),0.,1.)
             draw_line(a.lerp(b,lo),a.lerp(b,hi),Color(BRASS,.99-.68*fade),6.,true)
-    if span>0. and hits["line"].has_point(pointer) and not clock.waiting:
+    if fine_step>0.:
+        fine_ruler(x,y,shown)
+    elif span>0. and hits["line"].has_point(pointer) and not clock.waiting and pointer.distance_to(last_fine_pointer)>5.:
         var fraction:=clampf((pointer.x-a.x)/track.size.x,0.,1.)
         var over:=a.lerp(b,fraction)
         var hint_at:=clampf(over.x,left+114,left+1196)

@@ -138,7 +138,7 @@ func modal() -> void:
         "Time":
             txt(a,"Explore a possible future",33,SNOW,display)
             para(b,"T pauses on a bird’s-eye map. Pick seeds with K or select a tool. Click land to give Nell jobs. Follow Nell and press Play. F changes speed.")
-            para(b+Vector2(0,138),"Drag to revisit. Comma or period steps a second, Shift a minute, [ ] an hour. Edits replace later events. Backspace rewinds to T. T again asks to keep this moment.")
+            para(b+Vector2(0,138),"Shift-drag the bead for fine time or the land to tilt skyward. [ ] steps an hour. Edits replace later events. Backspace rewinds to T. T asks to keep this moment.")
             para(b+Vector2(0,263),"Each point gives one detailed hour in Farm. Forecast buttons jump ahead. U runs at 2, 14 or 60 days per second. Fading gold marks estimates of soil and growth.",603.,BRASS)
         "Rules":
             txt(a,"Choose a mode",33,SNOW,display)

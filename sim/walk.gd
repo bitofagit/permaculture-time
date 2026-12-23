@@ -83,8 +83,11 @@ static func stamp(time:int,with_day:bool=true) -> String:
     return s
 
 func sun_direction(frac:float=0.) -> Vector3:
-    var daylight:=water.climate.daylight_hours(minute)*60.
-    var offset:=(minute%1440)+frac-720.
+    return sun_at(minute+frac)
+
+func sun_at(when:float) -> Vector3:
+    var daylight:=water.climate.daylight_hours(floori(when))*60.
+    var offset:=fposmod(when,1440.)-720.
     var angle:=offset*PI/daylight
     if absf(offset)>daylight*.5:
         angle=signf(offset)*(PI*.5+(absf(offset)-daylight*.5)*PI/(1440.-daylight))

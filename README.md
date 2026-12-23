@@ -1,6 +1,12 @@
-# P4S · Mossbeck 0.2.15
+# P4S · Mossbeck 0.2.16
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## Following the sun
+
+Press **T** and choose **+7 days**. Drag the gold bead back to an afternoon. **Shift-drag the landscape upwards** to look above the horizon. Move sideways during the same drag to turn towards the west. **Shift-drag the timeline** left or right to watch the sun and shadows move. The small ruler shows local time and the sun’s height above the horizon. Releasing the mouse leaves the experiment paused. Press **N** to return to the north-facing map.
+
+Shift works at the start or halfway through a drag. To get more room, start a Shift-drag anywhere on the strip. It picks up where you left off. On a week or a year, 60 logical pixels move one hour. Shorter recordings give finer control. The sky stays steady during rapid playback or a normal sweep through many days.
 
 ## A year in Mossbeck
 
@@ -157,6 +163,8 @@ godot --headless --script res://tests/traversal.gd
 godot --headless --script res://tests/yard.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
+
+For the sun and mouse checks, set SHOT to a writable directory and run `godot --fixed-fps 30 -- --capture --sun`. Add `--demonstrate` for the short sunset tour.
 
 For the Mac work and weather checks, set SHOT to a writable directory and run `godot --fixed-fps 30 -- --capture --dig` and `godot --fixed-fps 30 -- --capture --weather`. The latter visits staged dates and includes a mature wind test bed. The climate suite checks full-year water balance and replay separately.
 
