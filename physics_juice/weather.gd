@@ -94,7 +94,7 @@ func daylight(direction:Vector3) -> void:
     var warm:=smoothstep(.01,.48,direction.y)
     var blush:=(1.-smoothstep(.03,.35,absf(direction.y)))*(1.-overcast)
     dusk=1.-smoothstep(-.15,.055,direction.y)
-    # A low northern arc keeps the full moon above the fell as seen from the gate.
+    # A low southern arc keeps the full moon above the fell as seen from the gate.
     var lunar:=Vector3(-direction.x,-direction.y*.5,direction.y*.93).normalized()
     sky_mat.set_shader_parameter("daylight",amount)
     sky_mat.set_shader_parameter("direction",direction)

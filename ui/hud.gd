@@ -2,6 +2,7 @@ class_name FieldHUD
 extends "res://ui/plant_book.gd"
 const BAND:=Color("102a28f4")
 const FAINT:=Color("46615a")
+var fixed_light:=false
 
 func _draw() -> void:
     hits.clear()
@@ -44,8 +45,8 @@ func _draw() -> void:
             var t:=climb_hint
             if context=="house" and t=="":t="E    Field atlas       R    Rest until dawn"
             elif context=="water" and t=="":t="E    Inspect water stores"
-            panel(Rect2(size.x*.5-191,size.y-206,382,47),NIGHT,22)
-            centre(Vector2(size.x*.5,size.y-175),t,19,BRASS)
+            panel(Rect2(size.x*.5-191,size.y-(344 if clock.testing else 206),382,47),NIGHT,22)
+            centre(Vector2(size.x*.5,size.y-(313 if clock.testing else 175)),t,19,BRASS)
     if resting:
         button("wake",Rect2(size.x*.5-156,159,312,45),"Resting until dawn   ·   Stop",true)
 
@@ -59,14 +60,15 @@ func header() -> void:
     var end:=size.x-119
     plate(Rect2(end-306,20,306,62),30)
     var night:=state.sun_direction(clock.fraction()).y<0.
-    mood(Vector2(end-270,51),state.rain()>0.,night)
+    mood(Vector2(end-270,51),not fixed_light and state.rain()>0.,not fixed_light and night)
     var label:="Rain" if state.rain()>0 else ("Night" if night else "Daylight")
+    if fixed_light:label="Light held"
     txt(Vector2(end-236,58),label,18,SNOW,bold)
     txt(Vector2(end-139,58),"Tank  %d L"%roundi(state.water.butt*.001),18,MINT,bold)
     var c:=Vector2(size.x-65,58)
     roundel(c,36)
     hits["north"]=Rect2(c-Vector2(40,40),Vector2(80,80))
-    var north:=Vector2.UP.rotated(cam.yaw)
+    var north:=Vector2.UP.rotated(cam.yaw+cam.look_offset-V.NORTH)
     var right:=north.orthogonal()
     draw_colored_polygon(PackedVector2Array([c+north*17,c+right*6,c-right*6]),BRASS)
     draw_colored_polygon(PackedVector2Array([c-north*18,c+right*6,c-right*6]),MINT)
@@ -143,8 +145,9 @@ func bottom() -> void:
     var left:=x-109 if analogue else x-185
     button("digital",Rect2(left,y+14,width,42),clock.stamp(),false,false,19 if analogue else 24)
     button("play",Rect2(left,y+66,104,39),"Play" if clock.paused else "Pause",clock.paused)
-    button("speed",Rect2(left+114,y+66,width-114,39),"%d×   F"%clock.speed())
-    button("trial",Rect2(x+125,y+14,146,42),"Discard   T" if clock.testing else "Explore   T",clock.testing)
+    var speed_text:="%d d/s"%clock.FAST[clock.fast] if clock.fast else "%d×   F"%clock.speed()
+    button("speed",Rect2(left+114,y+66,width-114,39),speed_text)
+    button("trial",Rect2(x+125,y+14,146,42),"Hop off   T" if clock.testing else "Pin time   T",clock.testing)
     var points:="Unlimited" if state.mode!=W.Mode.FARM else "%d time pts"%state.points()
     centre(Vector2(x+198,y+92),points,17,MINT)
     var a:=size.x-413
@@ -153,33 +156,81 @@ func bottom() -> void:
     button("gear",Rect2(a,y+66,164,39),"I   Tool list" if context=="shed" else "Tools   ▴",kit)
     button("bird",Rect2(a+174,y+66,210,39),"B   Bird’s-eye",cam.kind==Camera.Kind.BIRD)
 
+func time_span(t:float) -> String:
+    var s:=roundi(t*60.)
+    var days:=floori(s/86400.)
+    var h:=floori(s/3600.)%24
+    var m:=floori(s/60.)%60
+    if days>0:return "+%d d   %02d:%02d:%02d"%[days,h,m,s%60]
+    return "+%02d:%02d:%02d"%[h,m,s%60]
+
 func line_of_time() -> void:
-    var y:=size.y-242.
+    var y:=size.y-262.
     var x:=size.x*.5
-    plate(Rect2(x-543,y,1086,106),18)
-    button("back",Rect2(x-527,y+15,132,37),"Forward" if clock.reverse else "Reverse",clock.reverse)
-    button("accept",Rect2(x+379,y+15,146,37),"New now",true)
-    var heading:="Drag to explore     ·     Double-click to adopt this moment"
-    if clock.waiting:heading="Calculating   "+W.stamp(clock.anchor+clock.requested)
-    elif clock.cursor==clock.limit and not clock.unlimited:heading="Time points spent   ·   Rewind or choose a new present"
-    centre(Vector2(x,y+34),heading,17,MINT)
-    track=Rect2(x-364,y+42,721,36)
-    hits["line"]=track
+    var left:=x-655.
+    var shown:=clock.goal if clock.waiting else clock.position()
+    var span:=maxf(clock.end,shown)
+    var at:=clampf(shown/span,0.,1.) if span>0. else 0.
+    var reach:=maxf(0.,clock.forecast_from-clock.was_remainder)
+    var coarse:=clock.forecast_from>=0
+    var estimate:=coarse and shown>reach
+    plate(Rect2(left,y,1310,126),18)
+    button("pin",Rect2(left+14,y+10,138,36),"To pin",false,false,17)
+    button("back",Rect2(left+160,y+10,116,36),"Forward" if clock.reverse else "Reverse",clock.reverse,false,17)
+    var title:="Time pinned   ·   O to play" if span==0. else "Drag to replay   ·   T to hop off"
+    if clock.waiting:title="Calculating   "+time_span(clock.position())
+    elif estimate:title="Estimate   ·   "+("Paused" if clock.paused else "O to pause")
+    elif not clock.unlimited and not coarse and shown>=clock.limit:title="Detail limit   ·   Try a forecast"
+    elif not clock.paused:title="Rewinding" if clock.reverse else "Playing   ·   O to pause"
+    centre(Vector2(left+451,y+34),title,18,BRASS if estimate else MINT)
+    txt(Vector2(left+633,y+34),"FORECAST",15,BRASS,caps)
+    var labels:Array[String]=["+1 day","+7 days","+30 days","+1 year"]
+    for i:int in 4:
+        var key:String=["day","week","month","year"][i]
+        button(key,Rect2(left+739+i*99,y+10,91,36),labels[i],false,false,16)
+    var fast:="U   Grow fast" if not clock.fast else "U   %d days/s"%clock.FAST[clock.fast]
+    button("fast",Rect2(left+1138,y+10,157,36),fast,clock.fast>0,false,17)
+    # Grow the recorded strip as the first hour unfolds, then fit the
+    # complete recording to the bar. Seeking never changes the end scale.
+    var extent:=.14+.86*clampf(log(1.+span*20.)/log(1201.),0.,1.)
+    track=Rect2(left+34,y+52,1242.*extent,36)
+    hits["line"]=track.grow(9.)
     var a:=track.position+Vector2(0,18)
     var b:=a+Vector2(track.size.x,0)
-    var at:=a.lerp(b,float(clock.cursor)/clock.limit)
-    var to:=a.lerp(b,float(clock.end)/clock.limit)
-    draw_line(a,b,FAINT,6,true)
-    draw_line(a,to,MINT,6,true)
-    for i:int in 13:
-        var p:=a.lerp(b,i/12.)
-        draw_line(p-Vector2(0,7),p+Vector2(0,7),PALE,1.3,true)
-    draw_circle(a,9.,SNOW,true,-1,true)
-    draw_circle(to,10.,MINT,false,2.,true)
-    draw_circle(at,8.,BRASS,true,-1,true)
-    txt(Vector2(x-521,y+90),"From   "+W.stamp(clock.anchor),17,SNOW,bold)
-    centre(Vector2(x,y+90),"To    "+W.stamp(clock.anchor+clock.end),17,MINT)
-    txt(Vector2(x+302,y+90),"Limit   "+W.stamp(clock.anchor+clock.limit),17,PALE)
+    draw_line(a,a+Vector2(1242,0),Color("516461"),3.,true)
+    var exact:=clampf(reach/span,0.,1.) if coarse and span>0. else 1.
+    if span>0.:draw_line(a,a.lerp(b,exact),MINT,6.,true)
+    if exact<1.:
+        for j:int in 84:
+            var lo:=lerpf(exact,1.,j/84.)
+            var hi:=lerpf(exact,1.,(j+.91)/84.)
+            var days:=maxf(0.,lo*span-reach)/1440.
+            var fade:=clampf(log(1.+days)/log(366.),0.,1.)
+            draw_line(a.lerp(b,lo),a.lerp(b,hi),Color(BRASS,.99-.68*fade),6.,true)
+    if span>0. and hits["line"].has_point(pointer) and not clock.waiting:
+        var fraction:=clampf((pointer.x-a.x)/track.size.x,0.,1.)
+        var over:=a.lerp(b,fraction)
+        var hint_at:=clampf(over.x,left+114,left+1196)
+        panel(Rect2(hint_at-112,y-47,224,40),NIGHT,11,FAINT)
+        centre(Vector2(hint_at,y-20),clock.label(span*fraction),18,SNOW)
+        draw_line(over-Vector2(0,11),over+Vector2(0,11),SNOW,2.,true)
+    for j:int in range(1,12):
+        if span<=0.:break
+        var p:=a.lerp(b,j/12.)
+        draw_line(p-Vector2(0,6),p+Vector2(0,6),PALE,1.,true)
+    draw_line(a-Vector2(0,14),a+Vector2(0,11),SNOW,3.,true)
+    draw_line(a-Vector2(9,14),a+Vector2(9,-14),SNOW,3.,true)
+    if span>0.:draw_circle(b,7.,BRASS if coarse else MINT,false,2.,true)
+    var bead:=a.lerp(b,at)
+    draw_circle(bead,12.,NIGHT,true,-1,true)
+    draw_circle(bead,9.,BRASS,true,-1,true)
+    draw_circle(bead,4.,SNOW,true,-1,true)
+    txt(Vector2(left+24,y+110),"T    "+clock.label(0.),17,SNOW,bold)
+    var hint:=time_span(shown)+"    ·    "+clock.label(shown)
+    if estimate:hint+="    ·    Fading gold means less certainty"
+    elif not clock.unlimited:hint+="    ·    %d h detail"%roundi(clock.window/60.)
+    txt(Vector2(x-386,y+110),hint,17,BRASS if estimate else MINT,bold,HORIZONTAL_ALIGNMENT_CENTER,772.)
+    txt(Vector2(left+1058,y+110),"End    "+clock.label(span),17,PALE)
 
 func layers() -> void:
     plate(Rect2(24,113,246,369),16)
@@ -268,7 +319,7 @@ func places() -> void:
         var marker:=V.point(p,4.4 if p==V.SHED else 7.4)
         if cam.is_position_behind(marker):continue
         var pt:=cam.unproject_position(marker)
-        if pt.y<120 or pt.y>size.y-250 or pt.x<123 or pt.x>size.x-120:continue
+        if pt.y<120 or pt.y>size.y-(353 if clock.testing else 250) or pt.x<123 or pt.x>size.x-120:continue
         if p==V.SHED and state.kit and state.player.distance_to(p)>18.:continue
         if p==V.BARN and state.home_read:continue
         panel(Rect2(pt-Vector2(67,21),Vector2(134,32)),NIGHT,15)
@@ -288,5 +339,5 @@ func debug_box() -> void:
     var x:=size.x*.5-330.
     panel(Rect2(x,y,660,35),NIGHT,14)
     var label:="DEV    %d fps     (%d, %d)     %d mL error"%[Engine.get_frames_per_second(),state.player.x,state.player.y,state.water.balance_error()]
-    label+="     F6 shed   F7 house   F8 hollow" if not clock.testing else "     Time trial"
+    label+="     F6 shed   F7 house   F8 hollow" if not clock.testing else "     Time pinned"
     txt(Vector2(x,y+24),label,17,BRASS,bold,HORIZONTAL_ALIGNMENT_CENTER,660.)

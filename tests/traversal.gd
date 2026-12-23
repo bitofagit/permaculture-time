@@ -108,6 +108,7 @@ func run() -> void:
     w.held=0
     press(KEY_T)
     press(KEY_T)
+    press(KEY_ENTER)
     check(c.feet.support==Steps.SHED,"roof position survives a time trial")
     c.movement=Vector2.DOWN
     press(KEY_SPACE)

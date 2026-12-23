@@ -1,8 +1,10 @@
 class_name FarmTime
 extends RefCounted
 const Walk:=preload("res://sim/walk.gd")
-const V:=preload("res://sim/valley.gd")
 const RATES:Array[int]=[1,4,16,48,240,960,2880]
+const FAST:Array[int]=[0,2,14,60] # forecast days per second
+const DAY:=1440
+const EPS:=1e-9
 var state:Walk
 var testing:=false
 var paused:=false
@@ -11,12 +13,14 @@ var reverse:=false
 var remainder:=0.
 var anchor:=0
 var limit:=0
-var end:=0
+var end:=0.
 var cursor:=0
 var requested:=0
 var unlimited:=false
 var archive:Dictionary[int,PackedByteArray]={}
-var plans:Dictionary[int,PackedInt32Array]={}
+var poses:Dictionary[int,PackedByteArray]={}
+var events:=preload("res://sim/events.gd").new()
+var outlook:=preload("res://sim/outlook.gd").new()
 var original:=PackedByteArray()
 var was_paused:=false
 var was_rate:=0
@@ -25,22 +29,46 @@ var changed:=0
 var waiting:=false
 var confirm:=false
 var window:=360
+var forecast_from:=-1
+var fast:=0
+var goal:=0.
+var restoring:=false
+var preview_count:=0
 
-func _init(s:Walk) -> void:state=s
-func speed() -> int:return int(RATES[rate])
-func cycle(step:int=1) -> void:rate=posmod(rate+step,RATES.size())
+func _init(s:Walk) -> void:
+    state=s
+    events.state=s
 
-# A minute is the unit of the farm ledger. Carry the partial minute between
-# frames, including across speed changes and switches in playback direction.
+func speed() -> int:
+    return FAST[fast]*86400 if testing and fast>0 else RATES[rate]
+
+func cycle(step:int=1) -> void:
+    if fast:
+        fast=0
+        rate=0
+    else:rate=posmod(rate+step,RATES.size())
+
 func fraction() -> float:return clampf(remainder,0.,.999999999)
 func seconds() -> int:return mini(59,floori(fraction()*60.+1e-7))
 func stamp() -> String:return "%s:%02d"%[Walk.stamp(state.minute),seconds()]
 
-func begin() -> void:
+# All public offsets are minutes since the pin, with fractional seconds.
+# A paused edit at the pin occupies the instant just to its right.
+func position() -> float:
+    var t:=cursor+fraction()-was_remainder
+    return maxf(t,1e-7 if events.applied>0 else 0.)
+
+func at_pin() -> bool:return testing and position()<=EPS
+func estimated() -> bool:return forecast_from>=0 and cursor>forecast_from
+func label(t:float) -> String:
+    var s:=floori((was_remainder+t)*60.+1e-7)
+    return "%s:%02d"%[Walk.stamp(anchor+floori(s/60.)),s%60]
+
+func begin(posture:PackedByteArray=PackedByteArray()) -> void:
     if testing:return
     was_paused=paused
     was_rate=rate
-    was_remainder=remainder
+    was_remainder=fraction()
     rate=0
     paused=true
     reverse=false
@@ -48,124 +76,197 @@ func begin() -> void:
     anchor=state.minute
     original=state.snapshot()
     unlimited=state.mode!=Walk.Mode.FARM
-    window=state.points()*60 if not unlimited else 1440
+    window=state.points()*60 if not unlimited else DAY
     limit=window
     cursor=0
-    end=0
+    end=0.
+    goal=0.
     requested=0
+    forecast_from=-1
+    fast=0
+    events.pose=posture
     archive[0]=original
+    poses[0]=posture
+    preview_count+=1
     changed+=1
 
 func leave(commit:bool) -> void:
     if not testing or (commit and (not confirm or waiting)):return
-    if not commit:state.restore(original)
+    if not commit or at_pin():
+        state.restore(original)
+        remainder=was_remainder
+        rate=was_rate
+    else:rate=0
     testing=false
     paused=was_paused
     reverse=false
     confirm=false
-    rate=0 if commit else was_rate
-    if not commit:remainder=was_remainder
     waiting=false
-    plans.clear()
+    restoring=false
+    forecast_from=-1
+    fast=0
+    events.clear()
     archive.clear()
+    poses.clear()
     original=PackedByteArray()
     changed+=1
 
-func paint(i:int,t:int) -> bool:
-    if waiting or confirm or not state.queue_job(i,t):return false
-    if testing:
-        var jobs:PackedInt32Array=plans.get(cursor,PackedInt32Array())
-        jobs.append(t*V.COUNT+i)
-        plans[cursor]=jobs
+func editable() -> bool:return not waiting and not confirm and (paused or not reverse)
+
+func remember(action:Array) -> void:
+    if not testing or not editable():return
+    # The first edit behind the playhead's old endpoint replaces that future.
+    var t:=position()
+    if t+EPS<end:
+        events.cut(cursor)
         for key:int in archive.keys():
-            if key>cursor:archive.erase(key)
+            if key>cursor:
+                archive.erase(key)
+                poses.erase(key)
+        if forecast_from>=cursor and fast==0:
+            forecast_from=-1
+            limit=window if not unlimited else maxi(window,cursor+1)
+        end=t
+    events.append(cursor,fraction(),action)
+    end=maxf(end,position())
+    reverse=false
+
+func paint(i:int,t:int) -> bool:
+    if not editable() or not state.queue_job(i,t):return false
+    remember(["plan",i,t])
     return true
 
-func reapply() -> void:
-    if not plans.has(cursor):return
-    for code:int in plans[cursor]:
-        if code<0:state.unqueue()
-        else:state.queue_job(code%V.COUNT,floori(float(code)/V.COUNT))
+func undo() -> void:
+    if not editable() or state.orders.is_empty():return
+    state.unqueue()
+    remember(["undo"])
 
-func seek(t:int) -> void:
+func project() -> void:
+    if forecast_from<0:
+        forecast_from=maxi(cursor,floori(end+was_remainder+EPS))
+    limit=maxi(limit,forecast_from+365*DAY)
+
+func days(n:int) -> void:
+    if not testing or confirm:return
+    var target:=(goal if waiting else position())+n*DAY
+    project()
+    limit=maxi(limit,ceili(target))
+    fast=0
+    seek(target)
+
+func cycle_fast() -> void:
+    if not testing or waiting or confirm:return
+    fast=(fast+1)%FAST.size()
+    reverse=false
+    if fast:
+        project()
+        paused=false
+    else:
+        rate=0
+        paused=true
+
+func nudge(minutes:float) -> void:
+    if not testing or confirm:return
+    fast=0
+    var here:=goal if waiting else position()
+    seek(clampf(here+minutes,0.,end))
+
+func seek(t:float) -> void:
     if not testing or confirm:return
     paused=true
-    remainder=was_remainder
-    requested=clampi(t,0,limit)
-    waiting=cursor!=requested
+    reverse=false
+    request(clampf(t,0.,limit))
+
+func request(t:float) -> void:
+    goal=t
+    requested=floori(t+was_remainder+EPS)
+    restoring=goal+EPS<position() or requested<cursor or (goal==0. and events.applied>0)
+    waiting=true
+
+func checkpoint() -> void:
+    archive[cursor]=state.snapshot()
+    poses[cursor]=events.pose
+    if archive.size()<=54:return
+    # Retain the pin and thin crowded runs first, including long forecasts.
+    var keys:=archive.keys()
+    keys.sort()
+    var release:int=keys[1]
+    var gap:=2147483647
+    for j:int in range(1,keys.size()-1):
+        if keys[j]!=cursor and keys[j+1]-keys[j-1]<gap:
+            gap=keys[j+1]-keys[j-1]
+            release=keys[j]
+    archive.erase(release)
+    poses.erase(release)
+
+func restore_nearest() -> void:
+    var best:=0 if restoring else cursor
+    for key:int in archive:
+        if key<=requested and key>best:best=key
+    if restoring or best!=cursor:
+        state.restore(archive[best])
+        cursor=best
+        remainder=was_remainder if best==0 else 0.
+        events.applied=0
+        events.pose=poses[best]
+        events.relocated=true
+        changed+=1
+    restoring=false
 
 func seek_step() -> void:
     if not waiting:return
-    var best:=cursor if cursor<=requested else 0
-    for key:int in archive:
-        if key<=requested and key>best:best=key
-    if best!=cursor:
-        state.restore(archive[best])
-        cursor=best
-        reapply()
-        changed+=1
-    var budget:=Time.get_ticks_usec()+11200
+    restore_nearest()
+    var budget:=Time.get_ticks_usec()+8500
     while cursor<requested:
-        advance()
+        events.replay(cursor,1.)
+        var coarse:=forecast_from>=0 and cursor>=forecast_from
+        if coarse:
+            var pulse:=60-(cursor-forecast_from)%60
+            var next:=events.next_after(cursor,mini(requested,cursor+pulse))
+            outlook.step(state,next-cursor,next-forecast_from)
+            cursor=next
+        else:
+            state.advance()
+            cursor+=1
+        changed+=1
+        remainder=0.
+        events.applied=0
+        if (coarse and (cursor-forecast_from)%DAY==0) or (not coarse and cursor%12==0):
+            checkpoint()
         if Time.get_ticks_usec()>=budget:break
-    waiting=cursor!=requested
-
-func advance() -> void:
-    state.advance()
-    changed+=1
-    if not testing:return
-    cursor+=1
-    end=maxi(cursor,end)
-    if cursor%12==0:
-        archive[cursor]=state.snapshot()
-        if archive.size()>54:
-            for key:int in archive.keys():
-                if key!=0 and key!=cursor:
-                    archive.erase(key)
-                    break
-    reapply()
+    end=maxf(end,position())
+    if cursor!=requested:return
+    remainder=clampf(goal+was_remainder-cursor,0.,.999999999)
+    if goal>0.:events.replay(cursor,remainder)
+    end=maxf(end,goal)
+    waiting=false
 
 func update(dt:float,stop_at:int=-1) -> void:
+    if confirm:return
     if waiting:
         seek_step()
         return
-    if paused or confirm:return
-    var backwards:=testing and reverse
-    remainder+=dt*speed()/60.*(-1. if backwards else 1.)
-    if backwards:
-        var at_start:=cursor+remainder<=was_remainder+1e-9
-        var target:=0 if at_start else cursor+floori(remainder+1e-9)
-        if at_start:
+    if paused:return
+    if testing:
+        var t:=position()+dt*speed()/60.*(-1. if reverse else 1.)
+        if t<=EPS and reverse:
+            t=0.
             paused=true
-            remainder=was_remainder
-        else:remainder+=cursor-target
-        if target!=cursor:
-            requested=target
-            waiting=true
-            seek_step()
+            reverse=false
+        if t>=limit:
+            if unlimited or forecast_from>=0:limit=ceili(t)+window
+            else:
+                paused=true
+                t=limit
+        request(maxf(0.,t))
+        seek_step()
         return
-    var n:=mini(12,floori(remainder+1e-9))
+    remainder+=dt*speed()/60.
+    var n:=mini(12,floori(remainder+EPS))
     for k:int in n:
-        if testing and cursor>=limit:
-            if unlimited:limit+=window
-            else:break
-        advance()
+        state.advance()
+        changed+=1
         remainder=maxf(0.,remainder-1.)
         if stop_at>=0 and state.minute>=stop_at:
             remainder=0.
             break
-    if testing:
-        requested=cursor
-        if not unlimited and cursor>=limit and remainder>=was_remainder:
-            paused=true
-            remainder=was_remainder
-
-func undo() -> void:
-    if waiting or confirm or state.orders.is_empty():return
-    state.unqueue()
-    if testing:
-        var jobs:PackedInt32Array=plans.get(cursor,PackedInt32Array())
-        jobs.append(-1)
-        plans[cursor]=jobs
-        for key:int in archive.keys():
-            if key>cursor:archive.erase(key)

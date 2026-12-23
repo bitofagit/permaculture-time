@@ -61,6 +61,15 @@ func _ready() -> void:
     fov=61.
 
 func overhead() -> bool:return kind>=Kind.PLAN
+func face_north() -> void:
+    end_glance()
+    yaw=V.NORTH
+    if overhead():
+        # Frame the valley from its low end, even if the last view was at the gate.
+        focus=Vector2.ZERO
+        altitude=56.
+        angle=.93
+
 func forward() -> Vector2:return Vector2(-sin(yaw),-cos(yaw))
 func right() -> Vector2:return -forward().orthogonal()
 

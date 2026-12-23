@@ -45,7 +45,7 @@ func setup(folder:String) -> void:
         replacement=null
     print("Rain asset: ",rain_source)
     add_sound("shower",true,replacement)
-    for id:String in ["larks","beck"]:add_sound(id,true)
+    for id:String in ["larks","beck","turning"]:add_sound(id,true)
     for id:String in ["brass","stake","bloom","leaf","boot"]:add_sound(id,false)
 
 func play(id:String) -> void:
@@ -74,6 +74,15 @@ func sync(dt:float,rain:float,aerial:float,pace:float,rate:int,menu:bool,shelter
         players["boot"].volume_db=-14.
         players["boot"].pitch_scale=.94+.16*randf()
         play("boot")
+
+# A quiet answering part shares the main loop's beat. Repeated visits
+# bring it forward a little, with only a faint trace beyond the timeline.
+func time_music(dt:float,visits:int,pinned:bool,menu:bool) -> void:
+    players["turning"].pitch_scale=players["beck"].pitch_scale
+    var gain:=-57.
+    if pinned:gain=-26.+minf(6.,(visits-1)*1.5)
+    elif visits>=3:gain=-37.
+    fade("turning",gain-(9. if menu else 0.),dt,1.3)
 
 func fade(id:String,db:float,dt:float,speed:float=5.) -> void:
     var player:=players[id]

@@ -36,6 +36,9 @@ func action(key:Key) -> void:
         KEY_P:command("plan")
         KEY_B:command("bird")
         KEY_T:command("trial")
+        KEY_BACKSPACE:command("pin")
+        KEY_O:command("play")
+        KEY_U:command("fast")
         KEY_I:command("gear")
         KEY_F:command("speed")
         KEY_C:command("digital")
@@ -51,9 +54,8 @@ func action(key:Key) -> void:
         KEY_EQUAL,KEY_PLUS,KEY_KP_ADD:cam.zoom(-1.)
         KEY_MINUS,KEY_KP_SUBTRACT:cam.zoom(1.)
         KEY_V:
-            if not clock.testing:
-                cam.first=!cam.first
-                cam.change(Cam.Kind.WALK,state)
+            cam.first=!cam.first
+            cam.change(Cam.Kind.WALK,state)
         KEY_HOME:travel(V.SPAWN)
         KEY_F6,KEY_F7,KEY_F8:
             if state.mode==Walk.Mode.DEV:
@@ -63,10 +65,12 @@ func action(key:Key) -> void:
             else:
                 dragging=""
                 previous_tip=Vector2.INF
-                cam.jump(state,grove)
+                if clock.editable():
+                    cam.jump(state,grove)
+                    walking_trial=true
         KEY_R:
             if hud.resting:command("wake")
-            elif hud.context=="house" and not cam.overhead():
+            elif hud.context=="house" and not cam.overhead() and not clock.testing:
                 wake=state.minute+1440-posmod(state.minute-385,1440)
                 hud.resting=true
                 clock.rate=clock.RATES.size()-1
@@ -88,6 +92,7 @@ func travel(p:Vector2) -> void:
     cam.pitch=-.33
     farmer.rotation.y=0.
 func interact() -> void:
+    if not clock.editable():return
     if cam.kind==Cam.Kind.PLAN:
         paint(cam.focus)
         return
@@ -101,14 +106,17 @@ func interact() -> void:
     elif hud.context=="house":
         if not state.home_read:hud.toast("Field atlas studied   ·   +2 hours")
         state.home_read=true
+        clock.remember(["atlas"])
         hud.menu="Water"
     elif state.held and cam.kind==Cam.Kind.WALK:work()
     elif cam.kind==Cam.Kind.WALK and (hud.packet>=0 or hud.crop_focus>=0):tend_by_hand()
     elif cam.kind==Cam.Kind.WALK:
         state.mark(cam.aim)
+        clock.remember(["flag",cam.aim])
         hud.toast("Measuring here   ·   Rain follows the weather")
         sound.play("stake")
 func work() -> void:
+    if not clock.editable():return
     var tool:=state.held
     if tool==0 or not cam.on_field() or cam.kind!=Cam.Kind.WALK or hud.context!="":
         previous_tip=Vector2.INF
@@ -122,6 +130,7 @@ func work() -> void:
         previous_tip=Vector2.INF
         hud.toast("Water stores empty" if tool==5 and state.water.butt+state.water.aquifer==0 else "Aim at open ground")
         return
+    clock.remember(["tool",V.cell(tip),tool,tip,start,practice])
     previous_tip=tip if continuous else Vector2.INF
     changed=true
     if not practice:return
@@ -143,7 +152,11 @@ func paint(q:Vector2) -> void:
     sound.play("stake")
 func scrub(x:float) -> void:
     var r:=hud.track
-    if r.size.x>0.:clock.seek(roundi((x-r.position.x)/r.size.x*clock.limit))
+    if r.size.x<=0.:return
+    var ratio:=clampf((x-r.position.x)/r.size.x,0.,1.)
+    if x<=r.position.x+5.:ratio=0.
+    if x>=r.end.x-5.:ratio=1.
+    clock.seek(ratio*clock.end)
 func command(id:String) -> void:
     if id=="block" or id=="":return
     if hud.menu=="Plants":
@@ -185,26 +198,34 @@ func command(id:String) -> void:
             hud.resting=false
             clock.rate=0
         "trial":
-            dragging=""
-            if clock.testing:exit_trial(false)
+            if clock.testing:command("accept")
             else:
                 if hud.resting:command("wake")
-                prev_kind=cam.kind
-                clock.begin()
-                if hud.packet>=0:hud.brush=Garden.job(hud.packet,hud.start_stage)
-                cam.change(Cam.Kind.PLAN,state)
-                hud.clean=false
-                hud.toast("Time trial   ·   Paint a plan, then press Play")
+                begin_time()
+        "pin":
+            if clock.testing:
+                dragging=""
+                selecting=false
+                clock.fast=0
+                clock.seek(0.)
+        "day","week","month","year":
+            if clock.testing:
+                var days:int={"day":1,"week":7,"month":30,"year":365}[id]
+                clock.days(days)
+        "fast":clock.cycle_fast()
         "back":
             if clock.testing and not clock.waiting:
-                clock.reverse=!clock.reverse
+                clock.reverse=not clock.reverse
                 clock.paused=false
         "accept":
-            if clock.testing and not clock.waiting:clock.confirm=true
+            if clock.testing:
+                dragging=""
+                if clock.waiting:selecting=true
+                else:clock.confirm=true
         "play":
             if clock.waiting:return
             clock.paused=!clock.paused
-            if clock.cursor==0:clock.reverse=false
+            if clock.at_pin():clock.reverse=false
         "speed":clock.cycle()
         "menu":
             dragging=""
@@ -242,7 +263,9 @@ func command(id:String) -> void:
                 hud.kit=!hud.kit
                 if cam.kind==Cam.Kind.WALK and not cam.hud_hold:cam.free_pointer=hud.kit
         "undo":clock.undo()
-        "north":cam.yaw=0.
+        "north":
+            cam.face_north()
+            if cam.overhead():hud.toast("Facing north   ·   The hillside slopes south")
         "water":hud.readout=!hud.readout
         "storm":
             if state.mode!=Walk.Mode.FARM and not clock.testing:
@@ -251,20 +274,11 @@ func command(id:String) -> void:
                 hud.menu=""
                 clock.paused=false
         "lens","plan","bird":
-            if id=="lens" and clock.testing:
-                hud.toast("Discard or confirm this trial to return to the farm")
-                return
             var next:=Cam.Kind.LENS if id=="lens" else (Cam.Kind.PLAN if id=="plan" else Cam.Kind.BIRD)
-            if cam.kind==next and not clock.testing:next=Cam.Kind.WALK
+            if cam.kind==next:next=Cam.Kind.WALK
             dragging=""
             if next==Cam.Kind.PLAN and hud.packet>=0:hud.brush=Garden.job(hud.packet,hud.start_stage)
+            if clock.testing and next==Cam.Kind.PLAN and not cam.overhead():clock.paused=true
             cam.change(next,state)
             sound.play("brass")
             hud.readout=false
-func exit_trial(apply:bool) -> void:
-    clock.leave(apply)
-    selecting=false
-    changed=true
-    cam.change(prev_kind,state)
-    hud.toast("New present   ·   "+clock.stamp() if apply else "Returned to the original present")
-    sound.play("leaf")

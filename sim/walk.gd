@@ -78,7 +78,7 @@ static func stamp(time:int,with_day:bool=true) -> String:
 
 func sun_direction(frac:float=0.) -> Vector3:
     var angle:=((minute%1440)+frac-360.)*PI/720.
-    return Vector3(cos(angle),sin(angle)*.86,sin(angle)*.51).normalized()
+    return (V.EAST*cos(angle)+(Vector3.UP*.86+V.SOUTH*.51)*sin(angle)).normalized()
 
 func shower_at(t:int) -> int:
     var cycle:=posmod(t-STORM,2880)

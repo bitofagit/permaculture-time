@@ -34,7 +34,7 @@ func _ready() -> void:
     scene(740,Vector2(1,12),.46,.09)
     await photo("noon")
     test(not w.moon.visible and w.sun.visible,"sun alone at midday")
-    scene(1052,Vector2(3,9),1.23,.13)
+    scene(1052,Vector2(3,9),-1.23,.13)
     await photo("sunset")
     scene(1126,V.SPAWN,0.,.12)
     await photo("dusk")

@@ -76,11 +76,18 @@ func modal() -> void:
     if clock.confirm:
         var o:=size*.5-Vector2(366,135)
         plate(Rect2(o,Vector2(732,270)),22)
-        txt(o+Vector2(33,43),"NEW TIMELINE",16,BRASS,caps)
-        txt(o+Vector2(33,92),"Are you sure you want to jump off into the present?",25,SNOW,display)
-        para(o+Vector2(33,139),clock.stamp()+" becomes now. The old timeline will be discarded.",670.)
+        var original:=clock.at_pin()
+        var title:="RETURN TO THE PIN" if original else ("ESTIMATED FUTURE" if clock.estimated() else "NEW PRESENT")
+        txt(o+Vector2(33,43),title,16,BRASS,caps)
+        txt(o+Vector2(33,92),"Are you sure you want to hop off here?",28,SNOW,display)
+        var note:=clock.stamp()+" becomes now. All other moments will be forgotten."
+        if original:note="Restore "+clock.label(0.)+" and forget everything you did after T?"
+        elif clock.estimated():
+            var ahead:=floori(clock.position()/1440.)
+            note="Keep the estimate at "+clock.stamp()+" ("+str(ahead)+" days ahead)? Soil and growth are approximate. This erases the timeline."
+        para(o+Vector2(33,133),note,653.)
         choice("no",o+Vector2(34,195),"Keep exploring",269)
-        choice("yes",o+Vector2(330,195),"Make this my present",365,true)
+        choice("yes",o+Vector2(330,195),"Restore the pin" if original else "Make this my present",365,true)
         return
     var o:=size*.5-Vector2(476,302)
     plate(Rect2(o,Vector2(952,604)),22)
@@ -105,7 +112,7 @@ func modal() -> void:
             txt(a,"Learn by looking",33,SNOW,display)
             para(b,"G puts on goggles. Move the mouse to look and scroll to zoom. X or click cycles lenses. Hold Ctrl to click the HUD. Tab keeps the pointer free.")
             para(b+Vector2(0,134),"Dev adds Water, Root zone and Contours to your goggles. P opens your survey map. Inspect nearby soil to learn more. B shows a plain aerial view.")
-            para(b+Vector2(0,260),"Drag to pan. Slide a finger up or down to zoom. Shift-drag tilts and rotates. Click the compass for north. Right-drag pans with a brush.",595.,BRASS)
+            para(b+Vector2(0,260),"Drag to pan. Slide a finger up or down to zoom. Shift-drag tilts and rotates. Click the compass for a north-facing view uphill. Right-drag pans with a brush.",595.,BRASS)
         "Equipment":
             txt(a,"From hands to plans",33,SNOW,display)
             para(b,"In the shed, aim at a tool and press E. Aim at the list on the right wall and press E to browse. Star favourites to put them on the rack.")
@@ -128,9 +135,9 @@ func modal() -> void:
             txt(b+Vector2(0,345),entries,18,MINT)
         "Time":
             txt(a,"Explore a possible future",33,SNOW,display)
-            para(b,"1× runs in real time. F cycles speeds. Shift + F goes back one speed. Press T to try a plan. Paint a job, press Play or drag the gold bead.")
-            para(b+Vector2(0,138),"Double-click the line to choose a new present. You must confirm before the old timeline disappears. Discard restores the starting moment.")
-            para(b+Vector2(0,263),"One point buys one hour of foresight. Survey, climb, practise and study the atlas to extend it. Creative and Dev have no point limit.",603.,BRASS)
+            para(b,"T pins this second. Walk and plant by hand, or press P to plan. O plays or pauses. F cycles speeds. Hold Ctrl to use the timeline on foot.")
+            para(b+Vector2(0,138),"Drag to revisit. Comma or period steps a second, Shift a minute, [ ] an hour. Edits replace later events. Backspace rewinds to T. T again asks to keep this moment.")
+            para(b+Vector2(0,263),"Each point gives one detailed hour in Farm. Forecast buttons jump ahead. U runs at 2, 14 or 60 days per second. Fading gold marks estimates of soil and growth.",603.,BRASS)
         "Rules":
             txt(a,"Choose a mode",33,SNOW,display)
             for i:int in 3:
@@ -138,7 +145,7 @@ func modal() -> void:
             para(b+Vector2(161,3),"Natural weather, finite time points and earned tools.",427.)
             para(b+Vector2(161,96),"All tools and layers, unlimited time and manual rain.",427.)
             para(b+Vector2(161,189),"Adds three field lenses, diagnostics and quick travel.",427.)
-            txt(b+Vector2(0,266),"Discard or confirm the current trial before switching." if clock.testing else "All modes keep a finite water supply.",18,BRASS)
+            txt(b+Vector2(0,266),"Hop off the timeline before switching." if clock.testing else "All modes keep a finite water supply.",18,BRASS)
             if state.mode!=W.Mode.FARM:choice("storm",b+Vector2(0,292),"Test shower")
         "Settings":
             txt(a,"Display and sound",33,SNOW,display)

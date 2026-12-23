@@ -5,6 +5,8 @@ var frame_elapsed:=0.
 var motion:=preload("res://render_3d/farm_motion.gd").new()
 var last_play_usec:=0
 var last_mode:=-1
+var sky_direction:=Vector3.ZERO
+var sky_rain:=0.
 func assets(files:Array[String]) -> String:
     var folder:=OS.get_executable_path().get_base_dir()
     if OS.get_name()=="macOS":folder=folder.path_join("../../..").simplify_path()
@@ -67,6 +69,7 @@ func _ready() -> void:
         if "--climb" in OS.get_cmdline_user_args():test="climb"
         if "--garden" in OS.get_cmdline_user_args():test="garden"
         if "--pace" in OS.get_cmdline_user_args():test="pace"
+        if "--pin" in OS.get_cmdline_user_args():test="pin"
         if "--sky" in OS.get_cmdline_user_args():test="sky"
         if "--surfaces" in OS.get_cmdline_user_args():test="surfaces"
         if "--focus" in OS.get_cmdline_user_args():test="focus"
@@ -120,15 +123,12 @@ func _process(delta:float) -> void:
         if captured or checking:cam.movement=test_move
         if not cam.hud_hold or cam.overhead():
             cam.drag(Vector2(axis(KEY_LEFT,KEY_RIGHT),axis(KEY_UP,KEY_DOWN))*dt*415.,true,false)
-        if not clock.testing:cam.step(state,grove,dt)
-        else:
-            var player_pace:=state.pace
-            cam.step(state,grove,dt)
-            state.pace=player_pace
+        walk_frame(dt)
         if dragging=="work":work()
         var last_stamps:=state.stamps
         var previous_notes:=state.garden.journal
         clock.update(play_dt,wake if hud.resting else -1)
+        after_seek()
         if previous_notes!=state.garden.journal and not clock.waiting and not clock.reverse:celebrate(previous_notes)
         if state.stamps!=last_stamps and not clock.testing:
             sound.play("bloom")
@@ -139,14 +139,18 @@ func _process(delta:float) -> void:
         if hud.resting and state.minute>=wake:command("wake")
         present(dt)
     sound.flow(dt,rills.centre,rills.strength,1. if freeze else cam.view)
-    sound.sync(dt,state.rain(),cam.view,state.pace.length(),mini(16,clock.speed()),freeze,cam.indoors,weather.dusk)
+    sound.sync(dt,sky_rain,cam.view,state.pace.length(),mini(16,clock.speed()),freeze,cam.indoors,weather.dusk)
+    sound.time_music(dt,clock.preview_count,clock.testing,freeze)
     hud.queue_redraw()
 
 func present(dt:float) -> void:
     var w:=state.water
     var p:=state.player
     cam.refresh(state,grove,dt)
-    survey.scan(cam,state,grove,dt)
+    survey.fresh=false
+    if not clock.testing or (clock.editable() and clock.position()>=clock.end and not clock.at_pin()):
+        survey.scan(cam,state,grove,dt)
+        if survey.fresh and clock.testing:clock.remember(["scan",survey.discoveries.duplicate()])
     if survey.covered:cam.sample_hit=false
     var overhead:=cam.overhead()
     var planning:=cam.kind==Cam.Kind.PLAN
@@ -192,9 +196,15 @@ func present(dt:float) -> void:
     var wet:=state.rain()
     var clouds:=wet
     for lead:int in [4,12,24]:clouds=maxf(clouds,state.shower_at(state.minute+lead)*.0027)
-    cloud=clampf(clouds,0.,1.)
-    weather.sync(wet,cloud,cam.position,cam.view)
-    weather.daylight(state.sun_direction(clock.fraction()))
+    # Never strobe through many noons and midnights a second. Compare
+    # crops in the last stable light, then show the selected local time.
+    hud.fixed_light=clock.testing and ((clock.fast>0 and not clock.paused) or (clock.waiting and clock.forecast_from>=0) or (dragging=="scrub" and clock.end>=720.))
+    if not hud.fixed_light or sky_direction.is_zero_approx():
+        cloud=clampf(clouds,0.,1.)
+        sky_rain=wet
+        sky_direction=state.sun_direction(clock.fraction())
+    weather.sync(sky_rain,cloud,cam.position,cam.view)
+    weather.daylight(sky_direction)
     grove.lanterns.sync(weather.dusk)
     weather.drops.visible=not cam.indoors and cam.view<.8
     weather.drops.speed_scale=motion.rain_speed
@@ -236,7 +246,7 @@ func present(dt:float) -> void:
     land.survey(cam.view if planning else intensity,hud.layer if planning else filter_layer,cam.focus)
     grove.meadow_mat.set_shader_parameter("tracks",land.traces)
     land.parcel.sync(state,cam.focus,cut and cam.view>.4)
-    land.water.set_shader_parameter("storm",wet)
+    land.water.set_shader_parameter("storm",sky_rain)
 
 func verify_release() -> void:
     await get_tree().process_frame
@@ -252,7 +262,11 @@ func verify_release() -> void:
     clock.seek(214)
     while clock.waiting:await get_tree().process_frame
     ok=ok and prev==state.snapshot()
+    command("pin")
+    while clock.waiting:clock.seek_step()
     command("trial")
+    ok=ok and clock.confirm
+    command("yes")
     ok=ok and start==state.snapshot()
     ok=ok and clock.speed()==1
     var start_minute:=state.minute
@@ -270,6 +284,20 @@ func verify_release() -> void:
     ok=ok and state.grow(Garden.ids["daikon"],V.TREE+Vector2(.66,1.79),1,true)
     present(0.)
     ok=ok and crops.models.size()==2 and state.garden.harvest(0)==27 and state.garden.basket[0]==27
+    var before_outlook:=state.snapshot()
+    command("trial")
+    clock.days(30)
+    while clock.waiting:clock.seek_step()
+    ok=ok and clock.estimated() and state.garden.stage(1)==5 and state.water.balance_error()==0
+    command("pin")
+    while clock.waiting:clock.seek_step()
+    command("trial")
+    command("yes")
+    ok=ok and state.snapshot()==before_outlook and clock.events.entries.is_empty()
+    command("bird")
+    command("north")
+    ok=ok and cam.altitude==56. and cam.forward().y>.999
+    command("bird")
     ok=ok and wildlife.heads.size()==13 and wildlife.hooves.size()==52
     for head:Node3D in wildlife.heads:ok=ok and is_instance_valid(head)
     clock.paused=false
@@ -285,5 +313,5 @@ func verify_release() -> void:
     ctrl.pressed=false
     _unhandled_input(ctrl)
     ok=ok and not cam.hud_hold
-    print("CHECK ", "PASS" if ok else "FAIL", " timeline, water, cancel, real time, moonlight, plant book, orchard harvest, flock, fast-forward and Control")
+    print("CHECK ", "PASS" if ok else "FAIL", " timeline, water, cancel, real time, moonlight, plant book, orchard harvest, flock, Control, compass and 30-day forecast rollback")
     finish(0 if ok else 2)

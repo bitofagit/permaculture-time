@@ -27,7 +27,7 @@ func real_time() -> void:
         check(timer.speed()==1 and timer.stamp()=="30 Sep   07:40:01","one real second at %d fps"%fps)
         var early:=farm.sun_direction(timer.fraction())
         for k:int in fps*58:timer.update(1./fps)
-        check(timer.seconds()==59 and farm.minute==Walk.START and early.x>farm.sun_direction(timer.fraction()).x,"continuous sun before the minute at %d fps"%fps)
+        check(timer.seconds()==59 and farm.minute==Walk.START and early.x<farm.sun_direction(timer.fraction()).x,"continuous sun before the minute at %d fps"%fps)
         for k:int in fps:timer.update(1./fps)
         check(timer.seconds()==0 and farm.minute==Walk.START+1,"60 real seconds tick once at %d fps"%fps)
     var f:=Walk.new()
@@ -183,6 +183,6 @@ func _initialize() -> void:
     check(s.minute==Walk.START and clock.rate==2,"cancel restores original speed")
     var early:=s.sun_direction()
     s.minute=1060
-    check(early.x>.5 and s.sun_direction().x<-.5,"sun east to west")
+    check(early.x<-.5 and s.sun_direction().x>.5,"sun east to west")
     print(count," checks passed")
     quit(1 if fail else 0)

@@ -8,6 +8,7 @@ var last:=-1.
 var fresh:=false
 var covered:=false
 var generation:=0
+var discoveries:=PackedInt32Array()
 var last_zoom:=0.
 var direction:=Vector3.INF
 var origin:=Vector3.INF
@@ -16,6 +17,7 @@ func scan(cam:Cam,w:Walk,grove:Grove,dt:float) -> void:
     last-=dt
     if cam.kind!=Cam.Kind.LENS:direction=Vector3.INF
     fresh=false
+    discoveries.clear()
     if cam.kind!=Cam.Kind.LENS or cam.lens<.94 or last>0.:return
     last=.13
     var eye:=cam.position
@@ -41,11 +43,17 @@ func scan(cam:Cam,w:Walk,grove:Grove,dt:float) -> void:
             if d<3.6 or (d<10. and cam.mag>=3.):level=3
             var id:=V.cell(q)
             if w.survey[id]>=level or not clear(eye,delta,grove,cam.tree,cam.clamber):continue
-            if w.note(id,level):fresh=true
+            if w.note(id,level):
+                fresh=true
+                discoveries.append((id<<2)|level)
     if cam.sample_hit and p.distance_to(cam.aim)<=radius:
         var v:=V.point(cam.aim,.3)-eye
         if clear(eye,v,grove,cam.tree,cam.clamber):
-            if w.note(V.cell(cam.aim),3 if v.length()<4. or cam.mag>=4. else 2):fresh=true
+            var id:=V.cell(cam.aim)
+            var detail:=3 if v.length()<4. or cam.mag>=4. else 2
+            if w.note(id,detail):
+                fresh=true
+                discoveries.append((id<<2)|detail)
         else:covered=true
     elif cam.sample_hit:covered=true
     if fresh:generation+=1

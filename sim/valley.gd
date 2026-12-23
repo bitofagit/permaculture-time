@@ -1,6 +1,10 @@
 class_name Valley
 extends RefCounted
 ## Metres. A continuous surface sampled by both the catchment and the walker.
+# The gate is on the high, northern side. Downstream is south.
+const NORTH:=PI
+const EAST:=Vector3.LEFT
+const SOUTH:=Vector3.FORWARD
 const HALF := 40
 const N := 81
 const COUNT := N * N

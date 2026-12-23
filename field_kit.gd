@@ -43,6 +43,7 @@ var previous_tip:=Vector2.INF
 var previous_mode:=Walk.Mode.FARM
 
 func choose(t:int) -> void:
+    if not clock.editable():return
     hud.packet=-1
     if cam.kind==Cam.Kind.PLAN:
         if not state.learned(t):
@@ -50,7 +51,6 @@ func choose(t:int) -> void:
             return
         hud.brush=t
         return
-    if clock.testing:return
     if not state.can_use(t):
         hud.toast("Collect this tool from the shed first")
         return
@@ -59,10 +59,11 @@ func choose(t:int) -> void:
     cam.end_glance()
     hud.kit=false
     state.held=t
+    clock.remember(["kit",state.kit,t])
     sound.play("brass")
 
 func near_shed() -> bool:
-    return cam.kind==Cam.Kind.WALK and V.at_rack(state.player) and not clock.testing and cam.on_field()
+    return cam.kind==Cam.Kind.WALK and V.at_rack(state.player) and clock.editable() and cam.on_field()
 
 func take(t:int) -> void:
     if not near_shed() or t<1 or t>=Walk.TOOLS.size():return
@@ -115,6 +116,7 @@ func book_action(id:String) -> void:
         var t:=book.selected
         state.kit&=~(1<<t)
         if state.held==t:state.held=0
+        clock.remember(["kit",state.kit,state.held])
         equipment.rack.arrange(state)
         hud.book_notice=Walk.TOOLS[t]+(" returned to its hook" if book.pins.has(t) else " returned to storage")
         sound.play("brass")

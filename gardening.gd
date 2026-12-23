@@ -1,4 +1,4 @@
-extends "res://field_kit.gd"
+extends "res://time_walk.gd"
 const Garden:=preload("res://sim/garden.gd")
 var crops:=preload("res://render_3d/crops.gd").new()
 
@@ -79,6 +79,7 @@ func tend_by_hand() -> void:
         var name:=g.card(i).title
         var count:=g.harvest(i)
         if count>0:
+            clock.remember(["pick",i])
             hud.toast("%s   ·   +%d in your basket   ·   K to browse"%[name,count])
             sound.play("bloom")
             hud.crop_focus=-1
@@ -90,6 +91,7 @@ func tend_by_hand() -> void:
     if not hud.can_sow or not state.grow(hud.packet,p,hud.start_stage,true):
         hud.toast("Choose clear ground   ·   Leave space between stems")
         return
+    clock.remember(["plant",hud.packet,p,hud.start_stage])
     sound.play("stake")
     changed=true
     hud.toast(Garden.cards[hud.packet].title+" planted   ·   G to inspect   ·   K for more")

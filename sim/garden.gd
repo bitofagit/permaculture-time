@@ -163,19 +163,19 @@ func status(i:int,water:Field) -> String:
         DRY:return "Dry  ·  waiting for water"
     return "Growing  ·  %.1f×"%(rate(i)*.1)
 
-func advance(water:Field) -> void:
+func advance(water:Field,minutes:int=1) -> void:
     var update:=false
     for i:int in sites.size():
         var was:=stage(i)
         if was==5:continue
         var condition_now:=condition(i,water)
         if condition_now!=DAMP:
-            strain[i]=mini(360,strain[i]+1)
+            strain[i]=mini(360,strain[i]+minutes)
             if strain[i]>=30:journal|=1<<(7 if condition_now==DRY else 8)
             continue
         if strain[i]>=30:journal|=1<<9
-        strain[i]=maxi(0,strain[i]-2)
-        ages[i]=mini(card(i).span(),ages[i]+rate(i))
+        strain[i]=maxi(0,strain[i]-2*minutes)
+        ages[i]=mini(card(i).span(),ages[i]+rate(i)*minutes)
         if stage(i)!=was:
             journal|=1<<10
             if was==0:update=true

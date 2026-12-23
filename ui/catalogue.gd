@@ -25,15 +25,15 @@ func shelf_prompt() -> void:
             draw_line(o+d*14,o+d*20,tint,2.,true)
         var text:="Open tool list" if target<0 else "Pick up "+W.TOOLS[target].to_lower()
         var width:=bold.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+91
-        var a:=Vector2(o.x-width*.5,size.y-202.)
+        var a:=Vector2(o.x-width*.5,size.y-(339 if clock.testing else 202))
         panel(Rect2(a,Vector2(width,56)),NIGHT,14,BRASS)
         panel(Rect2(a+Vector2(12,10),Vector2(36,36)),BRASS,8)
         centre(a+Vector2(30,35),"E",20,INK)
         txt(a+Vector2(62,35),text,20,SNOW,bold)
     else:
         var msg:="Aim at a tool to pick it up, or press I for the list"
-        panel(Rect2(size.x*.5-233,size.y-197,466,44),NIGHT,18)
-        centre(Vector2(size.x*.5,size.y-168),msg,18,PALE)
+        panel(Rect2(size.x*.5-233,size.y-(334 if clock.testing else 197),466,44),NIGHT,18)
+        centre(Vector2(size.x*.5,size.y-(305 if clock.testing else 168)),msg,18,PALE)
 
 func icon(c:Vector2,t:int) -> void:
     var wood:=Color("d49a5b")

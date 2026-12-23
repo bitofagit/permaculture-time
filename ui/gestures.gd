@@ -1,6 +1,6 @@
 extends "res://controls.gd"
 var press_at:=Vector2.ZERO
-var dial_minute:=0
+var dial_minute:=0.
 var dial_name:=""
 var paint_from:=Vector2.INF
 
@@ -79,6 +79,18 @@ func _unhandled_input(event:InputEvent) -> void:
             cam.glancing=key.pressed and looking() and cam.kind==Cam.Kind.WALK
             return
         if key.pressed and not key.echo:
+            if clock.testing and not clock.confirm and hud.menu=="":
+                match key.keycode:
+                    KEY_COMMA,KEY_LESS,KEY_PERIOD,KEY_GREATER:
+                        var sign_step:=-1. if key.keycode in [KEY_COMMA,KEY_LESS] else 1.
+                        clock.nudge(sign_step*(1. if key.shift_pressed else 1./60.))
+                        return
+                    KEY_BRACKETLEFT,KEY_BRACKETRIGHT:
+                        clock.nudge(-60. if key.keycode==KEY_BRACKETLEFT else 60.)
+                        return
+                    KEY_END:
+                        clock.seek(clock.end)
+                        return
             if key.keycode==KEY_X and key.shift_pressed and hud.menu=="" and not clock.confirm:select_lens(cam.optic-1)
             elif key.keycode==KEY_F and key.shift_pressed and hud.menu=="" and not clock.confirm:clock.cycle(-1)
             else:action(key.keycode)
@@ -130,7 +142,7 @@ func _unhandled_input(event:InputEvent) -> void:
                 dragging="dial"
                 press_at=b.position
                 dial_name=id
-                dial_minute=clock.cursor if clock.testing else 0
+                dial_minute=clock.position() if clock.testing else 0.
             elif id=="line":
                 scrub(b.position.x)
                 if b.double_click:selecting=true
@@ -157,7 +169,7 @@ func _unhandled_input(event:InputEvent) -> void:
                 if delta.length()>5. or dial_name=="":
                     dial_name=""
                     if not clock.testing:command("trial")
-                    clock.seek(dial_minute+roundi((delta.x-delta.y)*clock.limit/480.))
+                    clock.seek(dial_minute+(delta.x-delta.y)*clock.window/480.)
             "scrub":scrub(motion.position.x)
             "paint":
                 if hud.clicked(motion.position)=="":stroke(motion.position)
