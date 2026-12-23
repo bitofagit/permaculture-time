@@ -1,4 +1,4 @@
-extends "res://gardening.gd"
+extends "res://village.gd"
 func select_lens(index:int) -> void:
     if cam.kind!=Cam.Kind.LENS:return
     var count:=Cam.OPTICS.size() if state.mode==Walk.Mode.DEV else 2
@@ -9,6 +9,11 @@ func select_lens(index:int) -> void:
 
 func finish(_code:int=0) -> void:pass
 func action(key:Key) -> void:
+    if hud.menu=="Village":
+        if key in [KEY_ESCAPE,KEY_F2]:village_action("close")
+        elif key in [KEY_LEFT,KEY_RIGHT]:village_action("previous_goods" if key==KEY_LEFT else "next_goods")
+        elif key in [KEY_SPACE,KEY_ENTER] and hud.place=="Ride":village_action("skip")
+        return
     if clock.confirm:
         if key==KEY_ESCAPE:command("no")
         elif key==KEY_ENTER:command("yes")
@@ -33,6 +38,7 @@ func action(key:Key) -> void:
         return
     if key>=KEY_0 and key<=KEY_5:command("tool"+str(key-KEY_0))
     match key:
+        KEY_F2:village_open("Neighbours")
         KEY_K:plants_open()
         KEY_H:hud.clean=!hud.clean
         KEY_G:command("lens")
@@ -101,6 +107,10 @@ func interact() -> void:
         elif hud.site_valid:paint(hud.aim_point)
         return
     if cam.overhead() or not cam.on_field():return
+    var place:=destination()
+    if place!="":
+        village_open(place)
+        return
     if hud.context=="shed":
         if cam.kind!=Cam.Kind.WALK or not V.at_rack(state.player):return
         if hud.target==equipment.rack.BOARD:show_book()
@@ -242,6 +252,12 @@ func scrub(x:float,fine:bool) -> void:
 
 func command(id:String) -> void:
     if id=="block" or id=="":return
+    if hud.menu=="Village":
+        village_action(id)
+        return
+    if id=="neighbours" and hud.menu=="":
+        village_open("Neighbours")
+        return
     if hud.menu=="Plants":
         plant_command(id)
         return

@@ -37,11 +37,13 @@ func fit_window() -> void:
 func _ready() -> void:
     fit_window()
     get_tree().auto_accept_quit=false
-    for node:Node in [weather,land,grove,crops,wildlife,rills,farmer,mate,cam,marks,sound,equipment]:add_child(node)
+    for node:Node in [weather,land,grove,crops,wildlife,rills,farmer,mate,cam,marks,sound,equipment,lane,picking]:add_child(node)
     weather.setup()
     land.build()
     land.horizon(climbing_rig.foliage)
     grove.setup(assets(["apple.glb"]),state)
+    lane.setup(grove)
+    cam.make_current()
     state.water.patch.trees(grove.trees)
     for i:int in V.COUNT:
         if not grove.clear_position(V.position_of(i)):state.set_solid(i)
@@ -49,7 +51,7 @@ func _ready() -> void:
     farmer.setup(false)
     add_child(climbing_rig)
     climbing_rig.setup(farmer,grove)
-    weather.surfaces.assign([land.ground,land.fells,grove.powder,grove.meadow_mat,climbing_rig.apple_mat,climbing_rig.foliage,preload("res://render_3d/botanical.tres")])
+    weather.surfaces.assign([lane.cloth,land.ground,land.fells,grove.powder,grove.meadow_mat,climbing_rig.apple_mat,climbing_rig.foliage,preload("res://render_3d/botanical.tres")])
     mate.setup(true)
     sound.setup(assets(["rain.wav","rain.ogg"]))
     var canvas:=CanvasLayer.new()
@@ -76,6 +78,7 @@ func _ready() -> void:
         if "--dig" in OS.get_cmdline_user_args():test="dig"
         if "--sun" in OS.get_cmdline_user_args():test="sun"
         if "--daylight" in OS.get_cmdline_user_args():test="daylight"
+        if "--market" in OS.get_cmdline_user_args():test="market"
         if "--branches" in OS.get_cmdline_user_args():test="branches"
         if "--woods" in OS.get_cmdline_user_args():test="woods"
         if "--fell" in OS.get_cmdline_user_args():test="fell"
@@ -135,6 +138,7 @@ func _process(delta:float) -> void:
     var now:=Time.get_ticks_usec()
     var play_dt:=delta if captured or checking else ((now-last_play_usec)*1e-6 if last_play_usec else 0.)
     last_play_usec=0 if freeze else now
+    if hud.menu=="Village" and not away:village_tick(dt)
     if not freeze:
         hud.tip_left-=dt
         hold-=dt
@@ -223,6 +227,9 @@ func present(dt:float) -> void:
                 if step:
                     var key:="Space again" if cam.feet.airborne else "Space twice"
                     hud.climb_hint=key+"    Climb "+cam.feet.Steps.NAMES[step]
+    var place:=destination()
+    if place!="":
+        hud.climb_hint="E    "+str(hud.PROMPTS[place])
     farmer.visible=not cam.hidden
     farmer.move_to(p,state.pace,0. if state.live_actor==1 and clock.paused else dt)
     if state.held and cam.kind==Cam.Kind.WALK and cam.on_field():
@@ -232,6 +239,8 @@ func present(dt:float) -> void:
     frame_elapsed+=dt
     equipment.sync(state,cam,farmer,mate,dt,hud.layer,motion.activity)
     climbing_rig.sync(farmer,cam,grove,state.garden.stage(0)==5,planning and (hud.layer==2 or hud.brush>=6))
+    lane.idle(dt,state)
+    picking.update_pick(dt,farmer,cam)
     # Draw the selected sky even after mouse-up. Rain and soil can take
     # several frames to replay, but the sun must never jump backwards.
     var display_time:=clock.display_time()
@@ -387,4 +396,20 @@ func verify_release() -> void:
     _unhandled_input(ctrl)
     ok=ok and not cam.hud_hold
     print("CHECK ", "PASS" if ok else "FAIL", " timeline, water, cancel, real time, moonlight, plant book, orchard harvest, flock, Control, compass and 30-day forecast rollback")
+    travel(V.WAGON-Vector2(0,1.83))
+    # Settle the overhead transition before testing an on-foot interaction.
+    present(1.)
+    interact()
+    ok=ok and hud.place=="Garage"
+    command("load_stack")
+    ok=ok and state.trade.cart[0]==27
+    command("depart")
+    command("skip")
+    ok=ok and hud.place=="Market"
+    await get_tree().process_frame
+    command("sell_one")
+    command("close")
+    command("skip")
+    ok=ok and state.trade.pennies==2 and state.trade.cart[0]==26 and cam.current and hud.menu==""
+    print("CHECK ", "PASS" if ok else "FAIL", " load, travel, market, sale and return")
     finish(0 if ok else 2)

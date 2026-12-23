@@ -14,6 +14,7 @@ const START:=7*60+40
 const STORM:=9*60
 const USES:=3
 var water:=Field.new()
+var trade:=preload("res://sim/trade.gd").new()
 var garden:=preload("res://sim/garden.gd").new()
 var mode:=Mode.FARM
 var minute:=START
@@ -144,6 +145,7 @@ func note(i:int,level:int) -> bool:
 func practicable(i:int) -> bool:
     if i<0 or i>=V.COUNT or valid[i]==0:return false
     var p:=V.position_of(i)
+    if p.y>26. and absf(p.y-V.lane(p.x))<1.55:return false
     return not V.inside(p) and not V.shed(p) and not water.roof.has(i)
 
 func grow(kind:int,p:Vector2,stage:int,by_hand:bool) -> bool:
@@ -156,7 +158,7 @@ func grow(kind:int,p:Vector2,stage:int,by_hand:bool) -> bool:
 func apply(i:int,t:int,by_hand:bool,tip:Vector2=Vector2.INF,previous:Vector2=Vector2.INF,practice:bool=true) -> bool:
     if t>=6 and not by_hand:return grow(garden.species(t),V.position_of(i),garden.initial_stage(t),false)
     if t<1 or t>5 or not practicable(i):return false
-    if by_hand and not can_use(t):return false
+    if by_hand and (not can_use(t) or not practicable(i)):return false
     if not water.work(i,t):return false
     if not tip.is_finite():tip=V.position_of(i)
     if not by_hand:
@@ -325,12 +327,14 @@ func values(obj:Object) -> Dictionary:
     return result
 
 func snapshot() -> PackedByteArray:
-    return var_to_bytes({"garden":garden.pack(),"walk":values(self),"field":values(water),"traces":water.tracks.pack()})
+    return var_to_bytes({"garden":garden.pack(),"trade":values(trade),"walk":values(self),"field":values(water),"traces":water.tracks.pack()})
 
 func restore(raw:PackedByteArray) -> void:
     var all:Dictionary=bytes_to_var(raw)
     var crops:Array=all["garden"]
     garden.restore(crops)
+    var goods:Dictionary=all["trade"]
+    for key:String in goods:trade.set(key,goods[key])
     var a:Dictionary=all["walk"]
     var b:Dictionary=all["field"]
     for key:String in a:set(key,a[key])

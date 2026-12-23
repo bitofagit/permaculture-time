@@ -1,6 +1,22 @@
-# Mossbeck 0.2.21 simulation notes
+# Mossbeck 0.2.22 simulation notes
 
 Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool responses are for comparing experiments in play. The plant book models growth and planting patterns with illustrative parameters. The farm and its schematic groundwater section are unsuitable for real site design or plant identification.
+
+## Market Day
+
+The garden owns the basket. `sim/trade.gd` owns two additional arrays keyed by plant-book species, the two requests, purse, sales, visits, supper invitation and bunting. Plant indices can disappear after a harvest. Capture the crop card and location before calling `harvest`. Subsequent animation in `render_3d/picking.gd` cannot change any inventory. Three reusable displays represent fruits, roots and leaves. They illustrate the action and do not count the yield.
+
+For a species, basket + barn + cart changes only by a harvest, a delivery or a sale. Loading clamps each transfer to the source and remaining capacity. A delivery checks the combined basket and barn before touching either. Goods aboard stay reserved for sale until unloaded. Market pennies use integers. A sale validates the whole requested quantity. Requests pay once and the supper increases the price of future sales by one penny per unit. Buying the gate decorations is optional.
+
+`WalkState.snapshot` serialises the trade counters alongside the garden, then restores them into the existing objects. There are two fixed arrays of 33 signed 32-bit counts, 264 bytes before serialisation overhead. No camera, mesh or dialogue state enters the clock. Transactions are on foot outside a trial. The timeline cannot replay a partially completed sale. Menus pause farm time. The journey camera uses a separate real-time interval, with no extra travel day. Leaving the app starts a fresh session.
+
+`V.lane` and the hill shader must use the same centre. Passing the cart across the existing height field preserves catchment samples. The road excludes cultivation but stays walkable. The new structures have interaction zones at their front sills. The high-side produce store is `V.STORE`, separate from the historical farmhouse identifier `V.BARN`. Manual movement probes `open_air`, planning uses `clear_position` and the camera probes `obstructed`. Update all three when adding obstacles.
+
+The cart and wheels share the slope sampled between the axle and harness. The two diagonal pairs of legs swing out of phase. A 2.73 m stride drives both the leg cycle and paired hoofbeats. Each wheel turns through distance divided by its 0.56 m rolling radius. This short ride approximates contact on uneven ground. The trot and rider play only during travel. Bunting uses a single cloth mesh. A vertex shader weights wind displacement by distance below the cord. One imported SVG supplies the town scene.
+
+The art is original. Rebuild the meshes with Blender in background mode using `tools/market.py`. Run `python3 tools/square.py` for the market illustration. With NumPy installed, `python3 tools/market_audio.py` regenerates the hoofbeats and supper tune. Keep the helpers in `craft.py` and `score.py` alongside those scripts. No Python or Blender runtime is needed by the game.
+
+`tests/market_state.gd` checks approaches, interrupted journeys, mixed loads, partial transfers, capacity, double spending, invitations and rewind. `tests/market.gd` uses actual key and mouse dispatch, directly places the player between scenes and advances the outlook in year increments until the sown crop matures. Capture weather is deterministic. Farm weather varies in ordinary play. The release self-test loads apples, visits the stall, sells one and returns with the rest.
 
 ## State and time
 

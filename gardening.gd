@@ -1,5 +1,7 @@
 extends "res://time_walk.gd"
 const Garden:=preload("res://sim/garden.gd")
+const Goods:=preload("res://sim/trade.gd")
+var picking:=preload("res://render_3d/picking.gd").new()
 var crops:=preload("res://render_3d/crops.gd").new()
 
 func plants_open() -> void:
@@ -166,9 +168,13 @@ func tend_by_hand() -> void:
     var g:=state.garden
     var i:=hud.crop_focus
     if i>=0 and hud.packet<0:
-        var name:=g.card(i).title
+        # Annuals disappear and indices shift as soon as harvest succeeds.
+        var card:=g.card(i)
+        var site:=g.sites[i]
+        var name:=Goods.produce(g.kinds[i])
         var count:=g.harvest(i)
         if count>0:
+            picking.begin(site,card.id,card.is_tree)
             clock.remember(["pick",i])
             hud.toast("%s   ·   +%d in your basket   ·   K to browse"%[name,count])
             sound.play("bloom")
@@ -207,6 +213,23 @@ func garden_view(p:Vector2,planning:bool,cut:bool) -> void:
     hud.crop_focus=-1
     if walking or lens or planning:
         hud.crop_focus=g.nearest(site,.69 if kind>=0 else .83)
+        if walking and kind<0:
+            # Let a player stand close to a crop. Use the centre ray for
+            # precise work, then a narrow forward strip for upright trees.
+            var player:=state.player
+            var front:=cam.forward()
+            var point:=cam.pick(get_viewport().get_visible_rect().size*.5,state)
+            if point.is_finite() and point.distance_to(player)<3.78 and (point-player).dot(front)>.03:
+                var exact:=g.nearest(point,.64)
+                if exact>=0:hud.crop_focus=exact
+            if hud.crop_focus<0:
+                var best:=3.6
+                for n:int in g.sites.size():
+                    var offset:=g.sites[n]-player
+                    var ahead:=offset.dot(front)
+                    if ahead<=.03 or ahead>best or absf(offset.cross(front))>.45:continue
+                    best=ahead
+                    hud.crop_focus=n
         if walking and hud.crop_focus>=0:
             var stem:=g.sites[hud.crop_focus]
             var gap:=stem-state.player

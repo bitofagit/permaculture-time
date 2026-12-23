@@ -24,7 +24,7 @@ var meadow_mat := ShaderMaterial.new()
 var powder:=ShaderMaterial.new()
 # Minimum local height exposed to snowfall for each fixed model.
 const OUTDOORS:Dictionary[String,float]={
-    "home":3.9,"shed":2.8,"gate":0.,"well":.72,"butt":1.1,"logstore":1.
+    "produce_barn":3.15,"cart_house":3.15,"home":3.9,"shed":2.8,"gate":0.,"well":.72,"butt":1.1,"logstore":1.
 }
 var vegetation: Array[MultiMeshInstance3D]=[]
 
@@ -236,6 +236,9 @@ func clear_position(p:Vector2) -> bool:
 
 func open_air(p:Vector2) -> bool:
     if absf(p.x)>37.5 or absf(p.y)>37.5:return false
+    # Foot movement and mantle probes both call open_air, while the path
+    # planner calls clear_position. Neither may cut through the loading bay.
+    if p.y>24. and V.blocked(p):return false
     for c:Vector3 in solids:
         if p.distance_squared_to(Vector2(c.x,c.y))<c.z*c.z:return false
     return true
@@ -295,6 +298,7 @@ func sow() -> void:
             var z:=rnd.randf_range(-39,39)
             var p:=Vector2(x,z)
             var grain:=sin(x*1.42+z*.77)+sin(z*1.8+x*.42)
+            if absf(z-V.lane(x))<1.64 or V.loading_bay(p):continue
             if V.shed(p) or p.distance_to(V.MINT)<.64 or p.distance_to(V.NETTLE)<.64:continue
             if V.clay(x,z)>rnd.randf_range(.36,.9) or p.distance_to(V.BARN)<5: continue
             if kind and grain<.38:continue
@@ -328,6 +332,7 @@ func obstructed(q:Vector3,soft_yard:bool=false) -> bool:
     var p:=Vector2(q.x,q.z)
     var h:=q.y-V.height(q.x,q.z)
     if h<.31:return true
+    if p.y>26. and ((V.loading_bay(p) and h<5.4) or (V.cart_body(p) and h<2.32)):return true
     # The gate is a rigid model on one foundation, even where the hill falls away.
     if not soft_yard and absf(p.y-V.GATE)<3.7 and q.y<V.height(0,V.GATE)+2.05:
         if absf(p.y-V.GATE)<.38 and absf(p.x)>1.52 and absf(p.x)<7.17:return true

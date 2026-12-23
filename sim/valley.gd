@@ -14,6 +14,25 @@ const BARN := Vector2(-16.0, -12.0)
 const SPAWN := Vector2(0.0, 27.2)
 const HOLLOW := Vector2(4.0, -4.0)
 const GATE := 23.0
+# The original BARN is the inhabited farmhouse. Keep old map references.
+const STORE:=Vector2(-5.9,33.75)
+const GARAGE:=Vector2(6.1,33.75)
+const POST:=Vector2(-1.75,30.65)
+const MABEL:=Vector2(-2.38,25.15)
+const KIT:=Vector2(2.51,25.24)
+const WAGON:=Vector2(4.5,28.62)
+
+# Matched by hill.gdshader. The lane follows the existing surface, preserving
+# the terrain samples used by runoff and infiltration.
+static func lane(x:float) -> float:
+    return 28.62+.95*sin(maxf(absf(x)-9.,0.)*.19)
+
+static func loading_bay(p:Vector2) -> bool:
+    return absf(p.y-STORE.y)<2.62 and (absf(p.x-STORE.x)<3.16 or absf(p.x-GARAGE.x)<3.16)
+
+static func cart_body(p:Vector2) -> bool:
+    var q:=p-WAGON
+    return (absf(q.x)<1.26 and absf(q.y)<1.05) or (q.x>=1.26 and q.x<3.85 and absf(q.y)<.69)
 
 static func channel(z: float) -> float:
     return 3.7 + sin(z * 0.16) * 3.4 + cos(z * 0.32) * 1.2
@@ -69,6 +88,9 @@ static func at_rack(p:Vector2) -> bool:
     return absf(q.x)<1.98 and q.y>=-.6 and q.y<=2.55
 
 static func blocked(p:Vector2,furniture:bool=true) -> bool:
+    if p.y>24.:
+        if loading_bay(p) or cart_body(p):return true
+        if p.distance_squared_to(POST)<.19 or p.distance_squared_to(MABEL)<.25 or p.distance_squared_to(KIT)<.25:return true
     var q:=p-BARN
     if absf(q.x)<4.27 and absf(q.y)<3.25:
         if absf(q.x)>3.62 or q.y< -2.62:return true

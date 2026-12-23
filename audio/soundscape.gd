@@ -46,7 +46,7 @@ func setup(folder:String) -> void:
     print("Rain asset: ",rain_source)
     add_sound("shower",true,replacement)
     for id:String in ["larks","beck","turning"]:add_sound(id,true)
-    for id:String in ["brass","stake","bloom","leaf","boot"]:add_sound(id,false)
+    for id:String in ["brass","stake","bloom","leaf","boot","trot0","trot1","supper"]:add_sound(id,false)
 
 func play(id:String) -> void:
     if DisplayServer.get_name()!="headless":players[id].play()

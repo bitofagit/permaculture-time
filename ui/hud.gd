@@ -1,5 +1,5 @@
 class_name FieldHUD
-extends "res://ui/plant_book.gd"
+extends "res://ui/market.gd"
 const BAND:=Color("102a28f4")
 const FAINT:=Color("46615a")
 var fixed_light:=false
@@ -10,6 +10,9 @@ func _draw() -> void:
     hits.clear()
     blocks.clear()
     track=Rect2()
+    if menu=="Village":
+        village_view()
+        return
     if menu=="Forecast":
         weather_board()
         return
@@ -45,6 +48,7 @@ func _draw() -> void:
         txt(Vector2((size.x-width)*.5,123),tip,19,BRASS,bold,HORIZONTAL_ALIGNMENT_CENTER,width)
     if not cam.overhead() and cam.kind!=Camera.Kind.LENS and cam.climb_shot()<.15:
         places()
+        neighbours_in_sight()
         if context=="shed":
             shelf_prompt()
         elif context!="" or climb_hint!="":
@@ -99,6 +103,8 @@ func header() -> void:
         var tag:="TIME PIN" if clock.at_pin() else "POSSIBLE FUTURE"
         if hits["time_badge"].has_point(pointer):tag="DRAG FOR SUN"
         centre(p+Vector2(13,6),tag,17,colour,caps)
+    elif state.mode==W.Mode.FARM:
+        button("neighbours",Rect2(652,30,218,42),"Neighbours   ·   %d p"%state.trade.pennies)
     elif state.mode!=W.Mode.FARM:
         button("storm",Rect2(size.x*.5-66,30,234,42),W.MODES[state.mode]+"   ·   Test shower",false,clock.testing)
 
@@ -201,6 +207,9 @@ func bottom() -> void:
         var summary:=plant_summary()
         title=summary[0]
         sub=summary[1]
+    if climb_hint.begins_with("E    "):
+        title=climb_hint
+        sub="F2   Neighbours     Hold Ctrl   Pointer"
     if cam.clamber>0.:
         title=state.tree_label(cam.tree) if cam.clamber>=1. else ("Climbing up" if cam.climbing else "Climbing down")
         sub="G   Survey     Space   Climb down" if cam.climbing else "Returning to the ground"
@@ -507,6 +516,9 @@ func places() -> void:
         if pt.y<120 or pt.y>size.y-(353 if clock.testing else 250) or pt.x<123 or pt.x>size.x-120:continue
         if p==V.SHED and state.kit and state.player.distance_to(p)>18.:continue
         if p==V.BARN and state.home_read:continue
+        # Keep the nearby person legible when their name overlaps a more
+        # distant landmark. The building label reappears as we turn.
+        if behind_name(pt):continue
         panel(Rect2(pt-Vector2(67,21),Vector2(134,32)),NIGHT,15)
         centre(pt+Vector2(0,1),"Tool shed" if p==V.SHED else "Farmhouse",16,BRASS)
 

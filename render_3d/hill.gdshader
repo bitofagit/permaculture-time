@@ -55,6 +55,12 @@ void fragment(){
   base=mix(base,vec3(.16,.244,.095),smoothstep(.50,.94,noise(p*.31)));
   vec3 dirt=mix(vec3(.24,.102,.048),vec3(.58,.334,.155),rough*.31+.65*broad);
   vec3 col=mix(base,dirt,soil);
+  // Same centre as Valley.lane. Cart wheels polish two narrow tracks.
+  float lane=abs(p.y-28.62-.95*sin(max(abs(p.x)-9.,0.)*.19)+.09*(fleck-.5));
+  float path=1.-smoothstep(1.38,1.87,lane+.38*(rough-.5));
+  float ruts=1.-smoothstep(.046,.24,abs(lane-.775));
+  vec3 gravel=mix(vec3(.25,.15,.087),vec3(.74,.56,.36),fleck);
+  col=mix(col,gravel*(1.-.38*ruts),path);
   // Distance to a moving implement, with a crumbling verge and curved ribs.
   vec2 pass_data=texture(tracks,grid).rg;
   float radius=mix(.78,1.44,smoothstep(.65,.77,pass_data.y));
@@ -83,7 +89,7 @@ void fragment(){
     col=mix(col,vec3(.188,.16,.11)*(.75+fleck*.45),season.y*.42);
     float powder=clamp(season.w*(1.23-.44*rough)+rime*.24*fleck,0.,1.);
     vec3 blanket=mix(vec3(.59,.72,.85),vec3(.92,.96,1.),broad*.64+fleck*.36);
-    col=mix(col,blanket,powder*(1.-worked*.55)*(1.-.6*stream));
+    col=mix(col,blanket,powder*(1.-path*.38)*(1.-worked*.55)*(1.-.6*stream));
     float margin=min(40.-abs(p.x),40.-abs(p.y));
     float edge=smoothstep(0.,1.2,margin);
     float delta=abs(fract(land+.5)-.5)/max(fwidth(land),.001);

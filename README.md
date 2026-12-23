@@ -1,6 +1,17 @@
-# P4S · Mossbeck 0.2.21
+# P4S · Mossbeck 0.2.22
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## Market Day
+
+At the gate, face **Mabel** on the left or **Kit** on the right and press **E**. Click a reply. Hold **Control** and click **Neighbours**, or press **F2** to check both requests. **Home** brings you back to the gate. On Mac keyboards without Home, try **Fn + Left**.
+
+* For a quick visit, promise Kit three apples. Walk through the gate, face the apple tree on the right, press **0** for empty hands and **E** when the harvest prompt appears. Bring three back and keep the rest.
+* Mabel wants one winter cabbage for the hall. Accept, take seeds and compare nearby ground with **Z**. Plant with **E**, then press **0**. Use **T** to explore the coming year. When the plant is mature, press **T** again and confirm to keep the new present. Pick on foot. The plant book counts one head as 22 portions.
+* Turn uphill from the gate. Press **E** by the red barn doors to store or collect a crop. Near Pip or the green garage use **E** to load the cart. Switch crops with the arrow buttons or the left and right keys. Loading takes from your basket before your barn. The cart holds 60 units.
+* Ride to Fellbridge for an illustrated conversation with Rowan. Sell one unit or a stack, or head home with the rest. **Space** skips the journey. **Esc** leaves a conversation or starts the return ride. Help both neighbours and invite Rowan to the village supper for a new price and the option to buy bunting.
+
+The [simulation notes](docs/CONTRACTS.md) cover replay, rendering and tests. Run `godot --headless --script res://tests/market_state.gd` for movement and transaction checks. Set `SHOT` to a writable directory and run `godot --fixed-fps 30 -- --capture --market` for the complete route.
 
 ## Up in the branches
 
