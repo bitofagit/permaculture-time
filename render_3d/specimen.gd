@@ -65,10 +65,11 @@ func fit() -> void:
     full_size=plant.scale
     centre=plant.position
 
-func grow(age:float) -> void:
+func grow(age:float,vigour:float=1.,lean:float=0.) -> void:
     if not plant:return
     plant.visible=age>.012
-    var amount:=Form.scale_at(Crops.G.cards[current],age*5.)
+    plant.rotation.x=lean
+    var amount:=vigour*Form.scale_at(Crops.G.cards[current],age*5.)
     plant.scale=full_size*amount
     plant.position=centre*amount+Vector3.DOWN*.87*(1.-amount)
     Form.parts(plant,age*5.)

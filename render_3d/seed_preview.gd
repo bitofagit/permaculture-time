@@ -50,8 +50,11 @@ func place(root:Vector3,distance:float,legal:bool) -> void:
     for mat:ShaderMaterial in [leaves,flowers]:mat.set_shader_parameter("blocked",not legal)
     grow(1.)
 
-func grow(amount:float) -> void:
+func grow(amount:float,vigour:float=1.,lean:float=0.) -> void:
     plant.visible=amount>.012
     Form.parts(plant,amount*5.)
-    plant.scale=Vector3.ONE*G.cards[kind].height*Form.scale_at(G.cards[kind],amount*5.)
-    for mat:ShaderMaterial in [leaves,flowers]:mat.set_shader_parameter("growth",amount)
+    plant.rotation.x=lean
+    plant.scale=Vector3(vigour,vigour,vigour)*G.cards[kind].height*Form.scale_at(G.cards[kind],amount*5.)
+    for mat:ShaderMaterial in [leaves,flowers]:
+        mat.set_shader_parameter("growth",amount)
+        mat.set_shader_parameter("vigour",vigour)

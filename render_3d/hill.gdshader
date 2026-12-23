@@ -78,7 +78,17 @@ void fragment(){
     float delta=abs(fract(land+.5)-.5)/max(fwidth(land),.001);
     float line=(1.-smoothstep(.60,1.48,delta))*lens*edge*surveyed*(layer==0?1.:.25);
     vec3 hyd=mix(vec3(.027,.083,.083),vec3(.06,.32,.36),clamp(wet*.22+flow*.63,0.,1.));
-    if(layer==2)hyd=mix(vec3(.055,.08,.069),mix(vec3(.29,.117,.028),vec3(.006,.59,.49),edit.a),smoothstep(.55,.94,edit.r));
+    if(layer==2){
+        // Warm tones show texture, turquoise shows root-zone water.
+        vec3 substrate=mix(vec3(.59,.31,.078),vec3(.48,.092,.059),clay);
+        // Keep clay legible even after a soaking. The broken turquoise
+        // wash spreads through the texture as root storage increases.
+        float damp=smoothstep(.05,.98,edit.a);
+        float wash=smoothstep(.92-.58*damp,1.0-.58*damp,noise(p*1.8)+.2*(rough-.5));
+        substrate=mix(substrate,vec3(.016,.59,.54),damp*(.17+.67*wash));
+        substrate*=.87+.33*edit.b;
+        hyd=mix(vec3(.055,.08,.069),substrate,smoothstep(.68,.97,edit.r));
+    }
     if(layer==1)hyd=mix(vec3(.043,.10,.089),vec3(.016,.38,.54),flow);
     if(layer==0)hyd=mix(hyd,turned*.89,worked*.85);
     hyd=mix(vec3(.026,.045,.049),hyd,surveyed);

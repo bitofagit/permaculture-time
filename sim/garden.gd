@@ -69,7 +69,12 @@ static var ids:Dictionary[String,int]={}
 var kinds:=PackedInt32Array()
 var sites:=PackedVector2Array()
 var ages:=PackedInt32Array()
+var planted_at:=PackedInt64Array()
 var strain:=PackedInt32Array()
+# Carry sub-tick fractions and record past growing conditions. Rain or a
+# newly cultivated bed cannot instantly resize an already established plant.
+var remainder:=PackedInt32Array()
+var vigour:=PackedFloat64Array()
 var guild:=PackedInt32Array()
 var basket:=PackedInt32Array()
 var journal:=0
@@ -141,12 +146,15 @@ func refresh() -> void:
             guild[i]=g
             journal|=1<<g
 
-func plant(kind:int,p:Vector2,initial:int) -> bool:
+func plant(kind:int,p:Vector2,initial:int,minute:int=0) -> bool:
     if not allowed(kind,p) or initial<0 or initial>5:return false
     kinds.append(kind)
     sites.append(p)
     ages.append(cards[kind].levels[initial])
+    planted_at.append(minute)
     strain.append(0)
+    remainder.append(0)
+    vigour.append(1.)
     guild.append(-1)
     journal|=1<<5
     refresh()
@@ -168,7 +176,10 @@ func harvest(i:int) -> int:
         kinds.remove_at(i)
         sites.remove_at(i)
         ages.remove_at(i)
+        planted_at.remove_at(i)
         strain.remove_at(i)
+        remainder.remove_at(i)
+        vigour.remove_at(i)
         guild.remove_at(i)
     refresh()
     return amount
@@ -186,7 +197,31 @@ func status(i:int,water:Field,minute:int) -> String:
         DRY:return "Dry  ·  waiting for water"
     var seasonal:=Season.factor(card(i).season,minute)
     if seasonal==0:return "Waiting for warmer days"
-    return "Growing  ·  %.1f×"%(rate(i)*seasonal*.01)
+    return "Growing  ·  %.2f×"%(rate(i)*seasonal*.01*response(i,water,minute))
+
+func response(i:int,water:Field,minute:int) -> float:
+    var cell:=V.cell(sites[i])
+    var site:=water.patch
+    var base:=site.potential(cell,water.drainage[cell],card(i))
+    var roots:=site.moisture(water.absorbed[cell],water.surface[cell],card(i))
+    return minf(1.,base*roots*site.realised(water.weather_seed,cell,minute))
+
+func develop(i:int,water:Field,start:int,minutes:int) -> void:
+    var c:=card(i)
+    while minutes>0 and ages[i]<c.span():
+        # Keep a rewind or a jump across a weather boundary reproducible.
+        var step:=mini(minutes,43200-posmod(start,43200))
+        var available:=Season.gain(c.season,start,step,rate(i))
+        if available>0:
+            var factor:=response(i,water,start)
+            var ticks:=available*roundi(factor*1000.)+remainder[i]
+            remainder[i]=ticks%1000
+            var gain:=mini(floori(ticks*.001),c.span()-ages[i])
+            if gain>0:
+                ages[i]+=gain
+                vigour[i]=lerpf(vigour[i],water.patch.stature(factor),float(gain)/ages[i])
+        minutes-=step
+        start+=step
 
 func advance(water:Field,start:int,minutes:int=1) -> void:
     var update:=false
@@ -200,13 +235,13 @@ func advance(water:Field,start:int,minutes:int=1) -> void:
             continue
         if strain[i]>=30:journal|=1<<9
         strain[i]=maxi(0,strain[i]-2*minutes)
-        ages[i]=mini(card(i).span(),ages[i]+Season.gain(card(i).season,start,minutes,rate(i)))
+        develop(i,water,start,minutes)
         if stage(i)!=was:
             journal|=1<<10
             if was==0:update=true
     if update:refresh()
 
-func pack() -> Array:return [kinds,sites,ages,strain,guild,basket,journal]
+func pack() -> Array:return [kinds,sites,ages,strain,guild,basket,journal,remainder,vigour,planted_at]
 func restore(a:Array) -> void:
     kinds=a[0]
     sites=a[1]
@@ -215,3 +250,6 @@ func restore(a:Array) -> void:
     guild=a[4]
     basket=a[5]
     journal=a[6]
+    remainder=a[7]
+    vigour=a[8]
+    planted_at=a[9]

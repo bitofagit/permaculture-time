@@ -1,12 +1,18 @@
-# P4S · Mossbeck 0.2.13
+# P4S · Mossbeck 0.2.14
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## The right patch
+
+Select a plant with **K**, take a seed and aim at clear soil. **Hold Z** for a six-stage estimate on this square metre. **Hold X** to compare a sheltered, well-watered plant with the same starting date. Hold both and release the second key to return to the first view. The clock stops during either preview.
+
+Compare the shaded stream bank near the apple with open ground a few metres away. Look for later flowers, a shorter stem or a warning that the crop may miss its season. Plant both, press **T** and follow them through summer. Point at a growing crop with the same seed selected to see its remaining time. On foot you can also do this with empty hands. In Ponder, hover over a closely surveyed patch in **Root zone** to see how its soil, water and exposure differ.
 
 ## Through the seasons
 
 Press **K**, choose a species and click **Inspect in 3D** on the specimen. Drag to turn and tilt. Scroll or pinch for a closer view. Use the stage buttons or arrow keys to compare stages. Space toggles automatic rotation. Escape takes you back to the book.
 
-Plant a broad bean at the September start. With adequate water, expect a small shoot in October and pods the following spring. Compare it with an April sowing by moving through time before you open the book. The flower and pod models follow the plant's age. The [simulation notes](docs/CONTRACTS.md) describe the game estimates, sources and limitations.
+Plant a broad bean at the September start. The book assumes a good site. Poor drainage or heavy shade can push the first shoot into spring. Compare it with an April sowing by moving through time before you open the book. The flower and pod models follow the plant's age. The [simulation notes](docs/CONTRACTS.md) describe the game estimates, sources and limitations.
 
 ## Pin a moment
 
@@ -33,7 +39,7 @@ Walk through the gate and turn right to the apple beyond the herbs. Before picki
 * Browse 33 plants using arrows or clicks. K opens the book and J inside it swaps to the field journal. Each of its 12 challenges reveals an outdoor observation. The five companion groups each extend trial time by an hour on first discovery.
 * G then X lets you inspect a plant. Soil water and standing water affect growth separately. Water takes time to soak in. Growth uses farm days, with a simplified model for teaching. The book is unsuitable for real plant identification.
 * Survey with G, press P for Ponder, press K and choose Plan planting. Click surveyed ground to send Nell. Root zone shows the group links. Right-drag pans and 0 ends painting. Returning to the pin restores the plants, basket and journal.
-* Hold Z with a planting spot in view. Each specimen grows from the gold seed to a translucent mature plant over six stages. Dates use monthly growth rates, assuming sufficient water and no bonus from neighbours. The clock and farm stand still, and releasing Z restores the mature preview.
+* Z estimates the current patch using moisture at the roots, standing water, soil texture, drainage, shelter, light and seasonal growth. X and the plant book use favourable conditions. Dates are illustrative. A farm has its own growing conditions and rewinding repeats the same history.
 * In Farm you sow seeds. In Creative or Dev click the Stage button before selecting a plant to choose anything from seed to a mature crop. Only the existing orchard tree has a climbing route. Closing the game resets garden progress.
 
 ## Moonrise at Mossbeck
@@ -106,7 +112,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 
 | Action | Control |
 | --- | --- |
-| Plant book, field journal | K, then J for the journal. E takes a selection. Hold Z for a preview. Click or E sows on foot. 0 stows, E picks a ready crop |
+| Plant book, field journal | K, then J for the journal. E takes a selection. Hold Z for the patch or X for ideal growth. Click or E sows on foot. 0 stows, E picks a ready crop |
 | Walk, run, look | WASD, Shift, move the mouse or use arrows |
 | First or third person | V |
 | Use the HUD on foot or in goggles | Hold Control for a momentary pointer, or toggle with Tab |
@@ -141,6 +147,8 @@ godot --headless --script res://tests/traversal.gd
 godot --headless --script res://tests/yard.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
+
+Run `godot --headless --script res://tests/prospects.gd` for the soil, weather and preview checks. Set SHOT to a writable directory and run `godot --fixed-fps 30 -- --capture --patch` for the on-farm comparison. Add `--demonstrate` to record the route with Godot’s movie writer.
 
 Run `godot --headless --script res://tests/seasons.gd` for timing checks. With SHOT set to a writable directory, use `--fixed-fps 30 -- --capture --study` for the viewer and growth test or append `--demonstrate` to record the tour. Use `--fixed-fps 30 -- --capture --pin` for compass, map lock, queue replay, scrubbing and confirmation tests. Use `--fixed-fps 30 -- --capture --seed` for all 33 previews and the sowing workflow. Append `--demonstrate` to the seed run for the short walkthrough.
 

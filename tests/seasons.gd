@@ -13,7 +13,7 @@ func check(value:bool,label:String) -> void:
     total+=1
 
 func _initialize() -> void:
-    var w:=W.new()
+    var _library:=G.new(false)
     var bean:=G.cards[G.ids["broad_bean"]]
     var april:=183*1440+W.START
     for sow:int in [W.START,april]:
@@ -23,16 +23,15 @@ func _initialize() -> void:
             print(W.stamp(sow)," • ",bean.labels[k],"  ",W.stamp(at),"  day ",(at-sow)/1440.)
             check(at>last,"ordered phases")
             last=at
-        var plot:=G.new(false)
-        plot.plant(G.ids["broad_bean"],Vector2.ZERO,0)
-        w.water.absorbed[V.cell(Vector2.ZERO)]=12000
+        # X and the book use the ideal calendar. Site timing has separate tests.
+        var age:=0
         var planted:=sow
         for i:int in range(1,6):
             var date:=bean.estimate(sow,i)
-            plot.advance(w.water,planted,date-planted-1)
-            check(plot.stage(0)==i-1,"phase before threshold")
-            plot.advance(w.water,date-1)
-            check(plot.stage(0)==i,"enter phase on estimated minute")
+            age+=S.gain(bean.season,planted,date-planted-1,10)
+            check(bean.stage_at(age)==i-1,"phase before threshold")
+            age+=S.gain(bean.season,date-1,1,10)
+            check(bean.stage_at(age)==i,"enter phase on estimated minute")
             planted=date
         check(S.month(last) in [5,6,7],"early summer or summer beans")
     check(bean.estimate(april,1)>april+7*1440 and bean.estimate(april,1)<=april+21*1440,"spring shoot")

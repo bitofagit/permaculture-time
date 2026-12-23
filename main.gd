@@ -42,6 +42,7 @@ func _ready() -> void:
     land.build()
     land.horizon()
     grove.setup(assets(["apple.glb"]))
+    state.water.patch.trees(grove.trees)
     for i:int in V.COUNT:
         if not grove.clear_position(V.position_of(i)):state.set_solid(i)
     wildlife.setup(grove)
@@ -55,6 +56,7 @@ func _ready() -> void:
     hud.state=state
     hud.book=equipment.rack.book
     if DisplayServer.get_name()!="headless" and not "--capture" in OS.get_cmdline_user_args() and not "--verify" in OS.get_cmdline_user_args():
+        state.water.weather_seed=randi() & 0x7fffffff
         hud.book.load_preferences(hud.book.FILE)
     hud.clock=clock
     hud.cam=cam
@@ -70,6 +72,7 @@ func _ready() -> void:
         if "--climb" in OS.get_cmdline_user_args():test="climb"
         if "--garden" in OS.get_cmdline_user_args():test="garden"
         if "--pace" in OS.get_cmdline_user_args():test="pace"
+        if "--patch" in OS.get_cmdline_user_args():test="patch"
         if "--study" in OS.get_cmdline_user_args():test="study"
         if "--seed" in OS.get_cmdline_user_args():test="seed"
         if "--pin" in OS.get_cmdline_user_args():test="pin"
@@ -167,7 +170,7 @@ func present(dt:float) -> void:
             subject=p+(spot-p).limit_length(2.85)
             cam.aim=subject
             hud.site_valid=true
-    if planning and hud.brush and cam.view>.98 and hud.clicked(hud.pointer)=="" and hud.get_rect().has_point(hud.pointer):
+    if planning and (hud.brush or (hud.layer==2 and not hud.plain)) and cam.view>.98 and hud.clicked(hud.pointer)=="" and hud.get_rect().has_point(hud.pointer):
         var point:=cam.pick(hud.pointer,state)
         if point.is_finite():
             subject=point

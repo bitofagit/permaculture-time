@@ -52,7 +52,7 @@ func plant_command(id:String) -> void:
                 hud.brush=Garden.job(hud.selected,hud.start_stage)
                 hud.packet=-1
                 hud.layer=2
-                hud.toast("Click nearby or surveyed soil   ·   Hold Z to preview growth")
+                hud.toast("Click nearby or surveyed soil   ·   Hold Z here or X for ideal growth")
             else:
                 if cam.kind==Cam.Kind.LENS:cam.change(Cam.Kind.WALK,state)
                 if state.held:choose(0)
@@ -60,7 +60,7 @@ func plant_command(id:String) -> void:
                 hud.kit=false
                 hud.packet=hud.selected
                 hud.brush=0
-                hud.toast(Garden.cards[hud.packet].title+"   ·   Hold Z to see it grow   ·   Click or E to plant")
+                hud.toast(Garden.cards[hud.packet].title+"   ·   Hold Z here or X for ideal growth   ·   Click or E to plant")
         return
     if id=="stage" and state.mode!=Walk.Mode.FARM:hud.start_stage=(hud.start_stage+1)%6
     if id=="journal":hud.log_open=true
@@ -98,15 +98,42 @@ func blocked(p:Vector2,kind:int,planning:bool) -> String:
 func seed_selected() -> bool:
     return hud.packet>=0 if cam.kind==Cam.Kind.WALK else cam.kind==Cam.Kind.PLAN and hud.brush>=6
 
-func preview_hold() -> void:
-    if not hud.site_valid or hud.ghost_kind<0 or not crops.preview.visible:
-        hud.toast("Point at a clear patch of ground to preview growth")
-        return
+func growing_crop() -> bool:
+    if hud.clean or hud.crop_focus<=0 or state.garden.stage(hud.crop_focus)==5:return false
+    if cam.overhead():
+        if not seed_selected() or not hud.site_valid:return false
+        if not state.known_plot(V.cell(state.garden.sites[hud.crop_focus]),hud.brush):return false
+    elif cam.kind!=Cam.Kind.WALK or state.held!=0:return false
+    var selected:=Garden.species(hud.brush) if cam.overhead() else hud.packet
+    return selected<0 or state.garden.kinds[hud.crop_focus]==selected
+
+func preview_hold(key:Key) -> void:
+    var planted:=growing_crop()
+    if not planted:
+        if not hud.site_valid or hud.ghost_kind<0 or not crops.preview.visible:
+            hud.toast("Point at a clear patch of ground to preview growth")
+            return
+        if not hud.can_sow:
+            hud.toast(hud.seed_hint)
+            return
     dragging=""
     hud.growing=true
-    var height:=Garden.cards[hud.ghost_kind].height
-    hud.inset=cam.overhead() or height>1.38 or height<.52 or not cam.first
-    if hud.inset:hud.specimen_view.show_plant(hud.ghost_kind)
+    hud.examining=planted
+    hud.preview_key=key
+    var kind:=hud.ghost_kind
+    if planted:
+        var g:=state.garden
+        var i:=hud.crop_focus
+        var site:=g.sites[i]
+        kind=g.kinds[i]
+        hud.gem=V.point(site,state.water.offset(site)+.1)
+        hud.prospect=hud.Prospect.new(state.water,V.cell(site),g.card(i),state.minute,0,g,i)
+    else:
+        var stage:=Garden.initial_stage(hud.brush) if cam.overhead() else hud.start_stage
+        hud.prospect=hud.Prospect.new(state.water,V.cell(hud.aim_point),Garden.cards[kind],state.minute,stage)
+    var height:=Garden.cards[kind].height
+    hud.inset=planted or cam.overhead() or height>1.38 or height<.52 or not cam.first
+    if hud.inset:hud.specimen_view.show_plant(kind)
     hud.growth_time=0.
     hud.tip_left=0.
     growth_frame(0.)
@@ -114,16 +141,26 @@ func preview_hold() -> void:
 func end_growth() -> void:
     if not hud.growing:return
     hud.growing=false
+    hud.preview_key=KEY_NONE
+    hud.other_key=KEY_NONE
+    hud.prospect=null
     if hud.inset:hud.specimen_view.show_plant(-1)
     hud.inset=false
-    crops.preview.grow(1.)
+    if not hud.examining:crops.preview.grow(1.)
+    hud.examining=false
 
 func growth_frame(dt:float) -> void:
     hud.growth_time+=dt
-    var phase:=clampf((hud.growth_time-.45)/1.12,0.,5.)
-    hud.seed_stage=roundi(phase)
-    crops.preview.grow(phase/5.)
-    if hud.inset:hud.specimen_view.grow(phase/5.)
+    var estimate:=hud.prospect
+    var phase:=clampf(estimate.phase_start+(hud.growth_time-.45)/1.12,estimate.phase_start,5.)
+    hud.seed_stage=floori(phase) if hud.examining else roundi(phase)
+    var ideal:=hud.preview_key==KEY_X
+    var vigour:=1. if ideal else estimate.size_at(phase)
+    if not ideal and estimate.at_risk(ceili(phase)):
+        phase=minf(phase,estimate.last_viable)
+    var lean:=.0 if ideal else estimate.lean
+    if not hud.examining:crops.preview.grow(phase/5.,vigour,lean)
+    if hud.inset:hud.specimen_view.grow(phase/5.,vigour,lean)
 
 func tend_by_hand() -> void:
     var g:=state.garden
@@ -180,6 +217,7 @@ func garden_view(p:Vector2,planning:bool,cut:bool) -> void:
     if hud.ghost_kind>=0:hud.seed_hint=blocked(site,kind,planning)
     hud.can_sow=hud.ghost_kind>=0 and hud.seed_hint==""
     if hud.ghost_kind>=0 and (hud.crop_focus>=0 or (planting and state.reserved(V.cell(site)))):hud.ghost_kind=-1
+    if kind>=0 and growing_crop():hud.seed_hint="Already planted   ·   Z   From now   ·   X   Ideal"
     var show:=hud.ghost_kind>=0 and not hud.clean
     grove.meadow_mat.set_shader_parameter("preview_site",site if show else Vector2(-999.,-999.))
     crops.preview.visible=show

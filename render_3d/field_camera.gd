@@ -321,7 +321,7 @@ func pick(pixel:Vector2,w:Walk) -> Vector2:
                 var i:=w.garden.nearest(p,.32)
                 if i>=0:
                     var card:=w.garden.card(i)
-                    var height:=card.height*Form.scale_at(card,card.phase(w.garden.ages[i]))
+                    var height:=card.height*w.garden.vigour[i]*Form.scale_at(card,card.phase(w.garden.ages[i]))
                     if diff<=maxf(.12,card.height if i==0 else height):return w.garden.sites[i]
             for plant:Vector2 in [V.MINT,V.NETTLE]:
                 var h:=.51 if plant==V.MINT else .82

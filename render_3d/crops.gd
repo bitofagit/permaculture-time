@@ -53,11 +53,11 @@ func tend(w:W) -> void:
             models[i-1]=plant
             add_child(plant)
         plant.position=V.point(p,w.water.offset(p)-.008)
-        plant.rotation=Vector3(.22*g.strain[i]/360.,p.x*4.+p.y,.0)
+        plant.rotation=Vector3(.22*g.strain[i]/360.+w.water.patch.wind[V.cell(p)]*.14,p.x*4.+p.y,.0)
         var phase:=g.stage(i)
         var h:=g.card(i).height
         var growth:=g.card(i).phase(g.ages[i])
-        var scale_y:=h*Form.scale_at(g.card(i),growth)
+        var scale_y:=h*g.vigour[i]*Form.scale_at(g.card(i),growth)
         plant.visible=phase>0
         if phase==0:
             if kernels==seeds.size():

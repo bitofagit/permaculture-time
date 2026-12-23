@@ -127,6 +127,8 @@ var tracks:=preload("res://sim/soil_trace.gd").new()
 var base_grade:=PackedInt32Array()
 var base_drain:=PackedInt32Array()
 var revision:=0
+var patch:=preload("res://sim/patch.gd").new()
+var weather_seed:=31216
 
 func farm() -> void:
     farming=true

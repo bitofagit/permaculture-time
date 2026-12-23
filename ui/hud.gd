@@ -132,7 +132,7 @@ func bottom() -> void:
         sub="Drag   Pan     Shift + drag   Tilt     Scroll   Zoom"
         if brush>=6 and cam.kind==Camera.Kind.PLAN:
             title="Plant   ·   "+G.cards[G.species(brush)].title
-            sub="Click   Queue     Hold Z   Grow     0   Pan" if can_sow else seed_hint
+            sub="Click   Queue     Z   Here     X   Ideal     0   Pan" if can_sow else seed_hint
         elif brush and cam.kind==Camera.Kind.PLAN:sub="Paint  ·  "+W.TOOLS[brush]+"    Right-drag  ·  Pan"
     elif cam.hud_hold and not cam.free_pointer:
         sub="Click the HUD    ·    Release Ctrl to look"
@@ -249,7 +249,7 @@ func layers() -> void:
     plate(Rect2(24,113,246,369),16)
     txt(Vector2(44,151),"Plan layers",25,SNOW,display)
     for i:int in 4:button("map"+str(i),Rect2(42,170+46*i,209,38),LAYERS[i],layer==i)
-    var id:=V.cell(cam.aim if not brush else aim_point)
+    var id:=V.cell(aim_point if brush or layer==2 else cam.aim)
     var level:=state.survey[id] if state.mode==W.Mode.FARM else 3
     var f:=state.water
     txt(Vector2(44,381),"%d m² surveyed"%state.seen,17,BRASS,bold)
@@ -261,7 +261,20 @@ func layers() -> void:
         b="Scan closer for soil"
         if level>=2:b="Water   %.1f mm"%(f.surface[id]*.001)
         if level>=3:b="Soil   %.1f mm"%(f.absorbed[id]*.001)
-    if layer==2 and crop_focus>=0:
+    if layer==2 and level>=3:
+        var site:=f.patch
+        a=site.texture(id)+"  ·  "+("Worked" if f.treatment[id] else "Intact")
+        b="Roots   %.1f mm"%(f.absorbed[id]*.001)
+        plate(Rect2(24,493,246,122))
+        txt(Vector2(44,520),site.drain_label(f.drainage[id])+" drainage",17,SNOW,bold)
+        txt(Vector2(44,545),site.breeze(id)+"   ·   "+site.light(id),16,PALE)
+        draw_circle(Vector2(48,566),4.,Color("ddad60"),true,-1,true)
+        draw_circle(Vector2(48,585),4.,Color("c8716a"),true,-1,true)
+        draw_circle(Vector2(151,566),4.,Color("67dcd4"),true,-1,true)
+        txt(Vector2(59,571),"Loam",15,PALE)
+        txt(Vector2(59,590),"Clay",15,PALE)
+        txt(Vector2(162,571),"Moist",15,PALE)
+    if layer==2 and crop_focus>=0 and level>0:
         var g:=state.garden
         a=g.card(crop_focus).title
         b=g.status(crop_focus,f,state.minute)

@@ -125,7 +125,7 @@ func practicable(i:int) -> bool:
     return not V.inside(p) and not V.shed(p) and not water.roof.has(i)
 
 func grow(kind:int,p:Vector2,stage:int,by_hand:bool) -> bool:
-    if not practicable(V.cell(p)) or not garden.plant(kind,p,stage):return false
+    if not practicable(V.cell(p)) or not garden.plant(kind,p,stage,minute):return false
     water.tracks.sweep(p,p,3)
     if by_hand:note(V.cell(p),3)
     else:garden.journal|=1<<11

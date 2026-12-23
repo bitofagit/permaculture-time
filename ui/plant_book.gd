@@ -50,7 +50,12 @@ var packet:=-1
 var start_stage:=0
 var site_valid:=false
 var seed_hint:=""
+const Prospect:=preload("res://sim/prospect.gd")
+var prospect:Prospect
+var preview_key:Key=KEY_NONE
+var other_key:Key=KEY_NONE
 var growing:=false
+var examining:=false
 var inset:=false
 var growth_time:=0.
 var ghost_kind:=-1
@@ -123,7 +128,7 @@ func book_view() -> void:
     centre(pic+Vector2(160,377),"Root radius   %.2f m"%card.radius,16,Color("625636"))
     var a:=o+Vector2(664,139)
     txt(a,card.title,30,SNOW,display)
-    txt(a+Vector2(1,40),"IN THIS GAME",14,BRASS,caps)
+    txt(a+Vector2(1,40),"IDEAL CONDITIONS  ·  IN GAME",14,BRASS,caps)
     txt(a+Vector2(1,74),card.labels[5]+"   ·   "+date_label(card,5),18,PALE)
     txt(a+Vector2(1,104),"Soil target   %.1f mm or more"%(card.minimum*.001),18,PALE)
     txt(a+Vector2(1,134),"Harvest   %d units"%card.units if card.units else "Habitat plant   ·   No crop",18,PALE)
@@ -131,7 +136,7 @@ func book_view() -> void:
     draw_multiline_string(ui,a+Vector2(0,207),card.observe,HORIZONTAL_ALIGNMENT_LEFT,362.,19,-1,SNOW)
     if state.mode!=W.Mode.FARM:
         button("stage",Rect2(o+Vector2(664,400),Vector2(368,38)),"Stage %d   ·   %s    ▸"%[start_stage,card.labels[start_stage]])
-    else:txt(o+Vector2(664,424),"Farm   ·   Hold Z to preview growth",17,MINT,bold)
+    else:txt(o+Vector2(664,424),"Hold Z for this patch   ·   X for ideal",17,MINT,bold)
     button("carry",Rect2(o+Vector2(664,452),Vector2(368,52)),("Plan planting" if cam.overhead() else ("Take seed" if start_stage==0 else "Take plant"))+"     E",true)
     panel(Rect2(o+Vector2(32,527),Vector2(1003,103)),TILE,15)
     var group:=-1
@@ -177,7 +182,7 @@ func notebook(o:Vector2) -> void:
 func plant_summary() -> Array[String]:
     var g:=state.garden
     if packet>=0:
-        var prompt:="Click or E   Sow     Hold Z   Grow     0   Stow" if start_stage==0 else "Click or E   Plant     Hold Z   Grow     0   Stow"
+        var prompt:="Click / E   Plant    Z   Here    X   Ideal    0   Stow"
         return [G.cards[packet].title,prompt if can_sow else seed_hint]
     if crop_focus>=0:
         var i:=crop_focus
@@ -185,6 +190,7 @@ func plant_summary() -> Array[String]:
         var detail:=g.status(i,state.water,state.minute)
         if g.guild[i]>=0:detail=G.NAMES[g.guild[i]]+"   ·   "+detail
         if g.stage(i)<5 and g.guild[i]<0:detail+="   ·   %d%%"%g.progress(i)
+        if i>0 and g.stage(i)<5:detail+="   ·   Z   Outlook"
         if g.stage(i)==5 and g.yield_count(i)>0:
             label="E   Harvest "+g.card(i).title
             if i==0:label="E   Pick apples"
@@ -225,6 +231,9 @@ func planting_overlay() -> void:
                 panel(Rect2(dot_at-Vector2(width*.5,26),Vector2(width,27)),NIGHT,13)
                 centre(dot_at-Vector2(0,7),label,16,MINT)
                 draw_colored_polygon(PackedVector2Array([dot_at-Vector2(5,0),dot_at+Vector2(5,0),dot_at+Vector2(0,6)]),MINT)
+    if examining:
+        if not cam.is_position_behind(gem):outlook_panel(cam.unproject_position(gem))
+        return
     if ghost_kind<0 or cam.is_position_behind(gem):return
     var pt:=cam.unproject_position(gem)
     if can_sow:
@@ -238,26 +247,58 @@ func planting_overlay() -> void:
             star.append(shine+d*(2.2 if i%2 else 6.+pulse*5.))
         draw_colored_polygon(star,Color("fff9bc"))
     if not growing:return
-    var date:=date_label(G.cards[ghost_kind],seed_stage)
-    var right:=pt.x<size.x*.5
-    var x:=clampf(pt.x+(100. if right else -376.),275.,size.x-550.)
-    var lift:=198. if inset else 0.
-    var y:=clampf(pt.y-134.,154.+lift,size.y-(375. if clock.testing else 253.))
+    outlook_panel(pt)
+
+func growth_dates() -> String:
+    var k:=seed_stage
+    var ideal:=preview_key==KEY_X
+    var a:=prospect.best[k] if ideal else prospect.early[k]
+    var b:=prospect.best[k] if ideal else prospect.late[k]
+    if not ideal and prospect.at_risk(k):
+        if a<0 or a>prospect.season_end:return "Unlikely this season"
+        return "From "+W.stamp(a).split("   ")[0]+"   ·   At risk"
+    if a<0:return "Growth may stall"
+    var month_a:=W.stamp(a).split("   ")[0]
+    var month_b:=W.stamp(b).split("   ")[0] if b>=0 else ""
+    if k==prospect.first:return month_a+"    ·    Today"
+    if b<0:return "From "+month_a+"   ·   May stall"
+    var days_a:=floori(a/1440.)-floori(prospect.origin/1440.)
+    var days_b:=floori(b/1440.)-floori(prospect.origin/1440.)
+    if days_b>=365:
+        if ideal:return "%s   ·   %.1f years"%[month_a,days_a/365.]
+        return "%s – %s   ·   %.1f–%.1f yr"%[month_a,month_b,days_a/365.,days_b/365.]
+    if days_a==days_b:return "%s   ·   %d days"%[month_a,days_a]
+    return "%s – %s   ·   %d–%d days"%[month_a,month_b,days_a,days_b]
+
+func outlook_panel(pt:Vector2) -> void:
+    var ideal:=preview_key==KEY_X
+    var accent:=BRASS if ideal else MINT
+    var x:=clampf(pt.x+(90. if pt.x<size.x*.5 else -442.),280.,size.x-627.)
+    var lift:=177. if inset else 0.
+    var y:=clampf(pt.y-185.,100.+lift,size.y-(484. if clock.testing else 356.))
     var o:=Vector2(x,y)
-    panel(Rect2(o-Vector2(0,lift),Vector2(276,101+lift)),Color("0e282ad9"),16,Color("b1e9c58f"))
+    panel(Rect2(o-Vector2(0,lift),Vector2(352,207+lift)),Color("0b2426f4"),18,Color(accent,.78))
     if inset:
-        var c:=o+Vector2(138,-95)
-        draw_circle(c,89.,Color("dfd6acd7"),true,-1,true)
-        draw_circle(c,93.,Color("b8e0cb99"),false,1.3,true)
-        draw_texture_rect(specimen_view.get_texture(),Rect2(c-Vector2(96,96),Vector2(192,192)),false)
-        draw_circle(c+Vector2(0,72),5,BRASS,true,-1,true)
-    txt(o+Vector2(17,30),G.cards[ghost_kind].labels[seed_stage],20,SNOW,display)
-    txt(o+Vector2(121,30),date,17,BRASS,bold,HORIZONTAL_ALIGNMENT_RIGHT,138.)
-    draw_line(o+Vector2(22,52),o+Vector2(252,52),Color(MINT,.32),2.,true)
-    draw_line(o+Vector2(22,52),o+Vector2(22.+230.*clampf((growth_time-.45)/5.60,0.,1.),52),MINT,2.,true)
+        var c:=o+Vector2(176,-81)
+        draw_circle(c,77.,Color("eadfbf"),true,-1,true)
+        draw_circle(c,80.,Color(accent,.55),false,1.3,true)
+        draw_texture_rect(specimen_view.get_texture(),Rect2(c-Vector2(86,86),Vector2(172,172)),false)
+        draw_circle(c+Vector2(0,65),5,BRASS,true,-1,true)
+    txt(o+Vector2(20,27),"X    IDEAL SITE" if ideal else "Z    ESTIMATE",15,accent,caps)
+    txt(o+Vector2(168,27),"Z   Compare here" if ideal else "X   Compare ideal",15,PALE,bold,HORIZONTAL_ALIGNMENT_RIGHT,164.)
+    var card:=state.garden.card(crop_focus) if examining else G.cards[ghost_kind]
+    txt(o+Vector2(19,61),card.labels[seed_stage],26,SNOW,display)
+    txt(o+Vector2(20,88),growth_dates(),17,BRASS,bold)
+    draw_line(o+Vector2(25,111),o+Vector2(325,111),Color(accent,.35),2.,true)
+    var phase:=clampf(prospect.phase_start+(growth_time-.45)/1.12,prospect.phase_start,5.)
+    draw_line(o+Vector2(25,111),o+Vector2(25.+60.*phase,111),accent,2.4,true)
     for i:int in 6:
-        draw_circle(o+Vector2(22+46*i,52),6. if i==seed_stage else 3.5,BRASS if i==seed_stage else (MINT if i<seed_stage else DIM),true,-1,true)
-    txt(o+Vector2(17,83),"Estimate   ·   If watered",16,Color(PALE,.91))
+        draw_circle(o+Vector2(25+60*i,111),6. if i==seed_stage else 3.5,BRASS if i==seed_stage else (accent if i<seed_stage else DIM),true,-1,true)
+    txt(o+Vector2(20,142),"Loam  ·  Open sun  ·  Sheltered" if ideal else prospect.location,16,SNOW,bold)
+    txt(o+Vector2(20,166),"Free drainage  ·  Steady moisture" if ideal else prospect.roots,16,PALE)
+    var note:="Best case from today" if ideal else prospect.advice
+    if not ideal and prospect.at_risk(seed_stage):note="Harvest at risk" if examining else "Try another spot or planting date"
+    txt(o+Vector2(20,190),note,15,accent)
 
 func study_command(id:String) -> void:
     match id:
@@ -313,7 +354,7 @@ func field_study() -> void:
         button("age"+str(i),Rect2(a,Vector2(391,47)),"",active)
         txt(a+Vector2(16,30),card.labels[i],19,INK if active else SNOW,bold)
         txt(a+Vector2(190,30),date_label(card,i),18,INK if active else MINT,ui,HORIZONTAL_ALIGNMENT_RIGHT,181)
-    var hint:="Timing assumes adequate moisture. Cold months slow growth."
+    var hint:="Ideal site with steady water. Hold Z on the farm for local timing."
     if card.season=="warm":hint="Warm-season growth pauses through winter. Frost damage isn’t modelled."
     if card.id=="broad_bean" and W.Season.month(state.minute) in [8,9,10]:hint="In a sheltered bed, autumn shoots can overwinter and crop in early summer."
     draw_multiline_string(ui,right+Vector2(0,549),hint,HORIZONTAL_ALIGNMENT_LEFT,390,18,-1,PALE)

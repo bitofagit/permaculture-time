@@ -65,13 +65,25 @@ func _unhandled_input(event:InputEvent) -> void:
     var key:=event as InputEventKey
     if hud.growing:
         if event is InputEventMouseMotion and cam.overhead():hud.pointer=(event as InputEventMouseMotion).position
-        if key and ((key.keycode==KEY_Z and not key.pressed) or key.keycode==KEY_ESCAPE):
-            end_growth()
+        if key and key.keycode in [KEY_Z,KEY_X] and key.pressed and not key.echo:
+            if key.keycode!=hud.preview_key:
+                hud.other_key=hud.preview_key
+                hud.preview_key=key.keycode
+                growth_frame(0.)
+        if key and key.keycode==KEY_ESCAPE:end_growth()
+        elif key and not key.pressed:
+            if key.keycode==hud.other_key:hud.other_key=KEY_NONE
+            elif key.keycode==hud.preview_key:
+                if hud.other_key==KEY_NONE:end_growth()
+                else:
+                    hud.preview_key=hud.other_key
+                    hud.other_key=KEY_NONE
+                    growth_frame(0.)
         if not key or key.keycode!=KEY_CTRL:return
     if key:
-        if key.keycode==KEY_Z and key.pressed and not key.echo and hud.menu=="" and not clock.confirm:
-            if seed_selected() and not key.ctrl_pressed and not key.meta_pressed:
-                preview_hold()
+        if key.keycode in [KEY_Z,KEY_X] and key.pressed and not key.echo and hud.menu=="" and not clock.confirm:
+            if (seed_selected() or growing_crop()) and not key.ctrl_pressed and not key.meta_pressed:
+                preview_hold(key.keycode)
                 return
         if key.keycode==KEY_CTRL or key.physical_keycode==KEY_CTRL:
             if key.echo:return
