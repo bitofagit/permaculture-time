@@ -4,6 +4,7 @@ const Walk:=preload("res://sim/walk.gd")
 const RATES:Array[int]=[1,4,16,48,240,960,2880]
 const FAST:Array[int]=[0,2,14,60] # forecast days per second
 const DAY:=1440
+const YEAR:=365*DAY
 const EPS:=1e-9
 var state:Walk
 var testing:=false
@@ -145,7 +146,7 @@ func undo() -> void:
 func project() -> void:
     if forecast_from<0:
         forecast_from=maxi(cursor,floori(end+was_remainder+EPS))
-    limit=maxi(limit,forecast_from+365*DAY)
+    limit=maxi(limit,forecast_from+YEAR)
 
 func days(n:int) -> void:
     if not testing or confirm:return
@@ -166,21 +167,32 @@ func cycle_fast() -> void:
         rate=0
         paused=true
 
-# The visible day is a seek range, not 24 hours of invented history.
-# End, undo, replay and branch replacement still use the actual recording.
+# Show a year from the pin immediately. History still ends at the latest
+# simulated instant, and longer experiments expand to fit the whole run.
+func selected_time() -> float:
+    return goal if waiting else position()
+
 func track_span() -> float:
-    return maxf(DAY,maxf(end,goal if waiting else position()))
+    return maxf(YEAR,maxf(end,selected_time()))
+
+# A day drag retains the time of day. Shift drags move in minutes instead,
+# across calendar boundaries, with only the pin and the far end as limits.
+func date_at(fraction:float,origin:float,span:float) -> float:
+    if fraction<=0.:return 0.
+    if fraction>=1.:return span
+    return clampf(origin+roundf((fraction*span-origin)/DAY)*DAY,0.,span)
 
 func display_time() -> float:
-    if waiting and show_target:return anchor+was_remainder+goal
+    if waiting and paused and testing:return anchor+was_remainder+goal
     return state.minute+fraction()
 
 func scrub_to(offset:float,live:bool) -> void:
     if not testing or confirm:return
     fast=0
-    if offset>limit and not unlimited and forecast_from<0:
-        # Retain the farm's entire detailed window, even in one long drag.
-        forecast_from=window
+    if offset>limit and forecast_from<0:
+        # A distant drag uses the same outlook as a forecast button, after
+        # the current detailed window in Farm, Creative and Dev.
+        forecast_from=limit
         project()
     seek(offset)
     show_target=live

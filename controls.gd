@@ -173,30 +173,28 @@ func paint(q:Vector2) -> void:
         var help:="Press Play for Nell" if clock.paused else "Nell is on her way"
         hud.toast(Garden.cards[Garden.species(hud.brush)].title+" queued   ·   "+help)
 var scrub_x:=0.
-var scrub_relative:=false
+var scrub_start:=0.
 var scrub_span:=0.
 var scrub_badge:=false
 var scrub_double:=false
-var scrub_start:=0.
-var scrub_recorded:=0.
+var scrub_relative:=false
+var scrub_origin_x:=0.
+var scrub_origin_time:=0.
 
 func scrub_precision(fine:bool) -> void:
-    # Minutes per logical pixel. Cap the step at one minute even for a year.
-    # For shorter spans aim for at least four times the normal precision.
-    hud.fine_step=0.
-    if not fine or hud.track.size.x<=0.:return
-    # Suppress the normal hover preview until the pointer moves again.
-    hud.last_fine_pointer=hud.pointer
+    if fine:
+        hud.last_fine_pointer=hud.pointer
+        if clock.waiting:clock.show_target=true
+    if fine==(hud.fine_step>0.):return
+    # Keep the same instant on a modifier change, even during a long seek.
+    # Accumulate from this origin so small mouse movements add up to days.
     scrub_relative=true
-    var step:=scrub_span/hud.track.size.x*.25
-    for unit:float in [1.,.5,.25,.1,1./60.]:
-        if unit<=step:
-            step=unit
-            break
-    hud.fine_step=step
+    scrub_origin_x=scrub_x
+    scrub_origin_time=clock.selected_time()
+    hud.fine_step=1. if fine else 0.
 
 func follow_sun_drag() -> bool:
-    return hud.fine_step>0. or scrub_badge or scrub_span<=2.*clock.DAY
+    return hud.fine_step>0. or scrub_badge
 
 func start_scrub(x:float,fine:bool,twice:bool,badge:bool=false) -> void:
     var r:=hud.track
@@ -204,19 +202,17 @@ func start_scrub(x:float,fine:bool,twice:bool,badge:bool=false) -> void:
     dragging="scrub"
     scrub_x=x
     scrub_start=x
+    scrub_origin_x=x
     scrub_double=twice and not badge
     scrub_badge=badge
     scrub_relative=badge
     scrub_span=clock.track_span()
-    scrub_recorded=clock.end
+    scrub_origin_time=clock.selected_time()
     hud.last_fine_pointer=Vector2.INF
     scrub_precision(fine)
-    # Shift takes the existing selection as its origin, even when the
-    # pointer misses the bead by a pixel or starts far from a window edge.
-    var here:=clock.goal if clock.waiting else clock.position()
-    var bead:=r.position.x+r.size.x*here/scrub_span
+    var bead:=r.position.x+r.size.x*scrub_origin_time/scrub_span
     if fine or badge or absf(bead-x)<=13.:
-        clock.scrub_to(here,follow_sun_drag())
+        clock.scrub_to(scrub_origin_time,follow_sun_drag())
     else:scrub(x,false)
 
 func scrub(x:float,fine:bool) -> void:
@@ -224,19 +220,24 @@ func scrub(x:float,fine:bool) -> void:
     if r.size.x<=0.:return
     if absf(x-scrub_start)>4.:scrub_double=false
     scrub_precision(fine)
-    if scrub_relative:
-        # Keep the last requested instant across modifier changes, including
-        # when a long forecast is still catching up with the mouse.
-        var scale:=hud.fine_step if fine else (2. if scrub_badge else scrub_span/r.size.x)
-        var here:=clock.goal if clock.waiting else clock.position()
-        clock.scrub_to(clampf(here+(x-scrub_x)*scale,0.,scrub_span),follow_sun_drag())
+    var target:float
+    if follow_sun_drag():
+        var scale:=hud.fine_step if fine else 2.
+        # Quantise total displacement to seconds, avoiding tiny window
+        # scaling errors that can leave the clock just shy of midnight.
+        var seconds:=roundf((x-scrub_origin_x)*scale*60.)
+        target=clampf(scrub_origin_time+seconds/60.,0.,scrub_span)
+        # A queued job at the pin lives just after zero. Rewinding to
+        # the nearest displayed second must recover the untouched pin.
+        if seconds<0. and target<.5/60.:target=0.
+        if target==0. or target==scrub_span:
+            scrub_origin_x=x
+            scrub_origin_time=target
     else:
-        var ratio:=clampf((x-r.position.x)/r.size.x,0.,1.)
-        var target:=ratio*scrub_span
-        if absf(target-scrub_recorded)*r.size.x/scrub_span<=3.:target=scrub_recorded
-        if x<=r.position.x+3.:target=0.
-        if x>=r.end.x-3.:target=scrub_span
-        clock.scrub_to(target,follow_sun_drag())
+        var fraction:=(x-r.position.x)/r.size.x
+        if scrub_relative:fraction=scrub_origin_time/scrub_span+(x-scrub_origin_x)/r.size.x
+        target=clock.date_at(fraction,scrub_origin_time,scrub_span)
+    clock.scrub_to(target,follow_sun_drag())
     scrub_x=x
 
 func command(id:String) -> void:

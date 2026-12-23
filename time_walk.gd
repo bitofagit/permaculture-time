@@ -65,7 +65,7 @@ func begin_time() -> void:
     hud.following=false
     hud.hits.clear()
     hud.clean=false
-    hud.toast("Drag the gold bead to move the sun   ·   Shift for fine time")
+    hud.toast("Drag to choose a date   ·   Hold Shift and drag to move the sun")
     sound.play("brass")
 
 func exit_trial(apply:bool) -> void:

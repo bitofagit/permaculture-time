@@ -7,6 +7,7 @@ func settle_pin() -> void:
     await frames(2)
 
 func _ready() -> void:
+    recording=true
     var h:=game.hud
     var t:=game.clock
     var c:=game.cam
@@ -51,11 +52,11 @@ func _ready() -> void:
     test(s.garden.sites.size()==2 and s.garden.stage(1)==0 and s.finished==1,"Nell sows stage zero")
     test(t.paused and after>31. and after<33.,"forecast play and pause")
     var a:=h.track.position+Vector2(0,18)
-    var b:=a+Vector2(h.track.size.x*after/t.track_span(),0.)
-    drag(b,a-b)
+    var b:=a+Vector2(after,0.)
+    drag(b,a-b,true)
     await settle_pin()
     test(s.snapshot()==pin and t.at_pin(),"drag to the left restores untouched farm")
-    drag(a,b-a)
+    drag(a,b-a,true)
     await settle_pin()
     test(s.snapshot()==planted,"drag forward restores completed work")
     key(KEY_COMMA)
@@ -81,7 +82,7 @@ func _ready() -> void:
     mouse(a.lerp(b,.4),true)
     mouse(a.lerp(b,.4),false)
     await settle_pin()
-    test(absf(t.position()-end*.4)<.1 and t.end==end,"drag into the projected year")
+    test(absf(t.position()-146.*t.DAY-after)<.01 and t.end==end,"drag into the projected year")
     key(KEY_T)
     await photo("adopt",3)
     test(t.confirm and t.testing and not game.looking(),"second T asks before changing present")

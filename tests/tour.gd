@@ -130,9 +130,10 @@ func gesture_test() -> void:
     var q:=bar.position+Vector2(16,15)
     drag(q,Vector2(45,0))
     while time.waiting:await get_tree().process_frame
-    expect(absf(time.position()-time.track_span()*61./bar.size.x)<.01 and time.end>120,"bead scales to the explored endpoint")
+    expect(floori(time.position()/time.DAY)==18 and time.end>120,"bead selects days on the annual line")
     mouse(q,true,true)
     mouse(q,false)
+    while time.waiting:await get_tree().process_frame
     await frames(6)
     expect(time.confirm,"double-click asks")
     click("no")

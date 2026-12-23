@@ -255,7 +255,7 @@ func bottom() -> void:
         hits["clock"]=Rect2(c-Vector2(46,46),Vector2(92,92))
     var width:=222. if analogue else 298.
     var left:=x-109 if analogue else x-185
-    var stamp:=clock.label(clock.goal) if clock.waiting and clock.show_target else clock.stamp()
+    var stamp:=clock.label(clock.goal) if clock.waiting and clock.paused and clock.testing else clock.stamp()
     button("digital",Rect2(left,y+14,width,42),stamp,false,false,19 if analogue else 24)
     button("play",Rect2(left,y+66,104,39),"Play" if clock.paused else "Pause",clock.paused)
     var speed_text:="%d d/s"%clock.FAST[clock.fast] if clock.fast else "%d×   F"%clock.speed()
@@ -288,36 +288,56 @@ func fine_ruler(x:float,y:float,shown:float) -> void:
     txt(Vector2(x-322,y-60),"FINE TIME",15,MINT,caps)
     centre(Vector2(x,y-59),clock.label(shown),21,SNOW)
     txt(Vector2(x+126,y-60),light,17,BRASS,bold,HORIZONTAL_ALIGNMENT_RIGHT,194.)
-    # Marks scroll under the fixed gold pointer at the same scale as the
-    # drag. Use wall-clock boundaries so midnight rolls over naturally.
-    var interval:=60.
-    for unit:float in [1./60.,.1,.25,.5,1.,5.,15.,30.,60.]:
-        if unit>=fine_step*(80. if unit<1. else 56.):
-            interval=unit
-            break
-    var spacing:=interval/fine_step
-    var origin:=floori(when/interval)
-    var phase:=when/interval-origin
+    # Keep a rolling 24 hours centred on the selection. Each side of
+    # midnight uses its own seasonal day length, including New Year.
     var start:=clock.anchor+clock.was_remainder
-    for j:int in range(-6,7):
-        var at:=(origin+j)*interval
-        var dx:=(j-phase)*spacing
-        if absf(dx)>306. or at<start-clock.EPS or at>start+clock.track_span()+clock.EPS:continue
-        var p:=Vector2(x+dx,y-43)
-        var seconds:=roundi(at*60.)
-        var label:=W.stamp(floori(seconds/60.),false)
-        if interval<1.:label+=":%02d"%(seconds%60)
-        draw_line(p,p+Vector2(0,9),MINT,2.,true)
-        centre(p+Vector2(0,27),label,15,PALE)
-    draw_line(Vector2(x-321,y-43),Vector2(x+321,y-43),FAINT,2.,true)
-    draw_line(Vector2(x,y-51),Vector2(x,y-32),BRASS,3.,true)
-    draw_circle(Vector2(x,y-43),4.,BRASS,true,-1.,true)
+    var finish:=start+clock.track_span()
+    var px:=630./clock.DAY
+    var low:=maxf(start,when-clock.DAY*.5)
+    var high:=minf(finish,when+clock.DAY*.5)
+    var bar:=Vector2(x,y-43)
+    draw_line(bar+Vector2((low-when)*px,0),bar+Vector2((high-when)*px,0),Color("578099"),5.,true)
+    var midnight:=floori(when/clock.DAY)*clock.DAY
+    for i:int in range(-1,2):
+        var day:=midnight+i*clock.DAY
+        var noon:=day+clock.DAY*.5
+        var half_day:=W.Climate.daylight_hours(day)*30.
+        var rise:=maxf(noon-half_day,low)
+        var dusk:=minf(noon+half_day,high)
+        if dusk>rise:draw_line(bar+Vector2((rise-when)*px,0),bar+Vector2((dusk-when)*px,0),BRASS,5.,true)
+    for i:int in range(ceili(low/60.),floori(high/60.)+1):
+        var p:=bar+Vector2((i*60.-when)*px,0)
+        var major:=i%3==0
+        draw_line(p,p+Vector2(0,9 if major else 4),SNOW if major else DIM,1.5,true)
+        if major:centre(p+Vector2(0,27),W.stamp(i*60,false),15,MINT if i%24==0 else PALE)
+    draw_line(bar-Vector2(0,8),bar+Vector2(0,10),SNOW,3.,true)
+    draw_circle(bar,5.,INK,true,-1.,true)
+    draw_circle(bar,3.5,BRASS,true,-1.,true)
+
+func calendar_marks(a:Vector2,b:Vector2,bead:Vector2,span:float) -> void:
+    # Align ticks to the actual first of each month, even from a mid-month pin.
+    var month:=W.Season.month(clock.anchor)
+    var day:=W.Season.day_of_year(clock.anchor)
+    for i:int in month:day-=W.DAYS[i]
+    var offset:=-float(day*clock.DAY+clock.anchor%clock.DAY)-clock.was_remainder
+    var stride:=maxi(1,ceili(span/(2.*clock.YEAR)))
+    while offset<span:
+        var next:=offset
+        for i:int in stride:next+=W.DAYS[(month+i)%12]*clock.DAY
+        var left:=a.lerp(b,maxf(0.,offset)/span)
+        var right:=a.lerp(b,minf(span,next)/span)
+        if offset>0.:draw_line(left-Vector2(0,5),left+Vector2(0,7),SNOW,1.5,true)
+        var label_at:=(left.x+right.x)*.5
+        if right.x-left.x>=43. and absf(label_at-bead.x)>33.:
+            centre(Vector2(label_at,a.y-8),W.MONTHS[month],15,MINT if month==0 else PALE)
+        offset=next
+        month=(month+stride)%12
 
 func line_of_time() -> void:
     var y:=size.y-262.
     var x:=size.x*.5
     var left:=x-655.
-    var shown:=clock.goal if clock.waiting else clock.position()
+    var shown:=clock.selected_time()
     var span:=clock.track_span()
     var at:=clampf(shown/span,0.,1.)
     var coarse:=clock.forecast_from>=0
@@ -326,9 +346,9 @@ func line_of_time() -> void:
     plate(Rect2(left,y,1310,126),18)
     button("pin",Rect2(left+14,y+10,138,36),"To pin",false,false,17)
     button("back",Rect2(left+160,y+10,116,36),"Forward" if clock.reverse else "Reverse",clock.reverse,false,17)
-    var title:="Drag for sun   ·   Shift for fine time" if span<=clock.DAY else "Shift + drag   ·   Fine time"
-    if clock.waiting:title="Updating the farm…" if clock.show_target else "Calculating   "+time_span(clock.position())
-    elif fine_step>0.:title="Release to pause here"
+    var title:="Drag for date   ·   Shift for time"
+    if fine_step>0.:title="Drag through the hours"
+    elif clock.waiting:title="Updating the farm…" if clock.show_target else "Calculating   "+time_span(clock.position())
     elif estimate and not clock.paused:title="Estimate   ·   O to pause"
     elif not clock.unlimited and not coarse and shown>=clock.limit:title="Detail limit   ·   Try a forecast"
     elif not clock.paused:title="Rewinding" if clock.reverse else "Playing   ·   O to pause"
@@ -364,20 +384,9 @@ func line_of_time() -> void:
         var over:=a.lerp(b,fraction)
         var hint_at:=clampf(over.x,left+114,left+1196)
         panel(Rect2(hint_at-112,y-47,224,40),NIGHT,11,FAINT)
-        centre(Vector2(hint_at,y-20),clock.label(span*fraction),18,SNOW)
+        centre(Vector2(hint_at,y-20),clock.label(clock.date_at(fraction,shown,span)),18,SNOW)
         draw_line(over-Vector2(0,11),over+Vector2(0,11),SNOW,2.,true)
-    if span==clock.DAY:
-        var first:=clock.anchor+clock.was_remainder
-        for j:int in 8:
-            var minute:=(floori(first/180.)+j+1)*180
-            var p:=a.lerp(b,(minute-first)/span)
-            if p.x<a.x+29. or p.x>b.x-29. or absf(p.x-bead.x)<38.:continue
-            draw_line(p-Vector2(0,4),p+Vector2(0,7),SNOW,2.,true)
-            centre(p-Vector2(0,8),W.stamp(minute,false),14,PALE)
-    else:
-        for j:int in range(1,12):
-            var p:=a.lerp(b,j/12.)
-            draw_line(p-Vector2(0,6),p+Vector2(0,6),PALE,1.,true)
+    calendar_marks(a,b,bead,span)
     draw_line(a-Vector2(0,14),a+Vector2(0,11),SNOW,3.,true)
     draw_line(a-Vector2(9,14),a+Vector2(9,-14),SNOW,3.,true)
     if clock.end>0.:draw_circle(a.lerp(b,clock.end/span),7.,SNOW,false,2.,true)
@@ -391,7 +400,7 @@ func line_of_time() -> void:
     if estimate:hint+="    ·    Fading gold means less certainty"
     elif not clock.unlimited:hint+="    ·    %d h detail"%roundi(clock.window/60.)
     txt(Vector2(x-386,y+110),hint,17,BRASS if estimate else MINT,bold,HORIZONTAL_ALIGNMENT_CENTER,772.)
-    var tail:="+24 h   " if span==clock.DAY else "End    "
+    var tail:="+1 yr   " if span==clock.YEAR else "End    "
     txt(Vector2(left+1051,y+110),tail+clock.label(span),17,PALE)
 
 func layers() -> void:

@@ -302,15 +302,17 @@ func verify_release() -> void:
         var start_pin:=strip.position+Vector2(0,18)
         var click:=InputEventMouseButton.new()
         click.position=start_pin
+        click.shift_pressed=true
         click.button_index=MOUSE_BUTTON_LEFT
         click.pressed=true
         get_window().push_input(click,true)
         var slide:=InputEventMouseMotion.new()
         slide.button_mask=MOUSE_BUTTON_MASK_LEFT
-        slide.relative=Vector2(strip.size.x*214.25/clock.DAY,0)
+        slide.shift_pressed=true
+        slide.relative=Vector2(214.25,0)
         slide.position=start_pin+slide.relative
         get_window().push_input(slide,true)
-        ok=dragging=="scrub" and absf(clock.goal-214.25)<.01 and clock.show_target
+        ok=clock.track_span()==clock.YEAR and dragging=="scrub" and absf(clock.goal-214.25)<.01 and clock.show_target
         click.position=slide.position
         click.pressed=false
         get_window().push_input(click,true)
