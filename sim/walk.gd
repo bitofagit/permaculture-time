@@ -24,6 +24,8 @@ var duty:=0
 var route:=PackedVector2Array()
 var orders:=PackedInt32Array()
 var finished:=0
+var last_job_tip:=Vector2.INF
+var last_job_tool:=0
 var blocked:=0
 var experience:=PackedInt32Array([0,0,0,0,0,0])
 var kit:=0
@@ -121,17 +123,36 @@ func practicable(i:int) -> bool:
     var p:=V.position_of(i)
     return not V.inside(p) and not V.shed(p) and not water.roof.has(i)
 
-func apply(i:int,t:int,by_hand:bool) -> bool:
+func apply(i:int,t:int,by_hand:bool,tip:Vector2=Vector2.INF,previous:Vector2=Vector2.INF,practice:bool=true) -> bool:
     if t<1 or t>5 or not practicable(i):return false
     if by_hand and not can_use(t):return false
     if not water.work(i,t):return false
-    if t==4:
-        for k:int in [i-1,i+1,i-V.N,i+V.N]:
-            if practicable(k):water.work(k,t)
-    if by_hand:
+    if not tip.is_finite():tip=V.position_of(i)
+    if not by_hand:
+        if last_job_tool==t and last_job_tip.distance_to(tip)<1.45:previous=last_job_tip
+        last_job_tip=tip
+        last_job_tool=t
+    if t<5:
+        if not previous.is_finite() or previous.distance_to(tip)>1.85:previous=tip
+        if t==4:loosen(previous,tip)
+        water.tracks.sweep(previous,tip,t)
+    if by_hand and practice:
         experience[t]+=1
         note(i,3)
     return true
+
+# Only cells whose centres fall under the actual pass get the drainage change.
+func loosen(a:Vector2,b:Vector2) -> void:
+    var radius:=water.tracks.RADII[4]
+    var lower:=(a.min(b)-Vector2.ONE*radius).ceil()
+    var upper:=(a.max(b)+Vector2.ONE*radius).floor()
+    for z:int in range(int(lower.y),int(upper.y)+1):
+        for x:int in range(int(lower.x),int(upper.x)+1):
+            var p:=Vector2(x,z)
+            var i:=V.cell(p)
+            if not practicable(i) or water.treatment[i]==4:continue
+            var nearest:=a if a==b else Geometry2D.get_closest_point_to_segment(p,a,b)
+            if p.distance_squared_to(nearest)<=radius*radius:water.work(i,4)
 
 func queue_job(i:int,t:int) -> bool:
     if t<1 or t>5 or not learned(t) or not practicable(i):return false
@@ -201,7 +222,7 @@ func values(obj:Object) -> Dictionary:
     return result
 
 func snapshot() -> PackedByteArray:
-    return var_to_bytes({"walk":values(self),"field":values(water)})
+    return var_to_bytes({"walk":values(self),"field":values(water),"traces":water.tracks.pack()})
 
 func restore(raw:PackedByteArray) -> void:
     var all:Dictionary=bytes_to_var(raw)
@@ -209,6 +230,8 @@ func restore(raw:PackedByteArray) -> void:
     var b:Dictionary=all["field"]
     for key:String in a:set(key,a[key])
     for key:String in b:water.set(key,b[key])
+    var traces:PackedByteArray=all["traces"]
+    water.tracks.restore(traces)
 
 func unqueue() -> void:
     if orders.is_empty():return

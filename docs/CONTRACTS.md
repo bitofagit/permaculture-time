@@ -1,4 +1,4 @@
-# Mossbeck 0.2 simulation notes
+# Mossbeck 0.2.2 simulation notes
 
 Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool responses are for comparing experiments in play. The two plants illustrate different leaf shapes. The farm and its schematic groundwater section are unsuitable for real site design or plant identification.
 
@@ -28,7 +28,9 @@ The isolated 192-minute regression disables the farm stores and runs one full sh
 
 The goggles sample a view cone with approximate line-of-sight tests. Height and magnification extend range. Nearby and closely inspected cells supply finer soil detail. Ponder uses remembered survey levels with live simulated measurements. Bird’s-eye has no information overlay. A successful manual stroke also records that square in detail.
 
-The spade lowers a cell by 20 cm per use up to 60 cm. Raking restores the original height. The hoe cuts a 6.5 cm furrow. The rotavator loosens a cross of up to five cells. Each treatment replaces its previous grade or drainage effect. These simplified effects are immediate and persist in the session. There is no sediment or crop model.
+The spade lowers a cell by 20 cm per use up to 60 cm. Raking restores the original height. The hoe cuts a 6.5 cm furrow. The rotavator sweeps a 1.2 m radius along the path of its tines. Workable one-metre cells with centres in that swath receive the drainage and grade changes. Each treatment replaces its previous grade or drainage effect. These simplified effects are immediate and persist in the session. There is no sediment or crop model.
+
+The ground and grass shaders share a continuous field of tool marks sampled twelve times per metre. Each stroke records its distance from the edge and the type of tool. Checkpoints include compressed marks, so seeking and discarding restore the same outlines even between cells. Working by hand tests the route from the player to the implement for obstructions. Holding the rotavator down samples travel more often than it awards practice. Releasing the button ends the stroke.
 
 After three successful hands-on uses, a tool can be painted on surveyed ground. Nell takes up to 120 pending orders, avoids duplicate tool and cell pairs, follows an orthogonal route at one cell per minute and spends three minutes and five stamina on a job. A blocked job is counted and skipped. At low stamina or while idle she rests. The static navigation grid handles trees and buildings. The hose follows the player visually and can cross obstacles.
 

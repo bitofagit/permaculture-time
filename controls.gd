@@ -39,6 +39,7 @@ var wake:=-1
 var prev_kind:=0
 var last_tile:=-1
 var hold:=.0
+var previous_tip:=Vector2.INF
 var previous_mode:=Walk.Mode.FARM
 
 func select_lens(index:int) -> void:
@@ -79,7 +80,10 @@ func action(key:Key) -> void:
         KEY_Z:command("undo")
         KEY_X:select_lens(cam.optic+1)
         KEY_TAB:
-            if cam.kind==Cam.Kind.LENS:cam.free_pointer=!cam.free_pointer
+            if cam.kind==Cam.Kind.LENS or (cam.kind==Cam.Kind.WALK and state.held):
+                cam.free_pointer=!cam.free_pointer
+                dragging=""
+                if not cam.free_pointer:hud.kit=false
         KEY_EQUAL,KEY_PLUS,KEY_KP_ADD:cam.zoom(-1.)
         KEY_MINUS,KEY_KP_SUBTRACT:cam.zoom(1.)
         KEY_V:
@@ -124,6 +128,10 @@ func choose(t:int) -> void:
     if not state.can_use(t):
         hud.toast("Collect this tool from the shed first")
         return
+    dragging=""
+    cam.free_pointer=false
+    cam.end_glance()
+    hud.kit=false
     state.held=t
     sound.play("brass")
 func interact() -> void:
@@ -143,14 +151,23 @@ func interact() -> void:
         hud.toast("Measuring here   ·   Rain follows the weather")
         sound.play("stake")
 func work() -> void:
-    if hold>0. or cam.clamber>0. or cam.kind!=Cam.Kind.WALK or hud.context!="":return
     var tool:=state.held
-    var id:=V.cell(cam.aim)
-    if not state.apply(id,tool,true):
+    if tool==0 or cam.clamber>0. or cam.kind!=Cam.Kind.WALK or hud.context!="":
+        previous_tip=Vector2.INF
+        return
+    var tip:=cam.target(state)
+    var continuous:=dragging=="work" and tool==4
+    var start:=previous_tip if continuous else Vector2.INF
+    var practice:=hold<=0.
+    if not practice and (not continuous or not start.is_finite() or tip.distance_to(start)<.15):return
+    if not grove.tool_clear(state.player,tip,tool==4) or not state.apply(V.cell(tip),tool,true,tip,start,practice):
+        previous_tip=Vector2.INF
         hud.toast("Water stores empty" if tool==5 and state.water.butt+state.water.aquifer==0 else "Aim at open ground")
         return
-    hold=.46
+    previous_tip=tip if continuous else Vector2.INF
     changed=true
+    if not practice:return
+    hold=.46
     equipment.swing=1.
     sound.play("stake")
     if state.experience[tool]==Walk.USES:
@@ -201,6 +218,7 @@ func command(id:String) -> void:
             hud.resting=false
             clock.rate=0
         "trial":
+            dragging=""
             if clock.testing:exit_trial(false)
             else:
                 if hud.resting:command("wake")
@@ -252,7 +270,9 @@ func command(id:String) -> void:
                 hud.toast("Five tools collected   ·   1–5 to equip")
         "gear":
             if cam.kind==Cam.Kind.PLAN:hud.collapsed=!hud.collapsed
-            else:hud.kit=!hud.kit
+            else:
+                hud.kit=!hud.kit
+                if cam.kind==Cam.Kind.WALK and state.held:cam.free_pointer=hud.kit
         "undo":clock.undo()
         "north":cam.yaw=0.
         "water":hud.readout=!hud.readout

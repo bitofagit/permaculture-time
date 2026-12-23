@@ -3,6 +3,7 @@ render_mode cull_back;
 uniform sampler2D field: filter_linear, repeat_disable;
 
 uniform float lens;
+uniform sampler2D tracks: filter_linear, repeat_disable;
 uniform sampler2D parcels: filter_linear, repeat_disable;
 uniform int layer;
 uniform vec2 cut;
@@ -48,14 +49,26 @@ void fragment(){
   base=mix(base,vec3(.16,.244,.095),smoothstep(.50,.94,noise(p*.31)));
   vec3 dirt=mix(vec3(.24,.102,.048),vec3(.58,.334,.155),rough*.31+.65*broad);
   vec3 col=mix(base,dirt,soil);
-  float till=texture(parcels,(floor(wp.xz+.5)+40.5)/81.).b;
-  float furrow=.5+.5*sin(wp.x*(till>.7?42.:21.)+noise(wp.xz*6.));
-  vec3 turned=mix(vec3(.106,.046,.02),vec3(.31,.17,.059),till);
-  if(till>.05) col=turned*(.52+furrow*.41+rough*.63);
+  // Distance to a moving implement, with a crumbling verge and curved ribs.
+  vec2 pass_data=texture(tracks,grid).rg;
+  float radius=mix(.78,1.44,smoothstep(.65,.77,pass_data.y));
+  float inset=pass_data.x*radius-.24;
+  float ragged=inset+(rough-.5)*.17+(noise(p*9.)-.5)*.105+(grit-.5)*.064;
+  float worked=smoothstep(-.105,.064,ragged)*smoothstep(.004,.048,pass_data.x);
+  float ribs=inset*33.+(rough-.5)*1.9+(fleck-.5)*.86;
+  float ridge=.5+.5*cos(ribs);
+  float crumbs=noise(p*16.+rough*1.8);
+  float relief=worked*(.32*ridge+.39*crumbs+.29*grit);
+  vec3 turned=mix(vec3(.061,.020,.007),vec3(.297,.123,.042),.21+relief*.81);
+  turned*=.73+.39*rough+.31*crumbs;
+  vec3 fringe=vec3(.32,.193,.063)*(.54+.77*fleck);
+  col=mix(col,fringe,worked*(1.-worked)*2.);
+  col=mix(col,turned,worked);
   col*=.67+.57*fleck;
   col*=1.-wetness*(.28+soil*.37);
 
-    NORMAL=normalize(NORMAL+vec3(dFdx(fleck)*.32,dFdy(fleck)*.3,0.));
+    float texture_height=fleck*.31+relief*.83;
+    NORMAL=normalize(NORMAL+vec3(dFdx(texture_height),dFdy(texture_height),0.));
     ROUGHNESS=mix(.94,.27,wetness*soil);
     float stream=smoothstep(.11,.83,flow)*(.76+.22*sin(24.*p.x+12.*noise(p*vec2(1.,4.)+vec2(0.,TIME*2.))));
     col=mix(col,vec3(.077,.139,.135),stream*.61);
@@ -66,6 +79,7 @@ void fragment(){
     vec3 hyd=mix(vec3(.027,.083,.083),vec3(.06,.32,.36),clamp(wet*.22+flow*.63,0.,1.));
     if(layer==2)hyd=mix(vec3(.055,.08,.069),mix(vec3(.29,.117,.028),vec3(.006,.59,.49),edit.a),smoothstep(.55,.94,edit.r));
     if(layer==1)hyd=mix(vec3(.043,.10,.089),vec3(.016,.38,.54),flow);
+    if(layer==0)hyd=mix(hyd,turned*.89,worked*.85);
     hyd=mix(vec3(.026,.045,.049),hyd,surveyed);
     col=mix(col,hyd*(.66+.47*fleck),.91*lens*edge);
     if(layer==3)col*=.42;

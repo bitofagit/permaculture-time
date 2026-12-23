@@ -79,7 +79,10 @@ func bottom() -> void:
     if state.last_stamp!="":title=state.last_stamp+"   ·   %.1f mm at gauge"%(state.water.surface[state.flag]*.001)
     if state.held>0 and not cam.overhead():
         title=W.TOOLS[state.held]+"    ·    "+W.PURPOSE[state.held]
-        sub="E   Use     0   Stow     %d/3 practice"%mini(3,state.experience[state.held])
+        title+="   %d/3"%mini(3,state.experience[state.held]) if state.experience[state.held]<3 else ""
+        sub="Hold click   Work     Option   Glance     Tab   Pointer"
+        if cam.free_pointer:sub="Tab   Resume aiming     0   Stow tool"
+        elif cam.glancing:sub="Looking around    ·    Release to face the row"
     if cam.kind==Camera.Kind.LENS:
         title="Field goggles"
         sub="Tab    Return to mouse look" if cam.free_pointer else "Move to look    ·    X or click    Next lens"

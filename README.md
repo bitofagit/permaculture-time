@@ -1,6 +1,12 @@
-# P4S · Mossbeck 0.2.1
+# P4S · Mossbeck 0.2.2
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## Turning a row
+
+At the shed use E and choose 4. With any tool equipped, mouse movement steers you in first or third person. Walk with WASD and hold the mouse button to work. Try curving gradually through the meadow with the rotavator. The tines leave a rounded, continuous strip. Release the button to lift them.
+
+Hold Option on Mac or Alt on Windows to look sideways without changing the direction of travel or the tool. Release the key to face the row again. Tab frees the cursor, I opens the tool sidebar, 0 stows the tool, V switches perspective. B shows the result from above. Escape opens the menu.
 
 ## Magic Mouse and goggles
 
@@ -14,7 +20,7 @@ Use the **Dev mode** switch at the top right of the pause menu. Switch it off to
 * Root zone colours ground by soil moisture, with water depth and the intake limit for that cell.
 * Contours marks each metre of vertical rise in gold and reports local elevation and slope.
 
-X or a click while aiming cycles forward. Shift + X goes backwards. Tab lets you choose a specific lens on the right. Goggle look speed is adjustable under Settings. Control preferences and mode choices last for this session.
+X or a click while aiming cycles forward. Shift + X goes backwards. Tab lets you choose a specific lens on the right. Mouse look speed is adjustable under Settings. Control preferences and mode choices last for this session.
 
 ## Try one experiment
 
@@ -30,7 +36,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 
 | Action | Control |
 | --- | --- |
-| Walk, run, look | WASD, Shift, drag or arrows |
+| Walk, run, look | WASD, Shift, mouse with a tool or goggles, drag empty-handed, or use arrows |
 | First or third person, jump or climb | V, Space |
 | Gauging flag | 0 for empty hands, then E on open ground |
 | Goggles, close or distance lens, zoom | G, X or click, scroll or pinch |
@@ -60,7 +66,7 @@ godot --headless --fixed-fps 30 -- --verify
 
 The release switch `-- --verify` checks a timed shower, field gauge, catchment, exact rewind and discard. Look for CHECK PASS in the output or Godot log. Keep the Windows executable and its matching PCK together. Both presets need the matching official export templates and a fresh destination. The Mac playtest is signed locally without notarisation. The Windows executable is unsigned.
 
-An editor build also accepts `--fixed-fps 30 -- --capture --mouse` to exercise the HUD or `--fixed-fps 30 -- --capture --all` for a visual tour. Use `--fixed-fps 30 -- --capture --optics` in a focused game window to check scroll, mouse capture and lenses. Set SHOT to a writable image directory before launching. These routes and the art generators are excluded from release builds.
+An editor build also accepts `--fixed-fps 30 -- --capture --mouse` to exercise the HUD or `--fixed-fps 30 -- --capture --all` for a visual tour. Use `--fixed-fps 30 -- --capture --optics` in a focused game window to check scroll, mouse capture and lenses. Set SHOT to a writable image directory before launching. Use `--fixed-fps 30 -- --capture --rotavator` for a continuous curved pass, camera control and a time-trial replay. These routes and the art generators are excluded from release builds.
 
 ## Local art and sound
 

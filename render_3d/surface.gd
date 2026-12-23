@@ -94,6 +94,8 @@ func horizon() -> void:
 
 var edits:=Image.create(V.N,V.N,false,Image.FORMAT_RGBAH)
 var mask:=ImageTexture.new()
+var traces:=ImageTexture.new()
+var trace_version:=-1
 var parcel:=preload("res://render_3d/section.gd").new()
 var installed:=false
 var edited:=-1
@@ -102,6 +104,12 @@ func map_data(state:Field,known:PackedByteArray,all:bool) -> void:
     for i:int in V.COUNT:
         @warning_ignore("integer_division")
         edits.set_pixel(i%V.N,i/V.N,Color(1. if all else known[i]/3.,(state.grade[i]-state.base_grade[i])*.000001,state.treatment[i]*.2,minf(1.,state.absorbed[i]*.000043)))
+    if trace_version!=state.tracks.version:
+        if trace_version<0:
+            traces=ImageTexture.create_from_image(state.tracks.pixels)
+            ground.set_shader_parameter("tracks",traces)
+        else:traces.update(state.tracks.pixels)
+        trace_version=state.tracks.version
     if not installed:
         mask=ImageTexture.create_from_image(edits)
         for mat:ShaderMaterial in [ground,water]:mat.set_shader_parameter("parcels",mask)

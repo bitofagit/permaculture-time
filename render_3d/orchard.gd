@@ -168,6 +168,21 @@ func clear_position(p:Vector2) -> bool:
         if p.distance_squared_to(Vector2(c.x,c.y))<c.z*c.z:return false
     return true
 
+func tool_clear(from:Vector2,tip:Vector2,wide:bool) -> bool:
+    var front:=tip-from
+    var span:=front.length()
+    if is_zero_approx(span):return false
+    front/=span
+    # Stop a moving implement at the first fence, even if the aimed point is clear.
+    var end:=span+(1.2 if wide else 0.)
+    var steps:=ceili(end/.21)
+    for k:int in range(1,steps+1):
+        if not clear_position(from+front*(end*k/steps)):return false
+    if wide:
+        for k:int in 10:
+            if not clear_position(tip+Vector2.from_angle(k*TAU/10.)*1.14):return false
+    return true
+
 func grass_mesh(flora:bool) -> ArrayMesh:
     var s:=SurfaceTool.new()
     s.begin(Mesh.PRIMITIVE_TRIANGLES)

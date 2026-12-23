@@ -37,6 +37,7 @@ func _ready() -> void:
     if checking:verify_release()
     elif captured:
         var test:="optics" if "--optics" in OS.get_cmdline_user_args() else "tour"
+        if "--rotavator" in OS.get_cmdline_user_args():test="rotavator"
         var route:=load("res://tests/"+test+".gd") as Script
         var runner:=Node.new()
         runner.set_script(route)
@@ -119,6 +120,8 @@ func present(dt:float) -> void:
     hud.can_climb=(cam.near_tree(state,grove).is_finite() or cam.clamber>0.) and not overhead
     farmer.visible=not cam.hidden
     farmer.move_to(p,state.pace,dt)
+    if state.held and cam.kind==Cam.Kind.WALK and cam.clamber<=0.:
+        farmer.rotation.y=cam.yaw
     var here:=state.helper
     if not clock.paused and not clock.waiting and clock.rate==0 and state.pace_helper.length()>0.:
         here-=state.pace_helper*.25*clampf(1.-clock.remainder,0.,1.)
@@ -148,6 +151,7 @@ func present(dt:float) -> void:
     marks.visible=not cut
     rills.visible=not cut
     marks.sync(state,subject,cam.view,not hud.clean and not lens and not cam.indoors and cam.clamber==0. and cam.kind!=Cam.Kind.BIRD)
+    if state.held==4 and not overhead:marks.cursor.visible=false
     marks.flows.visible=not hud.clean and ((planning and cam.view>.62 and hud.layer<2) or filter_layer==1)
     flow_time-=dt
     var updated:=last_tick!=clock.changed or changed
@@ -164,7 +168,7 @@ func present(dt:float) -> void:
         rills.measure(state)
     rills.animate(state,cam.view)
     land.survey(cam.view if planning else intensity,hud.layer if planning else filter_layer,cam.focus)
-    grove.meadow_mat.set_shader_parameter("parcels",land.mask)
+    grove.meadow_mat.set_shader_parameter("tracks",land.traces)
     land.parcel.sync(state,cam.focus,cut and cam.view>.4)
     land.water.set_shader_parameter("storm",wet)
 

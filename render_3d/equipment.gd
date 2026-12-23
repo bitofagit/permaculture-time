@@ -102,11 +102,20 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int) -> void:
         tools[t].visible=(w.kit&(1<<(t+1)))==0
         spare[t].visible=(w.held==t+1) if show else (working and floori(w.orders[0]/6561.)==t+1)
         spare[t].position.y=-.83
+        spare[t].scale.x=1.
     if show:
         farmer.arms[1].rotation.x=.68+.94*beat
         lever.position=hand+Vector3(cam.forward().x,0,cam.forward().y)*(.46+.67*beat)
         lever.rotation=Vector3(.4+.84*beat,cam.yaw,.13)
-        if cam.hidden:
+        if w.held==4:
+            # Keep the tines on the ground and the handle pointing back towards the walker.
+            var tip:=cam.target(w)
+            spare[3].position.y=0.
+            spare[3].scale.x=1. if cam.hidden else 1.24
+            lever.position=V.point(tip,.058+w.water.offset(tip)+cam.up)
+            lever.rotation=Vector3((.73 if cam.hidden else .56)+.026*beat,cam.yaw,.019*sin(cam.stride))
+            for arm:Node3D in farmer.arms:arm.rotation.x=1.02+.12*beat
+        elif cam.hidden and absf(cam.look_offset)<.01:
             lever.position=cam.position+cam.basis*Vector3(.34,-.43,-.71)
             lever.rotation=Vector3(.7+.41*beat,cam.yaw,-.21)
     elif working:

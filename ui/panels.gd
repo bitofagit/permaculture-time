@@ -106,9 +106,9 @@ func modal() -> void:
             para(b+Vector2(0,260),"Drag to pan. Slide a finger up or down to zoom. Shift-drag tilts and rotates. Click the compass for north. Right-drag pans with a brush.",595.,BRASS)
         "Equipment":
             txt(a,"From hands to plans",33,SNOW,display)
-            para(b,"Enter the shed and press E to collect tools. Choose 1–5, then press E over soil. Hold the left mouse button to work continuously. 0 returns to empty hands.")
+            para(b,"At the shed, E collects tools. Choose 1–5. Move the mouse to steer. Hold click to work or tap E. Tab frees the pointer. 0 stows the tool.")
             para(b+Vector2(0,128),"After three uses of a tool, open Ponder and choose its brush. Drag across surveyed ground to send Nell. Watch her route and stamina.")
-            para(b+Vector2(0,246),"Spade digs. Rake levels. Hoe makes furrows. Rotavator loosens a wider patch. Hosepipe uses up to 8 L per turn.",595.,BRASS)
+            para(b+Vector2(0,246),"Hold Option (Alt) to look around without steering. Release to face your row. The rotavator follows your turns. The hose uses up to 8 L per turn.",595.,BRASS)
         "Water":
             txt(a,"Where the water went",33,SNOW,display)
             var f:=state.water
@@ -144,7 +144,7 @@ func modal() -> void:
             choice("quality",b+Vector2(0,65),"Graphics    ·    "+("Full" if high else "Light"),300.)
             choice("sound",b+Vector2(0,130),"Sound    ·    "+("Muted" if muted else "On"),300.)
             choice("screen",b+Vector2(0,195),"Toggle full screen",300.)
-            choice("gain",b+Vector2(316,0),"Goggle look   ·   "+FEEL[gain],292.)
+            choice("gain",b+Vector2(316,0),"Mouse look   ·   "+FEEL[gain],292.)
             choice("invert",b+Vector2(316,65),"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),292.)
             choice("zoom_gain",b+Vector2(316,130),"Zoom speed   ·   "+FEEL[zoom_gain],292.)
             para(b+Vector2(316,213),"Fine for close work, Quick for broad sweeps.",285.,MINT)

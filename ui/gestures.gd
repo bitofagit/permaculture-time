@@ -7,10 +7,12 @@ var paint_from:=Vector2.INF
 var owns_mouse:=false
 
 func looking() -> bool:
-    return cam.kind==Cam.Kind.LENS and not cam.free_pointer and hud.menu=="" and not clock.confirm and not closing
+    var field_view:=cam.kind==Cam.Kind.LENS or (cam.kind==Cam.Kind.WALK and state.held!=0)
+    return field_view and not cam.free_pointer and hud.menu=="" and not clock.confirm and not closing
 
 func release_pointer() -> void:
     dragging=""
+    cam.end_glance()
     if not owns_mouse:return
     owns_mouse=false
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -35,6 +37,9 @@ func _unhandled_input(event:InputEvent) -> void:
     if closing:return
     var key:=event as InputEventKey
     if key:
+        if key.keycode==KEY_ALT and not key.echo:
+            cam.glancing=key.pressed and looking() and cam.kind==Cam.Kind.WALK
+            return
         if key.pressed and not key.echo:
             if key.keycode==KEY_X and key.shift_pressed and hud.menu=="" and not clock.confirm:select_lens(cam.optic-1)
             else:action(key.keycode)
@@ -54,7 +59,16 @@ func _unhandled_input(event:InputEvent) -> void:
                 scroll(amount if b.button_index==MOUSE_BUTTON_WHEEL_DOWN else -amount)
             return
         if looking():
-            if b.pressed and b.button_index==MOUSE_BUTTON_LEFT:select_lens(cam.optic+1)
+            if b.button_index==MOUSE_BUTTON_LEFT:
+                if cam.kind==Cam.Kind.LENS:
+                    if b.pressed:select_lens(cam.optic+1)
+                elif b.pressed:
+                    dragging="work"
+                    previous_tip=Vector2.INF
+                    work()
+                else:
+                    dragging=""
+                    previous_tip=Vector2.INF
             return
         hud.pointer=b.position
         if b.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
@@ -81,9 +95,9 @@ func _unhandled_input(event:InputEvent) -> void:
                 elif cam.kind==Cam.Kind.PLAN and hud.brush>0:
                     dragging="paint"
                     stroke(b.position)
-                elif state.held>0 and cam.kind==Cam.Kind.WALK:
-                    dragging="work"
-                    work()
+                elif cam.free_pointer and (cam.kind==Cam.Kind.LENS or state.held>0 and cam.kind==Cam.Kind.WALK):
+                    cam.free_pointer=false
+                    hud.kit=false
                 else:dragging="move"
             sync_pointer()
     if motion:
@@ -105,7 +119,7 @@ func _unhandled_input(event:InputEvent) -> void:
     if event is InputEventPanGesture:
         var swipe:=event as InputEventPanGesture
         # macOS may deliver a smooth scroll as a pan gesture, including momentum.
-        if cam.overhead() or cam.kind==Cam.Kind.LENS:
+        if cam.overhead() or cam.kind==Cam.Kind.LENS or state.held!=0:
             if absf(swipe.delta.y)>=absf(swipe.delta.x):scroll(swipe.delta.y*.68)
             elif cam.overhead():cam.drag(Vector2(swipe.delta.x*6.,0.),false,false)
         else:cam.drag(swipe.delta*6.,false,swipe.shift_pressed)

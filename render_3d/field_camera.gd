@@ -22,6 +22,8 @@ var optic:=Optic.DISTANCE
 var macro:bool:
     get:return optic==Optic.CLOSE
 var free_pointer:=false
+var glancing:=false
+var look_offset:=0.
 var look_gain:=1.
 var view:=0.
 var altitude:=35.
@@ -54,14 +56,26 @@ func overhead() -> bool:return kind>=Kind.PLAN
 func forward() -> Vector2:return Vector2(-sin(yaw),-cos(yaw))
 func right() -> Vector2:return -forward().orthogonal()
 
+func end_glance() -> void:
+    glancing=false
+    look_offset=0.
+
+func reach(w:Walk) -> float:
+    if w.held==4:return 1.38
+    return 2.15 if w.held else 3.5
+
+func target(w:Walk) -> Vector2:
+    return (w.player+forward()*reach(w)).clamp(Vector2(-37,-37),Vector2(37,37))
+
 func change(next:int,w:Walk) -> void:
+    end_glance()
+    free_pointer=false
     if next>=Kind.PLAN and not overhead():
         focus=(w.player+forward()*6.).clamp(Vector2(-36,-36),Vector2(36,36))
         pose=(pose+1)%3
     if next==Kind.LENS:
         mag=1.
         optic=Optic.DISTANCE
-        free_pointer=false
         sample_hit=false
     if kind==Kind.LENS and next==Kind.WALK:pitch=clampf(pitch,-.75,.16)
     kind=next as Kind
@@ -100,9 +114,10 @@ func drag(delta:Vector2,rotate:bool,tilting:bool) -> void:
             focus+=(forward()*delta.y/sin(angle)-right()*delta.x)*units
             focus=focus.clamp(Vector2(-38,-38),Vector2(38,38))
         return
-    if kind==Kind.LENS and not rotate:delta*=look_gain
+    if not rotate:delta*=look_gain
     var damping:=maxf(1.,mag*.71) if kind==Kind.LENS else 1.
-    yaw=wrapf(yaw-delta.x*.0038/damping,-PI,PI)
+    if glancing:look_offset=wrapf(look_offset-delta.x*.0038,-PI,PI)
+    else:yaw=wrapf(yaw-delta.x*.0038/damping,-PI,PI)
     var top:=1.49 if kind==Kind.LENS else (.92 if first else .26)
     pitch=clampf(pitch-delta.y*.0031/damping,-1.51 if kind==Kind.LENS or first else -1.,top)
 
@@ -165,7 +180,9 @@ func eye_height() -> float:
 
 func refresh(w:Walk,g:Grove,dt:float) -> void:
     var p:=w.player
-    var front:=forward()
+    if not glancing:look_offset=move_toward(look_offset,0.,dt*8.)
+    var view_yaw:=yaw+look_offset
+    var front:=Vector2(-sin(view_yaw),-cos(view_yaw))
     var watch:=overhead()
     lens=move_toward(lens,1. if kind==Kind.LENS else 0.,dt*1.92)
     lift=move_toward(lift,1. if watch else 0.,dt*.72)
@@ -179,7 +196,7 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     var base:=V.point(p,eye_height()+w.water.offset(p))
     var eye:=base+Vector3.UP*(1.66+sin(stride)*.017)
     var behind:=Vector3(front.x*cos(pitch),sin(pitch),front.y*cos(pitch))
-    var side:=Vector3(right().x,0,right().y)
+    var side:=Vector3(cos(view_yaw),0,-sin(view_yaw))
     var third:=base+Vector3.UP*1.26
     var lateral:=1.65
     var desired:=third-behind*follow_distance+side*lateral
@@ -190,18 +207,17 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
                 ratio=maxf(.09,i/16.-.08)
                 break
     distance=minf(ratio*follow_distance,move_toward(distance,follow_distance,dt*7.))
-    var reach:=2.15 if w.held else 3.5
-    var extra:=atan2(lateral*distance/follow_distance,reach+cos(pitch)*distance)
+    var extra:=atan2(lateral*distance/follow_distance,reach(w)+cos(pitch)*distance)
     var near_pos:=third.lerp(desired,distance/follow_distance).lerp(eye,close)
     near_pos.y=maxf(near_pos.y,V.height(near_pos.x,near_pos.z)+.39)
     hidden=(close>.82 or distance<1.1) and view<.12
     var high:=V.point(focus)+Vector3(-front.x*cos(angle),sin(angle),-front.y*cos(angle))*altitude
     high.y=maxf(high.y,V.height(high.x,high.z)+1.9)
     position=near_pos.lerp(high,view)
-    rotation=Vector3(lerpf(tilt,-angle,view),yaw+extra*(1.-close)*(1.-view),0.)
+    rotation=Vector3(lerpf(tilt,-angle,view),view_yaw+extra*(1.-close)*(1.-view),0.)
     fov=lerpf(lerpf(61.,70.,close),rad_to_deg(2.*atan(.63/mag)),smoothstep(.15,1.,lens))
     fov=lerpf(fov,54.,view)
-    aim=focus if watch else (p+front*reach).clamp(Vector2(-37,-37),Vector2(37,37))
+    aim=focus if watch else target(w)
     if kind==Kind.LENS:
         var hit:=pick(get_viewport().get_visible_rect().size*.5,w)
         sample_hit=hit.is_finite()

@@ -124,6 +124,7 @@ var outlet:=V.cell(V.BUTT+Vector2(1.,0.))
 var roof:=PackedInt32Array()
 var harvest:=PackedInt32Array()
 var treatment:=PackedInt32Array()
+var tracks:=preload("res://sim/soil_trace.gd").new()
 var base_grade:=PackedInt32Array()
 var base_drain:=PackedInt32Array()
 var revision:=0
