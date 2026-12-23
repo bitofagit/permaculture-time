@@ -108,8 +108,18 @@ func run() -> void:
     cam.movement=Vector2.ZERO
     game.present(1.5)
     check(V.shed(w.player) and game.hud.context=="shed","walk through open shed")
+    game.travel(V.SHED+Vector2(0,1.54))
+    game.present(.1)
+    press(KEY_4)
+    check(w.kit==0 and w.held==0,"number key never grants a tool")
     press(KEY_E)
-    check(w.kit==62 and w.held==1,"take kit")
+    check(w.kit==(1<<3) and w.held==3,"take just the hoe")
+    for t:int in [1,2,4,5]:
+        cam.yaw=atan2((3-t)*.80,2.49)
+        game.present(.1)
+        press(KEY_E)
+        check(w.held==t,"aim at "+W.TOOLS[t])
+    check(w.kit==62,"five separate pickups")
     game.travel(Vector2(0.,11.))
     game.present(.1)
     for t:int in range(1,6):

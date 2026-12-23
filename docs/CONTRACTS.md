@@ -1,4 +1,4 @@
-# Mossbeck 0.2.3 simulation notes
+# Mossbeck 0.2.4 simulation notes
 
 Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool responses are for comparing experiments in play. The two plants illustrate different leaf shapes. The farm and its schematic groundwater section are unsuitable for real site design or plant identification.
 
@@ -35,3 +35,9 @@ The ground and grass shaders share a continuous field of tool marks sampled twel
 After three successful hands-on uses, a tool can be painted on surveyed ground. Nell takes up to 120 pending orders, avoids duplicate tool and cell pairs, follows an orthogonal route at one cell per minute and spends three minutes and five stamina on a job. A blocked job is counted and skipped. At low stamina or while idle she rests. The static navigation grid handles trees and buildings. The hose follows the player visually and can cross obstacles.
 
 Tests in tests/time.gd cover repeatability, revised plans, checkpoint eviction, confirmation, dry hose, calendar and solar direction. tests/controls.gd exercises real game objects. tests/tour.gd uses mouse events and produces optional screen captures. tests/balance.gd preserves a fixed water reference. The release smoke test is part of main.gd.
+
+## Tool storage
+
+The Farm kit is a set of tools taken during the session. A new game starts with empty hands and an empty kit. Taking an implement equips it. Stowing leaves it in the kit, returning removes it. The number keys equip tools already in the kit. Creative and Dev retain free equipment access. Manual practice remains separate from possession and favourites.
+
+The wall list has five physical slots. It saves only the preferred tool names and their order to `user://mossbeck_tool_rack.json` on this device. Empty slots are allowed. The presentation skips tools already checked out. The catalogue can show additional pages independently of hook count. A reticle ray tests the tool heads, handles and the wall board within reach. Pickup and catalogue actions are confined to the shed. The local rack preference is outside time-trial history. Automated shed checks use a separate test preferences file.

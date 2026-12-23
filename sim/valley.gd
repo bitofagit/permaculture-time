@@ -59,6 +59,10 @@ static func inside(p:Vector2) -> bool:
 static func shed(p:Vector2) -> bool:
     return absf(p.x-SHED.x)<2.52 and absf(p.y-SHED.y)<1.87
 
+static func at_rack(p:Vector2) -> bool:
+    var q:=p-SHED
+    return absf(q.x)<1.98 and q.y>=-.6 and q.y<=2.55
+
 static func blocked(p:Vector2) -> bool:
     var q:=p-BARN
     if absf(q.x)<4.27 and absf(q.y)<3.25:
@@ -66,5 +70,5 @@ static func blocked(p:Vector2) -> bool:
         if q.y>2.62 and absf(q.x)>.90:return true
         if absf(q.x)>2.18 and q.y<1.:return true
     var s:=p-SHED
-    if absf(s.x)<2.48 and absf(s.y)<1.96 and (absf(s.x)>1.91 or s.y< -1.):return true
+    if absf(s.x)<2.48 and absf(s.y)<1.96 and (absf(s.x)>1.91 or s.x>1.61 or s.y< -.42):return true
     return p.distance_to(WELL)<.66 or p.distance_to(BUTT)<.62

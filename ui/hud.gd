@@ -1,5 +1,5 @@
 class_name FieldHUD
-extends "res://ui/panels.gd"
+extends "res://ui/catalogue.gd"
 const BAND:=Color("102a28f4")
 const FAINT:=Color("46615a")
 
@@ -7,6 +7,9 @@ func _draw() -> void:
     hits.clear()
     blocks.clear()
     track=Rect2()
+    if menu=="Catalogue":
+        catalogue()
+        return
     if menu!="" or clock.confirm:
         modal()
         return
@@ -23,7 +26,7 @@ func _draw() -> void:
         button("zoom_in",Rect2(x+174,119,53,41),"+",false,false,26)
     if cam.kind==Camera.Kind.PLAN:layers()
     if cam.kind==Camera.Kind.LENS:inspect()
-    if (cam.kind==Camera.Kind.PLAN and not collapsed) or (not cam.overhead() and cam.kind!=Camera.Kind.LENS and (kit or context=="shed")):tools()
+    if (cam.kind==Camera.Kind.PLAN and not collapsed) or (not cam.overhead() and cam.kind!=Camera.Kind.LENS and kit):tools()
     if state.mode==W.Mode.DEV:debug_box()
     if readout:ledger()
     if tip_left>0.:
@@ -32,11 +35,12 @@ func _draw() -> void:
         centre(Vector2(size.x*.5,123),tip,19,BRASS)
     if not cam.overhead() and cam.kind!=Camera.Kind.LENS:
         places()
-        if context!="" or can_climb:
+        if context=="shed":
+            shelf_prompt()
+        elif context!="" or can_climb:
             var t:="Space    Climb tree"
             if cam.clamber>0.:t="Space    Climb down"
             elif context=="house":t="E    Field atlas       R    Rest until dawn"
-            elif context=="shed":t="E    Collect the tool kit"
             elif context=="water":t="E    Inspect water stores"
             panel(Rect2(size.x*.5-191,size.y-206,382,47),NIGHT,22)
             centre(Vector2(size.x*.5,size.y-175),t,19,BRASS)
@@ -84,6 +88,9 @@ func bottom() -> void:
         sub="Hold click   Work     Option   Glance     Tab   Pointer"
         if cam.free_pointer:sub="Tab   Resume aiming     0   Stow tool"
         elif cam.glancing:sub="Looking around    ·    Release to face the row"
+    if context=="shed" and cam.kind==Camera.Kind.WALK:
+        title="Tool shed" if state.held==0 else W.TOOLS[state.held]+"   ·   Equipped"
+        sub="E   Pick up      I   Tool list      0   Stow" if not cam.free_pointer else "Tab   Return to mouse look"
     if cam.kind==Camera.Kind.LENS:
         title="Field goggles"
         sub="Tab    Return to mouse look" if cam.free_pointer else "Move to look    ·    X or click    Next lens"
@@ -116,7 +123,7 @@ func bottom() -> void:
     var a:=size.x-413
     button("lens",Rect2(a,y+14,164,42),"G   Goggles",cam.kind==Camera.Kind.LENS)
     button("plan",Rect2(a+174,y+14,210,42),"P   Ponder / Plan",cam.kind==Camera.Kind.PLAN)
-    button("gear",Rect2(a,y+66,164,39),"Tools   ▴",kit)
+    button("gear",Rect2(a,y+66,164,39),"I   Tool list" if context=="shed" else "Tools   ▴",kit)
     button("bird",Rect2(a+174,y+66,210,39),"B   Bird’s-eye",cam.kind==Camera.Kind.BIRD)
 
 func line_of_time() -> void:
@@ -187,8 +194,7 @@ func tools() -> void:
         var name:="Pan" if planning and not i else W.TOOLS[i]
         if i and locked:name+=("  %d/3"%state.experience[i]) if planning else "  ·"
         button("tool"+str(i),Rect2(x+15,167+dy+i*46,206,38),str(i)+"    "+name,(brush==i if planning else state.held==i),locked,17)
-    if context=="shed" and not planning:button("collect",Rect2(x+16,452+dy,202,48),"E    Take tools",true)
-    elif planning and not state.orders.is_empty():
+    if planning and not state.orders.is_empty():
         button("undo",Rect2(x+16,454+dy,202,47),"Undo last job   Z")
     elif planning:
         txt(Vector2(x+18,467+dy),"Use each tool 3 times",17,BRASS)
@@ -230,7 +236,7 @@ func places() -> void:
         if cam.is_position_behind(marker):continue
         var pt:=cam.unproject_position(marker)
         if pt.y<120 or pt.y>size.y-250 or pt.x<123 or pt.x>size.x-120:continue
-        if p==V.SHED and state.kit!=0:continue
+        if p==V.SHED and state.kit and state.player.distance_to(p)>18.:continue
         if p==V.BARN and state.home_read:continue
         panel(Rect2(pt-Vector2(67,21),Vector2(134,32)),NIGHT,15)
         centre(pt+Vector2(0,1),"Tool shed" if p==V.SHED else "Farmhouse",16,BRASS)

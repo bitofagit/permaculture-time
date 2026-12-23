@@ -1,47 +1,4 @@
-extends Node3D
-const V:=preload("res://sim/valley.gd")
-const Walk:=preload("res://sim/walk.gd")
-const Cam:=preload("res://render_3d/field_camera.gd")
-const Marks:=preload("res://render_3d/markers.gd")
-const Weather:=preload("res://physics_juice/weather.gd")
-const Rills:=preload("res://physics_juice/rills.gd")
-const Wildlife:=preload("res://physics_juice/wildlife.gd")
-const Land:=preload("res://render_3d/surface.gd")
-const Grove:=preload("res://render_3d/orchard.gd")
-const Walker:=preload("res://render_3d/walker.gd")
-const Sound:=preload("res://audio/soundscape.gd")
-const HUD:=preload("res://ui/hud.gd")
-var state:=Walk.new()
-var weather:=Weather.new()
-var rills:=Rills.new()
-var wildlife:=Wildlife.new()
-var land:=Land.new()
-var grove:=Grove.new()
-var farmer:=Walker.new()
-var mate:=Walker.new()
-var cam:=Cam.new()
-var marks:=Marks.new()
-var hud:=HUD.new()
-var sound:=Sound.new()
-var cloud:=0.
-var flow_time:=.0
-var checking:=false
-var closing:=false
-var clock:=preload("res://sim/timeline.gd").new(state)
-var survey:=preload("res://render_3d/survey.gd").new()
-var equipment:=preload("res://render_3d/equipment.gd").new()
-var dragging:=""
-var captured:=false
-var test_move:=Vector2.ZERO
-var changed:=true
-var selecting:=false
-var wake:=-1
-var prev_kind:=0
-var last_tile:=-1
-var hold:=.0
-var previous_tip:=Vector2.INF
-var previous_mode:=Walk.Mode.FARM
-
+extends "res://field_kit.gd"
 func select_lens(index:int) -> void:
     if cam.kind!=Cam.Kind.LENS:return
     var count:=Cam.OPTICS.size() if state.mode==Walk.Mode.DEV else 2
@@ -55,6 +12,9 @@ func action(key:Key) -> void:
     if clock.confirm:
         if key==KEY_ESCAPE:command("no")
         elif key==KEY_ENTER:command("yes")
+        return
+    if hud.menu=="Catalogue":
+        handle_book_key(key)
         return
     if key==KEY_ESCAPE or key==KEY_J:
         command("menu" if hud.menu=="" else "close")
@@ -116,30 +76,16 @@ func travel(p:Vector2) -> void:
     cam.yaw=0.
     cam.pitch=-.33
     farmer.rotation.y=0.
-func choose(t:int) -> void:
-    if cam.kind==Cam.Kind.PLAN:
-        if not state.learned(t):
-            hud.toast("Practise with this tool three times first")
-            return
-        hud.brush=t
-        return
-    if clock.testing:return
-    if hud.context=="shed" and t>0:state.kit|=1<<t
-    if not state.can_use(t):
-        hud.toast("Collect this tool from the shed first")
-        return
-    dragging=""
-    cam.free_pointer=false
-    cam.end_glance()
-    hud.kit=false
-    state.held=t
-    sound.play("brass")
 func interact() -> void:
     if cam.kind==Cam.Kind.PLAN:
         paint(cam.focus)
         return
     if cam.overhead() or cam.clamber>0.:return
-    if hud.context=="shed":command("collect")
+    if hud.context=="shed":
+        if cam.kind!=Cam.Kind.WALK or not V.at_rack(state.player):return
+        if hud.target==equipment.rack.BOARD:show_book()
+        elif hud.target>0 and equipment.rack.models[hud.target-1].visible:take(hud.target)
+        else:hud.toast("Aim at a tool or the list on the right wall")
     elif hud.context=="water":command("water")
     elif hud.context=="house":
         if not state.home_read:hud.toast("Field atlas studied   ·   +2 hours")
@@ -187,6 +133,9 @@ func scrub(x:float) -> void:
     if r.size.x>0.:clock.seek(roundi((x-r.position.x)/r.size.x*clock.limit))
 func command(id:String) -> void:
     if id=="block" or id=="":return
+    if hud.menu=="Catalogue":
+        book_action(id)
+        return
     if id in ["plan","lens","bird","menu"]:hud.tip_left=0.
     if clock.confirm and id not in ["yes","no"]:return
     if id.begins_with("page"):hud.menu=hud.PAGES[id.trim_prefix("page").to_int()]
@@ -263,13 +212,9 @@ func command(id:String) -> void:
             var full:=DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
             DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
         "clock","digital":hud.analogue=!hud.analogue
-        "collect":
-            if hud.context=="shed" and not clock.testing:
-                state.kit=62
-                choose(1)
-                hud.toast("Five tools collected   ·   1–5 to equip")
         "gear":
-            if cam.kind==Cam.Kind.PLAN:hud.collapsed=!hud.collapsed
+            if cam.kind==Cam.Kind.WALK and hud.context=="shed":show_book()
+            elif cam.kind==Cam.Kind.PLAN:hud.collapsed=!hud.collapsed
             else:
                 hud.kit=!hud.kit
                 if cam.kind==Cam.Kind.WALK:cam.free_pointer=hud.kit

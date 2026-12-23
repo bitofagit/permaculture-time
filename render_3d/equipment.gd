@@ -5,7 +5,7 @@ const Grove:=preload("res://render_3d/orchard.gd")
 const Walk:=preload("res://sim/walk.gd")
 const Cam:=preload("res://render_3d/field_camera.gd")
 const Walker:=preload("res://render_3d/walker.gd")
-var tools:Array[Node3D]=[]
+var rack:=preload("res://render_3d/tool_rack.gd").new()
 var spare:Array[Node3D]=[]
 var stream:=ImmediateMesh.new()
 var ribbon:=MeshInstance3D.new()
@@ -25,14 +25,11 @@ func _ready() -> void:
     bar_mark.material=blue
     meter.mesh=bar_mark
     add_child(meter)
-    for i:int in range(1,6):
-        var n:=Grove.obj("kit"+str(i))
+    add_child(rack)
+    for i:int in range(1,Walk.TOOLS.size()):
         var spare_n:=Grove.obj("kit"+str(i))
-        add_child(n)
         lever.add_child(spare_n)
         spare.append(spare_n)
-        tools.append(n)
-        n.position=V.point(V.SHED,.24)+Vector3((i-3)*.79,0,-.95)
     ribbon.mesh=stream
     tint.vertex_color_use_as_albedo=true
     tint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -95,11 +92,10 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int) -> void:
             farmer.arms[j].rotation.x=2.45+.62*sin(cam.clamber*19.+j*PI)
             farmer.legs[j].rotation.x=-.81+.54*sin(cam.clamber*19.+j*PI)
     var hand:=farmer.position+Vector3.UP*1.03+Vector3(cam.right().x,0,cam.right().y)*.43
-    var show:=w.held>0 and not cam.overhead() and cam.kind!=Cam.Kind.LENS and cam.clamber<=0.
+    var show:=w.held>0 and not V.at_rack(w.player) and not cam.overhead() and cam.kind!=Cam.Kind.LENS and cam.clamber<=0.
     var working:=not w.orders.is_empty() and w.duty>0
     lever.visible=show or working
-    for t:int in 5:
-        tools[t].visible=(w.kit&(1<<(t+1)))==0
+    for t:int in spare.size():
         spare[t].visible=(w.held==t+1) if show else (working and floori(w.orders[0]/6561.)==t+1)
         spare[t].position.y=-.83
         spare[t].scale.x=1.

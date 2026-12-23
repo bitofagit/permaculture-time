@@ -118,8 +118,8 @@ func drag(delta:Vector2,rotate:bool,tilting:bool) -> void:
     var damping:=maxf(1.,mag*.71) if kind==Kind.LENS else 1.
     if glancing:look_offset=wrapf(look_offset-delta.x*.0038,-PI,PI)
     else:yaw=wrapf(yaw-delta.x*.0038/damping,-PI,PI)
-    var top:=1.49 if kind==Kind.LENS else (.92 if first else .26)
-    pitch=clampf(pitch-delta.y*.0031/damping,-1.51 if kind==Kind.LENS or first else -1.,top)
+    var top:=1.49 if kind==Kind.LENS else (.92 if first or indoors else .26)
+    pitch=clampf(pitch-delta.y*.0031/damping,-1.51 if kind==Kind.LENS or first or indoors else -1.,top)
 
 func near_tree(w:Walk,g:Grove) -> Vector2:
     var best:=Vector2.INF
@@ -188,7 +188,7 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     lift=move_toward(lift,1. if watch else 0.,dt*.72)
     view=smoothstep(.35,1.,lift)
     thought=smoothstep(.0,.21,lift)*(1.-smoothstep(.33,.61,lift))
-    indoors=V.inside(p) or V.shed(p)
+    indoors=V.inside(p) or V.shed(p) or V.at_rack(p)
     var close:=1. if first or indoors or clamber>.0 else smoothstep(.0,1.,lens)
     close*=1.-smoothstep(0.,.19,lift)
     var tilt:=lerpf(pitch,-.28,smoothstep(0.,.31,lift))

@@ -27,6 +27,9 @@ func _ready() -> void:
     var canvas:=CanvasLayer.new()
     add_child(canvas)
     hud.state=state
+    hud.book=equipment.rack.book
+    if DisplayServer.get_name()!="headless" and not "--capture" in OS.get_cmdline_user_args() and not "--verify" in OS.get_cmdline_user_args():
+        hud.book.load_preferences(hud.book.FILE)
     hud.clock=clock
     hud.cam=cam
     canvas.add_child(hud)
@@ -37,6 +40,7 @@ func _ready() -> void:
     if checking:verify_release()
     elif captured:
         var test:="optics" if "--optics" in OS.get_cmdline_user_args() else "tour"
+        if "--shed" in OS.get_cmdline_user_args():test="shed"
         if "--rotavator" in OS.get_cmdline_user_args():test="rotavator"
         var route:=load("res://tests/"+test+".gd") as Script
         var runner:=Node.new()
@@ -114,9 +118,13 @@ func present(dt:float) -> void:
     hud.aim_point=subject
     if overhead:hud.context=""
     elif V.inside(p):hud.context="house"
-    elif V.shed(p) or p.distance_to(V.SHED+Vector2(0,1.55))<1.7:hud.context="shed"
+    elif V.at_rack(p):hud.context="shed"
     elif p.distance_to(V.WELL)<1.55 or p.distance_to(V.BUTT)<1.32:hud.context="water"
     else:hud.context=""
+    equipment.rack.arrange(state)
+    var can_pick:=hud.context=="shed" and cam.kind==Cam.Kind.WALK and cam.view<.02 and cam.clamber==0.
+    hud.target=equipment.rack.under_sight(cam,state) if can_pick else 0
+    equipment.rack.hover(hud.target)
     hud.can_climb=(cam.near_tree(state,grove).is_finite() or cam.clamber>0.) and not overhead
     farmer.visible=not cam.hidden
     farmer.move_to(p,state.pace,dt)
@@ -147,7 +155,7 @@ func present(dt:float) -> void:
             mate.visible=false
         if state.player.distance_to(cam.focus)<10.:farmer.visible=false
     equipment.visible=not cut
-    wildlife.visible=not cut
+    wildlife.visible=not cut and hud.context!="shed"
     marks.visible=not cut
     rills.visible=not cut
     marks.sync(state,subject,cam.view,not hud.clean and not lens and not cam.indoors and cam.clamber==0. and cam.kind!=Cam.Kind.BIRD)

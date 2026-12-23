@@ -1,6 +1,14 @@
-# P4S · Mossbeck 0.2.3
+# P4S · Mossbeck 0.2.4
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## Your tool shed
+
+Walk into the open shed left of the path. Move the centre reticle over a model. A gold highlight and the name tell you what E will pick up. Each pickup equips one tool. 0 stows it in your kit and 1–5 switch between the tools you have taken in Farm mode.
+
+Look at the green list on the right wall and press E, or press I inside the shed. Select a row, then take a tool from the rack or from storage. Return to shed puts the selected tool back. Click a star or press F to change the five favourites. A favourite stays off its hook until you return it. Use All tools to recover an item you have unstarred. Up and down browse, E equips, Escape closes. Outside the shed I opens the usual sidebar.
+
+The rack layout is a local preference. It survives closing the game. Farm progress and your carried kit still reset on exit.
 
 ## Mouse look
 
@@ -8,7 +16,7 @@ The camera follows the mouse as soon as the game starts. Both walking views work
 
 ## Turning a row
 
-At the shed use E and choose 4. With any tool equipped, mouse movement steers you in first or third person. Walk with WASD and hold the mouse button to work. Try curving gradually through the meadow with the rotavator. The tines leave a rounded, continuous strip. Release the button to lift them.
+At the shed point at the rotavator and press E. With any tool equipped, mouse movement steers you in first or third person. Walk with WASD and hold the mouse button to work. Try curving gradually through the meadow with the rotavator. The tines leave a rounded, continuous strip. Release the button to lift them.
 
 Hold Option on Mac or Alt on Windows to look sideways without changing the direction of travel or the tool. Release the key to face the row again. Tab frees the cursor, I opens the tool sidebar, 0 stows the tool, V switches perspective. B shows the result from above. Escape opens the menu.
 
@@ -30,7 +38,7 @@ X or a click while aiming cycles forward. Shift + X goes backwards. Tab lets you
 
 1. Walk through the gate with W. Look for the mint and nettles on the right. Stand a step away, press G then X, and move the mouse to aim. Scroll for detail. In Farm, X returns to the distance lens. G puts the goggles away.
 2. Walk to the apple tree beyond the herbs. Space climbs it. Raise the goggles and sweep the valley. Press P and compare the areas shown on Contours, Water, Root zone and Aquifer. B gives a plain aerial view. Return to walking and use Space to come down.
-3. At the shed left of the path, E takes the kit. Walk onto open soil. Choose 3 for the hoe and use E three times, moving between strokes. Practise each tool separately. Use G to survey a strip of ground.
+3. At the shed left of the path, aim at the hoe and press E. Walk onto open soil. Use E three times, moving between strokes. Practise each tool separately. Use G to survey a strip of ground.
 4. Press T to freeze your starting farm. Select the hoe brush and drag a row over surveyed land. Press Play. Follow the gold job markers as Nell works. Try F to speed things up. The first shower is scheduled for 09:00. Dark blue shows pools. Pale streaks and moving arrows show water leaving cells.
 5. Drag the gold bead back. Compare the two sides of the furrow in Water. Press T to discard the trial and repeat without the furrow for a fair comparison. To keep a result, double-click the line or press New now and confirm. This keeps the selected moment and forgets the trial history. Queued work at that moment continues.
 
@@ -47,7 +55,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 | Ponder / Plan, Bird’s-eye | P, B. Repeat the active key to leave outside a trial |
 | Map pan, rotate and tilt, zoom | Drag or WASD, Shift + drag, scroll. Right-drag pans with a brush selected |
 | Face north | Click compass or N |
-| Tools | I for sidebar. 1 spade, 2 rake, 3 hoe, 4 rotavator, 5 hosepipe, 0 hands or pan |
+| Tools | I for the shed catalogue or field sidebar. 1 spade, 2 rake, 3 hoe, 4 rotavator, 5 hosepipe, 0 hands or pan |
 | Work | E or hold left on foot. Left-drag to plan. Z removes last pending job |
 | Farmhouse | E reads the atlas and opens the budget. R advances towards the next 06:25, R again stops |
 | Water stores | E beside the butt or well, or open Water at the top |
@@ -70,7 +78,7 @@ godot --headless --fixed-fps 30 -- --verify
 
 The release switch `-- --verify` checks a timed shower, field gauge, catchment, exact rewind and discard. Look for CHECK PASS in the output or Godot log. Keep the Windows executable and its matching PCK together. Both presets need the matching official export templates and a fresh destination. The Mac playtest is signed locally without notarisation. The Windows executable is unsigned.
 
-An editor build also accepts `--fixed-fps 30 -- --capture --mouse` to exercise the HUD or `--fixed-fps 30 -- --capture --all` for a visual tour. Use `--fixed-fps 30 -- --capture --optics` in a focused game window to check scroll, mouse capture and lenses. Set SHOT to a writable image directory before launching. Use `--fixed-fps 30 -- --capture --rotavator` for a continuous curved pass, camera control and a time-trial replay. These routes and the art generators are excluded from release builds.
+An editor build also accepts `--fixed-fps 30 -- --capture --mouse` to exercise the HUD or `--fixed-fps 30 -- --capture --all` for a visual tour. Use `--fixed-fps 30 -- --capture --optics` in a focused game window to check scroll, mouse capture and lenses. Set SHOT to a writable image directory before launching. Use `--fixed-fps 30 -- --capture --rotavator` for a continuous curved pass, camera control and a time-trial replay. Use `--fixed-fps 30 -- --capture --shed` to check individual pickups, the wall list, favourites, returns and an isolated preference reload. These routes and the art generators are excluded from release builds.
 
 ## Local art and sound
 

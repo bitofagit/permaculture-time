@@ -106,9 +106,9 @@ func modal() -> void:
             para(b+Vector2(0,260),"Drag to pan. Slide a finger up or down to zoom. Shift-drag tilts and rotates. Click the compass for north. Right-drag pans with a brush.",595.,BRASS)
         "Equipment":
             txt(a,"From hands to plans",33,SNOW,display)
-            para(b,"At the shed, E collects tools. Choose 1–5. Move the mouse to steer. Hold click to work or tap E. Tab frees the pointer. 0 stows the tool.")
+            para(b,"In the shed, aim at a tool and press E. Aim at the list on the right wall and press E to browse. Star favourites to put them on the rack.")
             para(b+Vector2(0,128),"After three uses of a tool, open Ponder and choose its brush. Drag across surveyed ground to send Nell. Watch her route and stamina.")
-            para(b+Vector2(0,246),"Hold Option (Alt) to look around without steering. Release to face your row. The rotavator follows your turns. The hose uses up to 8 L per turn.",595.,BRASS)
+            para(b+Vector2(0,246),"Choose 1–5 from your kit. Hold click to work or tap E. 0 stows the tool. I opens the list in the shed. Return tools there to refill their hooks.",595.,BRASS)
         "Water":
             txt(a,"Where the water went",33,SNOW,display)
             var f:=state.water

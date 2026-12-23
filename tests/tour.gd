@@ -28,6 +28,7 @@ func _ready() -> void:
     if "--mouse" in OS.get_cmdline_user_args():await gesture_test()
     if "--all" in OS.get_cmdline_user_args():
         game.travel(V.SHED+Vector2(0,2.24))
+        game.cam.yaw=atan2(1.6,3.19)
         await photo("rack")
         game.action(KEY_E)
         game.travel(Vector2(-3.,11.))

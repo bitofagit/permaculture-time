@@ -23,9 +23,12 @@ func _ready() -> void:
     time.paused=true
     await frames(10)
     game.travel(V.SHED+Vector2(0.,1.52))
+    c.yaw=atan2(.8,2.47)
     await frames(5)
     key(KEY_E)
-    key(KEY_4)
+    c.yaw=atan2(-.8,2.47)
+    await frames(3)
+    key(KEY_E)
     game.travel(Vector2(4.,23.71))
     await frames(3)
     key(KEY_E)
