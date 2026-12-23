@@ -11,7 +11,7 @@ var display:=FontVariation.new()
 var ui:=FontVariation.new()
 var bold:=FontVariation.new()
 var caps:=FontVariation.new()
-var hits:Dictionary[Key,Rect2]={}
+var hits:Dictionary[String,Rect2]={}
 var styles:Dictionary[String,StyleBoxFlat]={}
 
 func _ready() -> void:
@@ -42,19 +42,6 @@ func txt(p:Vector2,msg:String,px:int=20,tone:Color=SNOW,font:Font=ui,align:Horiz
 
 func centre(p:Vector2,msg:String,px:int,tone:Color=SNOW,font:Font=bold) -> void:
     txt(p-Vector2(250,0),msg,px,tone,font,HORIZONTAL_ALIGNMENT_CENTER,500)
-
-func legend(p:Vector2,key:Key,cap:String,msg:String,main:bool=false) -> float:
-    var width:=ceilf(bold.get_string_size(cap,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x)+18
-    var full:=width+ceilf(ui.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x)+10
-    var hit:=Rect2(p-Vector2(5,29),Vector2(full+12,44))
-    hits[key]=hit
-    var hover:=hit.has_point(get_local_mouse_position())
-    var colour:=BRASS if main else PALE
-    if hover:colour=MINT
-    panel(Rect2(p-Vector2(0,23),Vector2(width,31)),colour,7)
-    centre(p+Vector2(width*.5,-1),cap,17,INK)
-    txt(p+Vector2(width+9,0),msg,18,colour if hover or main else SNOW,ui)
-    return full+23.
 
 func roundel(p:Vector2,r:float) -> void:
     draw_circle(p,r+3,Color("132d2b"),true,-1,true)

@@ -34,5 +34,5 @@ func _initialize() -> void:
         var i:=V.cell(p)
         print(p," peak=",a.peak[i]," soil=",a.absorbed[i]," transport=",a.transport[i]," surface=",a.surface[i])
     a.advance()
-    var ok:=arrays_equal(a,b) and a.input_ml==243721467 and a.stored_ml==168808649 and a.exported_ml==33412592 and a.standing()==41500226
+    var ok:=arrays_equal(a,b) and a.input_ml==243721467 and a.stored_ml==168840656 and a.exported_ml==33402552 and a.standing()==41478259
     quit(0 if ok else 2)

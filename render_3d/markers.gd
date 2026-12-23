@@ -51,9 +51,9 @@ func _ready() -> void:
 
 func sync(walk:Walk,aim:Vector2,hover:float,hud:bool) -> void:
     flag.visible=walk.flag>=0
-    if flag.visible:flag.position=V.point(V.position_of(walk.flag))
-    cursor.visible=hud and (walk.flag<0 or hover>.5)
-    cursor.position=V.point(aim,.28+walk.volume_at(aim))
+    if flag.visible:flag.position=V.point(V.position_of(walk.flag),walk.water.offset(V.position_of(walk.flag)))
+    cursor.visible=hud
+    cursor.position=V.point(aim,.21+walk.water.offset(aim)+walk.volume_at(aim))
     var slope:=Vector3(V.height(aim.x-.5,aim.y)-V.height(aim.x+.5,aim.y),1.,V.height(aim.x,aim.y-.5)-V.height(aim.x,aim.y+.5))
     cursor.quaternion=Quaternion(Vector3.UP,slope.normalized())
     cursor.scale=Vector3.ONE*(.94+.043*sin(walk.elapsed*3.)+hover)
@@ -65,17 +65,16 @@ func draw_streams(walk:Walk) -> void:
     flow_mesh.clear_surfaces()
     if not flows.visible:return
     var engaged:=false
-    for j:int in range(-35,36,5):
-        for i:int in range(-35,36,5):
+    for j:int in range(-36,37,3):
+        for i:int in range(-36,37,3):
             var p:=Vector2(i,j)
             var id:=V.cell(p)
             var dest:=walk.water.target[id]
-            var d:Vector2
+            if walk.survey[id]<1 and walk.mode==Walk.Mode.FARM:continue
+            # A downhill slope can be dry. Only show a transfer that actually happened.
+            if walk.water.flow[id]<35 or dest<0 or dest==id:continue
             if walk.water.surface[id]>50000 and walk.water.flow[id]<1000:continue
-            if walk.water.flow[id]>0 and dest>=0 and dest!=id:
-                d=(V.position_of(dest)-p).normalized()
-            else:
-                d=Vector2(V.height(p.x-.25,p.y)-V.height(p.x+.25,p.y),V.height(p.x,p.y-.25)-V.height(p.x,p.y+.25)).normalized()
+            var d:=(V.position_of(dest)-p).normalized()
             if d.is_zero_approx():continue
             if not engaged:
                 flow_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES,stream)
@@ -84,5 +83,5 @@ func draw_streams(walk:Walk) -> void:
             for s:float in [-1.,1.]:
                 var arm:=point-d*.72+d.orthogonal()*.43*s
                 for q:Vector2 in [point,arm,point-d*.32]:
-                    flow_mesh.surface_add_vertex(V.point(q,.48+walk.volume_at(q)))
+                    flow_mesh.surface_add_vertex(V.point(q,.32+walk.volume_at(q)+walk.water.offset(q)))
     if engaged:flow_mesh.surface_end()

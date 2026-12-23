@@ -1,0 +1,130 @@
+class_name Equipment
+extends Node3D
+const V:=preload("res://sim/valley.gd")
+const Grove:=preload("res://render_3d/orchard.gd")
+const Walk:=preload("res://sim/walk.gd")
+const Cam:=preload("res://render_3d/field_camera.gd")
+const Walker:=preload("res://render_3d/walker.gd")
+var tools:Array[Node3D]=[]
+var spare:Array[Node3D]=[]
+var stream:=ImmediateMesh.new()
+var ribbon:=MeshInstance3D.new()
+var tint:=StandardMaterial3D.new()
+var swing:=0.
+var meter:=MeshInstance3D.new()
+var job_preview:=PackedInt32Array()
+var lever:=Node3D.new()
+
+func _ready() -> void:
+    add_child(lever)
+    var bar_mark:=BoxMesh.new()
+    bar_mark.size=Vector3(.104,1.,.045)
+    var blue:=StandardMaterial3D.new()
+    blue.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    blue.albedo_color=Color("69ddd9")
+    bar_mark.material=blue
+    meter.mesh=bar_mark
+    add_child(meter)
+    for i:int in range(1,6):
+        var n:=Grove.obj("kit"+str(i))
+        var spare_n:=Grove.obj("kit"+str(i))
+        add_child(n)
+        lever.add_child(spare_n)
+        spare.append(spare_n)
+        tools.append(n)
+        n.position=V.point(V.SHED,.24)+Vector3((i-3)*.79,0,-.95)
+    ribbon.mesh=stream
+    tint.vertex_color_use_as_albedo=true
+    tint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    tint.cull_mode=BaseMaterial3D.CULL_DISABLED
+    ribbon.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(ribbon)
+
+func bar(a:Vector3,b:Vector3,width:float,c:Color) -> void:
+    var side:=(b-a).cross(Vector3.UP).normalized()*width
+    if side.length_squared()<.000001:side=Vector3.RIGHT*width
+    var other:=side.cross(b-a).normalized()*width
+    stream.surface_set_color(c.srgb_to_linear())
+    for s:Vector3 in [side,other]:
+        for v:Vector3 in [a-s,a+s,b+s,b+s,b-s,a-s]:stream.surface_add_vertex(v)
+
+func hose(w:Walk,hand:Vector3,tip:Vector2) -> void:
+    var a:=V.point(V.BUTT,.4)
+    var last:=a
+    for k:int in range(1,57):
+        var t:=k/56.
+        var p:=V.BUTT.lerp(w.player,t)
+        p+=Vector2(cos(t*19.),sin(t*17.))*minf(w.player.distance_to(V.BUTT)*.1,1.)*sin(t*PI)*.74
+        var q:=V.point(p,.07+w.water.offset(p)).lerp(hand,smoothstep(.92,1.,t))
+        bar(last,q,.04,Color("218d83"))
+        last=q
+    if swing>0.:
+        for k:int in range(1,17):
+            var t:=k/16.
+            var q:=hand.lerp(V.point(tip,.17),t)+Vector3.UP*sin(t*PI)*.47
+            bar(last,q,.027,Color("8ee4ff"))
+            last=q
+
+func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int) -> void:
+    swing=move_toward(swing,0.,dt*1.7)
+    var beat:=sin(swing*PI)
+    var ratio:=maxf(.005,w.water.butt/240000.)
+    meter.scale.y=ratio*.76
+    meter.position=V.point(V.BUTT,.28+ratio*.38)+Vector3(.194,0,.463)
+    var lift:=cam.eye_height()+w.water.offset(w.player)
+    farmer.position.y+=lift
+    mate.position.y+=w.water.offset(w.helper)
+    var blend:=cam.thought
+    if blend>0.:
+        farmer.head.rotation.x=.27*blend
+        farmer.head.rotation.z=.15*blend if cam.pose==1 else 0.
+        if cam.pose==0:
+            for arm:Node3D in farmer.arms:arm.rotation.x=1.12*blend
+            farmer.rig.position.y-=.23*blend
+            for leg:Node3D in farmer.legs:leg.rotation.x=-1.2*blend
+        else:
+            farmer.arms[1].rotation.x=(2.6 if cam.pose==1 else 2.05)*blend
+            farmer.arms[1].rotation.z=.51*blend
+    else:
+        farmer.head.rotation.z=0.
+        farmer.arms[1].rotation.z=0.
+    if cam.lens>0. and cam.lens<1.:
+        for arm:Node3D in farmer.arms:arm.rotation.x=2.25*sin(cam.lens*PI)
+    if cam.clamber>0. and cam.clamber<1.:
+        for j:int in 2:
+            farmer.arms[j].rotation.x=2.45+.62*sin(cam.clamber*19.+j*PI)
+            farmer.legs[j].rotation.x=-.81+.54*sin(cam.clamber*19.+j*PI)
+    var hand:=farmer.position+Vector3.UP*1.03+Vector3(cam.right().x,0,cam.right().y)*.43
+    var show:=w.held>0 and not cam.overhead() and cam.kind!=Cam.Kind.LENS and cam.clamber<=0.
+    var working:=not w.orders.is_empty() and w.duty>0
+    lever.visible=show or working
+    for t:int in 5:
+        tools[t].visible=(w.kit&(1<<(t+1)))==0
+        spare[t].visible=(w.held==t+1) if show else (working and floori(w.orders[0]/6561.)==t+1)
+        spare[t].position.y=-.83
+    if show:
+        farmer.arms[1].rotation.x=.68+.94*beat
+        lever.position=hand+Vector3(cam.forward().x,0,cam.forward().y)*(.46+.67*beat)
+        lever.rotation=Vector3(.4+.84*beat,cam.yaw,.13)
+        if cam.hidden:
+            lever.position=cam.position+cam.basis*Vector3(.34,-.43,-.71)
+            lever.rotation=Vector3(.7+.41*beat,cam.yaw,-.21)
+    elif working:
+        lever.position=mate.position+Vector3(.31,.9,0)
+        lever.rotation=Vector3(.47+.51*sin(w.elapsed*9.),mate.rotation.y,0)
+        mate.arms[1].rotation.x=1.14+.61*sin(w.elapsed*9.)
+    stream.clear_surfaces()
+    if not (show and w.held==5) and (w.orders.is_empty() or cam.kind!=Cam.Kind.PLAN):return
+    stream.surface_begin(Mesh.PRIMITIVE_TRIANGLES,tint)
+    if show and w.held==5:hose(w,lever.position,cam.aim)
+    if cam.kind==Cam.Kind.PLAN:
+        var last:=mate.position+Vector3.UP*.41
+        for code:int in w.orders:
+            var p:=V.position_of(code%V.COUNT)
+            var pos:=V.point(p,.52+w.water.offset(p))
+            var gold:=Color("ffc65d")
+            bar(last,pos,.043,gold)
+            bar(pos-Vector3.RIGHT*.39,pos+Vector3.RIGHT*.39,.083,gold)
+            bar(pos-Vector3.FORWARD*.39,pos+Vector3.FORWARD*.39,.083,gold)
+            last=pos
+    stream.surface_end()

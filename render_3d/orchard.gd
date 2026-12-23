@@ -8,6 +8,9 @@ var solids: Array[Vector3] = []
 var flocks: Array[Node3D] = []
 var tree_source := "built-in"
 var oak: Node3D
+var props:Array[Node3D]=[]
+var stones_group:MultiMeshInstance3D
+var cutaway:=false
 var meadow_mat := ShaderMaterial.new()
 var vegetation: Array[MultiMeshInstance3D]=[]
 
@@ -18,6 +21,7 @@ static func obj(asset:String) -> Node3D:
 func place(asset:String,p:Vector2,size:float=1.,angle:float=0.) -> Node3D:
     var n := obj(asset)
     add_child(n)
+    props.append(n)
     n.position=V.point(p)
     n.rotation.y=angle
     n.scale=Vector3.ONE*size
@@ -54,10 +58,23 @@ func setup(custom:String) -> void:
     rnd.seed=31216
     oak=replacement(custom)
     if not oak: oak=place("apple",V.TREE,1.10,.18)
+    if not props.has(oak):props.append(oak)
     print("Orchard asset: ",tree_source)
     solids.append(Vector3(V.TREE.x,V.TREE.y,.7))
     place("gate",Vector2(0,V.GATE),1.,0)
-    place("croft",V.BARN,1.,.41)
+    place("home",V.BARN)
+    place("shed",V.SHED)
+    place("well",V.WELL)
+    place("butt",V.BUTT)
+    place("nettle",V.NETTLE)
+    place("mint",V.MINT)
+    for spot:Vector2 in [V.BARN,V.SHED]:
+        var lamp:=OmniLight3D.new()
+        lamp.light_color=Color("ffcf83")
+        lamp.light_energy=2.1
+        lamp.omni_range=5.
+        lamp.position=V.point(spot,2.32)
+        add_child(lamp)
     for p: Vector2 in [Vector2(-9,21),Vector2(-17,6),Vector2(-24,-8),Vector2(-25,-14),Vector2(-7,-18),Vector2(14,-1),Vector2(21,11),Vector2(9,-18),Vector2(14,-22),Vector2(-11,33)]:
         var size:=rnd.randf_range(.84,1.26)
         place("ash" if p.x!=-17 else "rowan",p,size,rnd.randf()*TAU)
@@ -130,7 +147,7 @@ func make_walls() -> void:
         var s:=rnd.randf_range(.03,.25) if i%2==0 else rnd.randf_range(.05,.63)
         stones.append(Transform3D(Basis(Vector3.UP,rnd.randf()*TAU).scaled_local(Vector3(s,s*.35,s*.82)),V.point(Vector2(x,z))))
         colors.append(Color("524737").lerp(Color("c6b48e"),rnd.randf()).srgb_to_linear())
-    instances(pebbles,stones,colors)
+    stones_group=instances(pebbles,stones,colors)
 
 static func wall_at(line:int,x:float) -> bool:
     match line:
@@ -141,7 +158,7 @@ static func wall_at(line:int,x:float) -> bool:
 
 func clear_position(p:Vector2) -> bool:
     if absf(p.x)>37.5 or absf(p.y)>37.5:return false
-    if (p-V.BARN).rotated(.41).abs().x<4.34 and (p-V.BARN).rotated(.41).abs().y<3.48:return false
+    if V.blocked(p):return false
     if absf(p.y-V.GATE)<.54 and absf(p.x)>1.39:return false
     if absf(p.x+1.56)<.37 and p.y>V.GATE-3.58 and p.y<V.GATE:return false
     for j:int in range(1,4):
@@ -191,6 +208,7 @@ func sow() -> void:
             var z:=rnd.randf_range(-39,39)
             var p:=Vector2(x,z)
             var grain:=sin(x*1.42+z*.77)+sin(z*1.8+x*.42)
+            if V.shed(p) or p.distance_to(V.MINT)<.64 or p.distance_to(V.NETTLE)<.64:continue
             if V.clay(x,z)>rnd.randf_range(.36,.9) or p.distance_to(V.BARN)<5: continue
             if kind and grain<.38:continue
             var s:=rnd.randf_range(.5,1.35)+grain*.19
@@ -204,9 +222,23 @@ func obstructed(q:Vector3) -> bool:
     var p:=Vector2(q.x,q.z)
     var h:=q.y-V.height(q.x,q.z)
     if h<.31:return true
-    var house:=(p-V.BARN).rotated(.41).abs()
+    # The gate is a rigid model on one foundation, even where the hill falls away.
+    if absf(p.y-V.GATE)<3.7 and q.y<V.height(0,V.GATE)+2.05:
+        if absf(p.y-V.GATE)<.38 and absf(p.x)>1.52 and absf(p.x)<7.17:return true
+        if absf(p.x+1.56)<.33 and p.y<=V.GATE:return true
+    var house:=(p-V.BARN).abs()
+    if V.shed(p) and h<3.6:return true
     if house.x<4.8 and house.y<3.88 and h<6.25:return true
     for c:Vector3 in solids:
         var r:=c.z+.24 if h<2.31 else c.z*3.56
         if h<8. and p.distance_squared_to(Vector2(c.x,c.y))<r*r:return true
     return false
+
+func reveal(section:bool,at:Vector2) -> void:
+    if not section and not cutaway:return
+    cutaway=section
+    stones_group.visible=not section
+    for v:MultiMeshInstance3D in vegetation:v.visible=not section
+    for node:Node3D in props:
+        var d:=(Vector2(node.position.x,node.position.z)-at).abs()
+        node.visible=not section or maxf(d.x,d.y)>8.

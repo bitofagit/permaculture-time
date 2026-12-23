@@ -1,220 +1,252 @@
 class_name FieldHUD
-extends "res://ui/ink.gd"
-const V:=preload("res://sim/valley.gd")
-const Field:=preload("res://sim/rain_field.gd")
-const Walk:=preload("res://sim/walk.gd")
-const Camera:=preload("res://render_3d/field_camera.gd")
-var state:Walk
-var cam:Camera
-var menu:=false
-var clean:=false
-var muted:=false
-var high:=true
-var tip:=""
-var tip_left:=0.
-
-func clicked(p:Vector2) -> Key:
-    for key:Key in hits:
-        if hits[key].has_point(p):return key
-    return KEY_NONE
-
-func toast(s:String) -> void:
-    tip=s
-    tip_left=4.3
+extends "res://ui/panels.gd"
+const BAND:=Color("102a28f4")
+const FAINT:=Color("46615a")
 
 func _draw() -> void:
     hits.clear()
-    if not state or (clean and not menu):return
-    if cam.view>.0:glass()
-    if menu:
-        guide()
+    blocks.clear()
+    track=Rect2()
+    if menu!="" or clock.confirm:
+        modal()
         return
-    badge()
-    weather()
-    if cam.goggles:
-        scope()
-        plot_flags()
-    if state.phase==Walk.Phase.RESULT:result()
-    elif state.phase==Walk.Phase.RAIN:storm()
-    else:scout()
-    var x:=size.x-468
-    var y:=size.y-54
-    panel(Rect2(x-19,y-39,453,63),NIGHT,32)
-    goggles(Vector2(x+22,y-8))
-    x+=68
-    x+=legend(Vector2(x,y),KEY_G,"G","Land" if cam.goggles else "Goggles",true)
-    x+=legend(Vector2(x,y),KEY_V,"V","View")
-    legend(Vector2(x,y),KEY_ESCAPE,"Esc","Guide")
+    if clean:return
+    if cam.lens>0.:glass()
+    header()
+    bottom()
+    if clock.testing:line_of_time()
+    if cam.kind==Camera.Kind.PLAN:layers()
+    if cam.kind==Camera.Kind.LENS:inspect()
+    if (cam.kind==Camera.Kind.PLAN and not collapsed) or (not cam.overhead() and cam.kind!=Camera.Kind.LENS and (kit or context=="shed")):tools()
+    if state.mode==W.Mode.DEV:debug_box()
+    if readout:ledger()
     if tip_left>0.:
-        var width:=ui.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+50
-        panel(Rect2((size.x-width)*.5,40,width,54),NIGHT,28)
-        txt(Vector2(0,74),tip,20,SNOW,ui,HORIZONTAL_ALIGNMENT_CENTER,size.x)
-    elif state.phase==Walk.Phase.SCOUT and not cam.goggles:
-        var msg:="W A S D   Walk      •      Drag to look"
-        panel(Rect2(size.x-370,y-98,336,46),NIGHT,24)
-        txt(Vector2(size.x-370,y-68),msg,18,PALE,ui,HORIZONTAL_ALIGNMENT_CENTER,336)
+        var width:=minf(840.,bold.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+48)
+        panel(Rect2((size.x-width)*.5,93,width,46),NIGHT,20)
+        centre(Vector2(size.x*.5,123),tip,19,BRASS)
+    if not cam.overhead() and cam.kind!=Camera.Kind.LENS:
+        places()
+        if context!="" or can_climb:
+            var t:="Space    Climb tree"
+            if cam.clamber>0.:t="Space    Climb down"
+            elif context=="house":t="E    Field atlas       R    Rest until dawn"
+            elif context=="shed":t="E    Collect the tool kit"
+            elif context=="water":t="E    Inspect water stores"
+            panel(Rect2(size.x*.5-191,size.y-206,382,47),NIGHT,22)
+            centre(Vector2(size.x*.5,size.y-175),t,19,BRASS)
+    if resting:
+        button("wake",Rect2(size.x*.5-156,159,312,45),"Resting until dawn   ·   Stop",true)
 
-func badge() -> void:
-    var p:=Vector2(75,74)
-    panel(Rect2(36,35,322,79),NIGHT,40)
-    roundel(p,35)
-    drop(p+Vector2(0,4),15,MINT)
-    txt(Vector2(131,74),"Mossbeck",34,SNOW,display)
-    txt(Vector2(132,98),"YORKSHIRE UPLAND",14,BRASS,caps)
+func header() -> void:
+    plate(Rect2(24,20,492,62),31)
+    drop(Vector2(58,55),13,MINT)
+    txt(Vector2(87,61),"Mossbeck",29,SNOW,display)
+    button("menu",Rect2(250,31,113,40),"Menu   ▾")
+    button("water",Rect2(372,31,126,40),"Water   ▾",readout)
+    var end:=size.x-119
+    plate(Rect2(end-306,20,306,62),30)
+    mood(Vector2(end-270,51),state.rain()>.01)
+    var label:="Rain" if state.rain()>0 else ("Daylight" if state.sun_direction().y>0 else "Night")
+    txt(Vector2(end-236,58),label,18,SNOW,bold)
+    txt(Vector2(end-139,58),"Tank  %d L"%roundi(state.water.butt*.001),18,MINT,bold)
+    var c:=Vector2(size.x-65,58)
+    roundel(c,36)
+    hits["north"]=Rect2(c-Vector2(40,40),Vector2(80,80))
+    var north:=Vector2.UP.rotated(cam.yaw)
+    var right:=north.orthogonal()
+    draw_colored_polygon(PackedVector2Array([c+north*17,c+right*6,c-right*6]),BRASS)
+    draw_colored_polygon(PackedVector2Array([c-north*18,c+right*6,c-right*6]),MINT)
+    centre(c+north*24+Vector2(0,5),"N",14,SNOW)
+    if state.mode!=W.Mode.FARM:
+        button("storm",Rect2(size.x*.5-117,30,234,42),W.MODES[state.mode]+"   ·   Test shower",false,clock.testing)
 
-func weather() -> void:
-    var p:=Vector2(size.x-74,74)
-    var active:=state.phase==Walk.Phase.RAIN
-    var wet:=state.rain()>.01
-    var label:="Fair weather"
-    if active:label="Shower" if wet else "Draining"
-    if state.phase==Walk.Phase.RESULT:label="After rain"
-    panel(Rect2(p.x-205,35,244,79),NIGHT,40)
-    roundel(p,35)
-    mood(p,wet)
-    txt(Vector2(p.x-180,70),label,20,SNOW,bold)
-    var amount:=float(state.water.input_ml)/V.COUNT/1000.
-    txt(Vector2(p.x-180,95),("%.1f mm rain"%amount) if state.water.tick else "Dry ground",17,PALE)
+func bottom() -> void:
+    var y:=size.y-126.
+    var x:=size.x*.5
+    panel(Rect2(0,y,size.x,126),BAND,0,Color("937546"))
+    blocks.append(Rect2(0,y,size.x,126))
+    var title:="E    Place a gauge" if state.flag<0 else "Follow the rain"
+    var sub:="WASD   Walk     Drag   Look     Space   Jump"
+    if state.flag>=0:
+        title="At your flag    %.1f mm"%(state.water.surface[state.flag]*.001)
+        sub="Peak %.1f mm   ·   Leaving %.1f L/min"% [state.flag_peak*.001,state.water.flow[state.flag]*.001]
+    if state.last_stamp!="":title=state.last_stamp+"   ·   %.1f mm at gauge"%(state.water.surface[state.flag]*.001)
+    if state.held>0 and not cam.overhead():
+        title=W.TOOLS[state.held]+"    ·    "+W.PURPOSE[state.held]
+        sub="E   Use     0   Stow     %d/3 practice"%mini(3,state.experience[state.held])
+    if cam.kind==Camera.Kind.LENS:
+        title="Field goggles"
+        sub="X   Change lens     Scroll   Magnify"
+    if cam.overhead():
+        title="Ponder  /  Plan" if cam.kind==Camera.Kind.PLAN else "Bird’s-eye"
+        sub="Drag   Pan     Shift + drag   Tilt     Scroll   Zoom"
+        if brush and cam.kind==Camera.Kind.PLAN:sub="Paint  ·  "+W.TOOLS[brush]+"    Right-drag  ·  Pan"
+    txt(Vector2(31,y+39),title,25,SNOW,display)
+    txt(Vector2(31,y+69),sub,17,PALE)
+    txt(Vector2(31,y+100),"Nell    %d queued    ·    %d done    ·    %d stamina"%[state.orders.size(),state.finished,state.stamina],16,BRASS)
+    var t:=state.minute
+    if analogue:
+        var c:=Vector2(x-169,y+62)
+        roundel(c,42)
+        for k:int in 12:
+            var v:=Vector2.UP.rotated(k*TAU/12)
+            draw_line(c+v*28,c+v*33,BRASS,1.8,true)
+        draw_line(c,c+Vector2.UP.rotated(t*TAU/720.)*18,SNOW,4,true)
+        draw_line(c,c+Vector2.UP.rotated(t*TAU/60.)*29,BRASS,2,true)
+        draw_circle(c,3.,MINT)
+        hits["clock"]=Rect2(c-Vector2(46,46),Vector2(92,92))
+    var width:=222. if analogue else 298.
+    var left:=x-109 if analogue else x-185
+    button("digital",Rect2(left,y+14,width,42),W.stamp(t),false,false,21 if analogue else 24)
+    button("play",Rect2(left,y+66,104,39),"Play" if clock.paused else "Pause",clock.paused)
+    button("speed",Rect2(left+114,y+66,width-114,39),"%d×   F"%clock.speed())
+    button("trial",Rect2(x+125,y+14,146,42),"Discard   T" if clock.testing else "Explore   T",clock.testing)
+    var points:="Unlimited" if state.mode!=W.Mode.FARM else "%d time pts"%state.points()
+    centre(Vector2(x+198,y+92),points,17,MINT)
+    var a:=size.x-413
+    button("lens",Rect2(a,y+14,164,42),"G   Goggles",cam.kind==Camera.Kind.LENS)
+    button("plan",Rect2(a+174,y+14,210,42),"P   Ponder / Plan",cam.kind==Camera.Kind.PLAN)
+    button("gear",Rect2(a,y+66,164,39),"Tools   ▴",kit)
+    button("bird",Rect2(a+174,y+66,210,39),"B   Bird’s-eye",cam.kind==Camera.Kind.BIRD)
 
-func scout() -> void:
-    var y:=size.y-180
-    panel(Rect2(34,y,532,150),NIGHT,23)
-    txt(Vector2(60,y+45),"Where will rain collect?" if state.samples[2]<0 else "Read the hillside",32,SNOW,display)
-    txt(Vector2(60,y+78),state.next_challenge(),19,PALE)
-    legend(Vector2(60,y+122),KEY_E,"E","Plant flag & call rain",true)
-    if state.attempts>0:stamps(Vector2(318,y+114))
+func line_of_time() -> void:
+    var y:=size.y-242.
+    var x:=size.x*.5
+    plate(Rect2(x-543,y,1086,106),18)
+    button("back",Rect2(x-527,y+15,132,37),"Forward" if clock.reverse else "Reverse",clock.reverse)
+    button("accept",Rect2(x+379,y+15,146,37),"New now",true)
+    var heading:="Drag to explore     ·     Double-click to adopt this moment"
+    if clock.waiting:heading="Calculating   "+W.stamp(clock.anchor+clock.requested)
+    elif clock.cursor==clock.limit and not clock.unlimited:heading="Time points spent   ·   Rewind or choose a new present"
+    centre(Vector2(x,y+34),heading,17,MINT)
+    track=Rect2(x-364,y+42,721,36)
+    hits["line"]=track
+    var a:=track.position+Vector2(0,18)
+    var b:=a+Vector2(track.size.x,0)
+    var at:=a.lerp(b,float(clock.cursor)/clock.limit)
+    var to:=a.lerp(b,float(clock.end)/clock.limit)
+    draw_line(a,b,FAINT,6,true)
+    draw_line(a,to,MINT,6,true)
+    for i:int in 13:
+        var p:=a.lerp(b,i/12.)
+        draw_line(p-Vector2(0,7),p+Vector2(0,7),PALE,1.3,true)
+    draw_circle(a,9.,SNOW,true,-1,true)
+    draw_circle(to,10.,MINT,false,2.,true)
+    draw_circle(at,8.,BRASS,true,-1,true)
+    txt(Vector2(x-521,y+90),"From   "+W.stamp(clock.anchor),17,SNOW,bold)
+    centre(Vector2(x,y+90),"To    "+W.stamp(clock.anchor+clock.end),17,MINT)
+    txt(Vector2(x+302,y+90),"Limit   "+W.stamp(clock.anchor+clock.limit),17,PALE)
 
-func storm() -> void:
-    var y:=size.y-193
+func layers() -> void:
+    plate(Rect2(24,113,246,369),16)
+    txt(Vector2(44,151),"Plan layers",25,SNOW,display)
+    for i:int in 4:button("map"+str(i),Rect2(42,170+46*i,209,38),LAYERS[i],layer==i)
+    var id:=V.cell(cam.aim if not brush else aim_point)
+    var level:=state.survey[id] if state.mode==W.Mode.FARM else 3
     var f:=state.water
-    panel(Rect2(34,y,538,163),NIGHT,23)
-    txt(Vector2(60,y+44),"Time paused" if state.paused else "Follow the rain",31,SNOW,display)
-    txt(Vector2(447,y+42),"%d s   ·   %d×"%[ceili((Field.END-f.tick)*Field.DT),state.speed],20,BRASS,bold)
-    var at:=state.flag
-    var depth:=f.surface[at]*.001
-    txt(Vector2(60,y+78),"At your flag   %.1f mm deep     ·     Peak   %.1f mm"%[depth,state.marked_mm()],19,MINT)
-    panel(Rect2(60,y+96,480,5),Color("395658"),2)
-    draw_rect(Rect2(60,y+96,480.*f.tick/Field.END,5),MINT)
-    var x:=60.
-    x+=legend(Vector2(x,y+137),KEY_SPACE,"Space","Resume" if state.paused else "Pause")
-    x+=legend(Vector2(x,y+137),KEY_F,"F","Speed")
-    legend(Vector2(x,y+137),KEY_R,"R","Replay")
+    txt(Vector2(44,381),"%d m² surveyed"%state.seen,17,BRASS,bold)
+    var a:="Unsurveyed"
+    var b:="Look through G first"
+    if level>0:
+        a="Height   %.1f m"%(f.grade[id]*.000001)
+        b="Scan closer for soil"
+        if level>=2:b="Water   %.1f mm"%(f.surface[id]*.001)
+        if level>=3:b="Soil   %.1f mm"%(f.absorbed[id]*.001)
+    if layer==3:
+        a="Aquifer   ·   schematic"
+        b="Well   %d / 2400 L"%roundi(f.aquifer*.001)
+    if layer==1 and level>=2:
+        a="Stored    %.1f L"%(f.surface[id]*.001)
+        b="Flow   %.1f L/min"%(f.flow[id]*.001)
+    txt(Vector2(44,416),a,18,SNOW,bold)
+    txt(Vector2(44,449),b,17,MINT)
+    if layer in [1,3]:
+        plate(Rect2(24,494,246,94))
+        txt(Vector2(44,530),"Blue   ·   Aquifer" if layer==3 else "Deep blue   ·   Pools",17,MINT,bold)
+        txt(Vector2(44,562),"Streaks   ·   Recharge" if layer==3 else "Pale streaks   ·   Flow",17,PALE)
+    if layer==2 and level<3:txt(Vector2(44,469),"Inspect at close range",15,BRASS)
 
-func result() -> void:
-    var y:=size.y-334
-    panel(Rect2(34,y,594,304),NIGHT,24)
-    txt(Vector2(60,y+43),state.verdict(),32,SNOW,display)
-    stamps(Vector2(385,y+33))
-    txt(Vector2(60,y+78),"At your flag    %.1f mm peak    ·    %.1f mm into soil"%[state.marked_mm(),state.water.absorbed[state.flag]*.001],20,MINT,bold)
-    draw_multiline_string(ui,Vector2(60,y+109),state.reason(),HORIZONTAL_ALIGNMENT_LEFT,531,19,2,PALE)
-    txt(Vector2(60,y+174),"ACROSS THE WHOLE HILLSIDE",14,BRASS,caps)
-    var f:=state.water
-    var x:=60.
-    var labels:=["In soil","On land","Ran off"]
-    var colours: Array[Color]=[BRASS,MINT,SNOW]
-    var totals: Array[int]=[f.stored_ml,f.standing(),f.exported_ml]
-    for j:int in 3:
-        var share:=float(totals[j])/f.input_ml
-        var w:=share*536.
-        draw_rect(Rect2(x,y+187,w-2,8),colours[j])
-        txt(Vector2(60+j*183,y+226),"%s  %.1f%%"%[labels[j],share*100.],18,colours[j],bold)
-        x+=w
-    x=60.
-    x+=legend(Vector2(x,y+273),KEY_E,"E","Try a new spot",true)
-    x+=legend(Vector2(x,y+273),KEY_R,"R","Replay")
-    legend(Vector2(x,y+273),KEY_J,"J","Field notes")
+func tools() -> void:
+    var x:=size.x-261
+    var planning:=cam.kind==Camera.Kind.PLAN
+    plate(Rect2(x,112,236,414),18)
+    txt(Vector2(x+21,151),"Job brush" if planning else "Field tools",25,SNOW,display)
+    for i:int in 6:
+        var locked:=not state.learned(i) if planning else not state.can_use(i)
+        var name:="Pan" if planning and not i else W.TOOLS[i]
+        if i and locked:name+=("  %d/3"%state.experience[i]) if planning else "  ·"
+        button("tool"+str(i),Rect2(x+15,167+i*46,206,38),str(i)+"    "+name,(brush==i if planning else state.held==i),locked,17)
+    if context=="shed" and not planning:button("collect",Rect2(x+16,452,202,48),"E    Take tools",true)
+    elif planning and not state.orders.is_empty():
+        button("undo",Rect2(x+16,454,202,47),"Undo last job   Z")
+    elif planning:
+        txt(Vector2(x+18,467),"Use each tool 3 times",17,BRASS)
+        txt(Vector2(x+18,494),"to unlock its brush.",17,PALE)
+    else:
+        txt(Vector2(x+17,467),"Collect at the shed",17,BRASS)
+        txt(Vector2(x+17,494),"left below the gate.",17,PALE)
 
 func glass() -> void:
-    var a:=cam.view
-    var w:=size.x
-    var h:=size.y
-    for x:float in [0.,w]:
-        for y:float in [0.,h]:
-            var inset:=Vector2(1 if x==0 else -1,1 if y==0 else -1)
-            var origin:=Vector2(x,y)
-            var pts:=PackedVector2Array([origin])
-            for j:int in 25:
-                var q:=Vector2.ONE-Vector2.from_angle(j*PI/48.)
-                pts.append(origin+inset*q*245.*a)
-            pts.append(origin)
-            draw_colored_polygon(pts,Color(INK,.89*a))
-            draw_polyline(pts,Color(BRONZE,a),10.,true)
-            draw_polyline(pts,Color(BRASS,a),2.,true)
-    draw_rect(Rect2(5,5,w-10,h-10),Color(BRONZE,a),false,10)
-    draw_rect(Rect2(10,10,w-20,h-20),Color(BRASS,a),false,2)
-    for i:int in range(-10,11):
-        var p:=Vector2(w*.5+i*26.,11)
-        draw_line(p,p+Vector2(0,18 if i%5==0 else 9),Color(BRASS,a),2,true)
+    var a:=smoothstep(0.,1.,cam.lens)
+    var o:=Vector2(size.x*.5,size.y*(a-.5))
+    var r:=size.x*.5-25.
+    if a<.98:
+        var amount:=1.-smoothstep(.52,.98,a)
+        var c:=size*.5+Vector2(0.,size.y*(.5-a)*1.29)
+        var radius:=lerpf(65.,size.x*.31,a)
+        draw_line(c-Vector2(radius*1.2,0),c+Vector2(radius*1.2,0),Color(BRONZE,amount),19,true)
+        for side:float in [-1.,1.]:
+            var glass_c:=c+Vector2(radius*side*1.03,0.)
+            draw_circle(glass_c,radius,Color(.05,.25,.25,.38*amount),true,-1,true)
+            draw_arc(glass_c,radius,0,TAU,80,Color(BRONZE,amount),21,true)
+            draw_arc(glass_c,radius-6.,0,TAU,80,Color(BRASS,amount),4,true)
+            draw_arc(glass_c,radius*.79,3.45,4.66,36,Color(SNOW,.63*amount),5,true)
+    draw_arc(o,r,0.,TAU,150,Color(INK,.52),48,true)
+    draw_arc(o,r,0.,TAU,150,BRONZE,16,true)
+    draw_arc(o,r-6,0.,TAU,150,BRASS,3,true)
+    for i:int in 120:
+        var v:=Vector2.from_angle(i*TAU/120.)
+        draw_line(o+v*(r-10),o+v*(r-(32 if i%5==0 else 19)),BRASS,2.,true)
+    for k:int in 4:
+        var v:=Vector2.from_angle(k*PI*.5)
+        draw_line(o+v*17,o+v*38,SNOW,2,true)
+    draw_arc(o,12,0.,TAU,32,BRASS,2,true)
 
-func scope() -> void:
-    var at:=V.cell(cam.aim)
-    var x:=size.x-353
-    var y:=145.
+func inspect() -> void:
+    var p:=cam.aim
+    var id:=V.cell(p)
+    var a:="Close lens" if cam.macro else "Distance lens"
+    var x:=68.
+    plate(Rect2(x,158,308,184),18)
+    txt(Vector2(x+20,195),a+"    %.1f×"%cam.mag,22,BRASS,bold)
+    var title:=cam.specimen if cam.specimen!="" else ("Clay" if V.clay(p.x,p.y)>.43 else "Grassland")
+    var detail:="Fine teeth, rounded leaves" if title=="Mint" else "Deep teeth, pointed leaves"
+    if cam.specimen=="":detail="Water   %.1f mm"% (state.water.surface[id]*.001)
+    if not cam.sample_hit:title="Out of sight"
+    txt(Vector2(x+20,238),title,25,SNOW,display)
+    txt(Vector2(x+20,273),detail if cam.sample_hit else "Try a clearer angle",18,PALE)
+    txt(Vector2(x+20,310),"%d m² surveyed"%state.seen,18,MINT)
+
+func places() -> void:
+    if context!="" or cam.view>.1:return
+    for p:Vector2 in [V.SHED,V.BARN]:
+        var marker:=V.point(p,4.4 if p==V.SHED else 7.4)
+        if cam.is_position_behind(marker):continue
+        var pt:=cam.unproject_position(marker)
+        if pt.y<120 or pt.y>size.y-250 or pt.x<123 or pt.x>size.x-120:continue
+        if p==V.SHED and state.kit!=0:continue
+        if p==V.BARN and state.home_read:continue
+        panel(Rect2(pt-Vector2(67,21),Vector2(134,32)),NIGHT,15)
+        centre(pt+Vector2(0,1),"Tool shed" if p==V.SHED else "Farmhouse",16,BRASS)
+
+func ledger() -> void:
+    var x:=size.x*.5-210
+    plate(Rect2(x,98,420,267),18)
+    txt(Vector2(x+24,138),"Water stores",26,SNOW,display)
     var f:=state.water
-    panel(Rect2(x,y,319,217),NIGHT,22)
-    txt(Vector2(x+22,y+36),"SURVEY LENS",15,BRASS,caps)
-    txt(Vector2(x+22,y+73),"Height    %.1f m"%(f.grade[at]*.000001),25,SNOW,display)
-    txt(Vector2(x+22,y+105),"Water    %.1f mm"%(f.surface[at]*.001),19,MINT,bold)
-    txt(Vector2(x+22,y+135),"Gold lines   ·   1 m contours",18,BRASS)
-    txt(Vector2(x+22,y+163),"Blue arrows   ·   Downslope",18,MINT)
-    txt(Vector2(x+22,y+195),"WASD   Pan      Scroll   Zoom",17,PALE)
+    var lines:=["Water butt        %d / 240 L"%roundi(f.butt*.001),"Aquifer               %d / 2400 L"%roundi(f.aquifer*.001),"Hose used         %.1f L"%(f.irrigated*.001),"Runoff                %.1f L"%(f.exported_ml*.001)]
+    for k:int in 4:txt(Vector2(x+26,178+k*34),str(lines[k]),19,MINT)
+    button("accounts",Rect2(x+21,303,375,42),"Whole field budget")
 
-func guide() -> void:
-    draw_rect(Rect2(Vector2.ZERO,size),Color("061c22a8"))
-    var p:=size*.5-Vector2(475,334)
-    panel(Rect2(p,Vector2(950,668)),Color("102d2bfc"),29,BRONZE)
-    txt(p+Vector2(43,54),"P4S    /    FIELD NOTES     01",16,BRASS,caps)
-    txt(p+Vector2(42,114),"Follow the rain",51,SNOW,display)
-    txt(p+Vector2(43,158),"Find a spot where water pools at least 100 mm deep. Try it by eye first.",23,PALE)
-    var keys:=["W A S D   /   Shift","Drag   /   Arrows","E   /   N","G   /   Wheel","V   /   H","Space   /   F","R   /   Home"]
-    var desc:=["Walk or pan   /   Run","Look around","Flag a spot   /   Dry reset","Goggles   /   Zoom","Change view   /   Hide UI","Pause rain   /   1×  4×  16×","Replay   /   Return to gate"]
-    for i:int in keys.size():
-        var at:=p+Vector2(43,218+i*43)
-        txt(at,str(keys[i]),19,BRASS,bold)
-        txt(at+Vector2(183,0),str(desc[i]),18)
-    draw_line(p+Vector2(470,193),p+Vector2(470,516),Color("44605a"),1)
-    var sx:=p+Vector2(504,218)
-    txt(sx,"Reading the slope",28,SNOW,display)
-    var note:="Walk past the apple tree. Each flag earns a field stamp. Can you find all three ways rain travels?"
-    if state.attempts>0:
-        note=state.next_challenge()+" Walk the slope and try again after each shower."
-    draw_multiline_string(ui,sx+Vector2(0,39),note,HORIZONTAL_ALIGNMENT_LEFT,395,20,4,PALE)
-    var body:="Close contours mean steeper ground. The same rain falls each time. A flag measures water without changing its path."
-    draw_multiline_string(ui,sx+Vector2(0,137),body,HORIZONTAL_ALIGNMENT_LEFT,391,18,4,PALE)
-    stamps(sx+Vector2(0,245))
-    txt(sx+Vector2(0,301),"Attempts   %d      Best peak   %.1f mm"%[state.attempts,state.best_mm],19,MINT,bold)
-    draw_line(p+Vector2(43,546),p+Vector2(906,546),Color("44605a"),1)
-    var x:=p.x+44.
-    var y:=p.y+610.
-    x+=legend(Vector2(x,y),KEY_ESCAPE,"Esc","Resume",true)
-    x+=legend(Vector2(x,y),KEY_M,"M","Unmute" if muted else "Mute")
-    x+=legend(Vector2(x,y),KEY_L,"L","Lighter graphics" if high else "Full graphics")
-    x+=legend(Vector2(x,y),KEY_F11,"F11","Full screen")
-    legend(Vector2(x,y),KEY_Q,"Q","Quit")
-
-func stamps(at:Vector2) -> void:
-    for i:int in 3:
-        var taken:=state.samples[i]>=0
-        var p:=at+Vector2(74*i,0)
-        panel(Rect2(p-Vector2(0,14),Vector2(68,28)),BRASS if taken else Color("2a4544"),14)
-        centre(p+Vector2(34,6),state.sample_names[i],16,INK if taken else PALE,bold)
-
-func plot_flags() -> void:
-    if cam.view<.92:return
-    for j:int in 4:
-        var id:=state.flag if j==3 else state.samples[j]
-        if id<0 or (id==state.flag and j<3):continue
-        var p:=V.position_of(id)
-        var pos:=V.point(p,state.volume_at(p)+.18)
-        if cam.is_position_behind(pos):continue
-        var xy:=cam.unproject_position(pos)
-        if xy.x<100 or xy.y<152 or xy.x>size.x-110 or xy.y>size.y-145:continue
-        if xy.x>size.x-381 and xy.y<399:continue
-        if xy.x<680 and xy.y>size.y-353:continue
-        var tone:=BRASS if j==3 else MINT
-        var label:="Your flag" if j==3 else state.sample_names[j]
-        var width:=106. if j==3 else 70.
-        draw_line(xy,xy-Vector2(0,37),INK,4,true)
-        draw_line(xy,xy-Vector2(0,37),tone,2,true)
-        panel(Rect2(xy-Vector2(width*.5,63),Vector2(width,32)),INK,16,tone)
-        centre(xy-Vector2(0,41),label,17,tone)
+func debug_box() -> void:
+    txt(Vector2(35,size.y-264),"DEV    %d fps     (%d, %d)     %d mL error     F6 shed   F7 house   F8 hollow"%[Engine.get_frames_per_second(),state.player.x,state.player.y,state.water.balance_error()],18,BRASS,bold)

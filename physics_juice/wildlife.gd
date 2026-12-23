@@ -78,7 +78,7 @@ func sync(t:float,rain:float,lift:float) -> void:
         tr.basis=tr.basis.rotated(tr.basis.x.normalized(),-bend)
         tr.origin.y+=sin(1.93*t+i)*.012
         grazing[i].transform=tr
-    var chimney:=V.point(V.BARN,8.)+Basis(Vector3.UP,.41)*Vector3(-2.7,0.,-1.5)
+    var chimney:=V.point(V.BARN,8.)+Vector3(-2.7,0.,-1.5)
     for i:int in cloudlets.size():
         var age:=fmod(t*.26+i*.091,1.)
         cloudlets[i].position=chimney+Vector3(3.*age*age+.22*age*sin(3.*t-i),age*4.1,-age*.67)

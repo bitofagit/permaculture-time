@@ -22,7 +22,7 @@ func measure(walk:Walk) -> void:
     strength=0.
     centre=Vector3.ZERO
     streaks.clear()
-    if walk.phase!=Walk.Phase.RAIN:return
+    if not walk.water.active:return
     var f:=walk.water
     for i:int in V.COUNT:
         var to:=f.target[i]

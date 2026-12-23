@@ -15,14 +15,15 @@ var absorbed := PackedInt32Array()
 var peak := PackedInt32Array()
 var grade := PackedInt32Array()
 var drainage := PackedInt32Array()
-var transport := PackedInt32Array()
+var transport := PackedInt64Array()
 var target := PackedInt32Array()
 var strongest := -1
 var flow := PackedInt32Array()
 var _next := PackedInt32Array()
 
 func _init() -> void:
-    for a: PackedInt32Array in [grade,drainage,target,surface,absorbed,peak,transport,flow,_next]:
+    transport.resize(V.COUNT)
+    for a: PackedInt32Array in [grade,drainage,target,surface,absorbed,peak,flow,_next]:
         a.resize(V.COUNT)
     for i: int in V.COUNT:
         var p := V.position_of(i)
@@ -36,7 +37,8 @@ func reset() -> void:
     exported_ml = 0
     input_ml = 0
     strongest = -1
-    for a: PackedInt32Array in [surface,absorbed,peak,transport,flow,_next]:
+    transport.fill(0)
+    for a: PackedInt32Array in [surface,absorbed,peak,flow,_next]:
         a.fill(0)
     target.fill(-1)
 
@@ -44,11 +46,19 @@ func rain_at(t: int) -> int:
     if t >= RAIN_END: return 0
     return mini(315,mini(35+t*12,(RAIN_END-t)*10))
 
-func advance() -> void:
-    if tick >= END: return
-    var rain := rain_at(tick)
+func advance(forcing:int=-1) -> void:
+    if forcing<0 and tick>=END:return
+    var rain:=forcing if forcing>=0 else rain_at(tick)
     input_ml += rain*V.COUNT
     tick += 1
+    if farming and rain==0 and not active:
+        if tick%20==0:dry_out()
+        return
+    if farming and rain>0:
+        var capture:=mini(BUTT_CAP-butt,rain*roof.size())
+        butt+=capture
+        for i:int in roof:surface[i]-=rain
+        surface[outlet]+=rain*roof.size()-capture
     for i: int in V.COUNT:
         var water := surface[i]+rain
         var sink := mini(water,drainage[i])
@@ -81,12 +91,15 @@ func advance() -> void:
         target[i] = low
         flow[i] = amount
         transport[i] += amount
+    active=false
     var previous := surface
     surface = _next
     _next = previous
     for i: int in V.COUNT:
+        if surface[i]>0:active=true
         peak[i] = maxi(peak[i],surface[i])
         if strongest<0 or peak[i]>peak[strongest]: strongest=i
+    if farming and tick%20==0:dry_out()
 
 func standing() -> int:
     var total := 0
@@ -94,4 +107,81 @@ func standing() -> int:
     return total
 
 func balance_error() -> int:
-    return input_ml - exported_ml - stored_ml - standing()
+    var used:=butt+aquifer-INITIAL+vapour if farming else 0
+    return input_ml - exported_ml - stored_ml - standing() - used
+
+const BUTT_CAP:=240000
+const WELL_CAP:=2400000
+const INITIAL:=1010000
+var farming:=false
+var active:=false
+var butt:=110000
+var aquifer:=900000
+var vapour:=0
+var irrigated:=0
+var recharge:=0
+var outlet:=V.cell(V.BUTT+Vector2(1.,0.))
+var roof:=PackedInt32Array()
+var harvest:=PackedInt32Array()
+var treatment:=PackedInt32Array()
+var base_grade:=PackedInt32Array()
+var base_drain:=PackedInt32Array()
+var revision:=0
+
+func farm() -> void:
+    farming=true
+    base_grade=grade.duplicate()
+    base_drain=drainage.duplicate()
+    treatment.resize(V.COUNT)
+    harvest.resize(V.COUNT)
+    for x:int in range(-2,3):
+        for z:int in range(-1,2):roof.append(V.cell(V.SHED+Vector2(x,z)))
+
+func dry_out() -> void:
+    for i:int in V.COUNT:
+        if absorbed[i]==0:continue
+        var lost:=mini(absorbed[i],45)
+        vapour+=lost
+        var deep:=mini(maxi(0,absorbed[i]-16000)>>3,400)
+        deep=mini(deep,WELL_CAP-aquifer)
+        aquifer+=deep
+        harvest[i]+=deep
+        recharge+=deep
+        stored_ml-=lost+deep
+        absorbed[i]-=lost+deep
+
+func work(i:int,tool:int) -> bool:
+    if tool==5:
+        var litres:=mini(8000,butt+aquifer)
+        if litres<=0:return false
+        var draw:=mini(litres,butt)
+        butt-=draw
+        aquifer-=litres-draw
+        surface[i]+=litres
+        irrigated+=litres
+        active=true
+        return true
+    if tool<1 or tool>4:return false
+    treatment[i]=tool
+    match tool:
+        1:
+            grade[i]=maxi(base_grade[i]-600000,grade[i]-200000)
+            drainage[i]=base_drain[i]+25
+        2:
+            grade[i]=base_grade[i]
+            drainage[i]=base_drain[i]+45
+        3:
+            grade[i]=base_grade[i]-65000
+            drainage[i]=base_drain[i]+96
+        4:
+            grade[i]=base_grade[i]-30000
+            drainage[i]=base_drain[i]+155
+    revision+=1
+    return true
+
+func offset(q:Vector2) -> float:
+    var i:=V.cell(q)
+    return (grade[i]-base_grade[i])*.000001
+
+func depth(q:Vector2) -> float:
+    return surface[V.cell(q)]*.000001

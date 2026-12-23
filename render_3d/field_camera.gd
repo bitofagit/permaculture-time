@@ -3,90 +3,200 @@ extends Camera3D
 const V:=preload("res://sim/valley.gd")
 const Walk:=preload("res://sim/walk.gd")
 const Grove:=preload("res://render_3d/orchard.gd")
+enum Kind { WALK, LENS, PLAN, BIRD }
+var kind:=Kind.WALK
 var yaw:=0.
 var pitch:=-.33
 var first:=false
-var goggles:=false
-var lift:=0.
-var view:=0.
-var focus:=Vector2()
-var altitude:=37.
-var aim:=Vector2()
-var stride:=0.
-var lateral:=1.72
 var follow_distance:=4.8
-var movement:=Vector2.ZERO
 var distance:=4.8
+var movement:=Vector2.ZERO
+var stride:=0.
+var aim:=Vector2()
+var focus:=Vector2()
+var lens:=0.
+var mag:=1.
+var macro:=false
+var view:=0.
+var altitude:=35.
+var angle:=1.21
+var lift:=0.
+var thought:=0.
+var pose:=0
+var up:=0.
+var vertical:=0.
+var climbing:=false
+var clamber:=0.
+var tree:=Vector2()
+var ground:=Vector2()
+var hidden:=false
+var indoors:=false
+var scan_delay:=0.
+var specimen:=""
+var angle_home:=0.
+var facing:=0.
+var sample_hit:=false
+var sampled_at:=Vector2(99,99)
+var shown_high:=false
 
 func _ready() -> void:
-    far=560
-    near=.065
+    far=620
+    near=.038
     fov=61.
 
-func forward() -> Vector2:
-    return Vector2(-sin(yaw),-cos(yaw))
+func overhead() -> bool:return kind>=Kind.PLAN
+func forward() -> Vector2:return Vector2(-sin(yaw),-cos(yaw))
+func right() -> Vector2:return -forward().orthogonal()
 
-func turn(d:Vector2) -> void:
-    yaw=wrapf(yaw-d.x*.0038,-PI,PI)
-    if !goggles:pitch=clampf(pitch-d.y*.0031,-1.06,.68 if first else .285)
+func change(next:int,w:Walk) -> void:
+    if next>=Kind.PLAN and not overhead():
+        focus=(w.player+forward()*6.).clamp(Vector2(-36,-36),Vector2(36,36))
+        pose=(pose+1)%3
+    if next==Kind.LENS:
+        mag=1.
+        macro=false
+        sample_hit=false
+    if kind==Kind.LENS and next==Kind.WALK:pitch=clampf(pitch,-.75,.16)
+    kind=next as Kind
 
-func toggle(p:Vector2) -> void:
-    goggles=!goggles
-    if goggles:
-        focus=(p+forward()*9.).clamp(Vector2(-34,-34),Vector2(34,34))
+func zoom(by:float) -> void:
+    if overhead():altitude=clampf(altitude*pow(1.13,by),5.5,104.)
+    elif kind==Kind.LENS:mag=clampf(mag*pow(1.32,-by),1.,12.)
+    else:follow_distance=clampf(follow_distance+by*.46,3.,7.)
 
-func ground_walk(walk:Walk,grove:Grove,dt:float) -> void:
-    var override:=Input.is_key_pressed(KEY_SHIFT)
-    var d:=movement.rotated(-yaw)
-    if goggles:
-        walk.pace=Vector2.ZERO
-        focus=(focus+d*(20. if override else 11.)*dt).clamp(Vector2(-36,-36),Vector2(36,36))
+func drag(delta:Vector2,rotate:bool,tilting:bool) -> void:
+    if overhead():
+        if tilting:
+            angle=clampf(angle+delta.y*.005,.38,1.557)
+            yaw=wrapf(yaw-delta.x*.005,-PI,PI)
+        elif rotate:yaw=wrapf(yaw-delta.x*.005,-PI,PI)
+        else:
+            var units:=altitude/get_viewport().get_visible_rect().size.y
+            focus+=(forward()*delta.y/sin(angle)-right()*delta.x)*units
+            focus=focus.clamp(Vector2(-38,-38),Vector2(38,38))
         return
-    var start:=walk.player
-    var slow:=1.-clampf(walk.volume_at(start)*1.5,0.,.56)
-    var vel:=d*(6.2 if override else 3.42)*slow
-    walk.pace=walk.pace.move_toward(vel,dt*17.)
-    for tick:int in 2:
-        for axis:int in 2:
-            var q:=walk.player
-            q[axis]+=walk.pace[axis]*dt*.5
-            if grove.clear_position(q):walk.player=q
-            else:walk.pace[axis]=0.
-    stride+=walk.player.distance_to(start)*3.5
+    var damping:=maxf(1.,mag*.71) if kind==Kind.LENS else 1.
+    yaw=wrapf(yaw-delta.x*.0038/damping,-PI,PI)
+    pitch=clampf(pitch-delta.y*.0031/damping,-1.51 if kind==Kind.LENS or first else -1.,.92 if first or kind==Kind.LENS else .26)
 
-func refresh(walk:Walk,grove:Grove,dt:float) -> void:
-    lift=move_toward(lift,1. if goggles else 0.,dt*1.17)
-    view=smoothstep(0.,1.,lift)
-    var p:=walk.player
+func near_tree(w:Walk,g:Grove) -> Vector2:
+    var best:=Vector2.INF
+    for t:Vector3 in g.solids:
+        var q:=Vector2(t.x,t.y)
+        if w.player.distance_to(q)<2.12:best=q
+    return best
+
+func jump(w:Walk,g:Grove) -> void:
+    if overhead() or up>.03:return
+    if climbing:
+        climbing=false
+        pitch=-.35
+        return
+    var q:=near_tree(w,g)
+    if q.is_finite() and clamber==0.:
+        climbing=true
+        tree=q
+        ground=w.player
+        pitch=-.46
+    elif clamber==0.:
+        vertical=5.65
+
+func step(w:Walk,g:Grove,dt:float) -> void:
+    var sprint:=Input.is_key_pressed(KEY_SHIFT)
+    var d:=movement.rotated(-yaw)
+    if overhead():
+        w.pace=Vector2.ZERO
+        focus=(focus+d*clampf(altitude*.39,4.,32.)*dt).clamp(Vector2(-38,-38),Vector2(38,38))
+        return
+    if climbing or clamber>0.:
+        clamber=move_toward(clamber,1. if climbing else 0.,dt*.64)
+        w.pace=Vector2.ZERO
+        w.player=ground.lerp(tree,.59*smoothstep(0.,1.,clamber))
+        if clamber>=1. and not shown_high:
+            shown_high=true
+            w.observer=2
+        return
+    vertical-=dt*14.
+    up=maxf(0.,up+vertical*dt)
+    if up==0.:vertical=0.
+    var start:=w.player
+    var slow:=1.-clampf(w.volume_at(start)*1.5,0.,.56)
+    var vel:=d*(1.45 if kind==Kind.LENS else (6.2 if sprint else 3.42))*slow
+    w.pace=w.pace.move_toward(vel,dt*18.)
+    for k:int in 3:
+        for axis:int in 2:
+            var q:=w.player
+            q[axis]+=w.pace[axis]*dt/3.
+            if g.clear_position(q):w.player=q
+            else:w.pace[axis]=0.
+    stride+=w.player.distance_to(start)*3.5
+
+func eye_height() -> float:
+    return up+clamber*6.93
+
+func refresh(w:Walk,g:Grove,dt:float) -> void:
+    var p:=w.player
     var front:=forward()
-    var near_pos:=V.point(p,1.69)
-    var fall:=sin(pitch)
-    var angle:=yaw
-    var reach:=3.8 if first else 4.3
-    if not first:
-        var right:=front.orthogonal()*-1.
-        var shoulder:=1.72*clampf(follow_distance*.22,0.,1.)
-        var centre:=V.point(p,1.26)
-        var offset:=Vector3(front.x*cos(pitch),fall,front.y*cos(pitch))
-        var side:=Vector3(right.x,0,right.y)
-        var goal:=centre-offset*follow_distance+side*shoulder
-        var ratio:=1.
+    var watch:=overhead()
+    lens=move_toward(lens,1. if kind==Kind.LENS else 0.,dt*1.92)
+    lift=move_toward(lift,1. if watch else 0.,dt*.72)
+    view=smoothstep(.35,1.,lift)
+    thought=smoothstep(.0,.21,lift)*(1.-smoothstep(.33,.61,lift))
+    indoors=V.inside(p) or V.shed(p)
+    var close:=1. if first or indoors or clamber>.0 else smoothstep(.0,1.,lens)
+    close*=1.-smoothstep(0.,.19,lift)
+    var tilt:=lerpf(pitch,-.28,smoothstep(0.,.31,lift))
+    if macro and kind==Kind.LENS:tilt=clampf(pitch,-1.49,-.24)
+    var base:=V.point(p,eye_height()+w.water.offset(p))
+    var eye:=base+Vector3.UP*(1.66+sin(stride)*.017)
+    var behind:=Vector3(front.x*cos(pitch),sin(pitch),front.y*cos(pitch))
+    var side:=Vector3(right().x,0,right().y)
+    var third:=base+Vector3.UP*1.26
+    var lateral:=1.65
+    var desired:=third-behind*follow_distance+side*lateral
+    var ratio:=1.
+    if close<.99 and view<.99 and not indoors:
         for i:int in range(1,17):
-            var t:=i/16.
-            var probe:=centre.lerp(goal,t)
-            if grove.obstructed(probe):
-                ratio=maxf(.09,t-.08)
+            if g.obstructed(third.lerp(desired,i/16.)):
+                ratio=maxf(.09,i/16.-.08)
                 break
-        distance=minf(ratio*follow_distance,move_toward(distance,follow_distance,6.*dt))
-        lateral=shoulder*distance/follow_distance
-        near_pos=centre-offset*distance+side*lateral
-        near_pos.y=maxf(near_pos.y,V.height(near_pos.x,near_pos.z)+.42)
-        angle+=atan2(lateral,reach+cos(pitch)*distance)
-    else:
-        near_pos.y+=sin(stride)*.022+maxf(0.,walk.volume_at(p)-.90)*.32
-    var far_pos:=V.point(focus-front*(altitude*.31),0.)
-    far_pos.y=V.height(focus.x,focus.y)+altitude
-    position=near_pos.lerp(far_pos,view)
-    rotation=Vector3(lerpf(pitch,-1.27,view),lerp_angle(angle,yaw,view),0.)
-    fov=lerpf(61. if not first else 71.,54.,view)+sin(view*PI)*8.
-    aim=focus if goggles else (p+front*reach).clamp(Vector2(-37,-37),Vector2(37,37))
+    distance=minf(ratio*follow_distance,move_toward(distance,follow_distance,dt*7.))
+    var reach:=2.15 if w.held else 3.5
+    var extra:=atan2(lateral*distance/follow_distance,reach+cos(pitch)*distance)
+    var near_pos:=third.lerp(desired,distance/follow_distance).lerp(eye,close)
+    near_pos.y=maxf(near_pos.y,V.height(near_pos.x,near_pos.z)+.39)
+    hidden=(close>.82 or distance<1.1) and view<.12
+    var high:=V.point(focus)+Vector3(-front.x*cos(angle),sin(angle),-front.y*cos(angle))*altitude
+    high.y=maxf(high.y,V.height(high.x,high.z)+1.9)
+    position=near_pos.lerp(high,view)
+    rotation=Vector3(lerpf(tilt,-angle,view),yaw+extra*(1.-close)*(1.-view),0.)
+    fov=lerpf(lerpf(61.,70.,close),rad_to_deg(2.*atan(.63/mag)),smoothstep(.15,1.,lens))
+    fov=lerpf(fov,54.,view)
+    aim=focus if watch else (p+front*reach).clamp(Vector2(-37,-37),Vector2(37,37))
+    if kind==Kind.LENS:
+        var hit:=pick(get_viewport().get_visible_rect().size*.5,w)
+        sample_hit=hit.is_finite()
+        if sample_hit:aim=hit
+        specimen=""
+        if sample_hit:
+            if aim.distance_to(V.MINT)<.61:specimen="Mint"
+            if aim.distance_to(V.NETTLE)<.57:specimen="Nettle"
+
+func pick(pixel:Vector2,w:Walk) -> Vector2:
+    var eye:=project_ray_origin(pixel)
+    var ray:=project_ray_normal(pixel)
+    var t:=.04
+    for k:int in 230:
+        var v:=eye+ray*t
+        var p:=Vector2(v.x,v.z)
+        var diff:=v.y-V.height(v.x,v.z)-w.water.offset(p)-w.volume_at(p)
+        if kind==Kind.LENS:
+            for plant:Vector2 in [V.MINT,V.NETTLE]:
+                var h:=.51 if plant==V.MINT else .82
+                if p.distance_to(plant)<.31 and diff<h and diff>=0.:return plant
+        if diff<=.016:
+            if absf(p.x)>38. or absf(p.y)>38.:return Vector2.INF
+            return p
+        t+=clampf(diff*.65,.04,.12 if kind==Kind.LENS and t<3.6 else 2.4)
+        if t>190.:break
+    return Vector2.INF

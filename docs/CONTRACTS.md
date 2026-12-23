@@ -1,47 +1,35 @@
-# How Mossbeck accounts for the rain
+# Mossbeck 0.2 simulation notes
 
-## Scope and ownership
+Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool responses are for comparing experiments in play. The two plants illustrate different leaf shapes. The farm and its schematic groundwater section are unsuitable for real site design or plant identification.
 
-Flight 1 is a single fictional Yorkshire hill. The player predicts, observes and replays. It is a simplified teaching model. It cannot predict flood depth on a real property or specify how to build drainage. The field, weather and absorption rates are authored for legibility. No real-site measurements were used.
+## State and time
 
-| Owner | Responsibility |
-| --- | --- |
-| sim/valley.gd | Authoritative height, clay mask, path and sample address |
-| sim/rain_field.gd | Fixed-step water transfers, accumulated stores and per-patch records |
-| sim/walk.gd | Walk clock, helper path, scoring and the three session stamps |
-| render_3d | Ground and water meshes, camera, walkable area, actors, flag, goggles and asset import |
-| physics_juice | Weather, wildlife and visual tracers derived from the latest flows |
-| audio | Loops, effects and the location of nearby flowing water |
-| main.gd and ui/ | Input, clock dispatch, readouts and drawing |
+* sim/valley.gd owns the land and locations. X increases east, Z south. In sim/walk.gd one minute advances the crew, then rainfall and drainage, then any gauge. The date starts at 07:40 on 30 September. A non-leap calendar repeats. The light travels east to west from 06:00 to 18:00. There is no latitude or seasonal adjustment.
+* sim/timeline.gd calls that minute step four times per real second at 1×. It caps catch-up work per frame. Long jumps can take several frames. Farm mode starts with six forecast hours. The first climb and atlas each add two. Every fully practised tool adds two. New stamp types add one each. Survey area and detailed studies can supply up to twelve more. This allowance defines a trial horizon measured from its anchor. Creative and Dev extend the horizon by another day during playback at the end.
+* T captures the original WalkState and RainField value data. The navigation grid stays in place. The trial only permits map actions. Its minute-indexed log stores additions and undo operations. Each checkpoint precedes actions at its minute. Seeking restores the nearest earlier state, reapplies its commands once and advances in bounded batches. Editing a past minute discards later snapshots and keeps later commands for replay. Orders remain subject to normal validation.
+* The white point is the anchor. The turquoise endpoint retains the furthest reached minute. The gold bead is the currently simulated minute. Confirming keeps the selected world and its pending queue. Discard restores the original bytes, speed, partial step and pause setting. Both release the trial log and snapshot buffers. Up to 54 snapshots include the origin, with new copies every twelve minutes. Older seeks may require recomputation. The action log grows with edits. There is no disk save or undo after confirmation. Camera settings, cosmetic effects and audio are outside the snapshots.
 
-No camera, animation, sound, file or wall clock is read by RainField. The current walk controller queries the scenery for collisions. Those collisions, the helper and the predictive flag have no effect on water. The worker is a walking companion this week. There is no persistent save, worker job, excavation or backwards stepping yet. The journal is session-only.
+## Water
 
-## Units and time
+One cell is 1 m². The field has 81 × 81 cells. Elevations are integer micrometres and volumes are mL. In this grid 1 L of stored water on a cell is 1 mm of depth. Flow is the volume leaving a cell in the latest minute, shown in L/min. Summing transport over many cells counts the same water repeatedly.
 
-The 81 × 81 samples represent 6,561 square metres. X increases eastward and Z southward. The low boundary at Z = −40 is open. Other edges are closed. Elevation is in metres above an arbitrary local datum, stored as integer micrometres for head comparisons. A whole micrometre over one square metre equals one millilitre. Divide a local volume by 1,000 for depth in mm. Divide a field total by 6,561,000 for average depth in mm.
+Rain starts at 09:00 on day one. A second shower at half intensity starts at 14:00 on day two. The schedule repeats every two days. The 144-minute full shower supplies 37.147 mm. A flag records depth, peak and transfers. After rain stops it stamps Pool at a peak of 100 mm or above, otherwise Runoff if cumulative outflow exceeds 53% of local rainfall and Soak otherwise. These are game thresholds.
 
-192 steps at 0.25 seconds of playback give a 48-second event at 1×. Rain falls for 144 steps and drains for another 48. The time is compressed. The rainfall schedule gives 37.147 mm everywhere. Each step adds rain, takes a limited amount into soil and then routes excess downhill. The synthetic absorption limit ranges from 27 to 202 mL per step by clay cover. It is a cumulative sink with no saturation, evaporation or return flow.
+The shed diverts rain from 15 cells into a 240 L butt. Overflow reaches the adjacent outlet cell. The hose takes up to 8 L from the butt first and then from a shared aquifer capped at 2,400 L, through the well. Empty stores block irrigation. All modes use the same finite water.
 
-Each wet cell selects the lowest hydraulic head among itself and its four orthogonal neighbours. The transfer is capped at about three quarters of available water and half the positive head difference. Integer rounding is deterministic. An independent next buffer receives transfers before the grid swaps. The open row exports remaining water after infiltration. There is no diagonal flow or sediment transport. The visible trees and buildings have no canopy or roof catchment in this version.
+1. Each cell absorbs up to its current drainage rate. The base range is 27–202 mL/min. Rain that lands on the shed is counted once.
+2. Excess moves towards the lowest head among four neighbours and the cell itself, capped at about three quarters of the water and half the head difference. A second buffer receives simultaneous transfers. The northern edge exports excess.
+3. Every twenty minutes each cell loses up to 45 mL from soil to evaporation. A fraction of soil water above 16 L drains to the common aquifer, up to 400 mL per cell and subject to available capacity. The cutaway colours local soil and marks prior recharge. Its water level represents the shared reserve. There is no spatial groundwater solver.
+4. The balance is rainfall plus the initial 110 L butt and 900 L aquifer, less surface, soil, butt, aquifer, evaporation and cumulative export. Internal hose and recharge transfers cancel. All tests expect zero residual in mL.
 
-## Regression baseline
+The isolated 192-minute regression disables the farm stores and runs one full shower with 48 minutes of drainage. Its expected totals are 243,721,467 mL input, 168,840,656 mL absorbed, 33,402,552 mL exported and 41,478,259 mL on the surface. The highest peak in that fixture is 1,278,113 mL at (2, −5).
 
-| Store at step 192 | mL | Share of input |
-| --- | ---: | ---: |
-| Input | 243,721,467 | 100.0% |
-| Absorbed into soil | 168,808,649 | 69.3% |
-| Still on the surface | 41,500,226 | 17.0% |
-| Passed the low boundary | 33,412,592 | 13.7% |
-| Unaccounted | 0 | 0.0% |
+## Observation and work
 
-At every step, input equals absorbed plus remaining surface plus exported. Flow is a last-step transfer. Transport counts repeated movements through a square. Neither is another store. The highest peak is 1,277.053 mm at X = 2, Z = −5. A patch receives water from neighbours, so its peak can exceed the field's rainfall depth.
+The goggles sample a view cone with approximate line-of-sight tests. Height and magnification extend range. Nearby and closely inspected cells supply finer soil detail. Ponder uses remembered survey levels with live simulated measurements. Bird’s-eye has no information overlay. A successful manual stroke also records that square in detail.
 
-## How the flags work
+The spade lowers a cell by 20 cm per use up to 60 cm. Raking restores the original height. The hoe cuts a 6.5 cm furrow. The rotavator loosens a cross of up to five cells. Each treatment replaces its previous grade or drainage effect. These simplified effects are immediate and persist in the session. There is no sediment or crop model.
 
-Pool takes precedence if peak depth reaches 100 mm. Otherwise Runoff applies when absorption is less than half the direct rain or outgoing transfers exceed 40 L. The rest earn Soak. These are game thresholds, and a patch can experience several processes. A stamp remembers the latest representative location for that category. R repeats from zero water at the same flag. N clears the storm and keeps stamps. F changes the step rate without changing rainfall.
+After three successful hands-on uses, a tool can be painted on surveyed ground. Nell takes up to 120 pending orders, avoids duplicate tool and cell pairs, follows an orthogonal route at one cell per minute and spends three minutes and five stamina on a job. A blocked job is counted and skipped. At low stamina or while idle she rests. The static navigation grid handles trees and buildings. The hose follows the player visually and can cross obstacles.
 
-Gold contours are interpolated from the landscape at one-metre intervals. A blue arrow uses the latest transfer direction or the local downhill gradient where no water is moving. The shaded surface, ripples and tracer flecks make thin flows easier to see. The measurement at the centre ring comes from the nearest simulated square. The graphic is interpolated between squares and exaggerates very shallow films.
-
-## Before Flight 2
-
-Ask a fresh player to point out a runoff route before showing the goggles. Record whether the slope, bare clay, moving flecks or sound helped them. Fix any obstruction to judging depth or aiming first. Keep the unchanged storm as a control. Define an explicit ruleset, a serialisable worker and a reversible record of soil edits before adding a job. Test 120 steps forward, 60 back and 60 forward against the same state, resources and water budget.
+Tests in tests/time.gd cover repeatability, revised plans, checkpoint eviction, confirmation, dry hose, calendar and solar direction. tests/controls.gd exercises real game objects. tests/tour.gd uses mouse events and produces optional screen captures. tests/balance.gd preserves a fixed water reference. The release smoke test is part of main.gd.

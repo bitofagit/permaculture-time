@@ -80,3 +80,15 @@ func sync(rain:float,cloud:float,focus:Vector3,aerial:float) -> void:
     environment.fog_light_color=Color("b5d1dc").lerp(Color("a1b5bf"),cloud)
     environment.fog_density=(.0035+cloud*.009)*(1.-.91*aerial)
     environment.ambient_light_color=Color("d2e1f5").lerp(Color("b4cde4"),cloud)
+
+func daylight(direction:Vector3) -> void:
+    var amount:=smoothstep(-.14,.13,direction.y)
+    var warm:=smoothstep(.04,.56,direction.y)
+    sky_mat.set_shader_parameter("daylight",amount)
+    sky_mat.set_shader_parameter("direction",direction)
+    sun.look_at(sun.global_position-direction,Vector3.UP)
+    sun.light_color=Color("ff994e").lerp(Color("ffe8bf"),warm)
+    sun.light_energy*=smoothstep(-.05,.22,direction.y)
+    environment.ambient_light_energy=lerpf(.19,.49,amount)
+    environment.ambient_light_color=Color("738fcb").lerp(environment.ambient_light_color,amount)
+    environment.fog_light_color=Color("172446").lerp(environment.fog_light_color,amount)

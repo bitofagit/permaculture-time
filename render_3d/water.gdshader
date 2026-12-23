@@ -2,6 +2,9 @@ shader_type spatial;
 render_mode cull_back;
 uniform sampler2D field: filter_linear, repeat_disable;
 uniform float lens;
+uniform sampler2D parcels: filter_linear, repeat_disable;
+uniform int layer;
+uniform vec2 cut;
 uniform float storm;
 varying vec3 wp;
 varying vec2 grid;
@@ -17,6 +20,7 @@ float noise(vec2 p){
 }
 void vertex(){
   grid=(VERTEX.xz+40.5)/81.;
+  VERTEX.y+=textureLod(parcels,grid,0.).g;
   float water=textureLod(field,grid,0.).r*1.6;
   gradient=NORMAL.xz;
   VERTEX.y+=max(.014,water)+.005*sin(TIME*3.+VERTEX.z*4.+VERTEX.x);
@@ -24,12 +28,18 @@ void vertex(){
 }
 void fragment(){
   vec4 layers=texture(field,grid);
+  vec4 edit=texture(parcels,grid);
+  float surveyed=smoothstep(.0,.28,edit.r);
+  if(layer==3 && lens>.5 && max(abs(wp.x-cut.x),abs(wp.z-cut.y))<6.99)discard;
+  if(lens>.52 && (surveyed<.15 || layer>1))discard;
   float sheet=layers.r*1.6;
   float flow=layers.b;
   vec2 p=wp.xz;
   float grains=noise(p*3.);
   float film=smoothstep(.003,.022,sheet*(.6+grains));
-  float depth=smoothstep(.014,.24,sheet);
+  float depth=smoothstep(.030,.145,sheet);
+  float pool=smoothstep(.025,.105,sheet);
+  float run=smoothstep(.07,.71,flow)*(1.-pool);
   if(film<.02 && flow<.14){discard;}
   float t=TIME*.79;
   vec2 downhill=gradient/(length(gradient)+.02);
@@ -47,14 +57,19 @@ void fragment(){
   float ring=abs(length(fract(cell)-.5)-.45*age);
   float ripple=(1.-smoothstep(.003,.033,ring))*(1.-age)*storm*step(.44,seed);
   float fresnel=pow(1.-max(0.,dot(VIEW,NORMAL)),2.);
-  float white=smoothstep(.71,.94,current)*flow*(1.-depth);
+  float white=smoothstep(.65,.89,current)*run;
+  float shore=smoothstep(.018,.028,sheet)*(1.-smoothstep(.030,.055,sheet));
+  float glimmer=smoothstep(.89,1.1,rip)*pool;
+  float rings=sin(sheet*28.+TIME*.4)*.5+.5;
   float glint=smoothstep(1.09,1.29,rip);
   NORMAL=normalize(NORMAL+vec3(.13*(rip-.76),.12*(current-.5),0.));
   ROUGHNESS=mix(.28,.18,depth);
   vec3 colour=mix(vec3(.092,.206,.186),vec3(.016,.119,.135),depth);
   colour=mix(colour,vec3(.42,.69,.67),.39*fresnel);
+  colour=mix(colour,vec3(.004,.081,.145),pool);
+  colour=mix(colour,vec3(.18,.48,.49),run*.89);
   ALBEDO=colour;
-  EMISSION=vec3(.78,.92,1.)*(.53*white+.29*glint+.32*ripple+.034+.072*fresnel)
-    +vec3(.002,.51,.72)*lens*(depth*.76+.21*film+.2*flow);
-  ALPHA=clamp(.08+.34*film+.42*depth+.22*fresnel+.37*flow+.46*white+.3*ripple,.08,.95);
+  EMISSION=vec3(.78,.92,1.)*(.89*white+.15*glint+.39*ripple+.018+.036*fresnel+.21*glimmer+.26*shore)+vec3(.01,.1,.15)*pool*rings
+    +mix(vec3(.035,.69,.76),vec3(.004,.05,.24),pool)*lens*(.57*depth+.24*film+.66*run);
+  ALPHA=clamp(.08+.34*film+.56*depth+.22*fresnel+.37*flow+.46*white+.3*ripple,.08,.95);
 }

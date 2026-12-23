@@ -2,100 +2,217 @@ class_name WalkState
 extends RefCounted
 const V:=preload("res://sim/valley.gd")
 const Field:=preload("res://sim/rain_field.gd")
-enum Phase { SCOUT, RAIN, RESULT }
+enum Mode { FARM, CREATIVE, DEV }
+const TOOLS:Array[String]=["Hands","Spade","Rake","Hoe","Rotavator","Hosepipe"]
+const PURPOSE:Array[String]=["Observe","Dig 20 cm","Level beds","Cut furrows","Loosen soil","Water · 8 L"]
+const MODES:Array[String]=["Farm","Creative","Dev"]
+const MONTHS:Array[String]=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+const DAYS:Array[int]=[31,28,31,30,31,30,31,31,30,31,30,31]
+const START:=7*60+40
+const STORM:=9*60
+const USES:=3
 var water:=Field.new()
-var phase:=Phase.SCOUT
-var flag:=-1
-var speed:=1
-var paused:=false
-var accumulator:=0.
-var last_tick:=-1
-var attempts:=0
-var best_mm:=0.
-var elapsed:=0.
+var mode:=Mode.FARM
+var minute:=START
+var forced:=-10000
 var player:=V.SPAWN
 var pace:=Vector2.ZERO
-var helper:=Vector2(-3.1,14)
+var helper:=Vector2(-3,14)
 var pace_helper:=Vector2.ZERO
-var helper_time:=0.0
+var stamina:=100
+var duty:=0
+var route:=PackedVector2Array()
+var orders:=PackedInt32Array()
+var finished:=0
+var blocked:=0
+var experience:=PackedInt32Array([0,0,0,0,0,0])
+var kit:=0
+var held:=0
+var survey:=PackedByteArray()
+var seen:=0
+var studied:=0
+var flag:=-1
+var flag_peak:=0
+var flag_time:=0
+var flag_flow:=0
+var flag_rain:=0
+var flag_was_wet:=false
+var stamps:=0
+var last_stamp:=""
+var net:=AStarGrid2D.new()
+var valid:=PackedByteArray()
+var elapsed:=0.
+var tick_rain:=0
+var reason:=""
+var home_read:=false
+var observer:=0
 var notes:=0
-# One representative patch for each field observation. These stay local to the walk.
-var samples: Array[int]=[-1,-1,-1]
-var sample_names: Array[String]=["Soak","Runoff","Pool"]
-var found_new:=false
 
-func plant(p:Vector2) -> void:
-    flag=V.cell(p)
-    water.reset()
-    phase=Phase.RAIN
-    accumulator=0.
-    last_tick=-1
-    speed=1
-    paused=false
+func _init() -> void:
+    water.farm()
+    survey.resize(V.COUNT)
+    valid.resize(V.COUNT)
+    valid.fill(1)
+    net.region=Rect2i(-40,-40,81,81)
+    net.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_NEVER
+    net.update()
 
-func scout() -> void:
-    phase=Phase.SCOUT
-    flag=-1
-    speed=1
-    accumulator=0.
-    paused=false
-    water.reset()
-    last_tick=-1
+func set_solid(i:int) -> void:
+    net.set_point_solid(Vector2i(V.position_of(i)))
+    valid[i]=0
 
-func run_time(delta:float) -> bool:
-    if paused:return false
-    elapsed+=delta
-    helper_time+=delta
-    var prev:=helper
-    helper=Vector2(-3.1+2.51*sin(helper_time*.34),14.-3.0*sin(helper_time*.34))
-    pace_helper=(helper-prev)/maxf(.0001,delta)
-    if phase!=Phase.RAIN:return false
-    accumulator+=delta*speed
-    while accumulator>=Field.DT and water.tick<Field.END:
-        accumulator-=Field.DT
-        water.advance()
-    if water.tick==Field.END:
-        phase=Phase.RESULT
-        speed=1
-        attempts+=1
-        best_mm=maxf(best_mm,marked_mm())
-        var kind:=outcome()
-        found_new=samples[kind]<0
-        samples[kind]=flag
-        return true
-    return false
+func day() -> int:
+    return floori(minute/1440.)
 
-func rain() -> float:
-    return water.rain_at(water.tick)/315. if phase==Phase.RAIN else 0.
+static func stamp(time:int,with_day:bool=true) -> String:
+    var hour:=floori(time/60.)%24
+    var s:="%02d:%02d"%[hour,time%60]
+    if not with_day:return s
+    var day_id:=(floori(time/1440.)+272)%365
+    for m:int in 12:
+        if day_id<int(DAYS[m]):return "%d %s   %s"%[day_id+1,MONTHS[m],s]
+        day_id-=int(DAYS[m])
+    return s
 
-func marked_mm() -> float:
-    return water.peak[flag]*.001 if flag>=0 else 0.
+func sun_direction(frac:float=0.) -> Vector3:
+    var angle:=((minute%1440)+frac-360.)*PI/720.
+    return Vector3(cos(angle),sin(angle)*.86,sin(angle)*.51).normalized()
 
-func volume_at(p:Vector2) -> float:
-    return water.surface[V.cell(p)]/1000000.
+func shower_at(t:int) -> int:
+    var cycle:=posmod(t-STORM,2880)
+    var daily:=water.rain_at(cycle)
+    var extra:=water.rain_at(posmod(t-forced,100000000)) if forced>=0 and t>=forced else 0
+    if cycle>=1740:daily=water.rain_at(cycle-1740)>>1
+    return maxi(daily,extra)
 
-func outcome() -> int:
-    if flag<0:return -1
-    if marked_mm()>=100.:return 2
-    if water.absorbed[flag]*2*V.COUNT<water.input_ml or water.transport[flag]>40000:return 1
-    return 0
+func rain() -> float:return tick_rain/315.
+func volume_at(p:Vector2) -> float:return water.depth(p)
 
-func count() -> int:
-    return samples.size()-samples.count(-1)
+func can_use(t:int) -> bool:
+    return t==0 or mode!=Mode.FARM or (kit&(1<<t))!=0
 
-func verdict() -> String:
-    return ["It soaked in.","The rain moved on.","You found a pool."][outcome()]
+func learned(t:int) -> bool:
+    return t==0 or mode!=Mode.FARM or experience[t]>=USES
 
-func reason() -> String:
-    if flag<0:return ""
-    match outcome():
-        2:return "Runoff from higher ground feeds this pool. Which side would spill first if it filled to the brim?"
-        1:return "Water passed through this patch. Follow the flow downhill to a place where it slows."
-    return "More than half a shower soaked in here. A dry-looking surface can hide damp soil."
+func points() -> int:
+    var bonus:=mini(12,floori(seen/180.)+floori(studied/24.))
+    for i:int in range(1,6):
+        if experience[i]>=USES:bonus+=2
+    return 6+bonus+observer+int(home_read)*2+int((stamps&1)!=0)+int((stamps&2)!=0)+int((stamps&4)!=0)
 
-func next_challenge() -> String:
-    if count()==0:return "Aim the ring where rain might pool 100 mm deep."
-    if samples[2]<0:return "Seek a hollow where water pools 100 mm deep."
-    if samples[0]<0:return "Find a patch of grass where water can soak in."
-    if samples[1]<0:return "Find a patch where water runs off down the slope."
-    return "All three found. Can you beat your deepest pool?"
+func mark(q:Vector2) -> void:
+    flag=V.cell(q)
+    flag_time=minute
+    flag_rain=0
+    flag_flow=0
+    flag_was_wet=false
+    last_stamp=""
+    flag_peak=water.surface[flag]
+
+func note(i:int,level:int) -> bool:
+    if survey[i]>=level:return false
+    if survey[i]==0:seen+=1
+    if level==3:studied+=1
+    survey[i]=level
+    return true
+
+func practicable(i:int) -> bool:
+    if i<0 or i>=V.COUNT or valid[i]==0:return false
+    var p:=V.position_of(i)
+    return not V.inside(p) and not V.shed(p) and not water.roof.has(i)
+
+func apply(i:int,t:int,by_hand:bool) -> bool:
+    if t<1 or t>5 or not practicable(i):return false
+    if by_hand and not can_use(t):return false
+    if not water.work(i,t):return false
+    if t==4:
+        for k:int in [i-1,i+1,i-V.N,i+V.N]:
+            if practicable(k):water.work(k,t)
+    if by_hand:
+        experience[t]+=1
+        note(i,3)
+    return true
+
+func queue_job(i:int,t:int) -> bool:
+    if t<1 or t>5 or not learned(t) or not practicable(i):return false
+    if mode==Mode.FARM and survey[i]==0:return false
+    var code:=t*V.COUNT+i
+    if orders.has(code) or orders.size()>=120:return false
+    orders.append(code)
+    return true
+
+func crew() -> void:
+    pace_helper=Vector2.ZERO
+    if orders.is_empty():
+        stamina=mini(100,stamina+1)
+        return
+    if stamina<5:
+        stamina+=1
+        return
+    var code:=orders[0]
+    var cell:=code%V.COUNT
+    var tool:=floori(float(code)/V.COUNT)
+    if helper.distance_to(V.position_of(cell))>.05:
+        if route.is_empty():
+            route=net.get_point_path(Vector2i(helper.round()),Vector2i(V.position_of(cell)))
+            if route.is_empty():
+                orders.remove_at(0)
+                blocked+=1
+                return
+            if route.size()>1:route.remove_at(0)
+        var last:=helper
+        helper=route[0]
+        route.remove_at(0)
+        pace_helper=(helper-last)*4.
+        return
+    duty+=1
+    if duty<3:return
+    if apply(cell,tool,false):finished+=1
+    else:blocked+=1
+    stamina-=5
+    duty=0
+    orders.remove_at(0)
+
+func advance() -> void:
+    crew()
+    tick_rain=shower_at(minute)
+    water.advance(tick_rain)
+    if flag>=0:
+        flag_peak=maxi(flag_peak,water.surface[flag])
+        flag_flow+=water.flow[flag]
+        flag_rain+=tick_rain
+        if tick_rain:flag_was_wet=true
+        elif flag_was_wet:
+            flag_was_wet=false
+            var result:=4 if flag_peak>=100000 else (2 if flag_flow>flag_rain*.53 else 1)
+            last_stamp="Pool" if result==4 else ("Runoff" if result==2 else "Soak")
+            stamps|=result
+    minute+=1
+    elapsed=(minute-START)*.25
+
+# A byte snapshot owns copies of all value data. The immutable navigation grid stays local.
+func values(obj:Object) -> Dictionary:
+    var result:Dictionary={}
+    for spec:Dictionary in obj.get_property_list():
+        var usage:int=spec["usage"]
+        if not (usage&PROPERTY_USAGE_SCRIPT_VARIABLE):continue
+        var key:=str(spec["name"])
+        if typeof(obj.get(key))!=TYPE_OBJECT:result[key]=obj.get(key)
+    return result
+
+func snapshot() -> PackedByteArray:
+    return var_to_bytes({"walk":values(self),"field":values(water)})
+
+func restore(raw:PackedByteArray) -> void:
+    var all:Dictionary=bytes_to_var(raw)
+    var a:Dictionary=all["walk"]
+    var b:Dictionary=all["field"]
+    for key:String in a:set(key,a[key])
+    for key:String in b:water.set(key,b[key])
+
+func unqueue() -> void:
+    if orders.is_empty():return
+    orders.remove_at(orders.size()-1)
+    if orders.is_empty():
+        route.clear()
+        duty=0

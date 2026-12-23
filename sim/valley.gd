@@ -27,7 +27,8 @@ static func height(x: float, z: float) -> float:
     h -= 0.18*bell(x-path(z),0,1.1,1)
     h += 0.08*sin(x*0.85+z*0.72)*sin(z*0.76-x*0.26)
     h = lerpf(h, 7.15, 1.0-smoothstep(1.0,1.8,maxf(absf(x+16.0)/5.5,absf(z+12.0)/3.9)))
-    return h
+    var pad:=maxf(absf(x+6.2)/2.48,absf(z-16.2)/1.93)
+    return lerpf(11.24,h,smoothstep(1.,1.57,pad))
 
 static func clay(x: float, z: float) -> float:
     var lane := 1.0-smoothstep(0.83,1.72,absf(x-path(z))+0.18*sin(z*2.3))
@@ -43,3 +44,27 @@ static func cell(p: Vector2) -> int:
 static func position_of(i: int) -> Vector2:
     @warning_ignore("integer_division")
     return Vector2(i%N-HALF,i/N-HALF)
+
+const SHED:=Vector2(-6.2,16.2)
+const WELL:=Vector2(-2.4,18.2)
+const BUTT:=Vector2(-3.5,17.7)
+const MINT:=Vector2(3.3,19.5)
+const NETTLE:=Vector2(4.45,17.6)
+const DOOR:=Vector2(-16.,-8.7)
+
+static func inside(p:Vector2) -> bool:
+    var q:=(p-BARN).abs()
+    return q.x<3.93 and q.y<2.96
+
+static func shed(p:Vector2) -> bool:
+    return absf(p.x-SHED.x)<2.52 and absf(p.y-SHED.y)<1.87
+
+static func blocked(p:Vector2) -> bool:
+    var q:=p-BARN
+    if absf(q.x)<4.27 and absf(q.y)<3.25:
+        if absf(q.x)>3.62 or q.y< -2.62:return true
+        if q.y>2.62 and absf(q.x)>.90:return true
+        if absf(q.x)>2.18 and q.y<1.:return true
+    var s:=p-SHED
+    if absf(s.x)<2.48 and absf(s.y)<1.96 and (absf(s.x)>1.91 or s.y< -1.):return true
+    return p.distance_to(WELL)<.66 or p.distance_to(BUTT)<.62

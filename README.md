@@ -1,53 +1,58 @@
-# Mossbeck · P4S
+# P4S · Mossbeck 0.2
 
-**Flight 1 · Follow the rain**
-An offline walk in a fictional Yorkshire catchment, built in Godot 4.6.2. The farm gate opens straight onto the hill.
+A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
 
-## The first walk
+## Try one experiment
 
-Walk through the gate, past Nell and the apple tree. Pick a patch where you expect water to pool to a depth of at least 100 mm. Aim the gold ring and press **E**. Watch the rain from the ground before trying **G**. Use your ears as well as your eyes. Where does water speed up? Where does it slow?
+1. Walk through the gate with W. Look for the mint and nettles on the right. Stand a step away, press G then X, and drag to aim. Scroll for detail. X returns to the distance lens. G puts the goggles away.
+2. Walk to the apple tree beyond the herbs. Space climbs it. Raise the goggles and sweep the valley. Press P and compare the areas shown on Contours, Water, Root zone and Aquifer. B gives a plain aerial view. Return to walking and use Space to come down.
+3. At the shed left of the path, E takes the kit. Walk onto open soil. Choose 3 for the hoe and use E three times, moving between strokes. Practise each tool separately. Use G to survey a strip of ground.
+4. Press T to freeze your starting farm. Select the hoe brush and drag a row over surveyed land. Press Play. Follow the gold job markers as Nell works. Try F to speed things up. The first shower is scheduled for 09:00. Dark blue shows pools. Pale streaks and moving arrows show water leaving cells.
+5. Drag the gold bead back. Compare the two sides of the furrow in Water. Press T to discard the trial and repeat without the furrow for a fair comparison. To keep a result, double-click the line or press New now and confirm. This keeps the selected moment and forgets the trial history. Queued work at that moment continues.
 
-After the storm, the top of the results card shows the peak water depth and total infiltration at your flag. The bar underneath accounts for all rain across the hillside. Press **E** again for a fresh attempt. Try to collect the Soak, Runoff and Pool stamps. Your stamps and best depth last until you quit.
+Painting directly in Ponder outside a trial sends real jobs into the current session. Use T first for a reversible experiment.
 
-| Input | Action |
+## Controls
+
+| Action | Control |
 | --- | --- |
-| W A S D, Shift | Walk, run or pan in the air |
-| Mouse drag, arrow keys | Turn and look around |
-| V, scroll wheel | Change first or third person, adjust distance |
-| E | Plant the flag and call rain, or reset after a result |
-| G, scroll wheel | Put on the survey goggles and zoom, or return to the farmer |
-| Space, F | Pause the storm, cycle 1×, 4× and 16× |
-| R, N | Replay the same flag or clear the storm to choose another spot |
-| Home | Return to the gate without clearing the storm |
-| H, M | Hide the interface, mute sound |
-| L, F11 | Toggle lighter graphics, toggle full screen |
-| Esc or J | Open or close field notes. Q quits while the notes are open |
-
-Click the on-screen key prompts to use them. Gold lines connect places of equal height one metre apart vertically. Pale arrows show the direction water can travel. Bright blue picks out wetter areas. The centre ring samples the closest square metre.
+| Walk, run, look | WASD, Shift, drag or arrows |
+| First or third person, jump or climb | V, Space |
+| Gauging flag | 0 for empty hands, then E on open ground |
+| Goggles, close or distance lens, zoom | G, X, scroll or pinch |
+| Ponder / Plan, Bird’s-eye | P, B. Repeat the active key to leave outside a trial |
+| Map pan, rotate and tilt, zoom | Drag or WASD, Shift + drag, scroll. Right-drag pans with a brush selected |
+| Face north | Click compass or N |
+| Tools | I for sidebar. 1 spade, 2 rake, 3 hoe, 4 rotavator, 5 hosepipe, 0 hands or pan |
+| Work | E or hold left on foot. Left-drag to plan. Z removes last pending job |
+| Farmhouse | E reads the atlas and opens the budget. R advances towards the next 06:25, R again stops |
+| Water stores | E beside the butt or well, or open Water at the top |
+| Time | T or drag the clock to start. T discards. Click the clock or C for digital or analogue |
+| Playback | Play button, Space on the map, F cycles 1×, 4×, 16×, 48×. Y switches direction in a trial |
+| Pause menu | Escape or J. Rules opens Farm, Creative and Dev. Q quits from the menu |
+| Other controls | Home to gate, H interface, M sound, L graphics, F11 full screen. Dev F6 shed, F7 farmhouse, F8 hollow |
 
 ## Run and check
 
-Open project.godot with Godot 4.6.2 and press F6 on main.tscn or F5 on the project. The included GLBs and WAVs let you run without Blender, Python, an account, an external AI service or a network connection.
+Open project.godot and press F5. The GLBs and WAVs are included. To test a clean checkout from its root with Godot on PATH, run
 
 ```sh
 godot --headless --import
 godot --headless --script res://tests/balance.gd
+godot --headless --script res://tests/time.gd
 godot --headless --script res://tests/controls.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
 
-The standalone app accepts the same `-- --verify` switch. It runs one compressed storm, raises the goggles, checks the peak class and water budget and then exits with a success or failure code. The Windows GUI executable and its PCK must stay together. On Windows, run `Mossbeck.exe -- --verify` from the extracted folder. Check the Godot log in the game's user data directory for CHECK PASS. A human playtest is still needed.
+The release switch `-- --verify` checks a timed shower, field gauge, catchment, exact rewind and discard. Look for CHECK PASS in the output or Godot log. Keep the Windows executable and its matching PCK together. Both presets need the matching official export templates and a fresh destination. The Mac playtest is signed locally without notarisation. The Windows executable is unsigned.
 
-Use the supplied Mac and Windows release presets with matching export templates. Choose a fresh destination for each build. The Mac build is signed locally for playtesting. It has no Apple distribution certificate or notarisation. The Windows executable is unsigned.
+An editor build also accepts `--fixed-fps 30 -- --capture --mouse` to exercise the HUD or `--fixed-fps 30 -- --capture --all` for a visual tour. Set SHOT to a writable image directory before launching. These routes and the art generators are excluded from release builds.
 
-## Try your own art and rain
+## Local art and sound
 
-Beside the app bundle or EXE, make a folder called `overrides`. Use trusted, self-contained files. Reload the game after a change.
+Trusted overrides can live in a folder called overrides beside the packaged app or EXE, or in user://overrides. Restart after changes. The editor only uses the user folder. A matching external file takes priority in packaged games.
 
-* `apple.glb` replaces the hero apple. Mesh bounds are centred, grounded and scaled to 6.4 m. Use a small static tree with embedded materials. Its gameplay footprint stays the same.
-* `rain.ogg` or `rain.wav` replaces the shower loop. Ogg Vorbis takes priority over PCM WAV.
-* Each override can also live in `user://overrides`. A matching file beside the packaged game takes priority. The editor only uses the user folder. Move a file back out and relaunch to restore the default.
+* apple.glb replaces the hero apple. Its static mesh is centred and scaled to 6.4 m. The gameplay footprint stays fixed.
+* rain.ogg or rain.wav replaces the shower loop. Ogg Vorbis takes priority over PCM WAV.
 
-The licensed typefaces ship with their SIL Open Font Licences in art/. The original modelling and sound scripts live in tools/. Running those scripts overwrites the corresponding generated art or sound, so work in a separate checkout.
-
-See [the simulation notes](docs/CONTRACTS.md) for units, assumptions and the limits of this flight.
+Font licences ship in art/. Engine and library notices live in docs/THIRD_PARTY.txt. The scripts in tools/ regenerate art or sound in place. Use a separate checkout when experimenting. See [simulation notes](docs/CONTRACTS.md) for assumptions, units and test coverage.
