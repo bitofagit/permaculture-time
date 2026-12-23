@@ -15,6 +15,12 @@ func _draw() -> void:
     header()
     bottom()
     if clock.testing:line_of_time()
+    if cam.overhead():
+        var x:=size.x-261
+        plate(Rect2(x,112,236,55))
+        button("zoom_out",Rect2(x+9,119,53,41),"−",false,false,26)
+        centre(Vector2(x+118,146),"%.1f m"%cam.altitude,18,MINT)
+        button("zoom_in",Rect2(x+174,119,53,41),"+",false,false,26)
     if cam.kind==Camera.Kind.PLAN:layers()
     if cam.kind==Camera.Kind.LENS:inspect()
     if (cam.kind==Camera.Kind.PLAN and not collapsed) or (not cam.overhead() and cam.kind!=Camera.Kind.LENS and (kit or context=="shed")):tools()
@@ -76,7 +82,7 @@ func bottom() -> void:
         sub="E   Use     0   Stow     %d/3 practice"%mini(3,state.experience[state.held])
     if cam.kind==Camera.Kind.LENS:
         title="Field goggles"
-        sub="X   Change lens     Scroll   Magnify"
+        sub="Tab    Return to mouse look" if cam.free_pointer else "Move to look    ·    X or click    Next lens"
     if cam.overhead():
         title="Ponder  /  Plan" if cam.kind==Camera.Kind.PLAN else "Bird’s-eye"
         sub="Drag   Pan     Shift + drag   Tilt     Scroll   Zoom"
@@ -169,19 +175,20 @@ func layers() -> void:
 func tools() -> void:
     var x:=size.x-261
     var planning:=cam.kind==Camera.Kind.PLAN
-    plate(Rect2(x,112,236,414),18)
-    txt(Vector2(x+21,151),"Job brush" if planning else "Field tools",25,SNOW,display)
+    var dy:=65. if planning else 0.
+    plate(Rect2(x,112+dy,236,414),18)
+    txt(Vector2(x+21,151+dy),"Job brush" if planning else "Field tools",25,SNOW,display)
     for i:int in 6:
         var locked:=not state.learned(i) if planning else not state.can_use(i)
         var name:="Pan" if planning and not i else W.TOOLS[i]
         if i and locked:name+=("  %d/3"%state.experience[i]) if planning else "  ·"
-        button("tool"+str(i),Rect2(x+15,167+i*46,206,38),str(i)+"    "+name,(brush==i if planning else state.held==i),locked,17)
-    if context=="shed" and not planning:button("collect",Rect2(x+16,452,202,48),"E    Take tools",true)
+        button("tool"+str(i),Rect2(x+15,167+dy+i*46,206,38),str(i)+"    "+name,(brush==i if planning else state.held==i),locked,17)
+    if context=="shed" and not planning:button("collect",Rect2(x+16,452+dy,202,48),"E    Take tools",true)
     elif planning and not state.orders.is_empty():
-        button("undo",Rect2(x+16,454,202,47),"Undo last job   Z")
+        button("undo",Rect2(x+16,454+dy,202,47),"Undo last job   Z")
     elif planning:
-        txt(Vector2(x+18,467),"Use each tool 3 times",17,BRASS)
-        txt(Vector2(x+18,494),"to unlock its brush.",17,PALE)
+        txt(Vector2(x+18,467+dy),"Use each tool 3 times",17,BRASS)
+        txt(Vector2(x+18,494+dy),"to unlock its brush.",17,PALE)
     else:
         txt(Vector2(x+17,467),"Collect at the shed",17,BRASS)
         txt(Vector2(x+17,494),"left below the gate.",17,PALE)
@@ -212,21 +219,6 @@ func glass() -> void:
         draw_line(o+v*17,o+v*38,SNOW,2,true)
     draw_arc(o,12,0.,TAU,32,BRASS,2,true)
 
-func inspect() -> void:
-    var p:=cam.aim
-    var id:=V.cell(p)
-    var a:="Close lens" if cam.macro else "Distance lens"
-    var x:=68.
-    plate(Rect2(x,158,308,184),18)
-    txt(Vector2(x+20,195),a+"    %.1f×"%cam.mag,22,BRASS,bold)
-    var title:=cam.specimen if cam.specimen!="" else ("Clay" if V.clay(p.x,p.y)>.43 else "Grassland")
-    var detail:="Fine teeth, rounded leaves" if title=="Mint" else "Deep teeth, pointed leaves"
-    if cam.specimen=="":detail="Water   %.1f mm"% (state.water.surface[id]*.001)
-    if not cam.sample_hit:title="Out of sight"
-    txt(Vector2(x+20,238),title,25,SNOW,display)
-    txt(Vector2(x+20,273),detail if cam.sample_hit else "Try a clearer angle",18,PALE)
-    txt(Vector2(x+20,310),"%d m² surveyed"%state.seen,18,MINT)
-
 func places() -> void:
     if context!="" or cam.view>.1:return
     for p:Vector2 in [V.SHED,V.BARN]:
@@ -249,4 +241,9 @@ func ledger() -> void:
     button("accounts",Rect2(x+21,303,375,42),"Whole field budget")
 
 func debug_box() -> void:
-    txt(Vector2(35,size.y-264),"DEV    %d fps     (%d, %d)     %d mL error     F6 shed   F7 house   F8 hollow"%[Engine.get_frames_per_second(),state.player.x,state.player.y,state.water.balance_error()],18,BRASS,bold)
+    var y:=size.y-(288. if clock.testing else 170.)
+    var x:=size.x*.5-330.
+    panel(Rect2(x,y,660,35),NIGHT,14)
+    var label:="DEV    %d fps     (%d, %d)     %d mL error"%[Engine.get_frames_per_second(),state.player.x,state.player.y,state.water.balance_error()]
+    label+="     F6 shed   F7 house   F8 hollow" if not clock.testing else "     Time trial"
+    txt(Vector2(x,y+24),label,17,BRASS,bold,HORIZONTAL_ALIGNMENT_CENTER,660.)

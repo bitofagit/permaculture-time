@@ -16,7 +16,13 @@ var aim:=Vector2()
 var focus:=Vector2()
 var lens:=0.
 var mag:=1.
-var macro:=false
+enum Optic { DISTANCE, CLOSE, WATER, SOIL, CONTOURS }
+const OPTICS:Array[String]=["Distance","Close","Water","Root zone","Contours"]
+var optic:=Optic.DISTANCE
+var macro:bool:
+    get:return optic==Optic.CLOSE
+var free_pointer:=false
+var look_gain:=1.
 var view:=0.
 var altitude:=35.
 var angle:=1.21
@@ -54,10 +60,29 @@ func change(next:int,w:Walk) -> void:
         pose=(pose+1)%3
     if next==Kind.LENS:
         mag=1.
-        macro=false
+        optic=Optic.DISTANCE
+        free_pointer=false
         sample_hit=false
     if kind==Kind.LENS and next==Kind.WALK:pitch=clampf(pitch,-.75,.16)
     kind=next as Kind
+
+func choose_optic(index:int) -> void:
+    if index==optic:return
+    if index==Optic.CLOSE:
+        pitch=-.99
+        mag=2.
+    elif macro:
+        pitch=-.32
+        mag=1.
+    optic=index as Optic
+
+func overlay() -> int:
+    if kind==Kind.LENS:
+        match optic:
+            Optic.WATER:return 1
+            Optic.SOIL:return 2
+            Optic.CONTOURS:return 0
+    return -1
 
 func zoom(by:float) -> void:
     if overhead():altitude=clampf(altitude*pow(1.13,by),5.5,104.)
@@ -75,9 +100,11 @@ func drag(delta:Vector2,rotate:bool,tilting:bool) -> void:
             focus+=(forward()*delta.y/sin(angle)-right()*delta.x)*units
             focus=focus.clamp(Vector2(-38,-38),Vector2(38,38))
         return
+    if kind==Kind.LENS and not rotate:delta*=look_gain
     var damping:=maxf(1.,mag*.71) if kind==Kind.LENS else 1.
     yaw=wrapf(yaw-delta.x*.0038/damping,-PI,PI)
-    pitch=clampf(pitch-delta.y*.0031/damping,-1.51 if kind==Kind.LENS or first else -1.,.92 if first or kind==Kind.LENS else .26)
+    var top:=1.49 if kind==Kind.LENS else (.92 if first else .26)
+    pitch=clampf(pitch-delta.y*.0031/damping,-1.51 if kind==Kind.LENS or first else -1.,top)
 
 func near_tree(w:Walk,g:Grove) -> Vector2:
     var best:=Vector2.INF
@@ -121,7 +148,9 @@ func step(w:Walk,g:Grove,dt:float) -> void:
     if up==0.:vertical=0.
     var start:=w.player
     var slow:=1.-clampf(w.volume_at(start)*1.5,0.,.56)
-    var vel:=d*(1.45 if kind==Kind.LENS else (6.2 if sprint else 3.42))*slow
+    var pace:=6.2 if sprint else 3.42
+    if kind==Kind.LENS:pace=3.42 if sprint else 1.45
+    var vel:=d*pace*slow
     w.pace=w.pace.move_toward(vel,dt*18.)
     for k:int in 3:
         for axis:int in 2:
@@ -146,7 +175,7 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     var close:=1. if first or indoors or clamber>.0 else smoothstep(.0,1.,lens)
     close*=1.-smoothstep(0.,.19,lift)
     var tilt:=lerpf(pitch,-.28,smoothstep(0.,.31,lift))
-    if macro and kind==Kind.LENS:tilt=clampf(pitch,-1.49,-.24)
+    if macro and kind==Kind.LENS:tilt=pitch
     var base:=V.point(p,eye_height()+w.water.offset(p))
     var eye:=base+Vector3.UP*(1.66+sin(stride)*.017)
     var behind:=Vector3(front.x*cos(pitch),sin(pitch),front.y*cos(pitch))

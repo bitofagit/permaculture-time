@@ -1,10 +1,24 @@
-# P4S · Mossbeck 0.2
+# P4S · Mossbeck 0.2.1
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
 
+## Magic Mouse and goggles
+
+In Bird’s-eye (B) or Ponder / Plan (P), slide one finger vertically to zoom. Drag to pan. Shift-drag tilts and turns the camera. A horizontal swipe also pans. Use + and − on the map or keyboard for single steps. Settings offers Fine, Normal or Quick zoom and reversed scrolling.
+
+Press G and move the mouse freely to look in any direction. Scroll for magnification. Hold Shift while walking to move faster. Tab releases the pointer for clicking the interface. Tab again returns to aiming. Escape opens the menu and releases the pointer. G puts the goggles away.
+
+Use the **Dev mode** switch at the top right of the pause menu. Switch it off to go back to your previous mode. Finish or discard an open trial before changing rules. Farm and Creative have Distance and Close. Dev adds three live lenses.
+
+* Water shows litres held in the targeted square metre and litres leaving per minute.
+* Root zone colours ground by soil moisture, with water depth and the intake limit for that cell.
+* Contours marks each metre of vertical rise in gold and reports local elevation and slope.
+
+X or a click while aiming cycles forward. Shift + X goes backwards. Tab lets you choose a specific lens on the right. Goggle look speed is adjustable under Settings. Control preferences and mode choices last for this session.
+
 ## Try one experiment
 
-1. Walk through the gate with W. Look for the mint and nettles on the right. Stand a step away, press G then X, and drag to aim. Scroll for detail. X returns to the distance lens. G puts the goggles away.
+1. Walk through the gate with W. Look for the mint and nettles on the right. Stand a step away, press G then X, and drag to aim. Scroll for detail. In Farm, X returns to the distance lens. G puts the goggles away.
 2. Walk to the apple tree beyond the herbs. Space climbs it. Raise the goggles and sweep the valley. Press P and compare the areas shown on Contours, Water, Root zone and Aquifer. B gives a plain aerial view. Return to walking and use Space to come down.
 3. At the shed left of the path, E takes the kit. Walk onto open soil. Choose 3 for the hoe and use E three times, moving between strokes. Practise each tool separately. Use G to survey a strip of ground.
 4. Press T to freeze your starting farm. Select the hoe brush and drag a row over surveyed land. Press Play. Follow the gold job markers as Nell works. Try F to speed things up. The first shower is scheduled for 09:00. Dark blue shows pools. Pale streaks and moving arrows show water leaving cells.
@@ -19,7 +33,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 | Walk, run, look | WASD, Shift, drag or arrows |
 | First or third person, jump or climb | V, Space |
 | Gauging flag | 0 for empty hands, then E on open ground |
-| Goggles, close or distance lens, zoom | G, X, scroll or pinch |
+| Goggles, close or distance lens, zoom | G, X or click, scroll or pinch |
 | Ponder / Plan, Bird’s-eye | P, B. Repeat the active key to leave outside a trial |
 | Map pan, rotate and tilt, zoom | Drag or WASD, Shift + drag, scroll. Right-drag pans with a brush selected |
 | Face north | Click compass or N |
@@ -46,7 +60,7 @@ godot --headless --fixed-fps 30 -- --verify
 
 The release switch `-- --verify` checks a timed shower, field gauge, catchment, exact rewind and discard. Look for CHECK PASS in the output or Godot log. Keep the Windows executable and its matching PCK together. Both presets need the matching official export templates and a fresh destination. The Mac playtest is signed locally without notarisation. The Windows executable is unsigned.
 
-An editor build also accepts `--fixed-fps 30 -- --capture --mouse` to exercise the HUD or `--fixed-fps 30 -- --capture --all` for a visual tour. Set SHOT to a writable image directory before launching. These routes and the art generators are excluded from release builds.
+An editor build also accepts `--fixed-fps 30 -- --capture --mouse` to exercise the HUD or `--fixed-fps 30 -- --capture --all` for a visual tour. Use `--fixed-fps 30 -- --capture --optics` in a focused game window to check scroll, mouse capture and lenses. Set SHOT to a writable image directory before launching. These routes and the art generators are excluded from release builds.
 
 ## Local art and sound
 

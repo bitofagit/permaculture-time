@@ -19,6 +19,11 @@ var clean:=false
 var high:=true
 var muted:=false
 var analogue:=true
+var invert_scroll:=false
+var gain:=1
+var zoom_gain:=1
+const GAINS:Array[float]=[.54,1.,1.55]
+const FEEL:Array[String]=["Fine","Normal","Quick"]
 var kit:=false
 var collapsed:=false
 var brush:=0
@@ -79,6 +84,8 @@ func modal() -> void:
     plate(Rect2(o,Vector2(952,604)),22)
     txt(o+Vector2(32,59),"Mossbeck",39,SNOW,display)
     txt(o+Vector2(273,53),"FIELD GUIDE    /    "+W.MODES[state.mode].to_upper(),16,BRASS,caps)
+    var dev:=state.mode==W.Mode.DEV
+    button("dev",Rect2(o+Vector2(702,24),Vector2(216,45)),"Trial in progress" if clock.testing else ("Dev mode   ·   On" if dev else "Dev mode   ·   Off"),dev and not clock.testing,clock.testing)
     for i:int in PAGES.size():
         choice("page"+str(i),o+Vector2(30,99+i*57),PAGES[i],196.,menu==PAGES[i])
     choice("close",o+Vector2(30,530),"Resume   Esc",196,true)
@@ -94,9 +101,9 @@ func modal() -> void:
             para(b+Vector2(0,261),"The shed is left of the path below the gate. Enter the farmhouse to read the field atlas or rest until dawn.",599.,BRASS)
         "Survey":
             txt(a,"Learn by looking",33,SNOW,display)
-            para(b,"G lowers your goggles. Drag to aim, scroll to magnify. X switches between the close lens and distance lens. Scan from a tree to see further.")
-            para(b+Vector2(0,134),"P opens Ponder. A sweep reveals contours. Inspect a patch more closely to read its soil. Unknown ground stays shaded. B opens an unfiltered aerial view.")
-            para(b+Vector2(0,260),"Drag to pan. Scroll to zoom. Shift and drag to tilt or rotate. Click the compass for north. In brush mode, right-drag to pan.",595.,BRASS)
+            para(b,"G puts on goggles. Move the mouse to look and scroll to zoom. X or click cycles lenses. Tab frees the pointer. Shift lets you walk faster.")
+            para(b+Vector2(0,134),"Dev adds Water, Root zone and Contours to your goggles. P opens your survey map. Inspect nearby soil to learn more. B shows a plain aerial view.")
+            para(b+Vector2(0,260),"Drag to pan. Slide a finger up or down to zoom. Shift-drag tilts and rotates. Click the compass for north. Right-drag pans with a brush.",595.,BRASS)
         "Equipment":
             txt(a,"From hands to plans",33,SNOW,display)
             para(b,"Enter the shed and press E to collect tools. Choose 1–5, then press E over soil. Hold the left mouse button to work continuously. 0 returns to empty hands.")
@@ -128,7 +135,7 @@ func modal() -> void:
                 choice("mode"+str(i),b+Vector2(0,93*i-16),W.MODES[i],138,state.mode==i)
             para(b+Vector2(161,3),"Natural weather, finite time points and earned tools.",427.)
             para(b+Vector2(161,96),"All tools and layers, unlimited time and manual rain.",427.)
-            para(b+Vector2(161,189),"Creative controls plus diagnostics and quick travel.",427.)
+            para(b+Vector2(161,189),"Adds three field lenses, diagnostics and quick travel.",427.)
             txt(b+Vector2(0,266),"Discard or confirm the current trial before switching." if clock.testing else "All modes keep a finite water supply.",18,BRASS)
             if state.mode!=W.Mode.FARM:choice("storm",b+Vector2(0,292),"Test shower")
         "Settings":
@@ -137,4 +144,49 @@ func modal() -> void:
             choice("quality",b+Vector2(0,65),"Graphics    ·    "+("Full" if high else "Light"),300.)
             choice("sound",b+Vector2(0,130),"Sound    ·    "+("Muted" if muted else "On"),300.)
             choice("screen",b+Vector2(0,195),"Toggle full screen",300.)
+            choice("gain",b+Vector2(316,0),"Goggle look   ·   "+FEEL[gain],292.)
+            choice("invert",b+Vector2(316,65),"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),292.)
+            choice("zoom_gain",b+Vector2(316,130),"Zoom speed   ·   "+FEEL[zoom_gain],292.)
+            para(b+Vector2(316,213),"Fine for close work, Quick for broad sweeps.",285.,MINT)
             txt(b+Vector2(0,306),"H hides the interface. Home returns to the gate.",20,BRASS)
+
+func grade_slope(p:Vector2) -> float:
+    var g:=state.water.grade
+    var dx:=g[V.cell(p+Vector2.RIGHT)]-g[V.cell(p+Vector2.LEFT)]
+    var dz:=g[V.cell(p+Vector2.DOWN)]-g[V.cell(p+Vector2.UP)]
+    return rad_to_deg(atan(Vector2(dx,dz).length()*.0000005))
+
+func readings() -> Array[String]:
+    var p:=cam.aim
+    var i:=V.cell(p)
+    var f:=state.water
+    if not cam.sample_hit:return ["Out of sight","Try a clearer angle","Aim towards the ground"]
+    match cam.optic:
+        Camera.Optic.WATER:
+            return ["%.2f L held"%(f.surface[i]*.001),"Leaving   %.2f L/min"%(f.flow[i]*.001),"Blue pools  ·  pale currents"]
+        Camera.Optic.SOIL:
+            return ["%.2f mm in soil"%(f.absorbed[i]*.001),"Intake limit   %d mL/min"%f.drainage[i],"Ochre dry  ·  teal moist"]
+        Camera.Optic.CONTOURS:
+            return ["%.2f m elevation"%(f.grade[i]*.000001),"Local slope   %.1f°"%grade_slope(p),"Gold contours  ·  1 m rise"]
+    var title:=cam.specimen if cam.specimen!="" else ("Clay" if V.clay(p.x,p.y)>.43 else "Grassland")
+    var detail:="Fine teeth, rounded leaves" if title=="Mint" else "Deep teeth, pointed leaves"
+    if cam.specimen=="":detail="Water   %.1f mm"%(f.surface[i]*.001)
+    return [title,detail,"%d m² surveyed"%state.seen]
+
+func inspect() -> void:
+    var data:=readings()
+    var ink:=BRASS
+    if cam.optic==Camera.Optic.WATER:ink=Color("82e6ff")
+    if cam.optic==Camera.Optic.SOIL:ink=MINT
+    plate(Rect2(62,156,314,192),18)
+    txt(Vector2(83,194),Camera.OPTICS[cam.optic]+" lens    %.1f×"%cam.mag,22,ink,bold)
+    txt(Vector2(83,239),data[0],25,SNOW,display)
+    txt(Vector2(83,277),data[1],18,PALE)
+    txt(Vector2(83,317),data[2],18,MINT)
+    var x:=size.x-264
+    var n:=Camera.OPTICS.size() if state.mode==W.Mode.DEV else 2
+    plate(Rect2(x,156,220,112+n*45),17)
+    txt(Vector2(x+18,193),"GOGGLE LENSES",15,BRASS,caps)
+    for i:int in n:
+        button("optic"+str(i),Rect2(x+14,211+i*45,192,37),Camera.OPTICS[i],cam.optic==i,false,18)
+    txt(Vector2(x+19,243+n*45),"Tab   Resume aiming" if cam.free_pointer else "Tab   Free pointer",17,MINT,bold)

@@ -4,11 +4,58 @@ var dial_minute:=0
 var dial_name:=""
 var paint_from:=Vector2.INF
 
+var owns_mouse:=false
+
+func looking() -> bool:
+    return cam.kind==Cam.Kind.LENS and not cam.free_pointer and hud.menu=="" and not clock.confirm and not closing
+
+func release_pointer() -> void:
+    dragging=""
+    if not owns_mouse:return
+    owns_mouse=false
+    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
+func sync_pointer() -> void:
+    if not looking():
+        if owns_mouse:release_pointer()
+        return
+    # Never capture the desktop pointer in an unfocused or headless window.
+    if owns_mouse or DisplayServer.get_name()=="headless" or not get_window().has_focus():return
+    dragging=""
+    hud.pointer=Vector2(-300,-300)
+    owns_mouse=true
+    Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+
+func scroll(amount:float) -> void:
+    if not is_zero_approx(amount):
+        var steps:=amount*hud.GAINS[hud.zoom_gain]
+        cam.zoom(clampf(-steps if hud.invert_scroll else steps,-3.,3.))
+
 func _unhandled_input(event:InputEvent) -> void:
+    if closing:return
     var key:=event as InputEventKey
-    if key and key.pressed and not key.echo:action(key.keycode)
+    if key:
+        if key.pressed and not key.echo:
+            if key.keycode==KEY_X and key.shift_pressed and hud.menu=="" and not clock.confirm:select_lens(cam.optic-1)
+            else:action(key.keycode)
+            sync_pointer()
+        return
+    var motion:=event as InputEventMouseMotion
+    if looking() and motion:
+        var travel_by:=motion.screen_relative
+        if travel_by.is_zero_approx():travel_by=motion.relative
+        if not travel_by.is_zero_approx():cam.drag(travel_by,false,false)
+        return
     var b:=event as InputEventMouseButton
     if b:
+        if b.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+            if b.pressed and hud.menu=="" and not clock.confirm:
+                var amount:=b.factor if b.factor>0. else 1.
+                scroll(amount if b.button_index==MOUSE_BUTTON_WHEEL_DOWN else -amount)
+            return
+        if looking():
+            if b.pressed and b.button_index==MOUSE_BUTTON_LEFT:select_lens(cam.optic+1)
+            return
         hud.pointer=b.position
         if b.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
             if not b.pressed and dragging=="dial" and not dial_name.is_empty():
@@ -38,10 +85,7 @@ func _unhandled_input(event:InputEvent) -> void:
                     dragging="work"
                     work()
                 else:dragging="move"
-        if hud.menu=="" and b.pressed and not clock.confirm:
-            if b.button_index==MOUSE_BUTTON_WHEEL_UP:cam.zoom(-1.)
-            if b.button_index==MOUSE_BUTTON_WHEEL_DOWN:cam.zoom(1.)
-    var motion:=event as InputEventMouseMotion
+            sync_pointer()
     if motion:
         hud.pointer=motion.position
         if hud.menu!="" or clock.confirm:return
@@ -60,8 +104,14 @@ func _unhandled_input(event:InputEvent) -> void:
     if hud.menu!="" or clock.confirm:return
     if event is InputEventPanGesture:
         var swipe:=event as InputEventPanGesture
-        cam.drag(swipe.delta*6.,false,swipe.shift_pressed)
-    if event is InputEventMagnifyGesture:cam.zoom((1.-(event as InputEventMagnifyGesture).factor)*8.)
+        # macOS may deliver a smooth scroll as a pan gesture, including momentum.
+        if cam.overhead() or cam.kind==Cam.Kind.LENS:
+            if absf(swipe.delta.y)>=absf(swipe.delta.x):scroll(swipe.delta.y*.68)
+            elif cam.overhead():cam.drag(Vector2(swipe.delta.x*6.,0.),false,false)
+        else:cam.drag(swipe.delta*6.,false,swipe.shift_pressed)
+    if event is InputEventMagnifyGesture:
+        var factor:=(event as InputEventMagnifyGesture).factor
+        if factor>0.:cam.zoom(-log(factor)*hud.GAINS[hud.zoom_gain]/log(1.32 if cam.kind==Cam.Kind.LENS else 1.13))
 
 func stroke(pixel:Vector2) -> void:
     var point:=cam.pick(pixel,state)

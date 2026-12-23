@@ -36,16 +36,20 @@ func _ready() -> void:
     checking="--verify" in OS.get_cmdline_user_args()
     if checking:verify_release()
     elif captured:
-        var route:=load("res://tests/tour.gd") as Script
+        var test:="optics" if "--optics" in OS.get_cmdline_user_args() else "tour"
+        var route:=load("res://tests/"+test+".gd") as Script
         var runner:=Node.new()
         runner.set_script(route)
         add_child(runner)
 
 func _notification(what:int) -> void:
     if what==NOTIFICATION_WM_CLOSE_REQUEST:finish()
-    if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not captured and not checking:
-        dragging=""
-        hud.menu="Walk"
+    if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and is_node_ready():
+        if not captured and not checking and not closing and hud.menu=="":hud.menu="Walk"
+        release_pointer()
+
+func _exit_tree() -> void:
+    release_pointer()
 
 func axis(left:Key,right:Key) -> float:
     return float(Input.is_physical_key_pressed(right))-float(Input.is_physical_key_pressed(left))
@@ -53,6 +57,7 @@ func axis(left:Key,right:Key) -> float:
 func finish(result:int=0) -> void:
     if closing:return
     closing=true
+    release_pointer()
     set_process(false)
     weather.drops.emitting=false
     weather.drops.process_material=null
@@ -63,6 +68,7 @@ func finish(result:int=0) -> void:
 
 func _process(delta:float) -> void:
     var dt:=minf(delta,.10)
+    sync_pointer()
     var freeze:=hud.menu!="" or clock.confirm
     if not freeze:
         hud.tip_left-=dt
@@ -127,7 +133,9 @@ func present(dt:float) -> void:
     weather.drops.visible=not cam.indoors and cam.view<.8
     frame_elapsed+=dt
     wildlife.sync(frame_elapsed,cloud,cam.view)
-    grove.meadow_mat.set_shader_parameter("aerial",cam.view)
+    var filter_layer:=cam.overlay()
+    var intensity:=cam.lens*.88 if filter_layer>=0 else 0.
+    grove.meadow_mat.set_shader_parameter("aerial",maxf(cam.view,intensity))
     grove.meadow_mat.set_shader_parameter("storm",cloud)
     grove.reveal(cut,cam.focus)
     mate.visible=true
@@ -140,7 +148,7 @@ func present(dt:float) -> void:
     marks.visible=not cut
     rills.visible=not cut
     marks.sync(state,subject,cam.view,not hud.clean and not lens and not cam.indoors and cam.clamber==0. and cam.kind!=Cam.Kind.BIRD)
-    marks.flows.visible=planning and not hud.clean and cam.view>.62 and hud.layer<2
+    marks.flows.visible=not hud.clean and ((planning and cam.view>.62 and hud.layer<2) or filter_layer==1)
     flow_time-=dt
     var updated:=last_tick!=clock.changed or changed
     if updated or survey.fresh or last_mode!=state.mode:
@@ -155,7 +163,7 @@ func present(dt:float) -> void:
         marks.draw_streams(state)
         rills.measure(state)
     rills.animate(state,cam.view)
-    land.survey(cam.view if planning else 0.,hud.layer if planning else -1,cam.focus)
+    land.survey(cam.view if planning else intensity,hud.layer if planning else filter_layer,cam.focus)
     grove.meadow_mat.set_shader_parameter("parcels",land.mask)
     land.parcel.sync(state,cam.focus,cut and cam.view>.4)
     land.water.set_shader_parameter("storm",wet)
