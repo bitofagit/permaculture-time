@@ -19,6 +19,7 @@ class Air:
     var autumn:=0.
     var winter:=0.
     var spring:=0.
+    var growth:=Vector4.ZERO
     var season:=""
     func compass() -> String:
         return DIRECTIONS[posmod(roundi(bearing*4./PI),8)]
@@ -118,6 +119,12 @@ func at(minute:int,seed_value:int) -> Air:
     a.day_length=daylight_hours(t)
     a.drying=evaporation(a.temp,a.speed,a.cloud,maxf(0.,cos((clock-720.)*PI/(60.*a.day_length))))
     a.season=SEASONS[floori(((S.month(t)+1)%12)/3.)]
+    # Scenery follows the calendar in either direction. Crops use Garden.
+    a.growth=Vector4(
+        smoothstep(75.,124.,day)*(1.-smoothstep(294.,334.,day)), # leaves
+        smoothstep(96.,117.,day)*(1.-smoothstep(127.,151.,day)), # blossom
+        smoothstep(198.,236.,day)*(1.-smoothstep(306.,349.,day)), # fruit
+        smoothstep(86.,134.,day)*(1.-smoothstep(229.,285.,day))) # meadow
     a.autumn=smoothstep(239.,287.,day)*(1.-smoothstep(307.,345.,day))
     a.winter=1.-smoothstep(30.,94.,minf(day,365.-day))
     a.spring=smoothstep(41.,94.,day)*(1.-smoothstep(123.,170.,day))

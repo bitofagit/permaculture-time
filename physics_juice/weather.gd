@@ -37,22 +37,25 @@ func snowfall() -> void:
     add_child(flakes)
 
 func seasons(air:Climate.Air,snow:int,elapsed:float,dt:float,held:bool) -> void:
-    # Avoid rapid changes of colour and weather during day-per-second playback.
+    # Change foliage even on a fast sweep. Hold the fast-changing weather
+    # to avoid strobing, fading out any old snow when we pass into summer.
     if not held:
         cover=smoothstep(0.,10500.,float(snow))
         frost=1.-smoothstep(-2.,1.,air.temp)
         mist=air.mist
         snowing=1.-smoothstep(0.,1.5,air.temp)
-        tints=Vector4(air.autumn,air.winter,air.spring,cover)
         var blend:=1.-exp(-dt*2.6) if dt>0. else 1.
         breeze=breeze.lerp(air.wind/32.,blend)
         gust=lerpf(gust,air.gust/38.,blend)
+    var snow_scale:=smoothstep(0.,.28,air.winter) if held else 1.
+    tints=Vector4(air.autumn,air.winter,air.spring,cover*snow_scale)
     for material:ShaderMaterial in surfaces:
         if not material.shader:continue
         material.set_shader_parameter("breeze",breeze)
         material.set_shader_parameter("gusts",gust)
         material.set_shader_parameter("air_time",elapsed)
-        material.set_shader_parameter("rime",frost)
+        material.set_shader_parameter("rime",frost*snow_scale)
+        material.set_shader_parameter("growth",air.growth)
         material.set_shader_parameter("season",tints)
     (flakes.process_material as ShaderMaterial).set_shader_parameter("drift",breeze*2.4)
     (drops.process_material as ShaderMaterial).set_shader_parameter("drift",breeze*5.)
@@ -141,7 +144,9 @@ func sync(rain:float,cloud:float,focus:Vector3,aerial:float) -> void:
     flakes.emitting=flakes.amount_ratio>.01
     sky_mat.set_shader_parameter("storm",snappedf(cloud,.05))
     overcast=cloud
-    environment.fog_density=(.0035+cloud*.009+mist*.031+snowing*rain*.012)*(1.-.91*aerial)
+    # Crisp winter air reveals the snowline between showers.
+    var haze:=(.0035+cloud*.009)*(1.-.52*tints.y)
+    environment.fog_density=(haze+mist*.031+snowing*rain*.012)*(1.-.91*aerial)
 
 func daylight(direction:Vector3) -> void:
     var amount:=smoothstep(-.185,.16,direction.y)

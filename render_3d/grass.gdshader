@@ -3,6 +3,7 @@ uniform vec2 breeze;
 uniform float gusts;
 uniform float air_time;
 uniform float rime;
+uniform vec4 growth;
 uniform vec4 season; // autumn, winter, spring, settled snow
 render_mode cull_disabled;
 uniform float farm_time;
@@ -22,6 +23,13 @@ void vertex(){
    float radius=mix(.78,1.44,smoothstep(.65,.77,pass_data.y));
    float verge=pass_data.x*radius-.24;
    float cut=max(smoothstep(-.11,.045,verge),1.-smoothstep(.18,.48,distance(root.xz,preview_site)));
+   if (UV.x>.5) {
+       float bloom=smoothstep(.08,.9,growth.w);
+       VERTEX*=bloom;
+       tip*=bloom;
+   } else {
+       VERTEX.y*=1.-.38*season.y;
+   }
    VERTEX.y*=1.-cut;
    VERTEX.y-=cut*.16;
    tip*=1.-cut;

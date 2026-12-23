@@ -1,6 +1,12 @@
-# P4S · Mossbeck 0.2.18
+# P4S · Mossbeck 0.2.19
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## Seasons on the fell
+
+Find the rowan uphill from the farmhouse. Drag the **T** timeline from October into January, late April and June. Look for copper leaves and berries, bare twigs, blossom and a green canopy. Check the same view with **Backspace**. Shift-drag upwards over the landscape to see where the snow stops on the hills.
+
+The high ridges have a seasonal snowline. Snow on farm roofs, stone walls and branches follows the field snow store. **F3** shows that local store. The meadow dies back in winter. The built-in trees change visually with the calendar. The plant book and **Pick apples** prompt still determine harvest availability.
 
 ## Following the sun
 
@@ -165,6 +171,8 @@ godot --headless --script res://tests/traversal.gd
 godot --headless --script res://tests/yard.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
+
+For a seasonal comparison, set SHOT to a writable directory and run `godot --fixed-fps 30 -- --capture --fell`. The route compares staged dates, then scrubs a 190-day timeline and rewinds. Add `--demonstrate` for a short comparison film.
 
 For the annual strip and a Shift-drag through New Year, set SHOT to a writable directory and run `godot --fixed-fps 30 -- --capture --daylight`. This exercises a fresh pin with window coordinates and no advance. Add `--demonstrate` for the short tutorial.
 

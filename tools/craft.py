@@ -76,9 +76,64 @@ def save(name):
     if pts:finish(name)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,name+'.glb'),export_format='GLB',export_vertex_color='ACTIVE',export_yup=True)
     bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete()
-def tree(name,fruit=False,light=False):
+# Tree part in UV.x, attachment point (UV2.x, UV.y, UV2.y) in Godot.
+# Keep each cluster attached to the same branch as the leaves open and fall.
+WOOD,LEAF,ROWAN,BLOSSOM,BERRY,APPLE=range(6)
+parts={}
+def tag(first,kind,joint):
+    for i in range(first,len(pts)):
+        parts[i]=(kind,joint)
+def save_tree(name):
+    finish(name)
+    mesh=bpy.data.objects[name].data
+    data=[parts.get(i,(WOOD,(0.,0.,0.))) for i in range(len(mesh.vertices))]
+    for layer,coords in [('Part',[(k,1.-p[1]) for k,p in data]),
+                         ('Joint',[(p[0],1.-p[2]) for k,p in data])]:
+        uv=mesh.uv_layers.new(name=layer)
+        uv.data.foreach_set('uv',[v for loop in mesh.loops for v in coords[loop.vertex_index]])
+    parts.clear()
+    save(name)
+def bud(p,size,c):
+    # Eight faces per bud, with no hidden end caps.
+    ring=[p+V((size*cos(k*pi/2),0,size*sin(k*pi/2))) for k in range(4)]
+    for i in range(4):
+        for sign in (-1,1):
+            face([ring[i-1],ring[i],p+V((0,sign*size,0))],c,p)
+def twigs(clusters,bark,name):
+    # Independent stream keeps the rest of the asset batch reproducible.
+    state=R.getstate()
+    for mid,scale in clusters:
+        for j in range(3):
+            a=j*2.094+r(-.7,.7)
+            side=V((cos(a),0,sin(a)))
+            up=V((0,1,0))
+            fork=mid+(side*.44+up*r(-.13,.41))*scale
+            tip=mid+(side*r(.77,1.03)+up*r(.26,.69))*scale
+            bar(mid,fork,.026,.017,bark,4)
+            bar(fork,tip,.018,.006,bark,4)
+            bar(fork,fork+(side*.16+up*r(.25,.55))*scale,.014,.004,bark,4)
+            if name not in ('rowan','apple'):continue
+            # Light, five-petalled clusters on the outer tips.
+            first=len(pts)
+            for k in range(5):
+                b=k*2*pi/5.
+                pos=tip+side.cross(up)*(.087*cos(b))+(up-side*.38)*(.087*sin(b))
+                shade=R.choice(['fff7ec','efadbc','ffe5e8']) if name=='apple' else 'fff2cb'
+                bud(pos,.097,shade)
+            bud(tip,.068,'ffb82a')
+            tag(first,BLOSSOM,tip)
+            if name=='rowan':
+                first=len(pts)
+                for k in range(6):
+                    b=k*pi/3.
+                    pos=tip+V((.077*cos(b),r(-.13,-.04),.077*sin(b)))
+                    bud(pos,.071,R.choice(['db3010','fa4714','c21b0a']))
+                tag(first,BERRY,tip)
+    R.setstate(state)
+def tree(name,fruit=False):
+    clusters=[]
     bark='674533' if fruit else '513F35'
-    leafy=['5f822e','8ca53d','608b37','91b13b','aac54c'] if not light else ['ae5e22','c58125','e1972a','dfaa25','ffbe40']
+    leafy=['5f822e','8ca53d','608b37','91b13b','aac54c'] if name!='rowan' else ['507336','758f35','59773d','699944','8cb140']
     for j in range(7):
         a=j*2*pi/7
         bar((0,.48,0),(.8*cos(a),-.1,.8*sin(a)),.25,.05,bark)
@@ -98,6 +153,8 @@ def tree(name,fruit=False,light=False):
             bar(q,mid,.052,.014,bark,5)
             scale=r(.74,1.23)
             col=color(R.choice(leafy),.72+.09*(mid.y-2))
+            clusters.append((mid,scale))
+            first=len(pts)
             oval(mid,(scale,scale*.82,scale),col,8,5,.20,.27)
             for _ in range(4 if fruit else 1):
                 n=V((r(-1,1),r(-.6,.99),r(-1,1))).normalized()
@@ -112,20 +169,38 @@ def tree(name,fruit=False,light=False):
                     leaf=[x-u,x+v,x+u,x-v]
                     t=R.choice(leafy)
                     face(leaf,t);face(leaf[::-1],t)
+            tag(first,ROWAN if name=='rowan' else LEAF,mid)
+            if fruit:
                 for _ in range(3):
+                    first=len(pts)
                     n=V((r(-1,1),r(-.91,-.21),r(-1,1))).normalized()
                     apple=mid+n*scale*.97
                     oval(apple,(.099,.095,.101),R.choice(['d73816','e84918','ff7127']),6,3)
                     bar(apple,apple+V((.024,.15,0)),.012,.01,bark,4)
-    save(name)
+                    tag(first,APPLE,apple)
+    twigs(clusters,bark,name)
+    save_tree(name)
 tree('apple',True)
 tree('ash')
-tree('rowan',False,True)
+tree('rowan')
+spires=[]
 for i in range(7):
     a=i*2.4
     bar((0,0,0),(.6*cos(a),3.8,.6*sin(a)),.14,.06,'64463a')
-    oval((.54*cos(a),3.8+r(-.9,.9),.54*sin(a)),(.84,2,.84),R.choice(['497347','506f36','639039','85a54a']),7,5,.19,.33)
-save("poplar")
+    mid=V((.54*cos(a),3.8+r(-.9,.9),.54*sin(a)))
+    spires.append((V((.6*cos(a),3.8,.6*sin(a))),mid))
+    first=len(pts)
+    oval(mid,(.84,2,.84),R.choice(['497347','506f36','639039','85a54a']),7,5,.19,.33)
+    tag(first,LEAF,mid)
+state=R.getstate()
+for start,mid in spires:
+    top=mid+V((0,1.85,0))
+    bar(start,top,.061,.01,'64463a',5)
+    for i in range(9):
+        p=start.lerp(top,i/10.)
+        bar(p,p+V((.48*cos(i*2.4),.63,.48*sin(i*2.4))),.026,.005,'64463a',4)
+R.setstate(state)
+save_tree('poplar')
 def walker(helper):
     wax='b6462b' if helper else 'f5ac21'
     cloth='263e44';skin='9b5a39' if helper else 'cc8a5f';leather='693c22'

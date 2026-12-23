@@ -1,4 +1,4 @@
-# Mossbeck 0.2.18 simulation notes
+# Mossbeck 0.2.19 simulation notes
 
 Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool responses are for comparing experiments in play. The plant book models growth and planting patterns with illustrative parameters. The farm and its schematic groundwater section are unsuitable for real site design or plant identification.
 
@@ -16,6 +16,13 @@ Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool 
 * Every Farm point supplies one hour of detailed playback. The initial six hours increase with surveying, climbing, discoveries and practice. Creative and Dev can continue in detail. U and the day buttons choose a separate, approximate extension in all modes. The existing recorded portion stays intact. The line fades logarithmically with estimated time. The fade conveys model limits without assigning statistical confidence.
 * sim/outlook.gd sums the dated weather in hourly sections within each forecast day. It splits at weather boundaries and transfers thawed water once. Each square metre can soak up to 144 minutes of its drainage rate per forecast day. Evaporation uses temperature, wind, cloud and sun. The aquifer can take surplus above 16 L and remaining soil storage is capped at 24 L. Excess leaves the model. Roof collection and hose use retain the same stores. The approximation omits detailed routing, within-day flooding and new gauge stamps. Growth checks run hourly. Nell’s queue still runs minute by minute. Monthly growth rates affect plants. The forecast omits frost damage, pests, succession and nutrient cycling.
 * Multi-day playback holds the last lighting and sky conditions. The clock and farm continue to advance. Pausing shows the selected sky. The optional answering phrase in audio/turning.wav shares the original eight-bar rhythm and enters more clearly with repeat pins in one session. tools/time_music.py regenerates it.
+
+## Seasonal scenery
+
+* Climate.Air.growth contains four calendar weights for leaf cover, blossom, fruit display and meadow flowers. The selected day supplies these even while high-speed playback holds direct sunlight. Snow and frost on the farm follow the water store and temperature once replay settles. The visual weights have no effect on yields, collision, water, or saved state.
+* tools/craft.py bakes the four built-in tree meshes with a part number in UV.x and a branch anchor in UV2.x, UV.y, UV2.y. The tree shader contracts each cluster to its anchor. Bark and twigs persist. Rowan berries and apple blossom have their own geometry. Harvesting still clears the apple display. Off-season the Pick apples prompt can report a ripe crop even when there are no decorative apples on the tree. A replacement apple mesh keeps its own materials.
+* The backdrop estimates snow from elevation, slope, winter strength and frost. The boundary meets the field snow cover. Distant firs and slopes still share one mesh. No water enters the farm from this scenery. Roof cutoffs keep interior surfaces clear. Snow on props is visual and adds no second source of meltwater.
+* tests/fell.gd stages weather with the capture seed for visual comparisons, then tests a scrub from summer into winter and an exact rewind. Normal play uses a fresh weather seed.
 
 ## Pointer and animation
 

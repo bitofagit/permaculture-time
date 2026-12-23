@@ -49,7 +49,7 @@ func _ready() -> void:
     farmer.setup(false)
     add_child(climbing_rig)
     climbing_rig.setup(farmer,grove)
-    weather.surfaces.assign([land.ground,grove.meadow_mat,climbing_rig.apple_mat,climbing_rig.foliage,preload("res://render_3d/botanical.tres")])
+    weather.surfaces.assign([land.ground,land.fells,grove.powder,grove.meadow_mat,climbing_rig.apple_mat,climbing_rig.foliage,preload("res://render_3d/botanical.tres")])
     mate.setup(true)
     sound.setup(assets(["rain.wav","rain.ogg"]))
     var canvas:=CanvasLayer.new()
@@ -76,6 +76,7 @@ func _ready() -> void:
         if "--dig" in OS.get_cmdline_user_args():test="dig"
         if "--sun" in OS.get_cmdline_user_args():test="sun"
         if "--daylight" in OS.get_cmdline_user_args():test="daylight"
+        if "--fell" in OS.get_cmdline_user_args():test="fell"
         if "--weather" in OS.get_cmdline_user_args():test="weather"
         if "--patch" in OS.get_cmdline_user_args():test="patch"
         if "--study" in OS.get_cmdline_user_args():test="study"
@@ -115,7 +116,11 @@ func finish(result:int=0) -> void:
     weather.drops.process_material=null
     sound.rill.stop()
     for player:AudioStreamPlayer in sound.players.values():player.stop()
-    await get_tree().create_timer(.22).timeout
+    # The mixer drains in real time, even during fixed-frame captures.
+    if DisplayServer.get_name()!="headless":
+        var until:=Time.get_ticks_msec()+220
+        while Time.get_ticks_msec()<until:
+            await get_tree().process_frame
     get_tree().quit(result)
 
 func _process(delta:float) -> void:

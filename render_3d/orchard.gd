@@ -15,6 +15,11 @@ var stones_group:MultiMeshInstance3D
 var cutaway:=false
 var lanterns:=preload("res://render_3d/lanterns.gd").new()
 var meadow_mat := ShaderMaterial.new()
+var powder:=ShaderMaterial.new()
+# Minimum local height exposed to snowfall for each fixed model.
+const OUTDOORS:Dictionary[String,float]={
+    "home":3.9,"shed":2.8,"gate":0.,"well":.72,"butt":1.1,"logstore":1.
+}
 var vegetation: Array[MultiMeshInstance3D]=[]
 
 static func obj(asset:String) -> Node3D:
@@ -23,6 +28,12 @@ static func obj(asset:String) -> Node3D:
 
 func place(asset:String,p:Vector2,size:float=1.,angle:float=0.) -> Node3D:
     var n := obj(asset)
+    if asset in OUTDOORS:
+        for piece:Node in n.get_children():
+            var mesh:=piece as MeshInstance3D
+            if mesh:
+                mesh.material_override=powder
+                mesh.set_instance_shader_parameter("shelter_below",OUTDOORS[asset])
     if asset.begins_with("crops/"):
         for part:Node in n.get_children():
             if part is MeshInstance3D:
@@ -65,6 +76,7 @@ func replacement(root:String) -> Node3D:
 func setup(custom:String) -> void:
     rnd.seed=31216
     oak=replacement(custom)
+    powder.shader=preload("res://render_3d/settling.gdshader")
     if not oak: oak=place("apple",V.TREE,1.10,.18)
     if not props.has(oak):props.append(oak)
     print("Orchard asset: ",tree_source)
@@ -138,9 +150,6 @@ func instances(mesh:Mesh,transforms:Array[Transform3D],colors:PackedColorArray,s
     return group
 
 func make_walls() -> void:
-    var colored:=StandardMaterial3D.new()
-    colored.vertex_color_use_as_albedo=true
-    colored.roughness=.94
     var stones:Array[Transform3D]=[]
     var colors:=PackedColorArray()
     for line:int in 4:
@@ -162,12 +171,12 @@ func make_walls() -> void:
                     colors.append(c.srgb_to_linear())
                 x+=width
     var block:=BoxMesh.new()
-    block.material=colored
+    block.material=powder
     instances(block,stones,colors,true)
     var pebbles:=SphereMesh.new()
     pebbles.radial_segments=6
     pebbles.rings=3
-    pebbles.material=colored
+    pebbles.material=powder
     stones.clear()
     colors.clear()
     for i:int in 1150:
@@ -215,10 +224,10 @@ func grass_mesh(flora:bool) -> ArrayMesh:
         var tip:=pos*1.39+Vector3.UP*h
         s.set_normal(Vector3.UP)
         s.set_color(Color(.06,.22,.03) if flora else Color.WHITE)
-        s.set_uv(Vector2.ZERO)
+        s.set_uv(Vector2(float(flora),0.))
         s.add_vertex(pos-side)
         s.add_vertex(pos+side)
-        s.set_uv(Vector2(0.,1.))
+        s.set_uv(Vector2(float(flora),1.))
         s.add_vertex(tip)
         if flora:
             s.set_color(Color(1.8,1.6,1.2))
