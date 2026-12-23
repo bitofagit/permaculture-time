@@ -32,6 +32,7 @@ var window:=360
 var forecast_from:=-1
 var fast:=0
 var goal:=0.
+var show_target:=false
 var restoring:=false
 var preview_count:=0
 
@@ -165,6 +166,25 @@ func cycle_fast() -> void:
         rate=0
         paused=true
 
+# The visible day is a seek range, not 24 hours of invented history.
+# End, undo, replay and branch replacement still use the actual recording.
+func track_span() -> float:
+    return maxf(DAY,maxf(end,goal if waiting else position()))
+
+func display_time() -> float:
+    if waiting and show_target:return anchor+was_remainder+goal
+    return state.minute+fraction()
+
+func scrub_to(offset:float,live:bool) -> void:
+    if not testing or confirm:return
+    fast=0
+    if offset>limit and not unlimited and forecast_from<0:
+        # Retain the farm's entire detailed window, even in one long drag.
+        forecast_from=window
+        project()
+    seek(offset)
+    show_target=live
+
 func nudge(minutes:float) -> void:
     if not testing or confirm:return
     fast=0
@@ -178,6 +198,7 @@ func seek(t:float) -> void:
     request(clampf(t,0.,limit))
 
 func request(t:float) -> void:
+    show_target=false
     goal=t
     requested=floori(t+was_remainder+EPS)
     restoring=goal+EPS<position() or requested<cursor or (goal==0. and events.applied>0)

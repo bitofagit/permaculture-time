@@ -1,10 +1,10 @@
-# P4S · Mossbeck 0.2.16
+# P4S · Mossbeck 0.2.17
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
 
 ## Following the sun
 
-Press **T** and choose **+7 days**. Drag the gold bead back to an afternoon. **Shift-drag the landscape upwards** to look above the horizon. Move sideways during the same drag to turn towards the west. **Shift-drag the timeline** left or right to watch the sun and shadows move. The small ruler shows local time and the sun’s height above the horizon. Releasing the mouse leaves the experiment paused. Press **N** to return to the north-facing map.
+Press **T** and drag the gold bead to the right straight away. The first strip covers the next 24 hours. You can also drag the top **Time pin** badge sideways. The white ring marks the furthest time explored. The clock and sky follow the requested time as the farm catches up. In Farm mode the gold section uses an estimated forecast beyond your detailed hours. **Shift-drag the landscape upwards** to look above the horizon. Move sideways during the same drag to turn towards the west. **Shift-drag the timeline** left or right to watch the sun and shadows move. The small ruler shows local time and the sun’s height above the horizon. Releasing the mouse leaves the experiment paused. Press **N** to return to the north-facing map.
 
 Shift works at the start or halfway through a drag. To get more room, start a Shift-drag anywhere on the strip. It picks up where you left off. On a week or a year, 60 logical pixels move one hour. Shorter recordings give finer control. The sky stays steady during rapid playback or a normal sweep through many days.
 
@@ -163,6 +163,8 @@ godot --headless --script res://tests/traversal.gd
 godot --headless --script res://tests/yard.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
+
+For the first drag, set SHOT to a writable directory and run `godot --fixed-fps 30 -- --capture --daylight`. This exercises a fresh pin with window coordinates and no advance. Add `--demonstrate` for the short tutorial.
 
 For the sun and mouse checks, set SHOT to a writable directory and run `godot --fixed-fps 30 -- --capture --sun`. Add `--demonstrate` for the short sunset tour.
 

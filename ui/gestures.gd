@@ -136,7 +136,7 @@ func _unhandled_input(event:InputEvent) -> void:
             if not b.pressed:activation_frame=-1
             return
         if b.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-            if b.pressed and hud.menu=="" and not clock.confirm:
+            if b.pressed and hud.menu=="" and not clock.confirm and dragging!="scrub":
                 var amount:=b.factor if b.factor>0. else 1.
                 scroll(amount if b.button_index==MOUSE_BUTTON_WHEEL_DOWN else -amount)
             return
@@ -156,6 +156,14 @@ func _unhandled_input(event:InputEvent) -> void:
             return
         hud.pointer=b.position
         if b.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+            if not b.pressed and dragging=="scrub":
+                # A quick second grab is still a drag. Confirm only a
+                # completed double click that stayed in place.
+                # A release can carry a different modifier or coordinate.
+                # Preserve the last motion unless the OS only delivered a click pair.
+                if scrub_x==scrub_start and absf(b.position.x-scrub_start)>4.:
+                    scrub(b.position.x,hud.fine_step>0.)
+                selecting=scrub_double
             if not b.pressed and dragging=="dial" and not dial_name.is_empty():
                 command(dial_name)
             dragging=""
@@ -173,8 +181,8 @@ func _unhandled_input(event:InputEvent) -> void:
                 press_at=b.position
                 dial_name=id
                 dial_minute=clock.position() if clock.testing else 0.
-            elif id=="line":
-                start_scrub(b.position.x,b.shift_pressed,b.double_click)
+            elif id in ["line","time_badge"]:
+                start_scrub(b.position.x,b.shift_pressed,b.double_click,id=="time_badge")
             elif id!="":command(id)
             elif hud.menu=="" and not clock.confirm:
                 if not cam.overhead():
@@ -207,6 +215,7 @@ func _unhandled_input(event:InputEvent) -> void:
             "move","right","tilt":cam.drag(motion.relative,false,motion.shift_pressed or dragging=="tilt")
     if hud.menu!="" or clock.confirm:return
     if cam.hud_hold and not cam.overhead():return
+    if dragging=="scrub":return
     if event is InputEventPanGesture:
         var swipe:=event as InputEventPanGesture
         # macOS may deliver a smooth scroll as a pan gesture, including momentum.

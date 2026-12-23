@@ -51,7 +51,7 @@ func _ready() -> void:
     test(s.garden.sites.size()==2 and s.garden.stage(1)==0 and s.finished==1,"Nell sows stage zero")
     test(t.paused and after>31. and after<33.,"forecast play and pause")
     var a:=h.track.position+Vector2(0,18)
-    var b:=a+Vector2(h.track.size.x,0.)
+    var b:=a+Vector2(h.track.size.x*after/t.track_span(),0.)
     drag(b,a-b)
     await settle_pin()
     test(s.snapshot()==pin and t.at_pin(),"drag to the left restores untouched farm")

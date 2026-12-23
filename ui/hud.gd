@@ -67,12 +67,15 @@ func header() -> void:
     var forecast:=Rect2(end-375,17,375,69)
     plate(forecast,25)
     hits["forecast"]=forecast
-    var a:=state.air()
-    var night:=state.sun_direction(clock.fraction()).y<0.
+    var shown:=clock.display_time()
+    var minute:=floori(shown)
+    var a:=state.water.climate.at(minute,state.water.weather_seed)
+    var wet:=state.rain() if minute==state.minute else state.shower_at(minute)/315.
+    var night:=state.sun_at(shown).y<0.
     var icon:=Vector2(end-343,51)
     if a.temp<=0.:snowflake(icon,15.)
-    else:mood(icon,state.rain()>0.,night)
-    var label:=a.description(state.rain())
+    else:mood(icon,wet>0.,night)
+    var label:=a.description(wet)
     if fixed_light:label="Light held"
     txt(Vector2(end-313,45),"%s   ·   %s   ·   %.1f°C"%[a.season,label,a.temp],18,SNOW,bold)
     txt(Vector2(end-313,69),"%s %d km/h     Tank %d L     F3  ▾"%[a.compass(),roundi(a.speed),roundi(state.water.butt*.001)],16,MINT,bold)
@@ -86,13 +89,16 @@ func header() -> void:
     centre(c+north*24+Vector2(0,5),"N",14,SNOW)
     if clock.testing:
         var p:=Vector2(size.x*.5+71.,51.)
-        panel(Rect2(p-Vector2(140,24),Vector2(280,48)),NIGHT,24,Color("99e1d6ac"))
+        hits["time_badge"]=Rect2(p-Vector2(140,24),Vector2(280,48))
+        panel(hits["time_badge"],NIGHT,24,Color("99e1d6ac"))
         var colour:=BRASS if clock.at_pin() else MINT
         var centre_at:=p-Vector2(112,0)
         draw_circle(centre_at,11,colour,false,1.4,true)
         draw_arc(centre_at,16,.48,4.53,24,colour,1.3,true)
         draw_circle(centre_at,4,colour,true,-1,true)
-        centre(p+Vector2(13,6),"TIME PIN" if clock.at_pin() else "POSSIBLE FUTURE",17,colour,caps)
+        var tag:="TIME PIN" if clock.at_pin() else "POSSIBLE FUTURE"
+        if hits["time_badge"].has_point(pointer):tag="DRAG FOR SUN"
+        centre(p+Vector2(13,6),tag,17,colour,caps)
     elif state.mode!=W.Mode.FARM:
         button("storm",Rect2(size.x*.5-66,30,234,42),W.MODES[state.mode]+"   ·   Test shower",false,clock.testing)
 
@@ -234,7 +240,7 @@ func bottom() -> void:
         if state.live_actor:farmer=state.live_actor==1
         jobs="%s   ·   %s   ·   %d queued   ·   %s"%["Farmer" if farmer else "Nell",action,state.orders.size(),step]
     txt(Vector2(31,y+100),jobs,16,BRASS)
-    var t:=state.minute+clock.fraction()
+    var t:=clock.display_time()
     if analogue:
         var c:=Vector2(x-169,y+62)
         roundel(c,42)
@@ -243,13 +249,14 @@ func bottom() -> void:
             draw_line(c+v*28,c+v*33,BRASS,1.8,true)
         draw_line(c,c+Vector2.UP.rotated(t*TAU/720.)*18,SNOW,4,true)
         draw_line(c,c+Vector2.UP.rotated(t*TAU/60.)*29,BRASS,2,true)
-        var hand:=Vector2.UP.rotated(clock.fraction()*TAU)
+        var hand:=Vector2.UP.rotated(fposmod(t,1.)*TAU)
         draw_line(c-hand*7,c+hand*32,MINT,1.5,true)
         draw_circle(c,3.,MINT)
         hits["clock"]=Rect2(c-Vector2(46,46),Vector2(92,92))
     var width:=222. if analogue else 298.
     var left:=x-109 if analogue else x-185
-    button("digital",Rect2(left,y+14,width,42),clock.stamp(),false,false,19 if analogue else 24)
+    var stamp:=clock.label(clock.goal) if clock.waiting and clock.show_target else clock.stamp()
+    button("digital",Rect2(left,y+14,width,42),stamp,false,false,19 if analogue else 24)
     button("play",Rect2(left,y+66,104,39),"Play" if clock.paused else "Pause",clock.paused)
     var speed_text:="%d d/s"%clock.FAST[clock.fast] if clock.fast else "%d×   F"%clock.speed()
     button("speed",Rect2(left+114,y+66,width-114,39),speed_text)
@@ -295,7 +302,7 @@ func fine_ruler(x:float,y:float,shown:float) -> void:
     for j:int in range(-6,7):
         var at:=(origin+j)*interval
         var dx:=(j-phase)*spacing
-        if absf(dx)>306. or at<start-clock.EPS or at>start+clock.end+clock.EPS:continue
+        if absf(dx)>306. or at<start-clock.EPS or at>start+clock.track_span()+clock.EPS:continue
         var p:=Vector2(x+dx,y-43)
         var seconds:=roundi(at*60.)
         var label:=W.stamp(floori(seconds/60.),false)
@@ -311,18 +318,18 @@ func line_of_time() -> void:
     var x:=size.x*.5
     var left:=x-655.
     var shown:=clock.goal if clock.waiting else clock.position()
-    var span:=maxf(clock.end,shown)
-    var at:=clampf(shown/span,0.,1.) if span>0. else 0.
-    var reach:=maxf(0.,clock.forecast_from-clock.was_remainder)
+    var span:=clock.track_span()
+    var at:=clampf(shown/span,0.,1.)
     var coarse:=clock.forecast_from>=0
-    var estimate:=coarse and shown>reach
+    var reach:=maxf(0.,clock.forecast_from-clock.was_remainder) if coarse else (span if clock.unlimited else float(clock.window))
+    var estimate:=shown>reach
     plate(Rect2(left,y,1310,126),18)
     button("pin",Rect2(left+14,y+10,138,36),"To pin",false,false,17)
     button("back",Rect2(left+160,y+10,116,36),"Forward" if clock.reverse else "Reverse",clock.reverse,false,17)
-    var title:="Queue jobs, then press Play" if span==0. else "Shift + drag   ·   Fine time"
-    if clock.waiting:title="Calculating   "+time_span(clock.position())
+    var title:="Drag for sun   ·   Shift for fine time" if span<=clock.DAY else "Shift + drag   ·   Fine time"
+    if clock.waiting:title="Updating the farm…" if clock.show_target else "Calculating   "+time_span(clock.position())
     elif fine_step>0.:title="Release to pause here"
-    elif estimate:title="Shift + drag   ·   Fine time" if clock.paused else "Estimate   ·   O to pause"
+    elif estimate and not clock.paused:title="Estimate   ·   O to pause"
     elif not clock.unlimited and not coarse and shown>=clock.limit:title="Detail limit   ·   Try a forecast"
     elif not clock.paused:title="Rewinding" if clock.reverse else "Playing   ·   O to pause"
     centre(Vector2(left+451,y+34),title,18,BRASS if estimate else MINT)
@@ -333,16 +340,16 @@ func line_of_time() -> void:
         button(key,Rect2(left+739+i*99,y+10,91,36),labels[i],false,false,16)
     var fast:="U   Grow fast" if not clock.fast else "U   %d days/s"%clock.FAST[clock.fast]
     button("fast",Rect2(left+1138,y+10,157,36),fast,clock.fast>0,false,17)
-    # Grow the recorded strip as the first hour unfolds, then fit the
-    # complete recording to the bar. Seeking never changes the end scale.
-    var extent:=.14+.86*clampf(log(1.+span*20.)/log(1201.),0.,1.)
-    track=Rect2(left+34,y+52,1242.*extent,36)
-    hits["line"]=track.grow(9.)
+    # The complete strip works on the first frame. The small ring marks
+    # the furthest explored time independently of the draggable bead.
+    track=Rect2(left+34,y+52,1242,36)
+    hits["line"]=track.grow_individual(18.,5.,18.,5.)
     var a:=track.position+Vector2(0,18)
     var b:=a+Vector2(track.size.x,0)
-    draw_line(a,a+Vector2(1242,0),Color("516461"),3.,true)
-    var exact:=clampf(reach/span,0.,1.) if coarse and span>0. else 1.
-    if span>0.:draw_line(a,a.lerp(b,exact),MINT,6.,true)
+    var bead:=a.lerp(b,at)
+    var exact:=clampf(reach/span,0.,1.)
+    draw_line(a,b,FAINT,5.,true)
+    if exact>0.:draw_line(a,a.lerp(b,exact),MINT,6.,true)
     if exact<1.:
         for j:int in 84:
             var lo:=lerpf(exact,1.,j/84.)
@@ -352,30 +359,40 @@ func line_of_time() -> void:
             draw_line(a.lerp(b,lo),a.lerp(b,hi),Color(BRASS,.99-.68*fade),6.,true)
     if fine_step>0.:
         fine_ruler(x,y,shown)
-    elif span>0. and hits["line"].has_point(pointer) and not clock.waiting and pointer.distance_to(last_fine_pointer)>5.:
+    elif hits["line"].has_point(pointer) and not clock.waiting and pointer.distance_to(last_fine_pointer)>5.:
         var fraction:=clampf((pointer.x-a.x)/track.size.x,0.,1.)
         var over:=a.lerp(b,fraction)
         var hint_at:=clampf(over.x,left+114,left+1196)
         panel(Rect2(hint_at-112,y-47,224,40),NIGHT,11,FAINT)
         centre(Vector2(hint_at,y-20),clock.label(span*fraction),18,SNOW)
         draw_line(over-Vector2(0,11),over+Vector2(0,11),SNOW,2.,true)
-    for j:int in range(1,12):
-        if span<=0.:break
-        var p:=a.lerp(b,j/12.)
-        draw_line(p-Vector2(0,6),p+Vector2(0,6),PALE,1.,true)
+    if span==clock.DAY:
+        var first:=clock.anchor+clock.was_remainder
+        for j:int in 8:
+            var minute:=(floori(first/180.)+j+1)*180
+            var p:=a.lerp(b,(minute-first)/span)
+            if p.x<a.x+29. or p.x>b.x-29. or absf(p.x-bead.x)<38.:continue
+            draw_line(p-Vector2(0,4),p+Vector2(0,7),SNOW,2.,true)
+            centre(p-Vector2(0,8),W.stamp(minute,false),14,PALE)
+    else:
+        for j:int in range(1,12):
+            var p:=a.lerp(b,j/12.)
+            draw_line(p-Vector2(0,6),p+Vector2(0,6),PALE,1.,true)
     draw_line(a-Vector2(0,14),a+Vector2(0,11),SNOW,3.,true)
     draw_line(a-Vector2(9,14),a+Vector2(9,-14),SNOW,3.,true)
-    if span>0.:draw_circle(b,7.,BRASS if coarse else MINT,false,2.,true)
-    var bead:=a.lerp(b,at)
-    draw_circle(bead,12.,NIGHT,true,-1,true)
-    draw_circle(bead,9.,BRASS,true,-1,true)
-    draw_circle(bead,4.,SNOW,true,-1,true)
+    if clock.end>0.:draw_circle(a.lerp(b,clock.end/span),7.,SNOW,false,2.,true)
+    draw_circle(bead,16.,NIGHT,true,-1,true)
+    draw_circle(bead,13.,BRASS,true,-1,true)
+    for side:float in [-1.,1.]:
+        var tip:=bead+Vector2(side*9.,0)
+        draw_polyline(PackedVector2Array([tip-Vector2(side*5.,5.),tip,tip-Vector2(side*5.,-5.)]),INK,2.5,true)
     txt(Vector2(left+24,y+110),"T    "+clock.label(0.),17,SNOW,bold)
     var hint:=time_span(shown)+"    ·    "+clock.label(shown)
     if estimate:hint+="    ·    Fading gold means less certainty"
     elif not clock.unlimited:hint+="    ·    %d h detail"%roundi(clock.window/60.)
     txt(Vector2(x-386,y+110),hint,17,BRASS if estimate else MINT,bold,HORIZONTAL_ALIGNMENT_CENTER,772.)
-    txt(Vector2(left+1058,y+110),"End    "+clock.label(span),17,PALE)
+    var tail:="+24 h   " if span==clock.DAY else "End    "
+    txt(Vector2(left+1051,y+110),tail+clock.label(span),17,PALE)
 
 func layers() -> void:
     plate(Rect2(24,113,246,369),16)

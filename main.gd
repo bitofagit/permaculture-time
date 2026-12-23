@@ -75,6 +75,7 @@ func _ready() -> void:
         if "--pace" in OS.get_cmdline_user_args():test="pace"
         if "--dig" in OS.get_cmdline_user_args():test="dig"
         if "--sun" in OS.get_cmdline_user_args():test="sun"
+        if "--daylight" in OS.get_cmdline_user_args():test="daylight"
         if "--weather" in OS.get_cmdline_user_args():test="weather"
         if "--patch" in OS.get_cmdline_user_args():test="patch"
         if "--study" in OS.get_cmdline_user_args():test="study"
@@ -222,24 +223,23 @@ func present(dt:float) -> void:
     frame_elapsed+=dt
     equipment.sync(state,cam,farmer,mate,dt,hud.layer,motion.activity)
     climbing_rig.sync(farmer,cam,grove,state.garden.stage(0)==5,planning and (hud.layer==2 or hud.brush>=6))
-    var wet:=state.rain()
-    var air:=state.air()
+    # Draw the selected sky even after mouse-up. Rain and soil can take
+    # several frames to replay, but the sun must never jump backwards.
+    var display_time:=clock.display_time()
+    var display_minute:=floori(display_time)
+    var wet:=state.rain() if display_minute==state.minute else state.shower_at(display_minute)/315.
+    var air:=w.climate.at(display_minute,w.weather_seed)
     var clouds:=maxf(wet,air.cloud*.88)
-    for lead:int in [4,12,24]:clouds=maxf(clouds,state.shower_at(state.minute+lead)*.0027)
-    # Never strobe through many noons and midnights a second. Compare
-    # crops in the last stable light, then show the selected local time.
-    var fine:=hud.fine_step>0.
+    for lead:int in [4,12,24]:clouds=maxf(clouds,state.shower_at(display_minute+lead)*.0027)
+    # Hold light only for rapid sweeps through many noons and midnights.
+    var scrubbing:=dragging=="scrub"
+    var live_sky:=(scrubbing and follow_sun_drag()) or (clock.waiting and clock.show_target)
     var catching_up:=clock.waiting and clock.forecast_from>=0
-    var sweeping:=dragging=="scrub" and clock.end>=720.
-    hud.fixed_light=clock.testing and ((clock.fast>0 and not clock.paused) or (not fine and (catching_up or sweeping)))
+    hud.fixed_light=clock.testing and ((clock.fast>0 and not clock.paused) or (not live_sky and (catching_up or scrubbing)))
     if not hud.fixed_light or sky_direction.is_zero_approx():
-        if fine and clock.waiting:
-            # The selected sun can move immediately while the farm replays.
-            sky_direction=state.sun_at(clock.anchor+clock.was_remainder+clock.goal)
-        else:
-            cloud=clampf(clouds,0.,1.)
-            sky_rain=wet
-            sky_direction=state.sun_direction(clock.fraction())
+        cloud=clampf(clouds,0.,1.)
+        sky_rain=wet
+        sky_direction=state.sun_at(display_time)
     weather.seasons(air,w.snow,motion.weather,dt,hud.fixed_light)
     weather.sync(sky_rain,cloud,cam.position,cam.view)
     weather.flakes.visible=weather.flakes.emitting and not cam.indoors and cam.view<.8
@@ -294,9 +294,30 @@ func verify_release() -> void:
     state.mark(Vector2(2,-5))
     var start:=state.snapshot()
     command("trial")
-    clock.seek(214)
+    var ok:=true
+    if DisplayServer.get_name()=="headless":clock.seek(214)
+    else:
+        await RenderingServer.frame_post_draw
+        var strip:=hud.track
+        var start_pin:=strip.position+Vector2(0,18)
+        var click:=InputEventMouseButton.new()
+        click.position=start_pin
+        click.button_index=MOUSE_BUTTON_LEFT
+        click.pressed=true
+        get_window().push_input(click,true)
+        var slide:=InputEventMouseMotion.new()
+        slide.button_mask=MOUSE_BUTTON_MASK_LEFT
+        slide.relative=Vector2(strip.size.x*214.25/clock.DAY,0)
+        slide.position=start_pin+slide.relative
+        get_window().push_input(slide,true)
+        ok=dragging=="scrub" and absf(clock.goal-214.25)<.01 and clock.show_target
+        click.position=slide.position
+        click.pressed=false
+        get_window().push_input(click,true)
+        ok=ok and dragging=="" and clock.paused
+        print("CHECK ", "PASS" if ok else "FAIL", " fresh pin drag in release")
     while clock.waiting:await get_tree().process_frame
-    var ok:=state.water.balance_error()==0 and state.flag_peak>100000 and state.water.butt==240000
+    ok=ok and state.water.balance_error()==0 and state.flag_peak>100000 and state.water.butt==240000
     var prev:=state.snapshot()
     clock.seek(154)
     while clock.waiting:await get_tree().process_frame

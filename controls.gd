@@ -174,6 +174,11 @@ func paint(q:Vector2) -> void:
         hud.toast(Garden.cards[Garden.species(hud.brush)].title+" queued   ·   "+help)
 var scrub_x:=0.
 var scrub_relative:=false
+var scrub_span:=0.
+var scrub_badge:=false
+var scrub_double:=false
+var scrub_start:=0.
+var scrub_recorded:=0.
 
 func scrub_precision(fine:bool) -> void:
     # Minutes per logical pixel. Cap the step at one minute even for a year.
@@ -183,47 +188,55 @@ func scrub_precision(fine:bool) -> void:
     # Suppress the normal hover preview until the pointer moves again.
     hud.last_fine_pointer=hud.pointer
     scrub_relative=true
-    var step:=clock.end/hud.track.size.x*.25
+    var step:=scrub_span/hud.track.size.x*.25
     for unit:float in [1.,.5,.25,.1,1./60.]:
         if unit<=step:
             step=unit
             break
     hud.fine_step=step
 
-func start_scrub(x:float,fine:bool,twice:bool) -> void:
+func follow_sun_drag() -> bool:
+    return hud.fine_step>0. or scrub_badge or scrub_span<=2.*clock.DAY
+
+func start_scrub(x:float,fine:bool,twice:bool,badge:bool=false) -> void:
     var r:=hud.track
     if r.size.x<=0.:return
     dragging="scrub"
     scrub_x=x
-    scrub_relative=false
+    scrub_start=x
+    scrub_double=twice and not badge
+    scrub_badge=badge
+    scrub_relative=badge
+    scrub_span=clock.track_span()
+    scrub_recorded=clock.end
     hud.last_fine_pointer=Vector2.INF
     scrub_precision(fine)
     # Shift takes the existing selection as its origin, even when the
     # pointer misses the bead by a pixel or starts far from a window edge.
     var here:=clock.goal if clock.waiting else clock.position()
-    var bead:=r.position.x+r.size.x*here/maxf(clock.EPS,clock.end)
-    if fine or absf(bead-x)<=12.:
-        clock.seek(minf(here,clock.end))
+    var bead:=r.position.x+r.size.x*here/scrub_span
+    if fine or badge or absf(bead-x)<=13.:
+        clock.scrub_to(here,follow_sun_drag())
     else:scrub(x,false)
-    if twice:
-        dragging=""
-        selecting=true
 
 func scrub(x:float,fine:bool) -> void:
     var r:=hud.track
     if r.size.x<=0.:return
+    if absf(x-scrub_start)>4.:scrub_double=false
     scrub_precision(fine)
     if scrub_relative:
         # Keep the last requested instant across modifier changes, including
         # when a long forecast is still catching up with the mouse.
-        var scale:=hud.fine_step if fine else clock.end/r.size.x
+        var scale:=hud.fine_step if fine else (2. if scrub_badge else scrub_span/r.size.x)
         var here:=clock.goal if clock.waiting else clock.position()
-        clock.seek(clampf(here+(x-scrub_x)*scale,0.,clock.end))
+        clock.scrub_to(clampf(here+(x-scrub_x)*scale,0.,scrub_span),follow_sun_drag())
     else:
         var ratio:=clampf((x-r.position.x)/r.size.x,0.,1.)
-        if x<=r.position.x+5.:ratio=0.
-        if x>=r.end.x-5.:ratio=1.
-        clock.seek(ratio*clock.end)
+        var target:=ratio*scrub_span
+        if absf(target-scrub_recorded)*r.size.x/scrub_span<=3.:target=scrub_recorded
+        if x<=r.position.x+3.:target=0.
+        if x>=r.end.x-3.:target=scrub_span
+        clock.scrub_to(target,follow_sun_drag())
     scrub_x=x
 
 func command(id:String) -> void:
