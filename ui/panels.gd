@@ -98,12 +98,12 @@ func modal() -> void:
     match menu:
         "Walk":
             txt(a,"Read the hillside",33,SNOW,display)
-            para(b,"WASD walks, Shift runs. Mouse looks, V swaps views, Tab frees the pointer. Space jumps or climbs a tree. Tap Space again near a ledge to pull up.")
+            para(b,"WASD walks, Shift runs. V swaps views. Hold Ctrl for the pointer or tap Tab to keep it. Space jumps or climbs. Tap again to grab a ledge.")
             para(b+Vector2(0,132),"Plant a measuring flag with E while your hands are empty. Clouds bring the rain. Follow the bright streaks to a dark pool. Check the flag for depth.")
             para(b+Vector2(0,261),"Try climbing the water barrel beside the shed, then the roof. At the farmhouse, climb the barrel and log stack or go inside to study and rest.",599.,BRASS)
         "Survey":
             txt(a,"Learn by looking",33,SNOW,display)
-            para(b,"G puts on goggles. Move the mouse to look and scroll to zoom. X or click cycles lenses. Tab frees the pointer. Shift lets you walk faster.")
+            para(b,"G puts on goggles. Move the mouse to look and scroll to zoom. X or click cycles lenses. Hold Ctrl to click the HUD. Tab keeps the pointer free.")
             para(b+Vector2(0,134),"Dev adds Water, Root zone and Contours to your goggles. P opens your survey map. Inspect nearby soil to learn more. B shows a plain aerial view.")
             para(b+Vector2(0,260),"Drag to pan. Slide a finger up or down to zoom. Shift-drag tilts and rotates. Click the compass for north. Right-drag pans with a brush.",595.,BRASS)
         "Equipment":
@@ -195,4 +195,4 @@ func inspect() -> void:
     txt(Vector2(x+18,193),"GOGGLE LENSES",15,BRASS,caps)
     for i:int in n:
         button("optic"+str(i),Rect2(x+14,211+i*45,192,37),Camera.OPTICS[i],cam.optic==i,false,18)
-    txt(Vector2(x+19,243+n*45),"Tab   Resume aiming" if cam.free_pointer else "Tab   Free pointer",17,MINT,bold)
+    txt(Vector2(x+19,243+n*45),"Tab   Resume aiming" if cam.free_pointer else ("Release Ctrl to aim" if cam.hud_hold else "Hold Ctrl   Pointer"),17,MINT,bold)

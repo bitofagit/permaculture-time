@@ -80,7 +80,7 @@ func bottom() -> void:
     panel(Rect2(0,y,size.x,126),BAND,0,Color("937546"))
     blocks.append(Rect2(0,y,size.x,126))
     var title:="E    Place a gauge" if state.flag<0 else "Follow the rain"
-    var sub:="WASD   Walk     Mouse   Look     Tab   Pointer"
+    var sub:="WASD   Walk     Mouse   Look     Hold Ctrl   Pointer"
     if state.flag>=0:
         title="At your flag    %.1f mm"%(state.water.surface[state.flag]*.001)
         sub="Peak %.1f mm   ·   Leaving %.1f L/min"% [state.flag_peak*.001,state.water.flow[state.flag]*.001]
@@ -89,7 +89,7 @@ func bottom() -> void:
     if state.held>0 and not cam.overhead():
         title=W.TOOLS[state.held]+"    ·    "+W.PURPOSE[state.held]
         title+="   %d/3"%mini(3,state.experience[state.held]) if state.experience[state.held]<3 else ""
-        sub="Hold click   Work     Option   Glance     Tab   Pointer"
+        sub="Hold click   Work     Option   Glance     Hold Ctrl   HUD"
         if cam.free_pointer:sub="Tab   Resume aiming     0   Stow tool"
         elif cam.glancing:sub="Looking around    ·    Release to face the row"
     if cam.kind==Camera.Kind.WALK and context=="" and cam.on_field() and not state.held and (crop_focus>=0 or packet>=0):
@@ -113,7 +113,7 @@ func bottom() -> void:
         sub="E   Pick up      I   Tool list      0   Stow" if not cam.free_pointer else "Tab   Return to mouse look"
     if cam.kind==Camera.Kind.LENS:
         title="Field goggles"
-        sub="Tab    Return to mouse look" if cam.free_pointer else "Move to look    ·    X or click    Next lens"
+        sub="Tab    Return to mouse look" if cam.free_pointer else "Mouse   Look     X   Lens     Hold Ctrl   HUD"
     if cam.overhead():
         title="Ponder  /  Plan" if cam.kind==Camera.Kind.PLAN else "Bird’s-eye"
         sub="Drag   Pan     Shift + drag   Tilt     Scroll   Zoom"
@@ -121,6 +121,8 @@ func bottom() -> void:
             title="Plant   ·   "+G.cards[G.species(brush)].title
             sub="Click to queue     0   Pan     K   Choose"
         elif brush and cam.kind==Camera.Kind.PLAN:sub="Paint  ·  "+W.TOOLS[brush]+"    Right-drag  ·  Pan"
+    elif cam.hud_hold and not cam.free_pointer:
+        sub="Click the HUD    ·    Release Ctrl to look"
     txt(Vector2(31,y+39),title,21 if title.length()>26 else 25,SNOW,display)
     txt(Vector2(31,y+69),sub,15 if sub.length()>45 else 17,PALE)
     txt(Vector2(31,y+100),"Nell    %d queued    ·    %d done    ·    %d stamina"%[state.orders.size(),state.finished,state.stamina],16,BRASS)

@@ -95,10 +95,27 @@ func setup(custom:String) -> void:
         solids.append(Vector3(p.x,p.y,.65))
     for i:int in 13:
         var p:=Vector2(rnd.randf_range(13,24),rnd.randf_range(-16,9)) if i>3 else Vector2(-rnd.randf_range(7,12),rnd.randf_range(3,11))
-        flocks.append(place("sheep",p,rnd.randf_range(.7,1.05),rnd.randf()*TAU))
+        flocks.append(place("sheep",grazing_patch(p),rnd.randf_range(.7,1.05),rnd.randf()*TAU))
     make_walls()
     sow()
     print("Fell planted, trees ",solids.size())
+
+func grazing_patch(seed_point:Vector2) -> Vector2:
+    # Leave room for a whole grazing arc without changing the valley RNG.
+    for j:int in 96:
+        var p:=seed_point+Vector2.RIGHT.rotated(j*2.4)*sqrt(float(j))*.8
+        if seed_point.x<0.:
+            if p.x< -14. or p.x> -5. or p.y<1. or p.y>11.:continue
+        elif p.x<12. or p.x>21. or p.y< -15. or p.y>7.:continue
+        if not clear_position(p) or absf(p.x-V.path(p.y))<1.6:continue
+        if p.x>13. and p.y>6.+2.8*sin(p.x*.16):continue
+        var clear:=true
+        for other:Node3D in flocks:
+            if p.distance_to(Vector2(other.position.x,other.position.z))<3.1:clear=false
+        for tree:Vector3 in solids:
+            if p.distance_to(Vector2(tree.x,tree.y))<tree.z+1.55:clear=false
+        if clear:return p
+    return seed_point
 
 func instances(mesh:Mesh,transforms:Array[Transform3D],colors:PackedColorArray,shade:bool=false) -> MultiMeshInstance3D:
     var group:=MultiMeshInstance3D.new()

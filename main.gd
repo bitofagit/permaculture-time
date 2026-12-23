@@ -2,6 +2,7 @@ extends "res://ui/gestures.gd"
 var climbing_rig:=preload("res://render_3d/climbing.gd").new()
 var last_tick:=-1
 var frame_elapsed:=0.
+var motion:=preload("res://render_3d/farm_motion.gd").new()
 var last_play_usec:=0
 var last_mode:=-1
 func assets(files:Array[String]) -> String:
@@ -65,6 +66,7 @@ func _ready() -> void:
         var test:="optics" if "--optics" in OS.get_cmdline_user_args() else "tour"
         if "--climb" in OS.get_cmdline_user_args():test="climb"
         if "--garden" in OS.get_cmdline_user_args():test="garden"
+        if "--pace" in OS.get_cmdline_user_args():test="pace"
         if "--sky" in OS.get_cmdline_user_args():test="sky"
         if "--surfaces" in OS.get_cmdline_user_args():test="surfaces"
         if "--focus" in OS.get_cmdline_user_args():test="focus"
@@ -116,7 +118,8 @@ func _process(delta:float) -> void:
         hold-=dt
         cam.movement=Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S)).limit_length()
         if captured or checking:cam.movement=test_move
-        cam.drag(Vector2(axis(KEY_LEFT,KEY_RIGHT),axis(KEY_UP,KEY_DOWN))*dt*415.,true,false)
+        if not cam.hud_hold or cam.overhead():
+            cam.drag(Vector2(axis(KEY_LEFT,KEY_RIGHT),axis(KEY_UP,KEY_DOWN))*dt*415.,true,false)
         if not clock.testing:cam.step(state,grove,dt)
         else:
             var player_pace:=state.pace
@@ -181,13 +184,10 @@ func present(dt:float) -> void:
     farmer.move_to(p,state.pace,dt)
     if state.held and cam.kind==Cam.Kind.WALK and cam.on_field():
         farmer.rotation.y=cam.yaw
-    var here:=state.helper
-    var stride:=clock.fraction()*60./clock.speed()
-    var moving:=stride<.25 and not clock.waiting and not clock.reverse and not clock.paused
-    if moving:here-=state.pace_helper*(.25-stride)
-    mate.move_to(here,state.pace_helper if moving else Vector2.ZERO,0. if clock.paused else dt)
+    motion.advance(dt,clock)
+    motion.helper(mate,clock)
     frame_elapsed+=dt
-    equipment.sync(state,cam,farmer,mate,dt,hud.layer,frame_elapsed)
+    equipment.sync(state,cam,farmer,mate,dt,hud.layer,motion.activity)
     climbing_rig.sync(farmer,cam,grove,state.garden.stage(0)==5,planning and (hud.layer==2 or hud.brush>=6))
     var wet:=state.rain()
     var clouds:=wet
@@ -197,7 +197,11 @@ func present(dt:float) -> void:
     weather.daylight(state.sun_direction(clock.fraction()))
     grove.lanterns.sync(weather.dusk)
     weather.drops.visible=not cam.indoors and cam.view<.8
-    wildlife.sync(frame_elapsed,cloud,cam.view,cam.position)
+    weather.drops.speed_scale=motion.rain_speed
+    wildlife.sync(motion,cloud,cam.view,cam.position)
+    grove.meadow_mat.set_shader_parameter("farm_time",motion.weather)
+    land.ground.set_shader_parameter("farm_time",motion.weather)
+    land.water.set_shader_parameter("farm_time",motion.weather)
     var filter_layer:=cam.overlay()
     var intensity:=cam.lens*.88 if filter_layer>=0 else 0.
     grove.meadow_mat.set_shader_parameter("aerial",maxf(cam.view,intensity))
@@ -226,9 +230,9 @@ func present(dt:float) -> void:
         changed=false
     if flow_time<0. or updated:
         flow_time=.12
-        marks.draw_streams(state,frame_elapsed)
+        marks.draw_streams(state,motion.weather)
         rills.measure(state)
-    rills.animate(state,cam.view,frame_elapsed)
+    rills.animate(state,cam.view,motion.weather)
     land.survey(cam.view if planning else intensity,hud.layer if planning else filter_layer,cam.focus)
     grove.meadow_mat.set_shader_parameter("tracks",land.traces)
     land.parcel.sync(state,cam.focus,cut and cam.view>.4)
@@ -266,5 +270,20 @@ func verify_release() -> void:
     ok=ok and state.grow(Garden.ids["daikon"],V.TREE+Vector2(.66,1.79),1,true)
     present(0.)
     ok=ok and crops.models.size()==2 and state.garden.harvest(0)==27 and state.garden.basket[0]==27
-    print("CHECK ", "PASS" if ok else "FAIL", " timeline, water, cancel, real time, moonlight, plant book and orchard harvest")
+    ok=ok and wildlife.heads.size()==13 and wildlife.hooves.size()==52
+    for head:Node3D in wildlife.heads:ok=ok and is_instance_valid(head)
+    clock.paused=false
+    clock.rate=clock.RATES.size()-1
+    var start_motion:=motion.activity
+    present(.05)
+    ok=ok and motion.activity-start_motion>.19 and motion.gain<=4.
+    var ctrl:=InputEventKey.new()
+    ctrl.keycode=KEY_CTRL
+    ctrl.pressed=true
+    _unhandled_input(ctrl)
+    ok=ok and cam.hud_hold
+    ctrl.pressed=false
+    _unhandled_input(ctrl)
+    ok=ok and not cam.hud_hold
+    print("CHECK ", "PASS" if ok else "FAIL", " timeline, water, cancel, real time, moonlight, plant book, orchard harvest, flock, fast-forward and Control")
     finish(0 if ok else 2)

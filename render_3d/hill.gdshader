@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+uniform float farm_time;
 uniform sampler2D field: filter_linear, repeat_disable;
 
 uniform float lens;
@@ -70,7 +71,7 @@ void fragment(){
     float texture_height=fleck*.31+relief*.83;
     NORMAL=normalize(NORMAL+vec3(dFdx(texture_height),dFdy(texture_height),0.));
     ROUGHNESS=mix(.94,.27,wetness*soil);
-    float stream=smoothstep(.11,.83,flow)*(.76+.22*sin(24.*p.x+12.*noise(p*vec2(1.,4.)+vec2(0.,TIME*2.))));
+    float stream=smoothstep(.11,.83,flow)*(.76+.22*sin(24.*p.x+12.*noise(p*vec2(1.,4.)+vec2(0.,farm_time*2.))));
     col=mix(col,vec3(.077,.139,.135),stream*.61);
     float margin=min(40.-abs(p.x),40.-abs(p.y));
     float edge=smoothstep(0.,1.2,margin);

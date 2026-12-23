@@ -79,7 +79,7 @@ func draw_streams(walk:Walk,elapsed:float) -> void:
             if not engaged:
                 flow_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES,stream)
                 engaged=true
-            var point:=p+d*(fmod(elapsed*.8,1.)-.5)
+            var point:=p+d*(fposmod(elapsed*.8,1.)-.5)
             for s:float in [-1.,1.]:
                 var arm:=point-d*.72+d.orthogonal()*.43*s
                 for q:Vector2 in [point,arm,point-d*.32]:

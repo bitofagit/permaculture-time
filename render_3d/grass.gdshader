@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform float farm_time;
 uniform float storm;
 uniform sampler2D tracks: filter_linear, repeat_disable;
 uniform float aerial;
@@ -18,9 +19,9 @@ void vertex(){
    VERTEX.y*=1.-cut;
    VERTEX.y-=cut*.16;
    tip*=1.-cut;
-   float gust=sin(p.x*.73+TIME*1.7+p.z*.34)*.63+sin(TIME*3.0+p.x*1.96+p.z*.74)*.37;
+   float gust=sin(p.x*.73+farm_time*1.7+p.z*.34)*.63+sin(farm_time*3.0+p.x*1.96+p.z*.74)*.37;
    VERTEX.x+=tip*(.04+(.06+.12*storm)*gust);
-   VERTEX.z+=tip*.036*sin(p.z*2.0+TIME*2.);
+   VERTEX.z+=tip*.036*sin(p.z*2.0+farm_time*2.);
    VERTEX.y-=tip*aerial*.25;
    hue=COLOR.rgb;
    NORMAL=vec3(0.,1.,0.);

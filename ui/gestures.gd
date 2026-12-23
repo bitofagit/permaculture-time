@@ -10,6 +10,8 @@ var activation_frame:=-1
 
 func leave_window() -> void:
     if away or closing:return
+    # Losing focus can swallow the key-up, especially on macOS.
+    cam.hud_hold=false
     release_pointer()
     if captured or checking:return
     away=true
@@ -27,14 +29,14 @@ func return_to_window() -> void:
     sync_pointer()
 
 func looking() -> bool:
-    return not away and not cam.overhead() and not cam.free_pointer and hud.menu=="" and not clock.confirm and not closing and not checking
+    return not away and not cam.hud_hold and not cam.overhead() and not cam.free_pointer and hud.menu=="" and not clock.confirm and not closing and not checking
 
 func release_pointer() -> void:
     dragging=""
     previous_tip=Vector2.INF
     paint_from=Vector2.INF
     last_tile=-1
-    cam.end_glance()
+    if not cam.hud_hold:cam.end_glance()
     if not owns_mouse:return
     owns_mouse=false
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -52,6 +54,7 @@ func sync_pointer() -> void:
     Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func scroll(amount:float) -> void:
+    if cam.hud_hold and not cam.overhead():return
     if not is_zero_approx(amount):
         var steps:=amount*hud.GAINS[hud.zoom_gain]
         cam.zoom(clampf(-steps if hud.invert_scroll else steps,-3.,3.))
@@ -60,6 +63,18 @@ func _unhandled_input(event:InputEvent) -> void:
     if closing or away:return
     var key:=event as InputEventKey
     if key:
+        if key.keycode==KEY_CTRL or key.physical_keycode==KEY_CTRL:
+            if key.echo:return
+            if key.pressed:
+                if not cam.overhead() and hud.menu=="" and not clock.confirm:
+                    cam.hud_hold=true
+                    # Stop any live tool stroke before handing clicks to the HUD.
+                    if owns_mouse or dragging=="work":release_pointer()
+            else:
+                if cam.hud_hold and not cam.free_pointer and not cam.overhead():hud.kit=false
+                cam.hud_hold=false
+            sync_pointer()
+            return
         if key.keycode==KEY_ALT and not key.echo:
             cam.glancing=key.pressed and looking() and cam.kind==Cam.Kind.WALK
             return
@@ -123,6 +138,7 @@ func _unhandled_input(event:InputEvent) -> void:
             elif id!="":command(id)
             elif hud.menu=="" and not clock.confirm:
                 if not cam.overhead():
+                    if cam.hud_hold:return
                     cam.free_pointer=false
                     hud.kit=false
                 elif b.shift_pressed:dragging="tilt"
@@ -148,6 +164,7 @@ func _unhandled_input(event:InputEvent) -> void:
                 else:paint_from=Vector2.INF
             "move","right","tilt":cam.drag(motion.relative,false,motion.shift_pressed or dragging=="tilt")
     if hud.menu!="" or clock.confirm:return
+    if cam.hud_hold and not cam.overhead():return
     if event is InputEventPanGesture:
         var swipe:=event as InputEventPanGesture
         # macOS may deliver a smooth scroll as a pan gesture, including momentum.

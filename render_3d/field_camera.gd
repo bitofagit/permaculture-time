@@ -21,7 +21,8 @@ const OPTICS:Array[String]=["Distance","Close","Water","Root zone","Contours"]
 var optic:=Optic.DISTANCE
 var macro:bool:
     get:return optic==Optic.CLOSE
-var free_pointer:=false
+var free_pointer:=false # Latched by Tab or the tool list.
+var hud_hold:=false # Momentary Control, independent of the latched pointer.
 var glancing:=false
 var look_offset:=0.
 var look_gain:=1.
@@ -206,7 +207,7 @@ func eye_height() -> float:
 
 func refresh(w:Walk,g:Grove,dt:float) -> void:
     var p:=w.player
-    if not glancing:look_offset=move_toward(look_offset,0.,dt*8.)
+    if not glancing and not hud_hold:look_offset=move_toward(look_offset,0.,dt*8.)
     var view_yaw:=yaw+look_offset
     var front:=Vector2(-sin(view_yaw),-cos(view_yaw))
     var watch:=overhead()

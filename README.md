@@ -1,6 +1,12 @@
-# P4S · Mossbeck 0.2.9
+# P4S · Mossbeck 0.2.10
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## Pace of the farm
+
+Hold **Control** (⌃ on Mac) to park the view and click the HUD in first person, third person or the goggles. Release the key to look around again. Menus stay open. Tab keeps the pointer free. In Bird’s-eye and Ponder you already have a pointer.
+
+Click the speed beside Pause or press F. Watch the sheep graze and step between tufts while Nell follows her route. Your own movement, camera and tools respond at the same pace. The fastest clock runs at 2880×. The flock and Nell’s gestures top out around 4×. Rain, flowing water, grass, smoke and wingbeats have a gentler speed change. Farm time determines when a job finishes.
 
 ## The plant book
 
@@ -84,6 +90,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 | Plant book, field journal | K, then J for the journal. E takes a selection, plants on foot or collects a ready crop. 0 stows |
 | Walk, run, look | WASD, Shift, move the mouse or use arrows |
 | First or third person | V |
+| Use the HUD on foot or in goggles | Hold Control for a momentary pointer, or toggle with Tab |
 | Jump or climb a tree | Space |
 | Grab a reachable ledge | Space again during a jump |
 | Gauging flag | 0 for empty hands, then E on open ground |

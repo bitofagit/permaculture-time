@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+uniform float farm_time;
 uniform sampler2D field: filter_linear, repeat_disable;
 uniform float lens;
 uniform sampler2D parcels: filter_linear, repeat_disable;
@@ -23,7 +24,7 @@ void vertex(){
   VERTEX.y+=textureLod(parcels,grid,0.).g;
   float water=textureLod(field,grid,0.).r*1.6;
   gradient=NORMAL.xz;
-  VERTEX.y+=max(.014,water)+.005*sin(TIME*3.+VERTEX.z*4.+VERTEX.x);
+  VERTEX.y+=max(.014,water)+.005*sin(farm_time*3.+VERTEX.z*4.+VERTEX.x);
   wp=VERTEX;
 }
 void fragment(){
@@ -41,7 +42,7 @@ void fragment(){
   float pool=smoothstep(.025,.105,sheet);
   float run=smoothstep(.07,.71,flow)*(1.-pool);
   if(film<.02 && flow<.14){discard;}
-  float t=TIME*.79;
+  float t=farm_time*.79;
   vec2 downhill=gradient/(length(gradient)+.02);
   // Overlap two offset passes so that the texture moves locally downslope.
   float current=0.;
@@ -53,14 +54,14 @@ void fragment(){
   float rip=noise(p*vec2(3.,15.)+vec2(t,t*3.))+.42*noise(p*vec2(5.,20.)-vec2(t,2.*t));
   vec2 cell=p*1.85;
   float seed=hash(floor(cell));
-  float age=fract(TIME*1.4+seed*7.);
+  float age=fract(farm_time*1.4+seed*7.);
   float ring=abs(length(fract(cell)-.5)-.45*age);
   float ripple=(1.-smoothstep(.003,.033,ring))*(1.-age)*storm*step(.44,seed);
   float fresnel=pow(1.-max(0.,dot(VIEW,NORMAL)),2.);
   float white=smoothstep(.65,.89,current)*run;
   float shore=smoothstep(.018,.028,sheet)*(1.-smoothstep(.030,.055,sheet));
   float glimmer=smoothstep(.89,1.1,rip)*pool;
-  float rings=sin(sheet*28.+TIME*.4)*.5+.5;
+  float rings=sin(sheet*28.+farm_time*.4)*.5+.5;
   float glint=smoothstep(1.09,1.29,rip);
   NORMAL=normalize(NORMAL+vec3(.13*(rip-.76),.12*(current-.5),0.));
   ROUGHNESS=mix(.28,.18,depth);

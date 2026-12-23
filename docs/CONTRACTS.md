@@ -1,4 +1,4 @@
-# Mossbeck 0.2.9 simulation notes
+# Mossbeck 0.2.10 simulation notes
 
 Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool responses are for comparing experiments in play. The plant book models growth and planting patterns with illustrative parameters. The farm and its schematic groundwater section are unsuitable for real site design or plant identification.
 
@@ -11,6 +11,12 @@ Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool 
 * The simulation processes at most twelve forward minutes per rendered frame. Long jumps can take several frames. Farm mode starts with six forecast hours. The first climb and atlas each add two. Every fully practised tool adds two. New stamp types add one each. Survey area and detailed studies can supply up to twelve more. This allowance defines a trial horizon measured from its anchor. Creative and Dev extend the horizon by another day during playback at the end.
 * T captures the original WalkState and RainField value data. The navigation grid stays in place. The trial only permits map actions. Its minute-indexed log stores additions and undo operations. Each checkpoint precedes actions at its minute. Seeking restores the nearest earlier state, reapplies its commands once and advances in bounded batches. Editing a past minute discards later snapshots and keeps later commands for replay. Orders remain subject to normal validation.
 * The white point is the anchor. The turquoise endpoint retains the furthest reached minute. The gold bead is the currently simulated minute. Confirming keeps the selected world and its pending queue. Discard restores the original bytes, speed, partial step and pause setting. Both release the trial log and snapshot buffers. Up to 54 snapshots include the origin, with new copies every twelve minutes. Older seeks may require recomputation. The action log grows with edits. There is no disk save or undo after confirmation. Camera settings, cosmetic effects and audio are outside the snapshots.
+
+## Pointer and animation
+
+* ui/gestures.gd tracks a temporary Control hold separately from Tab. A hold interrupts the current tool stroke. Releasing Control restores mouse look if the view, focus and menus allow it. A secondary click can operate the HUD on macOS. Leaving the window clears the hold because the app may miss the key release.
+* render_3d/farm_motion.gd integrates the elapsed frame time with a gain of 1 + 0.26 per doubling of speed, limited to 4. Weather and wingbeats use 35% and 16% of that extra speed. Pausing holds these phases. Reversing trial playback runs the animated phases back. Particle rain still falls downwards. Cosmetic poses are outside the snapshots, so a seek restores simulated positions and jobs without reconstructing every wingbeat.
+* Nell's route changes once per farm minute. The renderer interpolates the most recent step within that minute. Farmer movement, jumping, swinging tools, aiming, menus and sound use their existing timing. tests/pace.gd covers focus, gestures, HUD actions, speed changes, equal walking distances on dry ground, grazing and a full job with rewind. Run a windowed capture with SHOT set to an existing directory and pass --fixed-fps 30 -- --capture --pace.
 
 ## Plants and discovery
 

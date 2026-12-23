@@ -240,7 +240,7 @@ func command(id:String) -> void:
             elif cam.kind==Cam.Kind.PLAN:hud.collapsed=!hud.collapsed
             else:
                 hud.kit=!hud.kit
-                if cam.kind==Cam.Kind.WALK:cam.free_pointer=hud.kit
+                if cam.kind==Cam.Kind.WALK and not cam.hud_hold:cam.free_pointer=hud.kit
         "undo":clock.undo()
         "north":cam.yaw=0.
         "water":hud.readout=!hud.readout
