@@ -100,7 +100,9 @@ func _ready() -> void:
     test(game.dragging=="" and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"menu stops tool")
     key(KEY_ESCAPE)
     key(KEY_0)
-    test(s.held==0 and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"stowing restores pointer")
+    var stowed_yaw:=c.yaw
+    turn(15.)
+    test(s.held==0 and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and c.yaw<stowed_yaw,"stowing keeps mouse look")
     s.mode=s.Mode.CREATIVE
     var origin:=s.snapshot()
     time.begin()

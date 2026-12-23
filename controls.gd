@@ -80,7 +80,7 @@ func action(key:Key) -> void:
         KEY_Z:command("undo")
         KEY_X:select_lens(cam.optic+1)
         KEY_TAB:
-            if cam.kind==Cam.Kind.LENS or (cam.kind==Cam.Kind.WALK and state.held):
+            if not cam.overhead():
                 cam.free_pointer=!cam.free_pointer
                 dragging=""
                 if not cam.free_pointer:hud.kit=false
@@ -272,7 +272,7 @@ func command(id:String) -> void:
             if cam.kind==Cam.Kind.PLAN:hud.collapsed=!hud.collapsed
             else:
                 hud.kit=!hud.kit
-                if cam.kind==Cam.Kind.WALK and state.held:cam.free_pointer=hud.kit
+                if cam.kind==Cam.Kind.WALK:cam.free_pointer=hud.kit
         "undo":clock.undo()
         "north":cam.yaw=0.
         "water":hud.readout=!hud.readout

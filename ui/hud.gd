@@ -72,11 +72,12 @@ func bottom() -> void:
     panel(Rect2(0,y,size.x,126),BAND,0,Color("937546"))
     blocks.append(Rect2(0,y,size.x,126))
     var title:="E    Place a gauge" if state.flag<0 else "Follow the rain"
-    var sub:="WASD   Walk     Drag   Look     Space   Jump"
+    var sub:="WASD   Walk     Mouse   Look     Tab   Pointer"
     if state.flag>=0:
         title="At your flag    %.1f mm"%(state.water.surface[state.flag]*.001)
         sub="Peak %.1f mm   ·   Leaving %.1f L/min"% [state.flag_peak*.001,state.water.flow[state.flag]*.001]
     if state.last_stamp!="":title=state.last_stamp+"   ·   %.1f mm at gauge"%(state.water.surface[state.flag]*.001)
+    if cam.free_pointer and cam.kind==Camera.Kind.WALK:sub="Tab   Return to mouse look"
     if state.held>0 and not cam.overhead():
         title=W.TOOLS[state.held]+"    ·    "+W.PURPOSE[state.held]
         title+="   %d/3"%mini(3,state.experience[state.held]) if state.experience[state.held]<3 else ""

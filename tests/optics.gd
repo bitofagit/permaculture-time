@@ -49,7 +49,38 @@ func _ready() -> void:
     var s:=game.state
     game.clock.paused=true
     await frames(17)
+    test(not c.first and s.held==0 and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"start empty-handed in mouse look")
+    for first_person:bool in [false,true]:
+        var start_yaw:=c.yaw
+        var start_pitch:=c.pitch
+        glance()
+        test(c.first==first_person and c.yaw<start_yaw and c.pitch<start_pitch,"button-free look in "+("first person" if first_person else "third person"))
+        key(KEY_V)
+    var last_yaw:=c.yaw
+    mouse(Vector2(600,340),true)
+    test(game.dragging=="" and s.flag<0,"empty-handed click never starts work")
+    mouse(Vector2(600,340),false)
+    key(KEY_TAB)
+    glance()
+    test(Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and c.yaw==last_yaw,"Tab frees empty-handed cursor")
+    click("digital")
+    test(not h.analogue,"clock operates with released cursor")
+    click("digital")
+    mouse(Vector2(600,340),true)
+    mouse(Vector2(600,340),false)
+    test(Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"landscape resumes mouse look")
+    key(KEY_I)
+    test(h.kit and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"empty-handed sidebar releases cursor")
+    key(KEY_I)
+    test(not h.kit and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"closing sidebar restores mouse look")
+    key(KEY_ESCAPE)
+    glance()
+    test(Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and c.yaw==last_yaw,"pause menu stops mouse look")
+    key(KEY_ESCAPE)
+    test(Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"resume restores mouse look")
     key(KEY_B)
+    glance()
+    test(Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and c.yaw==last_yaw,"map ignores unbuttoned mouse motion")
     await photo("bird",49)
     var anchor:=c.focus
     var high:=c.altitude
@@ -76,6 +107,7 @@ func _ready() -> void:
     test(is_equal_approx(c.altitude,further/1.13),"map zoom button")
     key(KEY_P)
     await frames(45)
+    test(Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"map exit restores mouse look")
     key(KEY_G)
     await photo("normal",22)
     test(c.kind==c.Kind.LENS and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"goggles capture cursor")

@@ -96,7 +96,7 @@ func modal() -> void:
     match menu:
         "Walk":
             txt(a,"Read the hillside",33,SNOW,display)
-            para(b,"Walk with WASD. Hold Shift to run. Drag to turn, or use the arrow keys. V changes view. Space jumps. Near a tree, Space climbs or brings you back down.")
+            para(b,"Walk with WASD. Shift runs. Move the mouse to look. V swaps views. Tab frees the pointer. Space jumps or climbs a nearby tree.")
             para(b+Vector2(0,132),"Plant a measuring flag with E while your hands are empty. Clouds bring the rain. Follow the bright streaks to a dark pool. Check the flag for depth.")
             para(b+Vector2(0,261),"The shed is left of the path below the gate. Enter the farmhouse to read the field atlas or rest until dawn.",599.,BRASS)
         "Survey":

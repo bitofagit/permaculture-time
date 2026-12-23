@@ -48,6 +48,7 @@ func _ready() -> void:
         await photo("perch",51)
         game.action(KEY_G)
         await photo("lens",23)
+        game.action(KEY_TAB)
         click("trial")
         await photo("plan",46)
         click("tool1")
@@ -112,6 +113,8 @@ func gesture_test() -> void:
     var s:=game.state
     time.paused=true
     var start:=s.snapshot()
+    game.action(KEY_TAB)
+    game.sync_pointer()
     var p:=game.hud.hits["digital"].get_center()
     drag(p,Vector2(166,0))
     await frames(50)
@@ -132,6 +135,8 @@ func gesture_test() -> void:
     click("trial")
     expect(s.snapshot()==start,"discard mouse trial")
     await frames(43)
+    game.action(KEY_TAB)
+    game.sync_pointer()
     click("menu")
     await frames(2)
     click("page5")

@@ -7,8 +7,7 @@ var paint_from:=Vector2.INF
 var owns_mouse:=false
 
 func looking() -> bool:
-    var field_view:=cam.kind==Cam.Kind.LENS or (cam.kind==Cam.Kind.WALK and state.held!=0)
-    return field_view and not cam.free_pointer and hud.menu=="" and not clock.confirm and not closing
+    return not cam.overhead() and not cam.free_pointer and hud.menu=="" and not clock.confirm and not closing and not checking
 
 func release_pointer() -> void:
     dragging=""
@@ -62,7 +61,7 @@ func _unhandled_input(event:InputEvent) -> void:
             if b.button_index==MOUSE_BUTTON_LEFT:
                 if cam.kind==Cam.Kind.LENS:
                     if b.pressed:select_lens(cam.optic+1)
-                elif b.pressed:
+                elif b.pressed and state.held!=0:
                     dragging="work"
                     previous_tip=Vector2.INF
                     work()
@@ -90,14 +89,14 @@ func _unhandled_input(event:InputEvent) -> void:
                 else:dragging="scrub"
             elif id!="":command(id)
             elif hud.menu=="" and not clock.confirm:
-                if b.shift_pressed and cam.overhead():dragging="tilt"
+                if not cam.overhead():
+                    cam.free_pointer=false
+                    hud.kit=false
+                elif b.shift_pressed:dragging="tilt"
                 elif b.button_index==MOUSE_BUTTON_RIGHT:dragging="right"
                 elif cam.kind==Cam.Kind.PLAN and hud.brush>0:
                     dragging="paint"
                     stroke(b.position)
-                elif cam.free_pointer and (cam.kind==Cam.Kind.LENS or state.held>0 and cam.kind==Cam.Kind.WALK):
-                    cam.free_pointer=false
-                    hud.kit=false
                 else:dragging="move"
             sync_pointer()
     if motion:
@@ -119,10 +118,8 @@ func _unhandled_input(event:InputEvent) -> void:
     if event is InputEventPanGesture:
         var swipe:=event as InputEventPanGesture
         # macOS may deliver a smooth scroll as a pan gesture, including momentum.
-        if cam.overhead() or cam.kind==Cam.Kind.LENS or state.held!=0:
-            if absf(swipe.delta.y)>=absf(swipe.delta.x):scroll(swipe.delta.y*.68)
-            elif cam.overhead():cam.drag(Vector2(swipe.delta.x*6.,0.),false,false)
-        else:cam.drag(swipe.delta*6.,false,swipe.shift_pressed)
+        if absf(swipe.delta.y)>=absf(swipe.delta.x):scroll(swipe.delta.y*.68)
+        elif cam.overhead():cam.drag(Vector2(swipe.delta.x*6.,0.),false,false)
     if event is InputEventMagnifyGesture:
         var factor:=(event as InputEventMagnifyGesture).factor
         if factor>0.:cam.zoom(-log(factor)*hud.GAINS[hud.zoom_gain]/log(1.32 if cam.kind==Cam.Kind.LENS else 1.13))

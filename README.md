@@ -1,6 +1,10 @@
-# P4S · Mossbeck 0.2.2
+# P4S · Mossbeck 0.2.3
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## Mouse look
+
+The camera follows the mouse as soon as the game starts. Both walking views work this way with empty hands, tools or goggles. V switches perspective. Press Tab to use the clock and other buttons. Press Tab again or click the landscape to resume looking. Escape opens the menu and releases the mouse. Maps still use drag to pan.
 
 ## Turning a row
 
@@ -24,7 +28,7 @@ X or a click while aiming cycles forward. Shift + X goes backwards. Tab lets you
 
 ## Try one experiment
 
-1. Walk through the gate with W. Look for the mint and nettles on the right. Stand a step away, press G then X, and drag to aim. Scroll for detail. In Farm, X returns to the distance lens. G puts the goggles away.
+1. Walk through the gate with W. Look for the mint and nettles on the right. Stand a step away, press G then X, and move the mouse to aim. Scroll for detail. In Farm, X returns to the distance lens. G puts the goggles away.
 2. Walk to the apple tree beyond the herbs. Space climbs it. Raise the goggles and sweep the valley. Press P and compare the areas shown on Contours, Water, Root zone and Aquifer. B gives a plain aerial view. Return to walking and use Space to come down.
 3. At the shed left of the path, E takes the kit. Walk onto open soil. Choose 3 for the hoe and use E three times, moving between strokes. Practise each tool separately. Use G to survey a strip of ground.
 4. Press T to freeze your starting farm. Select the hoe brush and drag a row over surveyed land. Press Play. Follow the gold job markers as Nell works. Try F to speed things up. The first shower is scheduled for 09:00. Dark blue shows pools. Pale streaks and moving arrows show water leaving cells.
@@ -36,7 +40,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 
 | Action | Control |
 | --- | --- |
-| Walk, run, look | WASD, Shift, mouse with a tool or goggles, drag empty-handed, or use arrows |
+| Walk, run, look | WASD, Shift, move the mouse or use arrows |
 | First or third person, jump or climb | V, Space |
 | Gauging flag | 0 for empty hands, then E on open ground |
 | Goggles, close or distance lens, zoom | G, X or click, scroll or pinch |
