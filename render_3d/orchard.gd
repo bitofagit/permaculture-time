@@ -6,6 +6,12 @@ const WALLS:=Steps.WALLS
 const CHANCES := ["ash","poplar","ash","rowan"]
 var rnd := RandomNumberGenerator.new()
 var trees:Dictionary[Vector2,Node3D]={}
+const Age:=preload("res://sim/tree_age.gd")
+const Walk:=preload("res://sim/walk.gd")
+var base_scale:Dictionary[Vector2,Vector3]={}
+var last_tree_day:=-1
+var last_season:=-1.
+var crown_height:Dictionary[Vector2,float]={}
 var solids: Array[Vector3] = []
 var flocks: Array[Node3D] = []
 var tree_source := "built-in"
@@ -73,15 +79,48 @@ func replacement(root:String) -> Node3D:
     tree_source=path
     return wrapper
 
-func setup(custom:String) -> void:
+func register_tree(w:Walk,p:Vector2,kind:String,node:Node3D,radius:float) -> void:
+    trees[p]=node
+    solids.append(Vector3(p.x,p.y,radius))
+    base_scale[p]=node.scale
+    # Measure each original crown once, including the optional custom apple.
+    # The imported mesh bounds stay in local units as the tree grows.
+    var peak:=0.
+    for child:Node in node.find_children("*","MeshInstance3D",true,false):
+        var piece:=child as MeshInstance3D
+        var relative:=node.global_transform.affine_inverse()*piece.global_transform
+        peak=maxf(peak,(relative*piece.get_aabb()).end.y)
+    crown_height[p]=peak
+    w.tree_species[p]=kind
+    w.tree_years_at_start[p]=Age.estimate(kind,p,1.1 if p==V.TREE else node.scale.y)
+
+func grip_height(p:Vector2) -> float:
+    # Boots remain below the crown. Keep the strongest fork within reach
+    # of a person hanging alongside the trunk, even on the shortest trees.
+    return maxf(2.1,crown_height[p]*trees[p].scale.y-1.74)
+
+func age_trees(w:Walk,minute:int) -> void:
+    var day:=floori(minute/1440.)
+    if day==last_tree_day:return
+    last_tree_day=day
+    # O(1) on ordinary frames and throughout dormancy. For a changed
+    # season evaluate each tree once, regardless of how far the pin moved.
+    # Rebuild from the original scales to avoid drift on repeated rewinds.
+    var elapsed:=Age.seasons(minute)
+    if elapsed==last_season:return
+    last_season=elapsed
+    for p:Vector2 in trees:
+        var gain:=Age.growth(w.tree_species[p],w.tree_years_at_start[p],elapsed)
+        trees[p].scale=base_scale[p]*gain
+
+func setup(custom:String,w:Walk) -> void:
     rnd.seed=31216
     oak=replacement(custom)
     powder.shader=preload("res://render_3d/settling.gdshader")
     if not oak: oak=place("apple",V.TREE,1.10,.18)
     if not props.has(oak):props.append(oak)
     print("Orchard asset: ",tree_source)
-    trees[V.TREE]=oak
-    solids.append(Vector3(V.TREE.x,V.TREE.y,.7))
+    register_tree(w,V.TREE,"apple",oak,.7)
     var gate:=place("gate",Vector2(0,V.GATE),1.,0)
     var house:=place("home",V.BARN)
     var shed:=place("shed",V.SHED)
@@ -101,19 +140,18 @@ func setup(custom:String) -> void:
         add_child(lamp)
     for p: Vector2 in [Vector2(-9,21),Vector2(-17,6),Vector2(-24,-8),Vector2(-25,-14),Vector2(-7,-18),Vector2(14,-1),Vector2(21,11),Vector2(9,-18),Vector2(14,-22),Vector2(-11,33)]:
         var size:=rnd.randf_range(.84,1.26)
-        trees[p]=place("ash" if p.x!=-17 else "rowan",p,size,rnd.randf()*TAU)
-        solids.append(Vector3(p.x,p.y,size*.6))
+        var kind:="ash" if p.x!=-17 else "rowan"
+        register_tree(w,p,kind,place(kind,p,size,rnd.randf()*TAU),size*.6)
     for i:int in 84:
         var p:=Vector2(rnd.randf_range(-38,38),rnd.randf_range(-38,38))
         if absf(p.x)<23. and p.y > -24.: continue
         if absf(p.x-V.channel(p.y))<4.:continue
         var name_index:=rnd.randi_range(0,3) if i%6==1 else i%3
-        trees[p]=place(str(CHANCES[name_index]),p,rnd.randf_range(.74,1.55),i*2.4)
-        solids.append(Vector3(p.x,p.y,.65))
+        var kind:=str(CHANCES[name_index])
+        register_tree(w,p,kind,place(kind,p,rnd.randf_range(.74,1.55),i*2.4),.65)
     for p:Vector2 in V.FIRS:
         var size:=1.14 if p==V.FIRS[0] else .95
-        trees[p]=place("fir",p,size,p.x*.77)
-        solids.append(Vector3(p.x,p.y,.59*size))
+        register_tree(w,p,"fir",place("fir",p,size,p.x*.77),.59*size)
     for i:int in 13:
         var p:=Vector2(rnd.randf_range(13,24),rnd.randf_range(-16,9)) if i>3 else Vector2(-rnd.randf_range(7,12),rnd.randf_range(3,11))
         flocks.append(place("sheep",grazing_patch(p),rnd.randf_range(.7,1.05),rnd.randf()*TAU))

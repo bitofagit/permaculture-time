@@ -8,6 +8,8 @@ const V:=preload("res://sim/valley.gd")
 const STEP:=.33
 var body:=Node3D.new()
 var stem:Node3D
+var leader:Node3D
+var fork:Node3D
 var tree_parts:Array[MeshInstance3D]=[]
 var foliage:=ShaderMaterial.new()
 var apple_mat:=ShaderMaterial.new()
@@ -48,6 +50,8 @@ func setup(farmer:Walker,grove:Grove) -> void:
     body.visible=false
     stem=Grove.obj("tree_perch")
     add_child(stem)
+    leader=stem.find_child("Leader",true,false) as Node3D
+    fork=stem.find_child("Fork",true,false) as Node3D
     stem.visible=false
     foliage.shader=preload("res://render_3d/canopy.gdshader")
     for p:Vector2 in grove.trees:
@@ -85,11 +89,15 @@ func bend(index:int,a:Vector3,end:Vector3,pole:Vector3,length:float) -> void:
 func animate(farmer:Walker,cam:Cam) -> void:
     var height:=farmer.position.y-stem.position.y
     var cycle:=height/(2.*STEP)
-    var sway:=sin(cycle*TAU)*.035
+    var brace:=smoothstep(.79,.975,cam.clamber)
+    var sway:=sin(cycle*TAU)*.035*(1.-brace)
     farmer.rotation.y=cam.climb_angle
     farmer.rig.position=Vector3(sway,.008,-.018)
-    farmer.head.rotation.x=.22
-    farmer.head.rotation.y=1.9*sway
+    farmer.head.rotation.x=lerpf(.22,-.10,brace)
+    # The hand and foot targets below correspond to the fork in
+    # tools/homestead.py. The body stays on the near side of the trunk.
+    var facing:=wrapf(cam.yaw-cam.climb_angle,-PI,PI)
+    farmer.head.rotation.y=1.9*sway+brace*clampf(facing,-.8,.8)
     for i:int in 2:
         var s:=2.*i-1.
         # One glove stays on its branch while the other reaches past it.
@@ -97,7 +105,9 @@ func animate(farmer:Walker,cam:Cam) -> void:
         var release:=smoothstep(.49,1.,phase)
         var grip:=1.51+2.*STEP*(release-phase)
         var wrist:=Vector3(.213*s-sway,grip,-.345+.14*sin(PI*release))
-        wrist=wrist.lerp(Vector3(.29*s,.81,-.23),smoothstep(6.,6.85,height))
+        # Offset of the leader in rig space is -.48 + .018 = -.462.
+        # Staggered hands, elbows out, one high knee, weight on the low boot.
+        wrist=wrist.lerp(Vector3(.14*s,1.482-.26*i,-.368),brace)
         var shoulder:=Vector3(s*.232,1.147,0.)
         bend(i*2,shoulder,wrist,Vector3(s,-1.,.56),.278)
         hands[i].position=wrist
@@ -105,17 +115,23 @@ func animate(farmer:Walker,cam:Cam) -> void:
         var lift:=smoothstep(.55,1.,stride)
         var sole:=.55+2.*STEP*(lift-stride)+.104*sin(PI*lift)
         var ankle:=Vector3(.151*s-sway,sole,-.248+.096*sin(PI*lift))
-        ankle=ankle.lerp(Vector3(.123*s,.103,-.03),smoothstep(6.54,6.97,height))
+        ankle=ankle.lerp(Vector3(.165*s,.182+.29*i,-.228),brace)
         bend(i*2+1,Vector3(.118*s,.683,0.),ankle,Vector3(s*.66,.1,-1.),.305)
         boots[i].position=ankle+Vector3.FORWARD*.054
 
 func sync(farmer:Walker,cam:Cam,grove:Grove,ripe:bool,roots:bool) -> void:
+    # Maintain a clear view from the fork into the valley and through
+    # the goggles. The branch mesh below supplies the visible handholds.
+    var opening:=smoothstep(0.,.125,cam.clamber)*(1.-cam.lift)
+    var observer:=cam.position
+    var eyes:=(cam.first and cam.clamber>.95) or cam.lens>.82
+    if eyes:observer-=cam.global_basis.z*3.2
     if apple_mat.shader:
         apple_mat.set_shader_parameter("harvested",not ripe)
         apple_mat.set_shader_parameter("trace_roots",roots)
         apple_mat.set_shader_parameter("boots",farmer.position)
-        apple_mat.set_shader_parameter("observer",cam.position)
-        apple_mat.set_shader_parameter("opening",cam.climb_shot() if cam.tree==V.TREE and cam.clamber>0. else 0.)
+        apple_mat.set_shader_parameter("observer",observer)
+        apple_mat.set_shader_parameter("opening",opening if cam.tree==V.TREE else 0.)
     var active:=cam.clamber>0.
     if active!=stem.visible:
         stem.visible=active
@@ -132,18 +148,22 @@ func sync(farmer:Walker,cam:Cam,grove:Grove,ripe:bool,roots:bool) -> void:
         else:
             for mesh:MeshInstance3D in tree_parts:mesh.material_override=null
             tree_parts.clear()
-    var moving:=active and cam.clamber<1.
-    if moving!=body.visible:
-        body.visible=moving
+    if active!=body.visible:
+        body.visible=active
         farmer.rig.position.x=0.
         farmer.rig.position.z=0.
         for i:int in 2:
-            farmer.arms[i].visible=not moving
-            farmer.legs[i].visible=not moving
+            farmer.arms[i].visible=not active
+            farmer.legs[i].visible=not active
     if not active:
         foliage.set_shader_parameter("opening",0.)
         return
     foliage.set_shader_parameter("boots",farmer.position)
-    foliage.set_shader_parameter("observer",cam.position)
-    foliage.set_shader_parameter("opening",cam.climb_shot())
-    if moving:animate(farmer,cam)
+    foliage.set_shader_parameter("observer",observer)
+    foliage.set_shader_parameter("opening",opening)
+    # Only the lower 5 m section is scaled. Scaling the fork too would
+    # pull it away from the gloves and boots on taller specimens.
+    fork.position.y=grove.grip_height(cam.tree)
+    leader.scale.y=fork.position.y/5.
+    fork.visible=not eyes
+    animate(farmer,cam)

@@ -194,6 +194,9 @@ func plant_summary() -> Array[String]:
         if g.stage(i)==5 and g.yield_count(i)>0:
             label="E   Harvest "+g.card(i).title
             if i==0:label="E   Pick apples"
+        if i>0 and g.card(i).is_tree:
+            var days:=floori((state.minute-g.planted_at[i])/1440.)
+            label+="   ·   %d d"%days if days<365 else "   ·   %.1f yr"%(days/365.)
         return [label,detail]
     return ["",""]
 

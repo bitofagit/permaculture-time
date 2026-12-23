@@ -33,6 +33,7 @@ class Card:
     var maximum:int
     var units:int
     var perennial:bool
+    var is_tree:=false
     func _init(row:Dictionary) -> void:
         id=row["id"]
         title=row["title"]
@@ -46,7 +47,9 @@ class Card:
         if id in ["broad_bean","climbing_bean"]:labels=BEAN
         elif id in ["tomato","squash","alpine_strawberry"]:labels=FRUIT
         elif id in ["carrot","daikon"]:labels=ROOT
-        elif row["shape"]=="tree":labels=TREE
+        elif row["shape"]=="tree":
+            is_tree=true
+            labels=TREE
         minimum=row["low"]*1000
         maximum=row["high"]*1000
         units=row["units"]

@@ -6,6 +6,12 @@ const FAST:Array[int]=[0,2,14,60] # forecast days per second
 const DAY:=1440
 const YEAR:=365*DAY
 const EPS:=1e-9
+# Keep the UI responsive during long forecasts. This is a soft deadline:
+# the last indivisible event, water step or snapshot can overrun it.
+const REPLAY_BUDGET_USEC:=8500
+const LIGHT_BUDGET_USEC:=4000
+var replay_budget_usec:=REPLAY_BUDGET_USEC
+const MAX_CHECKPOINTS:=54
 var state:Walk
 var testing:=false
 var paused:=false
@@ -219,7 +225,7 @@ func request(t:float) -> void:
 func checkpoint() -> void:
     archive[cursor]=state.snapshot()
     poses[cursor]=events.pose
-    if archive.size()<=54:return
+    if archive.size()<=MAX_CHECKPOINTS:return
     # Retain the pin and thin crowded runs first, including long forecasts.
     var keys:=archive.keys()
     keys.sort()
@@ -248,12 +254,18 @@ func restore_nearest() -> void:
 
 func seek_step() -> void:
     if not waiting:return
+    # Count restoration too. Always execute at least one pulse below so
+    # a slow machine cannot get stuck restoring the same checkpoint.
+    var budget:=Time.get_ticks_usec()+replay_budget_usec
     restore_nearest()
-    var budget:=Time.get_ticks_usec()+8500
+    # Work in simulated minutes, stop in wall-clock microseconds. Never
+    # multiply the farmer's animation delta by the forecast speed.
     while cursor<requested:
         events.replay(cursor,1.)
         var coarse:=forecast_from>=0 and cursor>=forecast_from
         if coarse:
+            # Do not step over the next action. Pulses are measured from
+            # forecast_from, not civil midnight or the previous frame.
             var pulse:=60-(cursor-forecast_from)%60
             var next:=events.next_after(cursor,mini(requested,cursor+pulse))
             outlook.step(state,next-cursor,next-forecast_from)

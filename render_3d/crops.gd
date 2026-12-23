@@ -1,4 +1,5 @@
 extends Node3D
+const Age:=preload("res://sim/tree_age.gd")
 const Form:=preload("res://render_3d/plant_form.gd")
 const V:=preload("res://sim/valley.gd")
 const W:=preload("res://sim/walk.gd")
@@ -77,6 +78,11 @@ func tend(w:W) -> void:
             seeds[kernels].visible=true
             kernels+=1
         plant.scale=Vector3.ONE*scale_y
+        # Newly planted trees already have juvenile stages. Give their
+        # established crowns the same slow, age-limited secondary growth.
+        if g.card(i).is_tree and phase>0:
+            var seasons:=Age.seasons(w.minute)-Age.seasons(g.planted_at[i])
+            plant.scale*=Age.growth(g.card(i).id,0,seasons)
         Form.parts(plant,growth)
 
     for j:int in range(kernels,seeds.size()):seeds[j].visible=false

@@ -177,7 +177,7 @@ func jump(w:Walk,g:Grove) -> void:
         climb_axis=ground.direction_to(tree)
         climb_angle=atan2(-climb_axis.x,-climb_axis.y)
         climb_start=feet.floor_y(w,ground)
-        climb_height=V.height(tree.x,tree.y)+6.93-climb_start
+        climb_height=V.height(tree.x,tree.y)+g.grip_height(tree)-climb_start
         pitch=-.46
         w.pace=Vector2.ZERO
     else:feet.jump()
@@ -192,11 +192,11 @@ func step(w:Walk,g:Grove,dt:float) -> void:
     if climbing or clamber>0.:
         clamber=move_toward(clamber,1. if climbing else 0.,dt/3.95)
         w.pace=Vector2.ZERO
-        w.player=ground.lerp(tree-climb_axis*.57,smoothstep(0.,.12,clamber))
-        var mount:=smoothstep(.895,.99,clamber)
-        w.player=w.player.lerp(tree+climb_axis*.06,mount)
-        var height:=climb_height*smoothstep(.06,.93,clamber)+.09*sin(mount*PI)
-        feet.up=climb_start+height-feet.floor_y(w,w.player)
+        # Approach the near side. Do not translate through the leader at
+        # the end of the climb. The final .48 m offset fixes the hand reach.
+        var gap:=lerpf(.57,.48,smoothstep(.78,.98,clamber))
+        w.player=ground.lerp(tree-climb_axis*gap,smoothstep(0.,.12,clamber))
+        follow_fork(w,g)
         if clamber==0.:feet.up=0.
         if clamber>=1. and not shown_high:
             shown_high=true
@@ -211,14 +211,23 @@ func step(w:Walk,g:Grove,dt:float) -> void:
     feet.advance(w,g,heading(),dt)
     stride+=w.player.distance_to(start)*3.5
 
+func follow_fork(w:Walk,g:Grove) -> void:
+    # Evaluate from the current crown, including a seek or an adopted future.
+    # Never integrate last frame's displacement into the next one.
+    climb_height=V.height(tree.x,tree.y)+g.grip_height(tree)-climb_start
+    var height:=climb_height*smoothstep(.06,.97,clamber)
+    feet.up=climb_start+height-feet.floor_y(w,w.player)
+
 func climb_shot() -> float:
-    return smoothstep(0.,.125,clamber)*(1.-smoothstep(.875,1.,clamber))*(1.-lens)*(1.-lift)
+    var eyes:=smoothstep(.875,1.,clamber) if first else 0.
+    return smoothstep(0.,.125,clamber)*(1.-eyes)*(1.-lens)*(1.-lift)
 
 func eye_height() -> float:
     return up
 
 func refresh(w:Walk,g:Grove,dt:float) -> void:
     var p:=w.player
+    if clamber>0.:follow_fork(w,g)
     if not glancing and not hud_hold:look_offset=move_toward(look_offset,0.,dt*8.)
     var view_yaw:=yaw+look_offset
     var front:=Vector2(-sin(view_yaw),-cos(view_yaw))
@@ -300,6 +309,11 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
         var radial:=Vector3(-climb_axis.x,0.,-climb_axis.y)
         var centre:=base+Vector3.UP*.97-radial*.16
         var offset:=radial*1.42+Vector3.UP.cross(radial)*2.24+Vector3.UP*.27
+        # Keep the side view on arrival, then let mouse look orbit the
+        # fixed grip. Goggles and first person still move to eye level.
+        var settled:=smoothstep(.85,1.,clamber)
+        offset=offset.rotated(Vector3.UP,wrapf(view_yaw-climb_angle,-PI,PI)*settled)
+        offset.y+=settled*(sin(-pitch)*2.12-.47)
         var shot:=centre+offset
         position=position.lerp(shot,framing)
         rotation.y=lerp_angle(rotation.y,atan2(offset.x,offset.z),framing)

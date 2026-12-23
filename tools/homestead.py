@@ -203,18 +203,30 @@ for k in range(8):
     box((0,2.51,-.91+.26*k),(1.51,.12,.251),color('67736e',r(.85,1.15)))
 save("logstore")
 
-# The crown opens to reveal this central stem and old branch stubs during a climb.
+# The climbing leader fills the centre of the open crown. Only the lower
+# section stretches. The fork is modelled at human scale in metres relative
+# to the climber's feet, with +Z towards the chest. See climbing.gd.
+R.seed(9514)
 bark='674533'
-loft((0,0,0),[(.68,.237,.225),(1.4,.218,.218),(4.1,.196,.2),(6.6,.157,.152),(6.86,.141,.126)],bark,11,.034,.17)
-for i in range(1,21):
+loft((0,0,0),[(.19,.235,.224),(1.4,.212,.206),(3.6,.174,.177),(5.,.149,.145)],bark,11,.05,.16)
+for i in range(1,15):
+    y=i*.33
     side=1 if i%2 else -1
-    p=(side*.08,i*.33-.14,.04)
-    tip=(.29*side,i*.33-.045,.225)
-    bar(p,tip,.089,.058,color(bark,r(.8,1.14)))
-    bar(tip,(.296*side,i*.33-.039,.231),.048,.041,'ba8750')
-    if i%4==0:
-        bar((0,i*.33-.16,0),(-.57*side,i*.33+.16,-.49),.13,.05,bark)
-bar((0,6.70,0),(0,6.75,-.77),.176,.12,bark)
-bar((0,6.24,0),(0,6.76,-.67),.128,.068,bark)
-for i in range(3):box((0,6.884,.08-i*.22),(.77,.084,.215),color(oak,1+i*.13))
+    tip=(side*r(.205,.29),y+.03,r(.158,.211))
+    bar((side*.064,y-.108,.025),tip,.094,.048,color(bark,r(.78,1.16)))
+    if i%3==0:
+        bar((0,y-.14,0),(-side*.65,y+.24,-.54),.116,.04,bark)
+finish('Leader')
+# Boot holds, two hand holds and a branching continuation behind the grip.
+loft((0,0,0),[(-.25,.16,.156),(.58,.148,.143),(1.38,.123,.12),(1.58,.084,.086)],bark,10,.035,.13)
+for sign,foot,hand in [(-1,.095,1.49),(1,.385,1.23)]:
+    a=(sign*.19,foot,.18)
+    bar((0,foot-.24,0),a,.12,.084,bark)
+    bar(a,(sign*.52,foot+.085,.082),.084,.04,bark)
+    knuckle=(sign*.14,hand,.094)
+    bar((0,hand-.24,0),knuckle,.11,.066,bark)
+    bar(knuckle,(sign*.43,hand+.32,-.19),.072,.025,bark)
+bar((0,1.34,0),(.28,1.77,-.52),.12,.064,bark)
+bar((.28,1.77,-.52),(.43,2.05,-.73),.063,.018,bark)
+finish('Fork')
 save('tree_perch')

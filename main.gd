@@ -41,7 +41,7 @@ func _ready() -> void:
     weather.setup()
     land.build()
     land.horizon(climbing_rig.foliage)
-    grove.setup(assets(["apple.glb"]))
+    grove.setup(assets(["apple.glb"]),state)
     state.water.patch.trees(grove.trees)
     for i:int in V.COUNT:
         if not grove.clear_position(V.position_of(i)):state.set_solid(i)
@@ -76,6 +76,7 @@ func _ready() -> void:
         if "--dig" in OS.get_cmdline_user_args():test="dig"
         if "--sun" in OS.get_cmdline_user_args():test="sun"
         if "--daylight" in OS.get_cmdline_user_args():test="daylight"
+        if "--branches" in OS.get_cmdline_user_args():test="branches"
         if "--woods" in OS.get_cmdline_user_args():test="woods"
         if "--fell" in OS.get_cmdline_user_args():test="fell"
         if "--weather" in OS.get_cmdline_user_args():test="weather"
@@ -177,6 +178,7 @@ func present(dt:float) -> void:
     var w:=state.water
     var p:=state.player
     time_view(dt)
+    grove.age_trees(state,floori(clock.display_time()))
     cam.refresh(state,grove,dt)
     survey.fresh=false
     if not clock.testing:survey.scan(cam,state,grove,dt)
@@ -214,7 +216,8 @@ func present(dt:float) -> void:
     if not overhead and cam.kind==Cam.Kind.WALK:
         if cam.climbing:hud.climb_hint="Space    Climb down"
         elif cam.clamber==0. and cam.feet.pull==0.:
-            if cam.near_tree(state,grove).is_finite():hud.climb_hint="Space    Climb tree"
+            var nearby:=cam.near_tree(state,grove)
+            if nearby.is_finite():hud.climb_hint="Space   Climb   ·   "+state.tree_label(nearby)
             else:
                 var step:=cam.feet.find_hold(state,grove,cam.heading(),true)
                 if step:

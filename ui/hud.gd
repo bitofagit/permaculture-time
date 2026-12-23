@@ -202,7 +202,7 @@ func bottom() -> void:
         title=summary[0]
         sub=summary[1]
     if cam.clamber>0.:
-        title="Tree lookout" if cam.clamber>=1. else ("Climbing up" if cam.climbing else "Climbing down")
+        title=state.tree_label(cam.tree) if cam.clamber>=1. else ("Climbing up" if cam.climbing else "Climbing down")
         sub="G   Survey     Space   Climb down" if cam.climbing else "Returning to the ground"
     elif cam.feet.pull>0.:
         title="Pulling up"

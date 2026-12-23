@@ -17,6 +17,10 @@ var water:=Field.new()
 var garden:=preload("res://sim/garden.gd").new()
 var mode:=Mode.FARM
 var minute:=START
+# Stored per trunk in the snapshot. Add elapsed time instead of mutating
+# fifty-two counters during replay. The original apple also lives in Garden.
+var tree_years_at_start:Dictionary[Vector2,int]={}
+var tree_species:Dictionary[Vector2,String]={}
 var forced:=-10000
 var player:=V.SPAWN
 var pace:=Vector2.ZERO
@@ -68,6 +72,12 @@ func _init() -> void:
 func set_solid(i:int) -> void:
     net.set_point_solid(Vector2i(V.position_of(i)))
     valid[i]=0
+
+func tree_age(p:Vector2) -> int:
+    return tree_years_at_start[p]+floori(day()/365.)
+
+func tree_label(p:Vector2) -> String:
+    return "%s · ~%d yr"%[tree_species[p].capitalize(),tree_age(p)]
 
 func day() -> int:
     return floori(minute/1440.)

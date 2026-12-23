@@ -1,6 +1,14 @@
-# P4S · Mossbeck 0.2.20
+# P4S · Mossbeck 0.2.21
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## Up in the branches
+
+Each of the 52 established farm trees has a species and estimated starting age. Walk near one to see its age. **Space** climbs into a supported hold at a branch fork. Move the mouse to orbit, **V** switches perspective, **G** raises the goggles and **Space** climbs down.
+
+Watch a tree through successive summers with **T**. Rewinding restores the old crown and grip height. Planted trees count time from placement. The lighter graphics setting also spreads forecast work over smaller batches.
+
+[Tree age, climbing maths and replay benchmarks](docs/TREE_TIME.md) covers the formulae, limits and repeatable tests. Run `godot --headless --script res://tests/tree_time.gd` for the age and replay comparison.
 
 ## Mixed woodland
 

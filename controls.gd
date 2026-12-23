@@ -356,6 +356,8 @@ func command(id:String) -> void:
         "quality":
             hud.high=!hud.high
             weather.set_quality(hud.high)
+            # The same simulated steps, in smaller batches on lighter settings.
+            clock.replay_budget_usec=clock.REPLAY_BUDGET_USEC if hud.high else clock.LIGHT_BUDGET_USEC
         "screen":
             var full:=DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
             DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
