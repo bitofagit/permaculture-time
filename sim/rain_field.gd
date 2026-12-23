@@ -32,6 +32,7 @@ func _init() -> void:
 
 func reset() -> void:
     tick = 0
+    snow=0
     stored_ml = 0
     exported_ml = 0
     input_ml = 0
@@ -45,13 +46,13 @@ func rain_at(t: int) -> int:
     if t >= RAIN_END: return 0
     return mini(315,mini(35+t*12,(RAIN_END-t)*10))
 
-func advance(forcing:int=-1) -> void:
+func advance(forcing:int=-1,loss:int=45) -> void:
     if forcing<0 and tick>=END:return
     var rain:=forcing if forcing>=0 else rain_at(tick)
     input_ml += rain*V.COUNT
     tick += 1
     if farming and rain==0 and not active:
-        if tick%20==0:dry_out()
+        if tick%20==0:dry_out(loss)
         return
     if farming and rain>0:
         var capture:=mini(BUTT_CAP-butt,rain*roof.size())
@@ -98,7 +99,7 @@ func advance(forcing:int=-1) -> void:
         if surface[i]>0:active=true
         peak[i] = maxi(peak[i],surface[i])
         if strongest<0 or peak[i]>peak[strongest]: strongest=i
-    if farming and tick%20==0:dry_out()
+    if farming and tick%20==0:dry_out(loss)
 
 func standing() -> int:
     var total := 0
@@ -107,7 +108,7 @@ func standing() -> int:
 
 func balance_error() -> int:
     var used:=butt+aquifer-INITIAL+vapour if farming else 0
-    return input_ml - exported_ml - stored_ml - standing() - used
+    return input_ml - exported_ml - stored_ml - standing() - used - snow*V.COUNT
 
 const BUTT_CAP:=240000
 const WELL_CAP:=2400000
@@ -129,6 +130,21 @@ var base_drain:=PackedInt32Array()
 var revision:=0
 var patch:=preload("res://sim/patch.gd").new()
 var weather_seed:=31216
+var climate:=preload("res://sim/climate.gd").new()
+# Uniform snow water equivalent, in mL per square metre including roofs.
+var snow:=0
+
+func liquid(precip:int,temp:float,minutes:int) -> int:
+    if temp<=0.:
+        snow+=precip
+        input_ml+=precip*V.COUNT
+        return 0
+    var melt:=mini(snow,roundi(minf(temp,12.)*1.6)*minutes)
+    snow-=melt
+    # The released snow was counted when it fell. The catchment will
+    # count it again together with the liquid rain, so transfer that amount.
+    input_ml-=melt*V.COUNT
+    return precip+melt
 
 func farm() -> void:
     farming=true
@@ -139,10 +155,10 @@ func farm() -> void:
     for x:int in range(-2,3):
         for z:int in range(-1,2):roof.append(V.cell(V.SHED+Vector2(x,z)))
 
-func dry_out() -> void:
+func dry_out(loss:int=45) -> void:
     for i:int in V.COUNT:
         if absorbed[i]==0:continue
-        var lost:=mini(absorbed[i],45)
+        var lost:=mini(absorbed[i],loss)
         vapour+=lost
         var deep:=mini(maxi(0,absorbed[i]-16000)>>3,400)
         deep=mini(deep,WELL_CAP-aquifer)

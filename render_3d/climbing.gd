@@ -50,6 +50,10 @@ func setup(farmer:Walker,grove:Grove) -> void:
     add_child(stem)
     stem.visible=false
     foliage.shader=preload("res://render_3d/canopy.gdshader")
+    for p:Vector2 in grove.trees:
+        if p==V.TREE:continue
+        for mesh:Node in grove.trees[p].find_children("*","MeshInstance3D",true,false):
+            (mesh as MeshInstance3D).material_override=foliage
     if grove.tree_source=="built-in":
         apple_mat.shader=foliage.shader
         apple_mat.set_shader_parameter("orchard",true)
@@ -136,7 +140,9 @@ func sync(farmer:Walker,cam:Cam,grove:Grove,ripe:bool,roots:bool) -> void:
         for i:int in 2:
             farmer.arms[i].visible=not moving
             farmer.legs[i].visible=not moving
-    if not active:return
+    if not active:
+        foliage.set_shader_parameter("opening",0.)
+        return
     foliage.set_shader_parameter("boots",farmer.position)
     foliage.set_shader_parameter("observer",cam.position)
     foliage.set_shader_parameter("opening",cam.climb_shot())

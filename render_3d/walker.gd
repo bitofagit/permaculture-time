@@ -20,6 +20,7 @@ func setup(helper:bool) -> void:
 
 func move_to(p:Vector2,velocity:Vector2,dt:float) -> void:
     position=V.point(p)
+    rig.rotation.x=0.
     gait=move_toward(gait,minf(velocity.length()/2.4,1.),dt*5.8)
     if velocity.length()>.03:
         rotation.y=lerp_angle(rotation.y,atan2(-velocity.x,-velocity.y),1.-exp(-dt*12.))

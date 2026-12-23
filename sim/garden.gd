@@ -70,6 +70,7 @@ var kinds:=PackedInt32Array()
 var sites:=PackedVector2Array()
 var ages:=PackedInt32Array()
 var planted_at:=PackedInt64Array()
+var frost:=PackedInt32Array()
 var strain:=PackedInt32Array()
 # Carry sub-tick fractions and record past growing conditions. Rain or a
 # newly cultivated bed cannot instantly resize an already established plant.
@@ -152,6 +153,7 @@ func plant(kind:int,p:Vector2,initial:int,minute:int=0) -> bool:
     sites.append(p)
     ages.append(cards[kind].levels[initial])
     planted_at.append(minute)
+    frost.append(0)
     strain.append(0)
     remainder.append(0)
     vigour.append(1.)
@@ -177,6 +179,7 @@ func harvest(i:int) -> int:
         sites.remove_at(i)
         ages.remove_at(i)
         planted_at.remove_at(i)
+        frost.remove_at(i)
         strain.remove_at(i)
         remainder.remove_at(i)
         vigour.remove_at(i)
@@ -192,6 +195,8 @@ func condition(i:int,water:Field) -> int:
 
 func status(i:int,water:Field,minute:int) -> String:
     if stage(i)==5:return "Ready  ·  %d units"%yield_count(i) if yield_count(i)>0 else "Mature  ·  habitat"
+    if frost[i]>0:return "Frost stress  ·  recovering"
+    if water.climate.at(minute,water.weather_seed).temp<=0.:return "Frost  ·  growth paused"
     match condition(i,water):
         WET:return "Standing water"
         DRY:return "Dry  ·  waiting for water"
@@ -204,15 +209,27 @@ func response(i:int,water:Field,minute:int) -> float:
     var site:=water.patch
     var base:=site.potential(cell,water.drainage[cell],card(i))
     var roots:=site.moisture(water.absorbed[cell],water.surface[cell],card(i))
-    return minf(1.,base*roots*site.realised(water.weather_seed,cell,minute))
+    var air:=water.climate.at(minute,water.weather_seed)
+    var local_temp:=air.temp+(site.sun[cell]-.75)*1.8-site.wind[cell]*.7
+    var climate:=water.climate.growth(card(i).season,minf(air.temp,local_temp),air.gust*site.wind[cell],air.cloud)
+    var recovery:=1.-.42*frost[i]/1440.
+    return minf(1.,base*roots*climate*recovery*site.realised(water.weather_seed,cell,minute))
 
 func develop(i:int,water:Field,start:int,minutes:int) -> void:
     var c:=card(i)
     while minutes>0 and ages[i]<c.span():
         # Keep a rewind or a jump across a weather boundary reproducible.
-        var step:=mini(minutes,43200-posmod(start,43200))
+        var step:=mini(minutes,60-posmod(start,60))
+        var air:=water.climate.at(start,water.weather_seed)
+        if ages[i]>=c.levels[1] and air.temp<water.climate.threshold(c.season):
+            frost[i]=mini(1440,frost[i]+step)
+        elif air.temp>5. and frost[i]>0:
+            # Recover by minute so a long jump gives the same growth as
+            # stepping through an hour with injured leaves.
+            step=1
+            frost[i]-=1
         var available:=Season.gain(c.season,start,step,rate(i))
-        if available>0:
+        if available>0 and condition(i,water)==DAMP:
             var factor:=response(i,water,start)
             var ticks:=available*roundi(factor*1000.)+remainder[i]
             remainder[i]=ticks%1000
@@ -232,16 +249,16 @@ func advance(water:Field,start:int,minutes:int=1) -> void:
         if condition_now!=DAMP:
             strain[i]=mini(360,strain[i]+minutes)
             if strain[i]>=30:journal|=1<<(7 if condition_now==DRY else 8)
-            continue
-        if strain[i]>=30:journal|=1<<9
-        strain[i]=maxi(0,strain[i]-2*minutes)
+        else:
+            if strain[i]>=30:journal|=1<<9
+            strain[i]=maxi(0,strain[i]-2*minutes)
         develop(i,water,start,minutes)
         if stage(i)!=was:
             journal|=1<<10
             if was==0:update=true
     if update:refresh()
 
-func pack() -> Array:return [kinds,sites,ages,strain,guild,basket,journal,remainder,vigour,planted_at]
+func pack() -> Array:return [kinds,sites,ages,strain,guild,basket,journal,remainder,vigour,planted_at,frost]
 func restore(a:Array) -> void:
     kinds=a[0]
     sites=a[1]
@@ -253,3 +270,4 @@ func restore(a:Array) -> void:
     remainder=a[7]
     vigour=a[8]
     planted_at=a[9]
+    frost=a[10]

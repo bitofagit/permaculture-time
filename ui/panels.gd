@@ -118,17 +118,17 @@ func modal() -> void:
         "Equipment":
             txt(a,"From hands to plans",33,SNOW,display)
             para(b,"In the shed, aim at a tool and press E. Aim at the list on the right wall and press E to browse. Star favourites to put them on the rack.")
-            para(b+Vector2(0,128),"After three uses of a tool, open Ponder and choose its brush. Drag across surveyed ground to send Nell. Watch her route and stamina.")
+            para(b+Vector2(0,128),"Use a tool three times. In Ponder, paint surveyed ground and press Play. Your farmer works on foot. Nell handles time trials.")
             para(b+Vector2(0,246),"Choose 1–5 from your kit. Hold click to work or tap E. 0 stows the tool. I opens the list in the shed. Return tools there to refill their hooks.",595.,BRASS)
         "Water":
             txt(a,"Where the water went",33,SNOW,display)
             var f:=state.water
-            var names:=["Rain","On ground","In soil","Water butt","Aquifer","Off site","Evaporated","Balance error"]
-            var qty:Array[int]=[f.input_ml,f.standing(),f.stored_ml,f.butt,f.aquifer,f.exported_ml,f.vapour,f.balance_error()]
-            for i:int in 8:
-                var at:=b+Vector2(308*(i%2),49*floori(i/2.))
+            var names:=["Precipitation","On ground","In soil","Water butt","Aquifer","Off site","Evaporated","Balance error","Snow water"]
+            var qty:Array[int]=[f.input_ml,f.standing(),f.stored_ml,f.butt,f.aquifer,f.exported_ml,f.vapour,f.balance_error(),f.snow*V.COUNT]
+            for i:int in names.size():
+                var at:=b+Vector2(308*(i%2),41*floori(i/2.))
                 txt(at,str(names[i]),19,PALE)
-                txt(at+Vector2(137,0),"%.2f L"%(qty[i]*.001),19,MINT,bold)
+                txt(at+Vector2(130,0),"%.2f L"%(qty[i]*.001),16,MINT,bold)
             para(b+Vector2(0,219),"The shed roof fills the butt. Overflow goes to the field. The hose draws from the butt first, then the well. You began with 1,010 L in storage.")
             txt(b+Vector2(0,309),"The underground view is a schematic teaching model.",18,BRASS)
             var entries:="Field stamps    "

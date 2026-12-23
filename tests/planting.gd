@@ -92,11 +92,11 @@ func _initialize() -> void:
     var bed:=Garden.new(false)
     bed.plant(bean,Vector2.ZERO,0)
     w.water.absorbed[V.cell(Vector2.ZERO)]=8000
-    # June through August have ample light in the teaching model.
+    # Allow a cool spell beyond summer before testing harvest on this soil.
     var june:=244*1440
     bed.advance(w.water,june,5*1440)
     check(bed.stage(0)==0 and bed.harvest(0)==0,"day five remains below ground")
-    bed.advance(w.water,june+5*1440,110*1440)
+    bed.advance(w.water,june+5*1440,138*1440)
     check(bed.stage(0)==5 and bed.harvest(0)==10 and bed.kinds.is_empty(),"annual reaches harvest then frees its place")
     print(n," gardening checks passed")
     quit(2 if failed else 0)

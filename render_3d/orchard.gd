@@ -27,6 +27,7 @@ func place(asset:String,p:Vector2,size:float=1.,angle:float=0.) -> Node3D:
         for part:Node in n.get_children():
             if part is MeshInstance3D:
                 (part as MeshInstance3D).material_override=preload("res://render_3d/botanical.tres")
+                (part as MeshInstance3D).set_instance_shader_parameter("exposure",.53)
     add_child(n)
     props.append(n)
     n.position=V.point(p)

@@ -16,11 +16,14 @@ func setup_time(canvas:CanvasLayer) -> void:
 
 func time_view(dt:float) -> void:
     veil.visible=clock.testing
-    if not clock.testing:return
     if hud.following:
-        if not cam.movement.is_zero_approx() or dragging in ["move","right","tilt"]:
+        if not cam.movement.is_zero_approx() or dragging in ["move","right","tilt","paint"] or not cam.overhead():
             hud.following=false
-        else:cam.focus=cam.focus.lerp(state.helper,1.-exp(-dt*6.))
+        elif not clock.testing and state.orders.is_empty():hud.following=false
+        else:
+            var target:=state.player if state.live_actor==1 and not clock.testing else state.helper
+            cam.focus=cam.focus.lerp(target,1.-exp(-dt*6.))
+    if not clock.testing:return
     refraction.set_shader_parameter("future",not clock.at_pin())
 
 func posture() -> PackedByteArray:
@@ -43,6 +46,7 @@ func begin_time() -> void:
     pin_view={"first":cam.first,"yaw":cam.yaw,"pitch":cam.pitch,"mag":cam.mag,"optic":cam.optic,
         "focus":cam.focus,"angle":cam.angle,"altitude":cam.altitude,"packet":hud.packet,
         "layer":hud.layer,"brush":hud.brush,"stage":hud.start_stage,"free":cam.free_pointer}
+    if state.live_actor:state.end_work()
     clock.begin(posture())
     clock.rate=clock.RATES.find(240)
     cam.hud_hold=false

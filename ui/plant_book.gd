@@ -219,11 +219,12 @@ func planting_overlay() -> void:
             draw_circle(at,radius,NIGHT,true,-1,true)
             draw_circle(at,radius,tint,false,1.7,true)
             centre(at+Vector2(0,5),str(index),14,tint)
-        if clock.testing and (following or index>0):
-            var pos:=V.point(state.helper,2.45+state.water.offset(state.helper))
+        if (clock.testing or state.live_actor) and (following or index>0):
+            var actor:=state.player if state.live_actor==1 else state.helper
+            var pos:=V.point(actor,2.45+state.water.offset(actor))
             var dot_at:=cam.unproject_position(pos)
             if not cam.is_position_behind(pos) and dot_at.y>=120. and dot_at.y<size.y-285:
-                var label:="Nell"
+                var label:="Farmer" if state.live_actor==1 else "Nell"
                 if not state.orders.is_empty() and state.duty>0:
                     var work:=floori(float(state.orders[0])/V.COUNT)
                     label+="   ·   "+("Planting" if work>=6 else W.TOOLS[work])
@@ -355,7 +356,7 @@ func field_study() -> void:
         txt(a+Vector2(16,30),card.labels[i],19,INK if active else SNOW,bold)
         txt(a+Vector2(190,30),date_label(card,i),18,INK if active else MINT,ui,HORIZONTAL_ALIGNMENT_RIGHT,181)
     var hint:="Ideal site with steady water. Hold Z on the farm for local timing."
-    if card.season=="warm":hint="Warm-season growth pauses through winter. Frost damage isn’t modelled."
+    if card.season=="warm":hint="Warm crops pause in winter. Frost can damage emerging leaves."
     if card.id=="broad_bean" and W.Season.month(state.minute) in [8,9,10]:hint="In a sheltered bed, autumn shoots can overwinter and crop in early summer."
     draw_multiline_string(ui,right+Vector2(0,549),hint,HORIZONTAL_ALIGNMENT_LEFT,390,18,-1,PALE)
     draw_line(right+Vector2(0,597),right+Vector2(390,597),EDGE,1.5)

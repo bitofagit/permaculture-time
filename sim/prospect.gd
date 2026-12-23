@@ -3,6 +3,7 @@ extends RefCounted
 ## plausible seasons, not a confidence interval. No farm RNG or timeline.
 const G:=preload("res://sim/garden.gd")
 const S:=G.Season
+const Climate:=preload("res://sim/climate.gd")
 const DAY:=S.DAY
 const WINDOW:=42
 var early:=PackedInt32Array()
@@ -40,7 +41,11 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
     var potential:=site.potential(i,drain,card)
     location="%s  ·  %s  ·  %s"%[site.texture(i),site.light(i),site.breeze(i)]
     roots="Roots %.1f mm  ·  %s drainage"%[water.absorbed[i]*.001,site.drain_label(drain).to_lower()]
-    if water.surface[i]>card.maximum:advice="Standing water  ·  let it drain"
+    var current:=water.climate.at(now,water.weather_seed)
+    if index>=0 and garden.frost[index]>0:advice="Frost injury  ·  waiting for warmth"
+    elif current.temp<Climate.threshold(card.season):advice="Frost risk  ·  shelter tender leaves"
+    elif current.temp<=0.:advice="Frost  ·  growth on hold"
+    elif water.surface[i]>card.maximum:advice="Standing water  ·  let it drain"
     elif water.absorbed[i]<card.minimum:advice="Dry roots  ·  water or wait for rain"
     elif S.factor(card.season,now)==0:advice="Cold spell  ·  growth on hold"
     elif drain<80:advice="Slow drainage  ·  try a raised spot"
@@ -80,24 +85,40 @@ func project(water:G.Field,i:int,card:G.Card,potential:float,scenario:int) -> Pa
     var pool:=water.surface[i]
     var drain:=water.drainage[i]
     var rate:=minf(1.,potential*(1.+scenario*.107))*multiplier
-    # Use today's water first. Alternate the valley's heavy and light
-    # showers, varying capture and dry spells with the weather scenario.
+    # Use current stores and calendar normals, never the future weather seed.
+    # A colder, drier or windier start puts the late bound further out.
+    var snow:=water.snow
+    var speed:=rate
     var steady:=0.
     for d:int in WINDOW:
         if k==6:return result
         var wet:=water.patch.moisture(soil,pool,card)
         if d>=WINDOW-14:steady+=wet/14.
-        var ticks:=roundi(S.gain(card.season,t,DAY,10)*rate*wet)
+        var temp:=Climate.normal(t)+scenario*3.
+        speed=rate*Climate.growth(card.season,temp,water.patch.wind[i]*(23.-scenario*7.),.4-scenario*.25)
+        var ticks:=floori(S.gain(card.season,t,DAY,10)*speed*wet)
         while k<6 and age+ticks>=card.levels[k]:
-            result[k]=S.target(card.season,t,ceili((card.levels[k]-age)/(rate*wet)))
+            result[k]=S.target(card.season,t,ceili((card.levels[k]-age)/(speed*wet)))
             k+=1
         age+=ticks
         t+=DAY
-        var rain:=37147 if (d+floori(origin/float(DAY)))%2==0 else 18573
-        if scenario<0 and d%9==5:rain=0
+        var rain:=12200 if d%3==0 else 5900
+        if scenario<0 and d%5 in [2,3]:rain=0
+        if temp<=0.:
+            snow+=rain
+            rain=0
+        else:
+            var melt:=mini(snow,roundi(temp*1.6)*DAY)
+            rain+=melt
+            snow-=melt
         var soak:=mini(pool+rain,drain*(144+scenario*12))
-        soil=clampi(soil+soak-3240,0,24000)
+        var loss:=72*Climate.evaporation(temp,18.-scenario*5.,.5,.35)
+        soil=clampi(soil+soak-loss,0,24000)
         pool=0
+    # Extend with a seasonal envelope. Dry or frozen weeks in the
+    # starting window do not imply permanent drought through spring.
+    steady=maxf(steady,.91 if scenario>0 else .67)
+    rate*=.99 if scenario>0 else .86
     # Jump whole months for perennials, using the recent water response.
     # A missing upper bound means the poorer season has stalled.
     for j:int in range(k,6):

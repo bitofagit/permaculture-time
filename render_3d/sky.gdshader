@@ -1,5 +1,6 @@
 shader_type sky;
 
+uniform vec2 drift;
 uniform float storm=0.;
 uniform vec3 direction;
 uniform vec3 lunar;
@@ -81,7 +82,7 @@ void sky(){
     vec3 rays=mix(vec3(1.,.75,.44),vec3(1.,.31,.078),sunset);
     col+=rays*(.36*facing+1.13*pow(sun_dot,68.))*daylight;
 
-    vec2 p=d.xz*1.43/(y+.128)+vec2(.63,-.32)*direction.x;
+    vec2 p=d.xz*1.43/(y+.128)-drift+vec2(.63,-.32)*direction.x;
     float f=fbm(p+vec2(3.2,5.6));
     float edge=smoothstep(.47,.685,f+storm*.20);
     float silver=1.-smoothstep(.54,.78,f);

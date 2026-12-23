@@ -101,7 +101,15 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
             farmer.legs[j].rotation.x=.41 if j else -.22
     var hand:=farmer.position+Vector3.UP*1.03+Vector3(cam.right().x,0,cam.right().y)*.43
     var show:=w.held>0 and not V.at_rack(w.player) and not cam.overhead() and cam.kind!=Cam.Kind.LENS and cam.on_field()
+    var worker:=farmer if w.live_actor==1 else mate
     var working:=not w.orders.is_empty() and w.duty>0
+    var task:=floori(float(w.orders[0])/V.COUNT) if working else 0
+    var carrying:=w.live_actor==1 and not w.orders.is_empty() and cam.overhead()
+    if carrying:task=floori(float(w.orders[0])/V.COUNT)
+    if working and w.live_actor:
+        var site:=V.position_of(w.orders[0]%V.COUNT)
+        var front:=site-Vector2(worker.position.x,worker.position.z)
+        if front.length()>.03:worker.rotation.y=atan2(-front.x,-front.y)
     var planting:=working and w.orders[0]>=6*V.COUNT
     sowing=move_toward(sowing,1. if planting else 0.,dt*6.5)
     mate.rig.rotation.x=-.64*sowing
@@ -111,9 +119,9 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
         for i:int in 2:
             mate.legs[i].rotation.x=lerpf(mate.legs[i].rotation.x,.49 if i==0 else 1.21,sowing)
             mate.arms[i].rotation.x=lerpf(mate.arms[i].rotation.x,.78 if i==0 else 1.04+.25*sin(elapsed*7.),sowing)
-    lever.visible=show or (working and not planting)
+    lever.visible=show or carrying or (working and not planting)
     for t:int in spare.size():
-        spare[t].visible=(w.held==t+1) if show else (working and floori(float(w.orders[0])/V.COUNT)==t+1)
+        spare[t].visible=(w.held==t+1) if show else ((carrying or working) and task==t+1)
         spare[t].position.y=-.83
         spare[t].scale.x=1.
     if show:
@@ -131,16 +139,22 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
         elif cam.hidden and absf(cam.look_offset)<.01:
             lever.position=cam.position+cam.basis*Vector3(.34,-.43,-.71)
             lever.rotation=Vector3(.7+.41*beat,cam.yaw,-.21)
-    elif working and not planting:
-        lever.position=mate.position+Vector3(.31,.9,0)
-        lever.rotation=Vector3(.47+.51*sin(elapsed*9.),mate.rotation.y,0)
-        mate.arms[1].rotation.x=1.14+.61*sin(elapsed*9.)
+    elif (working and not planting) or carrying:
+        var plunge:=sin(PI*w.stroke_time/1.16) if w.live_actor else .5+.5*sin(elapsed*9.)
+        var reach:=Vector3(.17,.97-.21*plunge,-.29-.22*plunge)
+        lever.position=worker.position+worker.basis*reach
+        lever.rotation=Vector3(.68-.65*plunge,worker.rotation.y,.1)
+        worker.arms[1].rotation.x=.74+.58*plunge
+        if working:
+            worker.arms[0].rotation.x=.56+.57*plunge
+            worker.rig.rotation.x=-.44*plunge
+            worker.rig.position.y-=.11*plunge
     stream.clear_surfaces()
     if not (show and w.held==5) and (w.orders.is_empty() or cam.kind!=Cam.Kind.PLAN):return
     stream.surface_begin(Mesh.PRIMITIVE_TRIANGLES,tint)
     if show and w.held==5:hose(w,lever.position,cam.aim)
     if cam.kind==Cam.Kind.PLAN:
-        var last:=mate.position+Vector3.UP*.41
+        var last:=worker.position+Vector3.UP*.41
         for code:int in w.orders:
             var p:=V.position_of(code%V.COUNT)
             var pos:=V.point(p,.52+w.water.offset(p))

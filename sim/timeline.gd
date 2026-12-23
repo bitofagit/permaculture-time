@@ -241,7 +241,7 @@ func seek_step() -> void:
     end=maxf(end,goal)
     waiting=false
 
-func update(dt:float,stop_at:int=-1) -> void:
+func update(dt:float,stop_at:int=-1,working:bool=false) -> void:
     if confirm:return
     if waiting:
         seek_step()
@@ -264,7 +264,7 @@ func update(dt:float,stop_at:int=-1) -> void:
     remainder+=dt*speed()/60.
     var n:=mini(12,floori(remainder+EPS))
     for k:int in n:
-        state.advance()
+        state.advance(working)
         changed+=1
         remainder=maxf(0.,remainder-1.)
         if stop_at>=0 and state.minute>=stop_at:

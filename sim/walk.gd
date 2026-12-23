@@ -7,6 +7,7 @@ const TOOLS:Array[String]=["Hands","Spade","Rake","Hoe","Rotavator","Hosepipe"]
 const PURPOSE:Array[String]=["Observe","Dig 20 cm","Level beds","Cut furrows","Loosen soil","Water · 8 L"]
 const MODES:Array[String]=["Farm","Creative","Dev"]
 const MONTHS:Array[String]=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+const Climate:=preload("res://sim/climate.gd")
 const Season:=preload("res://sim/season.gd")
 const DAYS:=Season.DAYS
 const START:=7*60+40
@@ -23,6 +24,10 @@ var helper:=Vector2(-3,14)
 var pace_helper:=Vector2.ZERO
 var stamina:=100
 var duty:=0
+# Ponder works in visible walking seconds. Pinned trials keep minute steps.
+var live_actor:=0 # 1 farmer, 2 Nell
+var stroke_time:=0.
+var live_route:=PackedVector2Array()
 var route:=PackedVector2Array()
 var orders:=PackedInt32Array()
 var finished:=0
@@ -78,15 +83,19 @@ static func stamp(time:int,with_day:bool=true) -> String:
     return s
 
 func sun_direction(frac:float=0.) -> Vector3:
-    var angle:=((minute%1440)+frac-360.)*PI/720.
-    return (V.EAST*cos(angle)+(Vector3.UP*.86+V.SOUTH*.51)*sin(angle)).normalized()
+    var daylight:=water.climate.daylight_hours(minute)*60.
+    var offset:=(minute%1440)+frac-720.
+    var angle:=offset*PI/daylight
+    if absf(offset)>daylight*.5:
+        angle=signf(offset)*(PI*.5+(absf(offset)-daylight*.5)*PI/(1440.-daylight))
+    var elevation:=deg_to_rad(37.+(daylight/60.-12.)*4.7)
+    return (-V.EAST*sin(angle)+(Vector3.UP*sin(elevation)+V.SOUTH*cos(elevation))*cos(angle)).normalized()
 
 func shower_at(t:int) -> int:
-    var cycle:=posmod(t-STORM,2880)
-    var daily:=water.rain_at(cycle)
-    var extra:=water.rain_at(posmod(t-forced,100000000)) if forced>=0 and t>=forced else 0
-    if cycle>=1740:daily=water.rain_at(cycle-1740)>>1
-    return maxi(daily,extra)
+    return water.climate.precip(t,water.weather_seed,forced)
+
+func air() -> Climate.Air:
+    return water.climate.at(minute,water.weather_seed)
 
 func rain() -> float:return tick_rain/315.
 func volume_at(p:Vector2) -> float:return water.depth(p)
@@ -192,7 +201,54 @@ func queue_job(i:int,t:int) -> bool:
     orders.append(code)
     return true
 
+func end_work() -> void:
+    if live_actor==1:pace=Vector2.ZERO
+    if live_actor==2:pace_helper=Vector2.ZERO
+    live_actor=0
+    stroke_time=0.
+    live_route.clear()
+    duty=0
+    route.clear()
+
+func work_frame(dt:float,farmer_available:bool) -> void:
+    if orders.is_empty():return
+    var code:=orders[0]
+    var cell:=code%V.COUNT
+    var tool:=floori(float(code)/V.COUNT)
+    var target:=V.position_of(cell)
+    if not live_actor:
+        route.clear()
+        duty=0
+        live_actor=1 if farmer_available and tool<6 else 2
+        var start:=player if live_actor==1 else helper
+        live_route=net.get_point_path(Vector2i(start.round()),Vector2i(target))
+        if live_route.is_empty():
+            orders.remove_at(0)
+            blocked+=1
+            end_work()
+            return
+    var here:=player if live_actor==1 else helper
+    while not live_route.is_empty() and here.distance_to(live_route[0])<.015:live_route.remove_at(0)
+    var delta:=Vector2.ZERO
+    if not live_route.is_empty() and here.distance_to(target)>.60:
+        var next:=here.move_toward(live_route[0],dt*2.45)
+        delta=(next-here)/maxf(.0001,dt)
+        if live_actor==1:player=next
+        else:helper=next
+    else:
+        stroke_time+=dt
+        duty=1 if stroke_time<.58 else 2
+        if stroke_time>=1.16:
+            if apply(cell,tool,false):finished+=1
+            else:blocked+=1
+            orders.remove_at(0)
+            end_work()
+            return
+    if live_actor==1:pace=delta
+    else:pace_helper=delta
+
 func crew() -> void:
+    if live_actor:end_work()
     pace_helper=Vector2.ZERO
     if orders.is_empty():
         stamina=mini(100,stamina+1)
@@ -224,16 +280,17 @@ func crew() -> void:
     duty=0
     orders.remove_at(0)
 
-func advance() -> void:
-    crew()
+func advance(working:bool=false) -> void:
+    if not working:crew()
     tick_rain=shower_at(minute)
-    water.advance(tick_rain)
+    var liquid:=water.liquid(tick_rain,air().temp,1)
+    water.advance(liquid,air().drying)
     garden.advance(water,minute)
     if flag>=0:
         flag_peak=maxi(flag_peak,water.surface[flag])
         flag_flow+=water.flow[flag]
-        flag_rain+=tick_rain
-        if tick_rain:flag_was_wet=true
+        flag_rain+=liquid
+        if liquid:flag_was_wet=true
         elif flag_was_wet:
             flag_was_wet=false
             var result:=4 if flag_peak>=100000 else (2 if flag_flow>flag_rain*.53 else 1)
@@ -271,6 +328,4 @@ func restore(raw:PackedByteArray) -> void:
 func unqueue() -> void:
     if orders.is_empty():return
     orders.remove_at(orders.size()-1)
-    if orders.is_empty():
-        route.clear()
-        duty=0
+    if orders.is_empty():end_work()

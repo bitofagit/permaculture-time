@@ -8,6 +8,55 @@ var sky_mat:=ShaderMaterial.new()
 var environment:=Environment.new()
 var drops:=GPUParticles3D.new()
 var quality:=true
+const Climate:=preload("res://sim/climate.gd")
+var flakes:=GPUParticles3D.new()
+var surfaces:Array[ShaderMaterial]=[]
+var cover:=0.
+var breeze:=Vector2.ZERO
+var gust:=0.
+var frost:=0.
+var mist:=0.
+var tints:=Vector4.ZERO
+var snowing:=0.
+
+func snowfall() -> void:
+    var mat:=ShaderMaterial.new()
+    mat.shader=preload("res://physics_juice/flakes.gdshader")
+    flakes.process_material=mat
+    var crystal:=QuadMesh.new()
+    crystal.size=Vector2(.045,.045)
+    var dust:=ShaderMaterial.new()
+    dust.shader=preload("res://physics_juice/snowflake.gdshader")
+    crystal.material=dust
+    flakes.draw_pass_1=crystal
+    flakes.lifetime=9.
+    flakes.preprocess=5.
+    flakes.amount=4700
+    flakes.emitting=false
+    flakes.visibility_aabb=AABB(Vector3(-39,-29,-39),Vector3(78,49,78))
+    add_child(flakes)
+
+func seasons(air:Climate.Air,snow:int,elapsed:float,dt:float,held:bool) -> void:
+    # Avoid rapid changes of colour and weather during day-per-second playback.
+    if not held:
+        cover=smoothstep(0.,10500.,float(snow))
+        frost=1.-smoothstep(-2.,1.,air.temp)
+        mist=air.mist
+        snowing=1.-smoothstep(0.,1.5,air.temp)
+        tints=Vector4(air.autumn,air.winter,air.spring,cover)
+        var blend:=1.-exp(-dt*2.6) if dt>0. else 1.
+        breeze=breeze.lerp(air.wind/32.,blend)
+        gust=lerpf(gust,air.gust/38.,blend)
+    for material:ShaderMaterial in surfaces:
+        if not material.shader:continue
+        material.set_shader_parameter("breeze",breeze)
+        material.set_shader_parameter("gusts",gust)
+        material.set_shader_parameter("air_time",elapsed)
+        material.set_shader_parameter("rime",frost)
+        material.set_shader_parameter("season",tints)
+    (flakes.process_material as ShaderMaterial).set_shader_parameter("drift",breeze*2.4)
+    (drops.process_material as ShaderMaterial).set_shader_parameter("drift",breeze*5.)
+    sky_mat.set_shader_parameter("drift",breeze*snappedf(fmod(elapsed,7200.),.2)*.004)
 
 func setup() -> void:
     add_child(sun)
@@ -71,6 +120,7 @@ func setup() -> void:
     drops.emitting=false
     drops.visibility_aabb=AABB(Vector3(-34,-36,-34),Vector3(68,47,68))
     add_child(drops)
+    snowfall()
 
 func set_quality(high:bool) -> void:
     quality=high
@@ -82,12 +132,16 @@ func set_quality(high:bool) -> void:
     moon.directional_shadow_max_distance=68 if high else 38
 
 func sync(rain:float,cloud:float,focus:Vector3,aerial:float) -> void:
-    drops.global_position=focus+Vector3(-1.5,13,-3)
-    drops.amount_ratio=rain*(1.-aerial)
-    drops.emitting=rain>.02 and aerial<.97
+    var drift:=Vector3(breeze.x,0.,breeze.y)
+    drops.global_position=focus+Vector3.UP*13.-drift*3.
+    drops.amount_ratio=rain*(1.-snowing)*(1.-aerial)
+    drops.emitting=drops.amount_ratio>.01
+    flakes.global_position=focus+Vector3.UP*7.-drift*9.
+    flakes.amount_ratio=sqrt(rain)*snowing*(1.-aerial)
+    flakes.emitting=flakes.amount_ratio>.01
     sky_mat.set_shader_parameter("storm",snappedf(cloud,.05))
     overcast=cloud
-    environment.fog_density=(.004+cloud*.009)*(1.-.91*aerial)
+    environment.fog_density=(.0035+cloud*.009+mist*.031+snowing*rain*.012)*(1.-.91*aerial)
 
 func daylight(direction:Vector3) -> void:
     var amount:=smoothstep(-.185,.16,direction.y)

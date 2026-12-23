@@ -1,8 +1,25 @@
 shader_type spatial;
+uniform vec2 breeze;
+uniform float gusts;
+uniform float air_time;
+uniform float rime;
+uniform vec4 season; // autumn, winter, spring, settled snow
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+instance uniform float exposure=0.;
+instance uniform float damage=0.;
 varying vec3 local;
 void vertex(){
-    local = VERTEX;
+    local=VERTEX;
+    // Shared wave fronts move downwind. Deflection rises with distance
+    // from the anchored stem. Leaf tips flutter faster than the stem.
+    vec2 centre=MODEL_MATRIX[3].xz;
+    float phase=air_time*2.37-dot(centre,breeze)*1.15;
+    float h=clamp(VERTEX.y,0.,1.3);
+    float bend=h*h*(.107+.051*sin(phase)+.032*cos(phase*1.73+centre.x));
+    float tip=UV.y*h*.022*gusts*sin(air_time*7.1+phase+VERTEX.z*5.);
+    vec2 sway=exposure*(breeze*bend+vec2(breeze.y,-breeze.x)*tip);
+    VERTEX.xz+=vec2(dot(normalize(MODEL_MATRIX[0].xyz).xz,sway),dot(normalize(MODEL_MATRIX[2].xyz).xz,sway));
+    VERTEX.y-=dot(sway,sway)*.48;
 }
 void fragment(){
     vec3 pigment=COLOR.rgb;
@@ -27,6 +44,8 @@ void fragment(){
         pigment*=1.-.32*smoothstep(.54,.94,min(pigment.r,pigment.g));
         ROUGHNESS=.63;
     }
-    ALBEDO=pigment;
+    pigment=mix(pigment,vec3(.27,.117,.034),damage*.49);
+    float ice=step(.01,exposure)*clamp(.33*rime+.68*season.w,0.,.86);
+    ALBEDO=mix(pigment,vec3(.72,.82,.91),ice*smoothstep(.04,.82,local.y));
     SPECULAR=.24;
 }

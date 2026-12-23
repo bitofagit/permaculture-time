@@ -8,6 +8,9 @@ func _draw() -> void:
     hits.clear()
     blocks.clear()
     track=Rect2()
+    if menu=="Forecast":
+        weather_board()
+        return
     if menu=="Plants":
         book_view()
         return
@@ -59,13 +62,18 @@ func header() -> void:
     button("water",Rect2(372,31,126,40),"Water   ▾",readout)
     button("plants",Rect2(507,31,110,40),"Plants   K",packet>=0 or (brush>=6 and cam.kind==Camera.Kind.PLAN))
     var end:=size.x-119
-    plate(Rect2(end-306,20,306,62),30)
+    var forecast:=Rect2(end-375,17,375,69)
+    plate(forecast,25)
+    hits["forecast"]=forecast
+    var a:=state.air()
     var night:=state.sun_direction(clock.fraction()).y<0.
-    mood(Vector2(end-270,51),not fixed_light and state.rain()>0.,not fixed_light and night)
-    var label:="Rain" if state.rain()>0 else ("Night" if night else "Daylight")
+    var icon:=Vector2(end-343,51)
+    if a.temp<=0.:snowflake(icon,15.)
+    else:mood(icon,state.rain()>0.,night)
+    var label:=a.description(state.rain())
     if fixed_light:label="Light held"
-    txt(Vector2(end-236,58),label,18,SNOW,bold)
-    txt(Vector2(end-139,58),"Tank  %d L"%roundi(state.water.butt*.001),18,MINT,bold)
+    txt(Vector2(end-313,45),"%s   ·   %s   ·   %.1f°C"%[a.season,label,a.temp],18,SNOW,bold)
+    txt(Vector2(end-313,69),"%s %d km/h     Tank %d L     F3  ▾"%[a.compass(),roundi(a.speed),roundi(state.water.butt*.001)],16,MINT,bold)
     var c:=Vector2(size.x-65,58)
     roundel(c,36)
     hits["north"]=Rect2(c-Vector2(40,40),Vector2(80,80))
@@ -85,6 +93,83 @@ func header() -> void:
         centre(p+Vector2(13,6),"TIME PIN" if clock.at_pin() else "POSSIBLE FUTURE",17,colour,caps)
     elif state.mode!=W.Mode.FARM:
         button("storm",Rect2(size.x*.5-66,30,234,42),W.MODES[state.mode]+"   ·   Test shower",false,clock.testing)
+
+func snowflake(p:Vector2,r:float) -> void:
+    for i:int in 6:
+        var ray:=Vector2.from_angle(i*PI/3.)
+        draw_line(p,p+ray*r,SNOW,2.,true)
+        for sign_side:float in [-1.,1.]:
+            draw_line(p+ray*r*.6,p+ray*r*.83+ray.orthogonal()*r*.23*sign_side,SNOW,1.7,true)
+
+func weather_board() -> void:
+    blocks.append(Rect2(Vector2.ZERO,size))
+    draw_rect(Rect2(Vector2.ZERO,size),Color("061b1ab0"))
+    var o:=size*.5-Vector2(487,310)
+    plate(Rect2(o,Vector2(974,620)),23)
+    var a:=state.air()
+    var f:=state.water
+    var climate:=f.climate
+    var start:=state.minute
+    var base:=start-posmod(start,60)
+    var readings:=PackedFloat32Array()
+    var showers:=PackedInt32Array()
+    var cold:=-1
+    var lo:=-5.
+    var high:=5.
+    for h:int in 25:
+        var t:=base+h*60
+        var air:=climate.at(t,f.weather_seed)
+        readings.append(air.temp)
+        lo=minf(lo,floorf(air.temp)-2.)
+        high=maxf(high,ceilf(air.temp)+2.)
+        if air.temp<=0. and cold<0:cold=t
+        var first:=maxi(start,t)
+        showers.append(climate.hour_total(first,mini(start+1440,t+60)-first,f.weather_seed,state.forced))
+    var snow:=Color("badffb")
+    txt(o+Vector2(36,44),"MOSSBECK    /    "+a.season.to_upper()+"    /    "+clock.stamp(),16,BRASS,caps)
+    txt(o+Vector2(35,95),"Weather outlook",38,SNOW,display)
+    button("close",Rect2(o+Vector2(806,32),Vector2(132,44)),"Back    Esc")
+    var labels:Array[String]=["NOW","WIND","GUSTS","DAYLIGHT"]
+    var values:Array[String]=["%.1f°C   %s"%[a.temp,a.description(state.rain())],"%s   %d km/h"%[a.compass(),roundi(a.speed)],"%d km/h"%roundi(a.gust),"%.1f hours"%a.day_length]
+    for j:int in 4:
+        var p:=o+Vector2(36+228*j,123)
+        panel(Rect2(p,Vector2(218,76)),Color("1a3b38"),10)
+        txt(p+Vector2(17,26),labels[j],14,MINT,caps)
+        txt(p+Vector2(17,56),values[j],20,SNOW,bold)
+    txt(o+Vector2(36,237),"NEXT 24 HOURS    /    ESTIMATE",14,BRASS,caps)
+    var chart:=o+Vector2(95,263)
+    var freeze_y:=high/(high-lo)*144.
+    draw_rect(Rect2(chart+Vector2(0,freeze_y),Vector2(818,144.-freeze_y)),Color("9bcce51a"))
+    for value:float in [high,.0,lo]:
+        var at:=chart+Vector2(0,(high-value)/(high-lo)*144.)
+        draw_line(at,at+Vector2(818,0),Color(snow,.45 if value==0 else .2),1.)
+        txt(at+Vector2(-58,5),"%d°C"%roundi(value),14,snow if value==0. else PALE)
+    var points:=PackedVector2Array()
+    for i:int in 25:
+        var x:=818.*i/24.
+        var pt:=chart+Vector2(x,(high-readings[i])/(high-lo)*144.)
+        points.append(pt)
+        if i%3==0:
+            draw_line(chart+Vector2(x,0),chart+Vector2(x,144),Color(PALE,.11))
+            centre(chart+Vector2(x,168),"%02d:00"%floori(posmod(base+i*60,1440)/60.),14,PALE)
+        if showers[i]>0:
+            var tall:=clampf(showers[i]*.006,4.,122.)
+            draw_rect(Rect2(chart+Vector2(x-8,144.-tall),Vector2(16,tall)),Color(snow if readings[i]<=0. else MINT,.52))
+    draw_polyline(points,BRASS,2.3,true)
+    for j:int in range(0,25,3):draw_circle(points[j],4.,BRASS,true,-1,true)
+    txt(o+Vector2(476,237),"Temperature",15,BRASS,bold)
+    txt(o+Vector2(622,237),"Rain",15,MINT,bold)
+    txt(o+Vector2(706,237),"Snow",15,snow,bold)
+    txt(o+Vector2(791,237),"Frost at 0°C",15,PALE)
+    var tip:="Frost possible from "+W.stamp(cold,false) if cold>start else "Frost now"
+    if cold<0:tip="No frost expected in the next day"
+    txt(o+Vector2(36,485),tip,23,snow if cold>=0 else MINT,bold)
+    var why:="Temperature, wind and root moisture affect growth. Compare exposed and sheltered plots."
+    if cold>=0:why="Growth stops at freezing. Tender leaves can suffer frost damage and need warm hours to recover."
+    txt(o+Vector2(36,519),why,18,PALE)
+    var reservoir:="Water held as snow    ·    %.1f mm"%(f.snow*.001)
+    txt(o+Vector2(36,565),reservoir,18,SNOW,bold)
+    txt(o+Vector2(36,592),"Thaw feeds the roof tank, soil and stream. Cold slows the melt.",16,PALE)
 
 func bottom() -> void:
     var y:=size.y-126.
@@ -138,7 +223,15 @@ func bottom() -> void:
         sub="Click the HUD    ·    Release Ctrl to look"
     txt(Vector2(31,y+39),title,21 if title.length()>26 else 25,SNOW,display)
     txt(Vector2(31,y+69),sub,15 if sub.length()>45 else 17,PALE)
-    txt(Vector2(31,y+100),"Nell    %d queued    ·    %d done    ·    %d stamina"%[state.orders.size(),state.finished,state.stamina],16,BRASS)
+    var jobs:="Nell    %d queued    ·    %d done    ·    %d stamina"%[state.orders.size(),state.finished,state.stamina]
+    if not state.orders.is_empty() and cam.kind==Camera.Kind.PLAN:
+        var tool:=floori(float(state.orders[0])/V.COUNT)
+        var farmer:=not clock.testing and tool<6 and cam.on_field() and state.practicable(V.cell(state.player))
+        var action:="Plant" if tool>=6 else W.TOOLS[tool]
+        var step:="Press Play" if clock.paused else ("Working" if state.duty else "Walking")
+        if state.live_actor:farmer=state.live_actor==1
+        jobs="%s   ·   %s   ·   %d queued   ·   %s"%["Farmer" if farmer else "Nell",action,state.orders.size(),step]
+    txt(Vector2(31,y+100),jobs,16,BRASS)
     var t:=state.minute+clock.fraction()
     if analogue:
         var c:=Vector2(x-169,y+62)

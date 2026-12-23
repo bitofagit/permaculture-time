@@ -49,6 +49,7 @@ func _ready() -> void:
     farmer.setup(false)
     add_child(climbing_rig)
     climbing_rig.setup(farmer,grove)
+    weather.surfaces.assign([land.ground,grove.meadow_mat,climbing_rig.apple_mat,climbing_rig.foliage,preload("res://render_3d/botanical.tres")])
     mate.setup(true)
     sound.setup(assets(["rain.wav","rain.ogg"]))
     var canvas:=CanvasLayer.new()
@@ -72,6 +73,8 @@ func _ready() -> void:
         if "--climb" in OS.get_cmdline_user_args():test="climb"
         if "--garden" in OS.get_cmdline_user_args():test="garden"
         if "--pace" in OS.get_cmdline_user_args():test="pace"
+        if "--dig" in OS.get_cmdline_user_args():test="dig"
+        if "--weather" in OS.get_cmdline_user_args():test="weather"
         if "--patch" in OS.get_cmdline_user_args():test="patch"
         if "--study" in OS.get_cmdline_user_args():test="study"
         if "--seed" in OS.get_cmdline_user_args():test="seed"
@@ -134,7 +137,19 @@ func _process(delta:float) -> void:
         if dragging=="work":work()
         var last_stamps:=state.stamps
         var previous_notes:=state.garden.journal
-        clock.update(play_dt,wake if hud.resting else -1)
+        var pending:=state.orders.size()
+        var blocked_count:=state.blocked
+        var live:=not clock.testing and cam.kind==Cam.Kind.PLAN and pending>0
+        if live:
+            if not clock.paused:
+                state.work_frame(dt,cam.on_field() and state.practicable(V.cell(state.player)))
+                if pending!=state.orders.size():changed=true
+        elif not clock.testing and state.live_actor:state.end_work()
+        clock.update(play_dt,wake if hud.resting else -1,live)
+        if state.blocked>blocked_count:hud.toast("Job skipped   ·   Check the path and water supply")
+        elif pending>0 and state.orders.is_empty() and not clock.reverse and not clock.waiting:
+            hud.toast("Field work complete")
+            sound.play("stake")
         after_seek()
         if previous_notes!=state.garden.journal and not clock.waiting and not clock.reverse:celebrate(previous_notes)
         if state.stamps!=last_stamps and not clock.testing:
@@ -146,7 +161,7 @@ func _process(delta:float) -> void:
         if hud.resting and state.minute>=wake:command("wake")
         present(dt)
     sound.flow(dt,rills.centre,rills.strength,1. if freeze else cam.view)
-    sound.sync(dt,sky_rain,cam.view,state.pace.length(),mini(16,clock.speed()),freeze,cam.indoors,weather.dusk)
+    sound.sync(dt,sky_rain*(1.-weather.snowing),cam.view,state.pace.length(),mini(16,clock.speed()),freeze,cam.indoors,weather.dusk)
     sound.time_music(dt,clock.preview_count,clock.testing,freeze)
     hud.queue_redraw()
 
@@ -198,7 +213,7 @@ func present(dt:float) -> void:
                     var key:="Space again" if cam.feet.airborne else "Space twice"
                     hud.climb_hint=key+"    Climb "+cam.feet.Steps.NAMES[step]
     farmer.visible=not cam.hidden
-    farmer.move_to(p,state.pace,dt)
+    farmer.move_to(p,state.pace,0. if state.live_actor==1 and clock.paused else dt)
     if state.held and cam.kind==Cam.Kind.WALK and cam.on_field():
         farmer.rotation.y=cam.yaw
     motion.advance(dt,clock)
@@ -207,7 +222,8 @@ func present(dt:float) -> void:
     equipment.sync(state,cam,farmer,mate,dt,hud.layer,motion.activity)
     climbing_rig.sync(farmer,cam,grove,state.garden.stage(0)==5,planning and (hud.layer==2 or hud.brush>=6))
     var wet:=state.rain()
-    var clouds:=wet
+    var air:=state.air()
+    var clouds:=maxf(wet,air.cloud*.88)
     for lead:int in [4,12,24]:clouds=maxf(clouds,state.shower_at(state.minute+lead)*.0027)
     # Never strobe through many noons and midnights a second. Compare
     # crops in the last stable light, then show the selected local time.
@@ -216,12 +232,15 @@ func present(dt:float) -> void:
         cloud=clampf(clouds,0.,1.)
         sky_rain=wet
         sky_direction=state.sun_direction(clock.fraction())
+    weather.seasons(air,w.snow,motion.weather,dt,hud.fixed_light)
     weather.sync(sky_rain,cloud,cam.position,cam.view)
+    weather.flakes.visible=weather.flakes.emitting and not cam.indoors and cam.view<.8
+    weather.flakes.speed_scale=motion.rain_speed
     weather.daylight(sky_direction)
     grove.lanterns.sync(weather.dusk)
-    weather.drops.visible=not cam.indoors and cam.view<.8
+    weather.drops.visible=weather.drops.emitting and not cam.indoors and cam.view<.8
     weather.drops.speed_scale=motion.rain_speed
-    wildlife.sync(motion,cloud,cam.view,cam.position)
+    wildlife.sync(motion,sky_rain,cam.view,cam.position)
     grove.meadow_mat.set_shader_parameter("farm_time",motion.weather)
     land.ground.set_shader_parameter("farm_time",motion.weather)
     land.water.set_shader_parameter("farm_time",motion.weather)
@@ -241,7 +260,7 @@ func present(dt:float) -> void:
     rills.visible=not cut
     marks.sync(state,subject,cam.view,frame_elapsed,not hud.clean and not lens and not cam.indoors and (cam.on_field() or overhead) and cam.kind!=Cam.Kind.BIRD)
     if (state.held==4 or hud.packet>=0) and not overhead:marks.cursor.visible=false
-    if planning and hud.brush>=6:marks.cursor.visible=false
+    if planning and (hud.brush>=6 or hud.following):marks.cursor.visible=false
     marks.flows.visible=not hud.clean and ((planning and cam.view>.62 and hud.layer<2) or filter_layer==1)
     flow_time-=dt
     var updated:=last_tick!=clock.changed or changed

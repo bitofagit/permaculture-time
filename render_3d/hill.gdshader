@@ -1,4 +1,9 @@
 shader_type spatial;
+uniform vec2 breeze;
+uniform float gusts;
+uniform float air_time;
+uniform float rime;
+uniform vec4 season; // autumn, winter, spring, settled snow
 render_mode cull_back;
 uniform float farm_time;
 uniform sampler2D field: filter_linear, repeat_disable;
@@ -73,6 +78,12 @@ void fragment(){
     ROUGHNESS=mix(.94,.27,wetness*soil);
     float stream=smoothstep(.11,.83,flow)*(.76+.22*sin(24.*p.x+12.*noise(p*vec2(1.,4.)+vec2(0.,farm_time*2.))));
     col=mix(col,vec3(.077,.139,.135),stream*.61);
+    col*=mix(vec3(1.),vec3(1.33,.89,.74),season.x);
+    col*=vec3(1.,1.+.17*season.z,1.);
+    col=mix(col,vec3(.188,.16,.11)*(.75+fleck*.45),season.y*.42);
+    float powder=clamp(season.w*(1.23-.44*rough)+rime*.24*fleck,0.,1.);
+    vec3 blanket=mix(vec3(.59,.72,.85),vec3(.92,.96,1.),broad*.64+fleck*.36);
+    col=mix(col,blanket,powder*(1.-worked*.55)*(1.-.6*stream));
     float margin=min(40.-abs(p.x),40.-abs(p.y));
     float edge=smoothstep(0.,1.2,margin);
     float delta=abs(fract(land+.5)-.5)/max(fwidth(land),.001);

@@ -1,6 +1,14 @@
-# P4S · Mossbeck 0.2.14
+# P4S · Mossbeck 0.2.15
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
+
+## A year in Mossbeck
+
+Press **F3**, or hold **Control** and click the weather at the top right. The 24-hour outlook shows air temperature, precipitation, gusts, hours of daylight, frost risk and water stored as snow. The forecast pauses the clock. The first morning shower is fixed for the water lesson. Subsequent weather varies by farm and time. Try **T** and advance from late September to January to explore the shorter days. Snow needs a cold, wet spell.
+
+Watch the leaves of an exposed plant and compare one under cover. Wind moves the foliage and influences soil drying and growth. The soil, crop and frost rules are illustrative. Frost stress can slow young plants and subsides in warmth. A missed growing season does not automatically kill them.
+
+For ordinary **Ponder** jobs, practise the spade three times on foot. Survey clear soil with **G**, open **P** and choose **1**. Paint the strip. The first job pauses for planning. Click **Play** and the camera follows your farmer straight away. Space pauses and resumes. At 1× a game second still takes a second. Nell manages seeds, jobs when the farmer cannot work on foot, and trials pinned with T. A pan releases the camera.
 
 ## The right patch
 
@@ -34,7 +42,7 @@ Click the speed beside Pause or press F. Watch the sheep graze and step between 
 
 ## The plant book
 
-Walk through the gate and turn right to the apple beyond the herbs. Before picking any fruit, press K for the plant book. Take a broad bean seed. Look down at clear ground, then click or press E to sow it. Step sideways and do the same with daikon. Connect both root circles to the apple. A gold line previews a match. Let both seeds sprout first. Try T, +30 days and T again to keep the result. Press 0, step back until the ring reaches the tree, then press E when Pick apples appears. The Orchard Trinity brings the first harvest to 27 apples. Check the basket in the book.
+Walk through the gate and turn right to the apple beyond the herbs. Before picking any fruit, press K for the plant book. Take a broad bean seed. Look down at clear ground, then click or press E to sow it. Step sideways and do the same with daikon. Connect both root circles to the apple. A gold line previews a match. Let both seeds sprout first. Press T and try +30 days at a time until both shoots appear. In shade you may have to wait until spring. Press T again to keep the result. Press 0, step back until the ring reaches the tree, then press E when Pick apples appears. The Orchard Trinity brings the first harvest to 27 apples. Check the basket in the book.
 
 * Browse 33 plants using arrows or clicks. K opens the book and J inside it swaps to the field journal. Each of its 12 challenges reveals an outdoor observation. The five companion groups each extend trial time by an hour on first discovery.
 * G then X lets you inspect a plant. Soil water and standing water affect growth separately. Water takes time to soak in. Growth uses farm days, with a simplified model for teaching. The book is unsuitable for real plant identification.
@@ -127,6 +135,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 | Work | E or hold left on foot. Left-drag to plan. Undo on the panel or Ctrl/Cmd + Z removes the last queued job. Z alone also works without a seed selected |
 | Farmhouse | E reads the atlas and opens the budget. R advances towards the next 06:25, R again stops |
 | Water stores | E beside the butt or well, or open Water at the top |
+| Weather | F3, or Ctrl and click the weather. Escape closes the outlook |
 | Time | T or drag the clock to start. T asks to hop off. Backspace rewinds to the pin. Click the clock or C for digital or analogue |
 | Playback | O, Play button or Space on the map, F cycles 1×, 4×, 16×, 48×, 240×, 960×, 2880×. Shift + F cycles backwards. Y switches direction in a trial |
 | Pause menu | Escape or J. Rules opens Farm, Creative and Dev. Q quits from the menu |
@@ -141,12 +150,15 @@ godot --headless --import
 godot --headless --script res://tests/balance.gd
 godot --headless --script res://tests/time.gd
 godot --headless --script res://tests/forecast.gd
+godot --headless --script res://tests/climate.gd
 godot --headless --script res://tests/planting.gd
 godot --headless --script res://tests/controls.gd
 godot --headless --script res://tests/traversal.gd
 godot --headless --script res://tests/yard.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
+
+For the Mac work and weather checks, set SHOT to a writable directory and run `godot --fixed-fps 30 -- --capture --dig` and `godot --fixed-fps 30 -- --capture --weather`. The latter visits staged dates and includes a mature wind test bed. The climate suite checks full-year water balance and replay separately.
 
 Run `godot --headless --script res://tests/prospects.gd` for the soil, weather and preview checks. Set SHOT to a writable directory and run `godot --fixed-fps 30 -- --capture --patch` for the on-farm comparison. Add `--demonstrate` to record the route with Godot’s movie writer.
 

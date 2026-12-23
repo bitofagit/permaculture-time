@@ -4,20 +4,26 @@ extends RefCounted
 const Walk:=preload("res://sim/walk.gd")
 const V:=preload("res://sim/valley.gd")
 const DAY:=1440
-var rain_totals:Dictionary[int,int]={}
-
-func rain_for_day(w:Walk,start:int) -> int:
-    var key:=posmod(start-Walk.STORM,DAY*2)
-    var extra:=w.forced>=0 and start<=w.forced+144 and start+DAY>w.forced
-    if not extra and rain_totals.has(key):return rain_totals[key]
+func weather_day(w:Walk,start:int) -> Vector2i:
+    # A pin can start mid-hour. Split at actual weather boundaries. Include
+    # frozen precipitation in storage until thaw, exactly as in live play.
+    var f:=w.water
+    var t:=start
     var total:=0
-    for i:int in DAY:total+=w.shower_at(start+i)
-    if not extra:rain_totals[key]=total
-    return total
+    var drying:=0
+    while t<start+DAY:
+        var n:=mini(start+DAY-t,60-posmod(t,60))
+        var precip:=f.climate.hour_total(t,n,f.weather_seed,w.forced)
+        var air:=f.climate.at(t,f.weather_seed)
+        total+=f.liquid(precip,air.temp,n)
+        drying+=air.drying*n
+        t+=n
+    return Vector2i(total,roundi(drying/20.))
 
 func soil_day(w:Walk) -> void:
     var f:=w.water
-    var rain:=rain_for_day(w,w.minute-DAY)
+    var weather:=weather_day(w,w.minute-DAY)
+    var rain:=weather.x
     var roof_total:=rain*f.roof.size()
     var collected:=mini(f.BUTT_CAP-f.butt,roof_total)
     f.butt+=collected
@@ -38,7 +44,7 @@ func soil_day(w:Walk) -> void:
         var available:=rain+f.surface[i]
         var soak:=mini(available,f.drainage[i]*144)
         var soil:=soak+f.absorbed[i]
-        var lost:=mini(soil,3240)
+        var lost:=mini(soil,weather.y)
         soil-=lost
         var deep:=mini(maxi(soil-16000,0),room)
         room-=deep

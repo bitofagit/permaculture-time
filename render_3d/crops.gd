@@ -53,7 +53,15 @@ func tend(w:W) -> void:
             models[i-1]=plant
             add_child(plant)
         plant.position=V.point(p,w.water.offset(p)-.008)
-        plant.rotation=Vector3(.22*g.strain[i]/360.+w.water.patch.wind[V.cell(p)]*.14,p.x*4.+p.y,.0)
+        plant.rotation=Vector3(.22*g.strain[i]/360.+.16*g.frost[i]/1440.,p.x*4.+p.y,.0)
+        if plant.get_meta("location",Vector2.INF)!=p or plant.get_meta("cold",-1)!=g.frost[i]:
+            plant.set_meta("location",p)
+            plant.set_meta("cold",g.frost[i])
+            for part:Node in plant.get_children():
+                if part is MeshInstance3D:
+                    var piece:=part as MeshInstance3D
+                    piece.set_instance_shader_parameter("exposure",.18+.82*w.water.patch.wind[V.cell(p)])
+                    piece.set_instance_shader_parameter("damage",g.frost[i]/1440.)
         var phase:=g.stage(i)
         var h:=g.card(i).height
         var growth:=g.card(i).phase(g.ages[i])

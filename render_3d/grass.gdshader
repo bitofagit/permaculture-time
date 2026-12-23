@@ -1,4 +1,9 @@
 shader_type spatial;
+uniform vec2 breeze;
+uniform float gusts;
+uniform float air_time;
+uniform float rime;
+uniform vec4 season; // autumn, winter, spring, settled snow
 render_mode cull_disabled;
 uniform float farm_time;
 uniform vec2 preview_site = vec2(-999.);
@@ -21,10 +26,15 @@ void vertex(){
    VERTEX.y-=cut*.16;
    tip*=1.-cut;
    float gust=sin(p.x*.73+farm_time*1.7+p.z*.34)*.63+sin(farm_time*3.0+p.x*1.96+p.z*.74)*.37;
-   VERTEX.x+=tip*(.04+(.06+.12*storm)*gust);
-   VERTEX.z+=tip*.036*sin(p.z*2.0+farm_time*2.);
+   vec2 push=breeze*(.104+(.10+.06*gusts)*gust);
+   VERTEX.xz+=tip*vec2(dot(MODEL_MATRIX[0].xz,push),dot(MODEL_MATRIX[2].xz,push));
+   VERTEX.y*=1.-.65*season.w;
    VERTEX.y-=tip*aerial*.25;
    hue=COLOR.rgb;
+   hue=mix(hue,hue*vec3(1.45,.84,.80),season.x);
+   hue=mix(hue,vec3(.25,.215,.117),season.y*.65);
+   hue*=vec3(1.,1.+.21*season.z,1.);
+   hue=mix(hue,vec3(.75,.84,.91),clamp(season.w*.93+rime*.24*tip,0.,1.));
    NORMAL=vec3(0.,1.,0.);
 }
 void fragment(){

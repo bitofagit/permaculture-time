@@ -28,6 +28,9 @@ func advance(dt:float,clock:Clock) -> void:
 
 func helper(mate:Walker,clock:Clock) -> void:
     var w:=clock.state
+    if w.live_actor==2:
+        mate.move_to(w.helper,w.pace_helper,0. if clock.paused else absf(step_time)/gain)
+        return
     # Nell's route already advances on simulated minutes. Draw only the
     # most recent segment, finishing it before the next ledger update.
     if clock.changed!=last_tick:

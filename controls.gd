@@ -22,6 +22,9 @@ func action(key:Key) -> void:
     if key==KEY_ESCAPE or key==KEY_J:
         command("menu" if hud.menu=="" else "close")
         return
+    if key==KEY_F3 and hud.menu in ["","Forecast"]:
+        command("forecast" if hud.menu=="" else "close")
+        return
     if key==KEY_M:command("sound")
     if key==KEY_L:command("quality")
     if key==KEY_F11:command("screen")
@@ -152,9 +155,19 @@ func paint(q:Vector2) -> void:
         if reason!="":
             hud.toast(reason)
             return
+    var first:=state.orders.is_empty()
     if not clock.paint(id,hud.brush):
-        if state.survey[id]==0 and state.mode==Walk.Mode.FARM:hud.toast("Survey that ground through the goggles first")
+        if not clock.editable():hud.toast("Pause or wait for the timeline")
+        elif not state.practicable(id):hud.toast("Choose clear ground away from structures")
+        elif not state.known_plot(id,hud.brush):hud.toast("Survey that ground through the goggles first")
+        elif state.orders.size()>=120:hud.toast("Queue full   ·   Play to finish some jobs")
+        else:hud.toast("Already queued here")
         return
+    if first and not clock.testing:clock.paused=true
+    if hud.brush<6:
+        var who:="Nell" if clock.testing or not cam.on_field() or not state.practicable(V.cell(state.player)) else "Farmer"
+        var step:="Press Play" if clock.paused else "Working"
+        hud.toast("%s   ·   %s   ·   %d queued   ·   %s"%[who,Walk.TOOLS[hud.brush],state.orders.size(),step])
     sound.play("stake")
     if hud.brush>=6:
         var help:="Press Play for Nell" if clock.paused else "Nell is on her way"
@@ -247,6 +260,14 @@ func command(id:String) -> void:
         "play":
             if clock.waiting:return
             clock.paused=!clock.paused
+            if not clock.paused and cam.kind==Cam.Kind.PLAN and not state.orders.is_empty():
+                hud.tip_left=0.
+                if clock.testing and state.orders[0]<6*V.COUNT and not clock.reverse:
+                    hud.following=true
+                    cam.altitude=clampf(cam.altitude,10.,18.)
+                elif not clock.testing:
+                    hud.following=true
+                    cam.altitude=clampf(cam.altitude,9.,18.)
             if clock.at_pin():clock.reverse=false
         "speed":clock.cycle()
         "menu":
@@ -286,8 +307,13 @@ func command(id:String) -> void:
                 if cam.kind==Cam.Kind.WALK and not cam.hud_hold:cam.free_pointer=hud.kit
         "undo":clock.undo()
         "north":
+            hud.following=false
             cam.face_north()
             if cam.overhead():hud.toast("Facing north   ·   The hillside slopes south")
+        "forecast":
+            dragging=""
+            hud.hits.clear()
+            hud.menu="Forecast"
         "water":hud.readout=!hud.readout
         "storm":
             if state.mode!=Walk.Mode.FARM and not clock.testing:
