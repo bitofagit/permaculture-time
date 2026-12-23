@@ -1,4 +1,4 @@
-# P4S · Mossbeck 0.2.5
+# P4S · Mossbeck 0.2.6
 
 A single-session field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Closing the game resets the farm.
 
@@ -22,7 +22,7 @@ The rack layout is a local preference. It survives closing the game. Farm progre
 
 ## Mouse look
 
-The camera follows the mouse as soon as the game starts. Both walking views work this way with empty hands, tools or goggles. V switches perspective. Press Tab to use the clock and other buttons. Press Tab again or click the landscape to resume looking. Escape opens the menu and releases the mouse. Maps still use drag to pan.
+The camera follows the mouse as soon as the game starts. Both walking views work this way with empty hands, tools or goggles. V switches perspective. Press Tab to use the clock and other buttons. Press Tab again or click the landscape to resume looking. Escape opens the menu and releases the mouse. Click the landscape behind the opening pause menu or press Escape again to resume. If you switch windows while looking around or after pressing Escape, clicking back restores mouse look. The return click leaves tools and lenses alone. Maps, the Tab cursor, settings, the catalogue and confirmations stay open when you switch away.
 
 ## Turning a row
 
@@ -92,6 +92,8 @@ godot --headless --fixed-fps 30 -- --verify
 The release switch `-- --verify` checks a timed shower, field gauge, catchment, exact rewind and discard. Look for CHECK PASS in the output or Godot log. Keep the Windows executable and its matching PCK together. Both presets need the matching official export templates and a fresh destination. The Mac playtest is signed locally without notarisation. The Windows executable is unsigned.
 
 With SHOT set to a writable directory, use `--fixed-fps 30 -- --capture --climb` in the editor build for the camera, climb and descent checks. Add `--demonstrate` to play the route.
+
+Use `--fixed-fps 30 -- --capture --focus` on a desktop to check return to mouse look. This briefly opens a second native window.
 
 An editor build also accepts `--fixed-fps 30 -- --capture --mouse` to exercise the HUD or `--fixed-fps 30 -- --capture --all` for a visual tour. Use `--fixed-fps 30 -- --capture --optics` in a focused game window to check scroll, mouse capture and lenses. Set SHOT to a writable image directory before launching. Use `--fixed-fps 30 -- --capture --rotavator` for a continuous curved pass, camera control and a time-trial replay. Use `--fixed-fps 30 -- --capture --shed` to check individual pickups, the wall list, favourites, returns and an isolated preference reload. These routes and the art generators are excluded from release builds.
 

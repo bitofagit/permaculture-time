@@ -194,6 +194,7 @@ func command(id:String) -> void:
         "speed":clock.cycle()
         "menu":
             dragging=""
+            hud.hits.clear()
             hud.menu="Walk"
         "zoom_in":cam.zoom(-1.)
         "zoom_out":cam.zoom(1.)

@@ -5,12 +5,35 @@ var dial_name:=""
 var paint_from:=Vector2.INF
 
 var owns_mouse:=false
+var away:=false
+var activation_frame:=-1
+
+func leave_window() -> void:
+    if away or closing:return
+    release_pointer()
+    if captured or checking:return
+    away=true
+    if hud.menu=="" and not cam.overhead() and not cam.free_pointer and not clock.confirm:
+        hud.menu="Walk"
+
+func return_to_window() -> void:
+    if not away or closing:return
+    away=false
+    # macOS may activate the window without forwarding the mouse-down.
+    # Resume on focus itself and consume either half of an activation click.
+    activation_frame=Engine.get_process_frames()+1
+    if hud.menu=="Walk" and not cam.overhead() and not cam.free_pointer and not clock.confirm:
+        command("close")
+    sync_pointer()
 
 func looking() -> bool:
-    return not cam.overhead() and not cam.free_pointer and hud.menu=="" and not clock.confirm and not closing and not checking
+    return not away and not cam.overhead() and not cam.free_pointer and hud.menu=="" and not clock.confirm and not closing and not checking
 
 func release_pointer() -> void:
     dragging=""
+    previous_tip=Vector2.INF
+    paint_from=Vector2.INF
+    last_tile=-1
     cam.end_glance()
     if not owns_mouse:return
     owns_mouse=false
@@ -21,7 +44,8 @@ func sync_pointer() -> void:
         if owns_mouse:release_pointer()
         return
     # Never capture the desktop pointer in an unfocused or headless window.
-    if owns_mouse or DisplayServer.get_name()=="headless" or not get_window().has_focus():return
+    if DisplayServer.get_name()=="headless" or not get_window().has_focus():return
+    if owns_mouse and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:return
     dragging=""
     hud.pointer=Vector2(-300,-300)
     owns_mouse=true
@@ -33,7 +57,7 @@ func scroll(amount:float) -> void:
         cam.zoom(clampf(-steps if hud.invert_scroll else steps,-3.,3.))
 
 func _unhandled_input(event:InputEvent) -> void:
-    if closing:return
+    if closing or away:return
     var key:=event as InputEventKey
     if key:
         if key.keycode==KEY_ALT and not key.echo:
@@ -52,6 +76,9 @@ func _unhandled_input(event:InputEvent) -> void:
         return
     var b:=event as InputEventMouseButton
     if b:
+        if b.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and Engine.get_process_frames()<=activation_frame:
+            if not b.pressed:activation_frame=-1
+            return
         if b.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
             if b.pressed and hud.menu=="" and not clock.confirm:
                 var amount:=b.factor if b.factor>0. else 1.
@@ -78,7 +105,12 @@ func _unhandled_input(event:InputEvent) -> void:
             last_tile=-1
             if not b.pressed:return
             var id:=hud.clicked(b.position)
-            if id in ["clock","digital"]:
+            if hud.menu=="Walk" and not clock.confirm and b.button_index==MOUSE_BUTTON_LEFT and id in ["","block"]:
+                command("close")
+                if not cam.overhead():
+                    cam.free_pointer=false
+                    hud.kit=false
+            elif id in ["clock","digital"]:
                 dragging="dial"
                 press_at=b.position
                 dial_name=id

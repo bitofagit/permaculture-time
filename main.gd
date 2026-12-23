@@ -63,6 +63,7 @@ func _ready() -> void:
     elif captured:
         var test:="optics" if "--optics" in OS.get_cmdline_user_args() else "tour"
         if "--climb" in OS.get_cmdline_user_args():test="climb"
+        if "--focus" in OS.get_cmdline_user_args():test="focus"
         if "--shed" in OS.get_cmdline_user_args():test="shed"
         if "--rotavator" in OS.get_cmdline_user_args():test="rotavator"
         var route:=load("res://tests/"+test+".gd") as Script
@@ -72,9 +73,11 @@ func _ready() -> void:
 
 func _notification(what:int) -> void:
     if what==NOTIFICATION_WM_CLOSE_REQUEST:finish()
-    if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and is_node_ready():
-        if not captured and not checking and not closing and hud.menu=="":hud.menu="Walk"
-        release_pointer()
+    if not is_node_ready():return
+    if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+        leave_window()
+    elif what==NOTIFICATION_WM_WINDOW_FOCUS_IN or (what==NOTIFICATION_APPLICATION_FOCUS_IN and get_window().has_focus()):
+        return_to_window()
 
 func _exit_tree() -> void:
     release_pointer()
@@ -97,7 +100,7 @@ func finish(result:int=0) -> void:
 func _process(delta:float) -> void:
     var dt:=minf(delta,.10)
     sync_pointer()
-    var freeze:=hud.menu!="" or clock.confirm
+    var freeze:=away or hud.menu!="" or clock.confirm
     if not freeze:
         hud.tip_left-=dt
         hold-=dt

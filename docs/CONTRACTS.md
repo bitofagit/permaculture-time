@@ -1,4 +1,4 @@
-# Mossbeck 0.2.5 simulation notes
+# Mossbeck 0.2.6 simulation notes
 
 Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool responses are for comparing experiments in play. The two plants illustrate different leaf shapes. The farm and its schematic groundwater section are unsuitable for real site design or plant identification.
 
