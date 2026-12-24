@@ -225,7 +225,8 @@ func pad_settings(o:Vector2,w:float)->void:
         txt(o+Vector2(0,37),"Connect a controller to try both sticks here.",18,PALE)
         return
     txt(o+Vector2(0,20),pad_name if pad_name else "Gamepad",17,BRASS,bold)
-    var sample:="Move either stick" if pad_last=="" else "Last button   "+pad_last
+    var sample:=accept_label()+" selects     "+back_label()+" backs out"
+    if pad_last!="":sample+="     Last "+pad_last
     txt(o+Vector2(0,50),sample,16,PALE)
     for i:int in 2:
         var centre_at:=o+Vector2(w-315+63*i,31)
@@ -241,8 +242,8 @@ func pad_instructions(a:Vector2,b:Vector2)->void:
         "Walk":
             title="On foot"
             lines=["Left stick walks, right stick looks. Press the left stick to run, the right stick to switch views. "+back_label()+" jumps or climbs.",
-                accept_label()+" uses what you’re facing. Hold the right trigger to work. Press ← for tools, ↓ to stow and ↑ for the almanac.",
-                minus()+" frees a pointer for the HUD. Press → in the house for the laptop. Take a valley walk here in the menu."]
+                accept_label()+" uses what you’re facing. Hold the right trigger to work. ← for tools, ↓ to stow. Tap "+minus()+" or ↑ for the almanac.",
+                "Hold "+minus()+" for the HUD pointer. Press → in the house for the laptop. Take a valley walk here in the menu."]
         "Survey":
             title="Survey the hillside"
             lines=[west()+" raises the goggles. Turn with the right stick. Zoom with the triggers and press → for the next lens.",
@@ -252,11 +253,11 @@ func pad_instructions(a:Vector2,b:Vector2)->void:
             title="Hands and tools"
             lines=["Face a shed tool and press "+accept_label()+" to pick it up. Use ← for the tool list. Select a star to pick a favourite.",
                 north_key()+" opens Plants. Choose a crop, then choose Carry. On foot, hold the left trigger for local growth or the right for ideal conditions.",
-                "Practise a tool three times. In Ponder, select its brush, hold "+accept_label()+" to paint jobs, then press "+minus()+" to play or pause."]
+                "Practise a tool three times. In Ponder, select its brush, hold "+accept_label()+" to paint jobs, then click L3 to play or pause."]
         "Time":
             title="Try another season"
             lines=["R pins a moment. Choose seeds or a tool. Aim at the ground with the right stick and press "+accept_label()+" to give Nell a job.",
-                "Press "+minus()+" to play or pause. Use → for faster growth. Hold "+accept_label()+" to drag the time pin. Press the right stick while dragging for finer control.",
+                "Click L3 to play or pause. Use → for faster growth. Hold "+accept_label()+" to drag the time pin. Press the right stick while dragging for finer control.",
                 "R asks whether to keep the result. Choose To pin first if you want to go back. Fading gold marks a forecast."]
     txt(a,title,33,SNOW,display)
     for i:int in 3:

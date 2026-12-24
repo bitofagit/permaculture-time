@@ -9,6 +9,10 @@ var pad_axes:=PackedFloat32Array([0.,0.,0.,0.,0.,0.])
 var pad_move:=Vector2.ZERO
 var pad_turn:=false
 var pad_down:=false
+# A tap opens the journal. Holding Select keeps the original secondary
+# control. Negative means released or already handled, including focus loss.
+const SELECT_HOLD:=.38
+var select_elapsed:=-1.
 var pad_work:=false
 var pad_preview:=KEY_NONE
 var last_panel:=""
@@ -28,18 +32,25 @@ func pad_connected(device:int,connected:bool)->void:
         if pad_id>=0 and device!=pad_id:return
         pad_id=device
         hud.pad_name=Input.get_joy_name(device)
-        hud.nintendo="Nintendo" in hud.pad_name or "Pro Controller" in hud.pad_name
+        hud.nintendo=nintendo_layout(hud.pad_name)
         print("Gamepad connected  ",hud.pad_name,"  mapped ",Input.is_joy_known(device))
     elif device==pad_id:
         pad_reset()
         hud.pad_name=""
+        hud.nintendo=false
+        hud.swap_pad=false
         pad_id=-1
         for other:int in Input.get_connected_joypads():
             if other!=device:
                 pad_connected(other,true)
                 break
 
+static func nintendo_layout(label:String)->bool:
+    var name_lower:=label.to_lower()
+    return "nintendo" in name_lower or "pro controller" in name_lower or "8bitdo pro 3" in name_lower
+
 func pad_release()->void:
+    select_elapsed=-1.
     if pad_preview!=KEY_NONE:
         end_growth()
         pad_preview=KEY_NONE
@@ -73,6 +84,7 @@ func pad_menu()->bool:
     return hud.menu!="" or clock.confirm or cam.free_pointer or cam.hud_hold
 
 func panel_key()->String:
+    if hud.menu=="Almanac":return "leaf"+str(hud.leaf)
     if hud.menu=="Valley":return "bestiary" if hud.ramble.journal else "valley"
     if clock.confirm:return "confirm"
     if hud.menu=="Start":return "start/"+hud.front+"/"+hud.career.page+"/"+str(hud.drill.stage)
@@ -96,6 +108,9 @@ func pad_page()->void:
     if not hud.pad_pointer:return
     hud.pointer=pad_cursor
     if not pad_menu():return
+    if hud.menu=="Almanac":
+        pad_focus("leaf"+str(hud.leaf))
+        return
     if hud.menu=="Start" and hud.front=="confirm":
         pad_focus("front_back")
         return
@@ -156,6 +171,12 @@ func pad_motion(v:Vector2,dt:float)->void:
 func pad_frame(dt:float)->void:
     pad_move=Vector2.ZERO
     if not hud.pad_active or away or closing or checking:return
+    if select_elapsed>=0.:
+        select_elapsed+=dt
+        if hud.menu!="" or clock.confirm or hud.growing:select_elapsed=-1.
+        elif select_elapsed>=SELECT_HOLD:
+            pad_release()
+            action(KEY_O if cam.overhead() else KEY_TAB)
     if not pad_menu() and hud.menu!="Valley" and pad_work and (cam.kind!=Cam.Kind.WALK or not state.held):pad_release()
     pad_page()
     var left:=stick(pad_axes[0],pad_axes[1])
@@ -208,10 +229,15 @@ func pad_trigger(axis_id:int,down:bool)->void:
         work()
 
 func pad_button(button:int,down:bool)->void:
-    var ok:=JOY_BUTTON_B if hud.swap_pad else JOY_BUTTON_A
-    var back:=JOY_BUTTON_A if hud.swap_pad else JOY_BUTTON_B
+    var ok:=hud.confirm_button()
+    var back:=hud.cancel_button()
     if not down:
-        if button==ok and pad_down:
+        if button==JOY_BUTTON_BACK and select_elapsed>=0.:
+            pad_release()
+            if hud.menu=="" and not clock.confirm and not hud.growing:action(KEY_Q)
+        # The user can swap confirm and cancel with the very click being
+        # released. Always finish the virtual click in that case.
+        if button in [ok,back] and pad_down:
             if hud.pad_pointer:pad_click(false)
             pad_down=false
         if button==JOY_BUTTON_RIGHT_STICK:
@@ -222,6 +248,20 @@ func pad_button(button:int,down:bool)->void:
     if hud.growing:
         if button==back:pad_release()
         return
+    if button==JOY_BUTTON_BACK:
+        if clock.confirm:return
+        match hud.menu:
+            "Almanac":action(KEY_Q)
+            "Valley":
+                hud.ramble.journal=not hud.ramble.journal
+                hud.hits.clear()
+            "Plants":
+                if not hud.study and not hud.forest_open:action(KEY_J)
+            "":
+                if cam.free_pointer:action(KEY_TAB)
+                elif not cam.hud_hold:select_elapsed=0.
+        return
+    select_elapsed=-1.
     pad_page()
     var direction:=Vector2.ZERO
     match button:
@@ -245,8 +285,6 @@ func pad_button(button:int,down:bool)->void:
                 var index:=hit.trim_prefix("slider").to_int()
                 hud.draft.values[index]=clampi(hud.draft.values[index]+int(direction.x),0,5)
             else:pad_neighbour(direction)
-        elif button==JOY_BUTTON_BACK and hud.menu=="":action(KEY_TAB)
-        elif button==JOY_BUTTON_BACK and hud.menu=="Start" and hud.front=="settings":hud.swap_pad=not hud.swap_pad
         elif button in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER] and hud.menu in ["Plants","Almanac","Village"]:
             action(KEY_LEFT if button==JOY_BUTTON_LEFT_SHOULDER else KEY_RIGHT)
         elif hud.menu=="Plants" and button==top_button:action(KEY_ENTER)
@@ -265,7 +303,6 @@ func pad_button(button:int,down:bool)->void:
         action(KEY_ESCAPE)
     elif button==JOY_BUTTON_LEFT_SHOULDER:action(KEY_P)
     elif button==JOY_BUTTON_RIGHT_SHOULDER:action(KEY_T)
-    elif button==JOY_BUTTON_BACK:action(KEY_O if cam.overhead() else KEY_TAB)
     elif button==top_button:action(KEY_K)
     elif button==side_button:action(KEY_B if cam.overhead() else KEY_G)
     elif button==ok:
@@ -278,7 +315,9 @@ func pad_button(button:int,down:bool)->void:
             else:cam.change(Cam.Kind.WALK,state)
         elif cam.kind==Cam.Kind.LENS:action(KEY_G)
         else:action(KEY_SPACE)
-    elif button==JOY_BUTTON_LEFT_STICK:cam.pad_sprint=true
+    elif button==JOY_BUTTON_LEFT_STICK:
+        if cam.overhead():action(KEY_O)
+        else:cam.pad_sprint=true
     elif button==JOY_BUTTON_RIGHT_STICK:
         if cam.overhead():
             pad_turn=true

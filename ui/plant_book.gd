@@ -384,20 +384,62 @@ const DESIGNS:Array[Array]=[
 var design:=0
 const LEAVES:Array[Color]=[Color("44644a"),Color("8a9a54"),Color("a86436")]
 
-func section_tree(p:Vector2,h:float,w:float,index:int)->void:
-    var wood:=Color("735233")
-    draw_line(p,p+Vector2(0,-h*.73),wood,clampf(w*.14,2.,11.),true)
-    for i:int in 7:
-        var t:=float(i-3)/3.
-        var spread:=w*Vector2(t*.75,0.)-Vector2(0,h*(.72-.31*absf(t)))
-        var q:=p+spread
-        draw_line(p+Vector2(0,-h*.26),q,wood,maxf(1.,w*.038),true)
-        var colour:=LEAVES[index].lightened(float((i*5)%7)*.028)
-        var radius:=minf(h*.28,w*(.36-.065*absf(t)))
-        draw_circle(q,radius,colour,true,-1.,true)
-        draw_arc(q,radius,2.2,5.3,24,Color("34483699"),1.,true)
-        if index<2:draw_circle(q+Vector2(-3,3),clampf(radius*.13,1.,4.),FOX_RED,true,-1.,true)
+func section_tree(p:Vector2,h:float,w:float,index:int,id:String)->void:
+    # A plate drawn to the same metre scale as the printed heights.
+    # Keep the highest tip exactly on its measurement. The silhouette
+    # varies gently over a crown, while low herbs form a spreading clump.
+    var wood:=Color("68472e")
+    var tone:=LEAVES[index]
+    var breadth:=clampf(w,9.,109.)
+    if index==2 or id=="broad_bean":
+        # A loose patch of leaves, or three upright bean stalks.
+        var bean:=id=="broad_bean"
+        var count:=3 if bean else 7
+        for n:int in count:
+            var spread:=n*2./(count-1)-1.
+            var tip:=p+Vector2(spread*breadth*.81,-h*(1.-.31*absf(spread)))
+            var start:=p+Vector2(spread*breadth*.53,0.)
+            Pencil.trace(self,[start,tip],MOSS_LEAF,1.8,n)
+            for j:int in (4 if bean else 2):
+                var q:=tip.lerp(start,.2+j*.17)
+                var side:=1. if (j+n)%2 else -1.
+                var d:=Vector2(side*minf(h*.24,10.),-minf(h*.18,4.))
+                draw_line(q,q+d,tone,minf(4.,h*.22),true)
+        return
+    var flank:=minf(h*(.32 if index==0 else .43),breadth*.94)
+    var mass:=PackedVector2Array()
+    for n:int in 85:
+        var t:=TAU*n/84.
+        var tooth:=.90+.054*cos(t*11.)+.046*cos(t*29.)+.04*sin(t*7.)
+        mass.append(p+Vector2(sin(t)*breadth*tooth,-h+flank*(1.-cos(t)*tooth)))
+    draw_colored_polygon(mass,Color(tone,.19))
+    Pencil.trace(self,mass,tone,2.25,index)
+    if index==0:
+        Pencil.trace(self,[p,p+Vector2(-4,-h*.21),p+Vector2(2,-h*.45),p+Vector2(-4,-h*.64)],wood,6.7,index)
+    for j:int in 8:
+        var x:=(j-3.5)/3.5
+        var top:=p+Vector2(x*breadth*.78,-h+flank*(.37+.7*absf(x)+.16*sin(j*4.)))
+        var base:=p+Vector2(0,-h*(.55-.24*absf(x)+.08*sin(j*6.9))) if index==0 else p+Vector2(x*6,0.)
+        var elbow:=top.lerp(base,.49)+Vector2(x*breadth*.09,flank*.13*sin(j*4.))
+        Pencil.trace(self,[base,elbow],wood,clampf(breadth*.029,1.35,3.1),j+7)
+        var twig:=elbow.lerp(top,.46)+Vector2(-5*sin(j*2.),0)
+        Pencil.trace(self,[elbow,twig,top],wood,1.8,j+7)
+        Pencil.trace(self,[twig,top+Vector2(-x*breadth*.20,flank*.15)],tone,1.5,j)
+        for k:int in 4:
+            var leaf_tip:=top+Vector2.from_angle(j*.9+k*2.2)*flank*.14
+            draw_line(leaf_tip,leaf_tip+Vector2(3.,-3.),tone,2.2,true)
+        if j%2==0 and id in ["apple","damson","hawthorn","blackcurrant","gooseberry"]:
+            var accent:=Color("523154") if id in ["damson","blackcurrant"] else (FOX_RED if id!="gooseberry" else MOSS_LEAF)
+            Pencil.dot(self,top+Vector2(1,4),accent,clampf(breadth*.043,1.5,4.))
+    # Short oblique pencil strokes build up shadow on the lower foliage.
+    for j:int in 39:
+        var x:=(j-19.)/20.
+        var depth:=sqrt(1.-x*x)*flank
+        var q:=p+Vector2(x*breadth,-h+flank+depth*.82)
+        var d:=depth*(.6+.45*sin(j*7.1))
+        draw_line(q,q+Vector2(d*.23,-d),Color(tone,.63),1.65,true)
 
+const MOSS_LEAF:=Color("455b3c")
 const FOX_RED:=Color("aa4329")
 func forest_guide(o:Vector2)->void:
     var mix:=DESIGNS[design]
@@ -406,16 +448,16 @@ func forest_guide(o:Vector2)->void:
     txt(page+Vector2(24,40),"MATURE HEIGHT    /    METRES",14,ETCH,caps)
     for tick:int in 6:
         var p:=page+Vector2(39,352-tick*55)
-        draw_line(p,p+Vector2(421,0),Color("79634255"),1.,true)
+        Pencil.trace(self,[p,p+Vector2(12,0)],ETCH,1.65,tick)
         txt(p+Vector2(-22,5),str(tick),14,ETCH,bold)
-    draw_line(page+Vector2(39,352),page+Vector2(460,352),ETCH,2.,true)
+    Pencil.trace(self,[page+Vector2(39,352),page+Vector2(460,352)],ETCH,2.9,42)
     var info:=o+Vector2(550,108)
     txt(info+Vector2(0,27),str(mix[0]),32,SNOW,display)
     for i:int in 3:
         var id:String=mix[i+1]
         var card:=G.cards[G.ids[id]]
         var at:=page+Vector2(157+i*125,351)
-        section_tree(at,card.height*55.,card.radius*51.,i)
+        section_tree(at,card.height*55.,card.radius*51.,i,card.id)
         draw_circle(at,4.,ETCH,true,-1.,true)
         centre(at+Vector2(0,34),str(i+1),19,ETCH,bold)
         var r:=info+Vector2(0,52+i*80)

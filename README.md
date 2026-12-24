@@ -1,6 +1,12 @@
-# P4S · Mossbeck 0.2.26
+# P4S · Mossbeck 0.2.27
 
 A field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Time stops when you leave.
+
+## Pro Controller and journal
+
+On the Nintendo layout, **A** on the right chooses and interacts. **B** at the bottom backs out and jumps on foot. Xbox-style layouts keep A at the bottom. You can reverse the pair in Settings. The prompts follow the active controller.
+
+Tap **Select / −** on the farm or map to open the almanac, and tap again to close it. **↑** still opens it. On a valley walk, Select opens the bestiary. In the plant book it toggles the field journal. Hold **Select / −** for the HUD pointer on foot, or for play and pause on the map. Clicking the left stick also plays and pauses on the map. The shoulder buttons turn almanac pages. Choose **Print notes** if you prefer typeset text.
 
 ## The valley and the orchard
 

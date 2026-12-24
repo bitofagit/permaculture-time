@@ -178,7 +178,10 @@ func weather_board() -> void:
     draw_rect(Rect2(chart+Vector2(0,freeze_y),Vector2(818,144.-freeze_y)),Color("9bcce51a"))
     for value:float in [high,.0,lo]:
         var at:=chart+Vector2(0,(high-value)/(high-lo)*144.)
-        draw_line(at,at+Vector2(818,0),Color(snow,.45 if value==0 else .2),1.)
+        # Only the frost boundary spans the chart. Ticks keep the other
+        # readings legible without running a grid through the observations.
+        if value==0.:Pencil.trace(self,[at,at+Vector2(818,0)],Color("779495"),1.7,3)
+        else:draw_line(at,at+Vector2(9,0),PALE,2.,true)
         txt(at+Vector2(-58,5),"%d°C"%roundi(value),14,snow if value==0. else PALE)
     var points:=PackedVector2Array()
     for i:int in 25:
@@ -186,13 +189,18 @@ func weather_board() -> void:
         var pt:=chart+Vector2(x,(high-readings[i])/(high-lo)*144.)
         points.append(pt)
         if i%3==0:
-            draw_line(chart+Vector2(x,0),chart+Vector2(x,144),Color(PALE,.11))
+            draw_line(chart+Vector2(x,143),chart+Vector2(x,149),PALE,2.,true)
             centre(chart+Vector2(x,168),"%02d:00"%floori(posmod(base+i*60,1440)/60.),14,PALE)
         if showers[i]>0:
             var tall:=clampf(showers[i]*.006,4.,122.)
-            draw_rect(Rect2(chart+Vector2(x-8,144.-tall),Vector2(16,tall)),Color(snow if readings[i]<=0. else MINT,.52))
-    draw_polyline(points,BRASS,2.3,true)
-    for j:int in range(0,25,3):draw_circle(points[j],4.,BRASS,true,-1,true)
+            var base_mark:=chart+Vector2(x,144)
+            var hatch:=PackedVector2Array()
+            var n:=ceili(tall/3.)
+            for j:int in n+1:
+                hatch.append(base_mark+Vector2(7. if j%2 else -7.,-tall*j/n))
+            Pencil.trace(self,hatch,snow if readings[i]<=0. else MINT,1.8,23+i)
+    Pencil.trace(self,points,BRASS,3.4,6)
+    for j:int in range(0,25,3):Pencil.dot(self,points[j],BRASS,4.)
     txt(o+Vector2(476,237),"Temperature",15,BRASS,bold)
     txt(o+Vector2(622,237),"Rain",15,MINT,bold)
     txt(o+Vector2(706,237),"Snow",15,snow,bold)

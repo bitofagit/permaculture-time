@@ -1,5 +1,7 @@
 class_name FieldInk
 extends Control
+const Pencil:=preload("res://ui/graphite.gd")
+var sketches:=Pencil.new()
 const INK:=Color("222f2b")
 const NIGHT:=Color("15221ff4")
 const SNOW:=Color("ffefd1")
@@ -160,8 +162,13 @@ var pad_left:=Vector2.ZERO
 var pad_right:=Vector2.ZERO
 var nintendo:=false
 var swap_pad:=false
-func accept_label()->String:return "B" if nintendo!=swap_pad else "A"
-func back_label()->String:return "A" if nintendo!=swap_pad else "B"
+# Godot names the south position JOY_BUTTON_A and the east position
+# JOY_BUTTON_B. A Pro Controller prints the opposite letters on the caps.
+# Both the prompts and dispatch use this one layout, including Swap A/B.
+func confirm_button()->JoyButton:return JOY_BUTTON_B if nintendo!=swap_pad else JOY_BUTTON_A
+func cancel_button()->JoyButton:return JOY_BUTTON_A if confirm_button()==JOY_BUTTON_B else JOY_BUTTON_B
+func accept_label()->String:return "B" if swap_pad else "A"
+func back_label()->String:return "A" if swap_pad else "B"
 func west()->String:return "Y" if nintendo else "X"
 func north_key()->String:return "X" if nintendo else "Y"
 func plus()->String:return "+" if nintendo else "Start"
@@ -173,7 +180,7 @@ func prompt(msg:String)->String:
     match msg:
         "E":return ok
         "Menu   ▾":return "Menu   "+plus()
-        "Almanac    Q","Almanac   Q":return "Almanac   ↑"
+        "Almanac    Q","Almanac   Q":return "Almanac   "+minus()
         "Plants   K":return "Plants   "+north_key()
         "G   Goggles":return west()+"   Goggles"
         "B   Bird’s-eye":return "Bird’s-eye"
@@ -183,23 +190,23 @@ func prompt(msg:String)->String:
         "Valley   ·   F4":return "Walk the valley"
         "Close    Q / Esc":return "Close   "+back
         "Save & load   ·   F5":return "Save & load"
-        "WASD   Walk     Mouse   Look     Hold Ctrl   Pointer":return "LS  Walk    RS  Look    "+back+"  Jump    "+minus()+"  Pointer"
+        "WASD   Walk     Mouse   Look     Hold Ctrl   Pointer":return "LS  Walk    RS  Look    "+back+"  Jump    Hold "+minus()+"  Pointer"
         "Tab   Return to mouse look","Tab   Resume aiming","Release Ctrl to aim","Click the HUD    ·    Release Ctrl to look":return minus()+"   Return to aiming"
-        "Hold Ctrl   Pointer":return minus()+"   Pointer"
+        "Hold Ctrl   Pointer":return "Hold "+minus()+"   Pointer"
         "Mouse   Look     X   Lens     Hold Ctrl   HUD":return "RS  Look     →  Lens     Triggers  Zoom"
-        "Hold click   Work     Option   Glance     Hold Ctrl   HUD":return "RT  Work     RS  Look     ↓  Stow     "+minus()+"  Pointer"
+        "Hold click   Work     Option   Glance     Hold Ctrl   HUD":return "RT  Work     RS  Look     ↓  Stow     Hold "+minus()+"  Pointer"
         "Tab   Resume aiming     0   Stow tool":return minus()+"   Aim     ↓   Stow"
         "Drag   Pan     Shift + drag   Tilt     Scroll   Zoom":return "LS  Pan    RS  Aim    R3  Tilt    Triggers  Zoom"
-        "Click   Queue     Z   Here     X   Ideal     0   Pan":return ok+"  Queue     ↓  Pan     "+minus()+"  Play / pause"
+        "Click   Queue     Z   Here     X   Ideal     0   Pan":return ok+"  Queue     ↓  Pan     L3  Play / pause"
         "E   Pick up      I   Tool list      0   Stow":return ok+"   Pick up      ←   Tool list      ↓   Stow"
         "E   Field atlas     J   Laptop     R   Rest until dawn":return ok+"   Field atlas     →   Laptop"
         "Aim at a tool to pick it up, or press I for the list":return "Aim and press "+ok+" to take a tool.  ←   List"
         "Up / down   Browse       F   Favourite       E   Equip       Esc   Close":return "D-pad   Browse       "+ok+"   Select       "+back+"   Close"
-        "F2   Neighbours     Hold Ctrl   Pointer":return minus()+"   Use the pointer for Neighbours"
+        "F2   Neighbours     Hold Ctrl   Pointer":return "Hold "+minus()+"   Pointer for Neighbours"
         "E   Inspect water stores":return ok+"   Inspect water stores"
         "B  Bestiary       F4  Return to farm":return north_key()+"   Bestiary       "+back+"   Back"
         "Keep walking   ·   B":return "Keep walking   ·   "+back
-        "Return to Mossbeck   ·   F4":return "Return to Mossbeck"
+        "Return to Mossbeck   ·   F4","Return to farm   ·   F4":return "Return to farm"
         "F4 to walk. G for a closer look, E to record.":return "Menu to walk. "+west()+" to watch, "+ok+" to record."
         "WASD  Walk     G  Binoculars     Scroll  Zoom     E  Interact":return "LS  Walk     RS  Look     "+west()+"  Binoculars     Triggers  Zoom     "+ok+"  Use"
         "Hold Z for this patch   ·   X for ideal":return "LT  Here   ·   RT  Ideal"
@@ -222,7 +229,7 @@ func prompt(msg:String)->String:
     if msg.begins_with("E   "):return ok+msg.substr(1)
     if msg.begins_with("G   "):return west()+msg.substr(1).replace("Space",back)
     if msg.begins_with("Space"):return back+msg.substr(5)
-    if msg.begins_with("Paint  ·"):return "Hold "+ok+" to paint     LS  Pan     "+minus()+"  Play"
+    if msg.begins_with("Paint  ·"):return "Hold "+ok+" to paint     LS  Pan     L3  Play"
     if msg.begins_with("U   "):return "→   "+msg.substr(4)
     if msg.begins_with("T    "):return "R"+msg.substr(1)
     if msg.ends_with("×   F"):return msg.trim_suffix("   F")
@@ -232,4 +239,4 @@ func prompt(msg:String)->String:
     if msg.contains("click nearby") or msg.begins_with("Click nearby"):return "Move RS to aim and press "+ok+" to queue"
     if msg.contains("F2 for requests"):return "Village challenge   ·   → at home to buy solar"
     if msg.contains("F3  ▾"):return msg.replace("F3  ▾","▾")
-    return msg.replace("press E","press "+ok).replace("Press E","Press "+ok).replace("Press 0","Press ↓").replace("hold Z","hold LT").replace("Press T","Press R").replace(" T again"," R again").replace(" J inside"," → inside").replace("   K for notes","   "+north_key()+" for notes").replace("   Z   Outlook","   LT   Outlook").replace("Change plant   K","Change plant   "+north_key()).replace("Undo last job   Z","Undo last job").replace("O to pause",minus()+" to pause")
+    return msg.replace("press E","press "+ok).replace("Press E","Press "+ok).replace("Press 0","Press ↓").replace("hold Z","hold LT").replace("Press T","Press R").replace(" T again"," R again").replace(" J inside"," → inside").replace("   K for notes","   "+north_key()+" for notes").replace("   Z   Outlook","   LT   Outlook").replace("Change plant   K","Change plant   "+north_key()).replace("Undo last job   Z","Undo last job").replace("O to pause","L3 to pause")

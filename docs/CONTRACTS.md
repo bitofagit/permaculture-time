@@ -164,3 +164,11 @@ The well has separate surfaces at 0.915 m for the rim and 2.235 m for the wooden
 The barrel approach curves around the corner of the shed. During a jump the camera retains the exterior view even if the path grazes the indoor footprint. The camera samples clearance along its line of sight to ease around the eaves, well and gate. tests/yard.gd covers eleven approach angles and a full camera rotation at each landing.
 
 The rain loop follows precipitation. Cloud cover still anticipates the next shower visually. Soft is the initial level. Faint attenuates rain by 8 dB and Off pauses the rain track. A roof attenuates rain by 6 dB. Running water, birds and music have separate sources. Changing the audio mix leaves all water accounting unchanged.
+
+## Controller and almanac
+
+Godot's named A and B inputs correspond to south and east on a standard mapped pad. On the Switch Pro layout the printed A is east. Keep the position mapping in `ui/ink.gd` beside its labels. `ui/controller.gd` uses those positions for navigation, use, jump, exit and the virtual pointer. A tap of Select acts on release. Holding it for 0.38 seconds consumes that tap. Losing focus, changing input or disconnecting clears pending input. Settings can swap the pair for other driver configurations.
+
+The almanac reads the existing activity series. Day one has a single horizontal measure for each population index. Once there are at least two samples, the book plots at most fourteen days. The latest dot and the change figure are derived directly from those samples. `ui/graphite.gd` subdivides each segment, tapering the perpendicular variation to zero at every recorded point. There is no frame counter or farm random draw in that calculation. Margin sketches cache their geometry. The book does not change the simulation or save format.
+
+Run `godot --headless --fixed-fps 30 --script res://tests/controller.gd -- --capture` for the input and drawing checks. For the rendered version omit `--headless` and set MOSSBECK_SHOTS to a writable folder. Use a physical controller to verify how the device driver maps each printed cap.
