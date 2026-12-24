@@ -32,7 +32,9 @@ func inspection_view()->void:
     var v:=visit
     if not surveying():
         if v.talking():tutor_view()
-        else:casebook()
+        else:
+            casebook()
+            mute_button()
         return
     var mid:=size*.5
     if not v.airborne and v.glass>0.:glass(v.glass)

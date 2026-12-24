@@ -72,6 +72,25 @@ func choice(key:String,p:Vector2,s:String,w:float=190.,active:bool=false) -> voi
 func para(p:Vector2,s:String,width:float=595.,tone:Color=PALE) -> void:
     draw_multiline_string(ui,p,prompt(s),HORIZONTAL_ALIGNMENT_LEFT,width,21,-1,tone)
 
+# The footer stays in one place on the title, farm guide and field book.
+# It has its own hit region because Settings also draws a Sound control.
+func mute_button() -> void:
+    var r:=Rect2(80,size.y-74,146,44)
+    hits["quick_mute"]=r
+    enamel(r,muted,r.has_point(pointer),false)
+    var p:=r.position+Vector2(30,22)
+    var tone:=WINE if muted else BRASS
+    var cone:=PackedVector2Array([Vector2(-12,-4),Vector2(-7,-4),Vector2(0,-10),
+        Vector2(0,10),Vector2(-7,4),Vector2(-12,4)])
+    draw_colored_polygon(Transform2D(0.,p)*cone,tone)
+    if muted:
+        for sign_y:float in [-1.,1.]:
+            draw_line(p+Vector2(4,-4*sign_y),p+Vector2(12,4*sign_y),tone,2.4,true)
+    else:
+        for radius:float in [6.,11.]:
+            draw_arc(p,radius,-.81,.81,16,tone,2.,true)
+    centre(p+Vector2(61,6),"Unmute" if muted else "Mute",18,INK if muted else SNOW)
+
 func modal() -> void:
     hits.clear()
     blocks.clear()
@@ -96,6 +115,7 @@ func modal() -> void:
         choice("no",o+Vector2(34,262),"Keep exploring",269)
         choice("yes",o+Vector2(330,262),"Restore the pin" if original else "Make this my present",365,true)
         return
+    mute_button()
     var o:=size*.5-Vector2(476,302)
     plate(Rect2(o,Vector2(952,604)),22)
     txt(o+Vector2(32,59),"Mossbeck",39,SNOW,display)

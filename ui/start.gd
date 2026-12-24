@@ -105,8 +105,9 @@ func home_view() -> void:
         var width:float=[143.,119.,166.][i]
         choice(key,o+Vector2(x,593),key.capitalize(),width)
     txt(o+Vector2(3,692),file_notice,16,BRASS)
-    choice("quit",Vector2(80.,size.y-83),"Quit",105)
-    txt(Vector2(207,size.y-56),"v"+str(ProjectSettings.get_setting("application/config/version")),16,DIM)
+    mute_button()
+    button("quit",Rect2(256,size.y-74,105,44),"Quit")
+    txt(Vector2(383,size.y-46),"v"+str(ProjectSettings.get_setting("application/config/version")),16,DIM)
     var badge:=Rect2(size-Vector2(398,120),Vector2(346,80))
     hits["biomes"]=badge
     casing(badge)

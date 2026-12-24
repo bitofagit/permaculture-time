@@ -22,6 +22,7 @@ func action(key:Key) -> void:
             elif hud.front=="confirm":command("front_yes")
             elif hud.front=="modes":command("enter_mode")
         elif key==KEY_F11:command("screen")
+        elif key==KEY_M:command("sound")
         return
     if hud.menu=="Almanac":
         if key in [KEY_ESCAPE,KEY_Q,KEY_F1]:command("close")
@@ -313,6 +314,7 @@ func scrub(x:float,fine:bool) -> void:
     scrub_x=x
 
 func command(id:String) -> void:
+    if id=="quick_mute":id="sound"
     if id=="block" or id=="":return
     if hud.menu=="Holding":
         household(id)
@@ -488,6 +490,7 @@ func command(id:String) -> void:
         "sound":
             sound.mute()
             hud.muted=sound.muted
+            hud.queue_redraw()
         "rain_mix":
             hud.rain_level=(hud.rain_level+1)%hud.RAIN_LEVELS.size()
             sound.set_rain_level(hud.rain_level)

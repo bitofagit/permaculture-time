@@ -1,4 +1,4 @@
-# Mossbeck 0.2.32 • Designing a living farm
+# Mossbeck 0.2.33 • Designing a living farm
 
 ## Twelve letters to Professor Lint
 

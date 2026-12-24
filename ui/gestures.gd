@@ -68,7 +68,7 @@ func inspector_input(event:InputEvent)->void:
             v.interact(key.pressed)
         elif key.pressed:
             match key.keycode:
-                KEY_ESCAPE,KEY_F11:action(key.keycode)
+                KEY_ESCAPE,KEY_F11,KEY_M:action(key.keycode)
                 KEY_Q:
                     if v.screen in [v.FIELD,v.NOTES,v.CHART]:inspector_action("notes")
                 KEY_B:

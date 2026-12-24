@@ -56,9 +56,28 @@ func set_rain_level(level:int) -> void:
     rain_trim=-8. if level==1 else 0.
     players["shower"].stream_paused=level==2
 
+# A listener preference belongs to the device, outside farm snapshots.
+# Only interactive sessions opt into writing. Test tools can pass a
+# disposable filename and never change the player's listening settings.
+var preference_path:=""
+
+func restore_mute(path:String) -> void:
+    preference_path=path
+    var config:=ConfigFile.new()
+    var value:Variant=AudioServer.is_bus_mute(0)
+    if FileAccess.file_exists(path) and config.load(path)==OK:
+        value=config.get_value("sound","muted",value)
+    muted=value if value is bool else AudioServer.is_bus_mute(0)
+    AudioServer.set_bus_mute(0,muted)
+
 func mute() -> void:
     muted=!muted
     AudioServer.set_bus_mute(0,muted)
+    if preference_path.is_empty():return
+    var config:=ConfigFile.new()
+    config.set_value("sound","muted",muted)
+    if config.save(preference_path)!=OK:
+        push_warning("Mute changed for this session. Unable to save the sound preference.")
 
 func sync(dt:float,rain:float,aerial:float,pace:float,rate:int,menu:bool,sheltered:bool,dusk:float) -> void:
     var dim:float=-9. if menu else 0.

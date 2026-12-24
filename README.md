@@ -1,4 +1,6 @@
-# P4S · Mossbeck 0.2.32
+# P4S · Mossbeck 0.2.33
+
+Use **Mute** in the bottom left of the title screen, pause menu or Inspector’s casebook. **Unmute** brings back the same mix. The shortcut is **M** by default. This preference stays on this device between sessions.
 
 ## Inspector Gardener • Professor Lint’s field school
 

@@ -53,11 +53,15 @@ func _ready() -> void:
     climbing_rig.setup(farmer,grove)
     weather.surfaces.assign([crops.nursery,lane.cloth,land.ground,land.fells,grove.powder,grove.meadow_mat,climbing_rig.apple_mat,climbing_rig.foliage,preload("res://render_3d/botanical.tres")])
     mate.setup(true)
-    sound.setup(assets(["rain.wav","rain.ogg"]))
-    sound.add_child(sound.sampler)
     # The optional local sampler creates its own voices outside players.
     # Only a live game should start those voices or read custom scores.
     var interactive:=DisplayServer.get_name()!="headless" and not "--capture" in OS.get_cmdline_user_args() and not "--verify" in OS.get_cmdline_user_args()
+    # Restore the master bus before starting the first ambient loop.
+    if interactive:
+        sound.restore_mute("user://sound.cfg")
+        hud.muted=sound.muted
+    sound.setup(assets(["rain.wav","rain.ogg"]))
+    sound.add_child(sound.sampler)
     if interactive:sound.external_score=sound.sampler.setup(assets(["garden.mid"]))
     var canvas:=CanvasLayer.new()
     add_child(canvas)

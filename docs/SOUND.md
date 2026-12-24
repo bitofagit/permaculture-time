@@ -4,7 +4,7 @@ Spring begins with plucked strings and a rising answer. Summer brings a broad br
 
 The mix waits for the destination month to hold for 0.42 seconds. Dragging, rewinding and queued calculations defer the announcement. Brief transitions use real seconds even during a year forecast. Fast arrivals get a small lift. The underlying score recedes and returns around the cue. These are occasional musical events rather than a loop of constant fanfares.
 
-To take a break, use **F9 → People → Stay a while** in the present. This selects real time and quiets the music. Press H to restore the display. M toggles all sound.
+To take a break, use **F9 → People → Stay a while** in the present. This selects real time and quiets the music. Press H to restore the display. Use **Mute** at the bottom left of the title screen, pause menu or Inspector’s casebook. **M** toggles all sound by default. The master switch is saved locally in `user://sound.cfg`. Using **Unmute** leaves your current rain setting alone.
 
 ## Bring a part from Ableton
 
