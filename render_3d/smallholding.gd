@@ -1,0 +1,247 @@
+extends Node3D
+## Mesh resources are shared. Only the few joints that move have transforms.
+## Animal posing never books manure, food, water or electricity.
+const V:=preload("res://sim/valley.gd")
+const W:=preload("res://sim/walk.gd")
+const H:=preload("res://sim/holding.gd")
+const J:=preload("res://render_3d/joinery.gd")
+var library:Dictionary[String,ArrayMesh]={}
+var owl:MeshInstance3D
+var glow:=OmniLight3D.new()
+var flames:Array[MeshInstance3D]=[]
+var turbine:=Node3D.new()
+var rotor:MeshInstance3D
+var house:=Node3D.new()
+var runs:Array[Node3D]=[]
+var animals:Array[Node3D]=[]
+var necks:Array[Node3D]=[]
+var legs:Array[Array]=[]
+var fabric:=Node3D.new()
+var cover_id:=-1
+var cover_cell:=-1
+var trail:=Vector2.ZERO
+var dog_yaw:=0.
+var gather:=0.
+var duck_progress:=0.
+var last_release:=-1
+var phase:=0.
+var tail:MeshInstance3D
+
+func attach(root:Node3D,mesh:Mesh,p:Vector3=Vector3.ZERO)->MeshInstance3D:
+    var m:=MeshInstance3D.new()
+    m.mesh=mesh
+    m.position=p
+    root.add_child(m)
+    return m
+
+func model(root:Node3D,id:String,p:Vector3=Vector3.ZERO)->MeshInstance3D:
+    if not library.has(id):
+        var src:=load("res://render_3d/works/"+id+".gd") as GDScript
+        var builder:J=src.new()
+        library[id]=builder.bake()
+    return attach(root,library[id],p)
+
+var refuges:Array[MeshInstance3D]=[]
+func _ready()->void:
+    for key:String in ["wall","pool","lizard","frog"]:
+        refuges.append(model(self,key))
+    model(self,"heap",V.point(H.BIN,.04))
+    owl=model(self,"owl",V.point(H.BIN,1.19)+Vector3(-.98,0.,-.42))
+    owl.scale=Vector3.ONE*.65
+    add_child(house)
+    house.position=V.point(H.HEARTH,.04)
+    model(house,"hearth")
+    house.add_child(glow)
+    glow.light_color=Color("ffad54")
+    glow.omni_range=5.1
+    glow.position=Vector3(0,.68,.63)
+    for i:int in 8:
+        var flame:=CylinderMesh.new()
+        flame.top_radius=.008
+        flame.bottom_radius=.106
+        flame.height=.46
+        flame.radial_segments=6
+        var mat:=StandardMaterial3D.new()
+        mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+        mat.albedo_color=Color("ffb129") if i%2 else Color("ff6425")
+        mat.emission_enabled=true
+        mat.emission=mat.albedo_color
+        mat.emission_energy_multiplier=2.
+        flame.material=mat
+        flames.append(attach(house,flame,Vector3((i-3.5)*.081,.53,.37+sin(i*2.)*.05)))
+    add_child(turbine)
+    turbine.position=V.point(H.WHEEL)
+    rotor=model(turbine,"wheel",Vector3.UP*1.26)
+    var frame:=J.new()
+    for side:int in [-1,1]:
+        var x:=side*.72
+        frame.box(Vector3(x,.48,0),Vector3(.19,1.51,.25),"573c29")
+        frame.beam(Vector3(x,-.26,-.95),Vector3(x,1.16,0),.13,"8f623c")
+        frame.beam(Vector3(x,-.26,.95),Vector3(x,1.16,0),.13,"8f623c")
+    frame.box(Vector3(.98,1.25,0),Vector3(.44,.59,.58),"306b64")
+    attach(turbine,frame.bake())
+    add_child(fabric)
+    for id:String in ["tractor","duckhouse","sty"]:
+        var run:=Node3D.new()
+        add_child(run)
+        runs.append(run)
+        model(run,id,Vector3(0,0,-1.55) if id=="sty" else Vector3.ZERO)
+    var hurdles:=J.new()
+    for j:int in 4:
+        var a:=Vector3(-1.92,0,-2.17).rotated(Vector3.UP,j*PI*.5)
+        var b:=Vector3(-1.92,0,-2.17).rotated(Vector3.UP,(j+1)*PI*.5)
+        for i:int in 3:
+            var post:=a.lerp(b,i/3.)
+            hurdles.box(post+Vector3.UP*.32,Vector3(.10,1.42,.10),"64503b")
+        for i:int in 3:hurdles.beam(a+Vector3.UP*(.19+i*.31),b+Vector3.UP*(.19+i*.31),.075,"916b47")
+    attach(runs[2],hurdles.bake())
+    for j:int in 10:
+        var species:=0 if j==0 else (1 if j<4 else (2 if j<8 else 3))
+        var root:=Node3D.new()
+        add_child(root)
+        animals.append(root)
+        var who:=str(["collie","hen","duck","pig"][species])
+        model(root,who if not species else who+"body")
+        var neck:=Node3D.new()
+        root.add_child(neck)
+        necks.append(neck)
+        if species:
+            neck.position=Vector3(0,.35,.15) if species==1 else (Vector3(0,.34,.16) if species==2 else Vector3(0,.53,.48))
+            model(neck,who+"head")
+        else:
+            var brush:=J.new()
+            brush.cone(Vector3.ZERO,Vector3(0,-.27,-.32),.058,.083,"282427")
+            brush.cone(Vector3(0,-.27,-.32),Vector3(0,-.30,-.52),.086,.024,"f7ead3")
+            tail=attach(root,brush.bake(),Vector3(0,.51,-.38))
+        var paws:Array[MeshInstance3D]=[]
+        var n:=2 if species in [1,2] else 4
+        var length:=.21 if n==2 else (.40 if not species else .36)
+        var foot:=J.new()
+        foot.cone(Vector3.ZERO,Vector3.DOWN*length,.022 if n==2 else .071,.014 if n==2 else .035,"db9227" if n==2 else ("ece5db" if not species else "be8471"),6)
+        foot.box(Vector3(0,-length+.018,.029),Vector3(.07,.032,.126),"c88b36" if n==2 else "544139")
+        var shape:=foot.bake()
+        for i:int in n:
+            var x:=(1. if i%2 else -1.)*(.06 if n==2 else .14)
+            var z:=0. if n==2 else ((1. if i<2 else -1.)*(.25 if not species else .37))
+            paws.append(attach(root,shape,Vector3(x,length,z)))
+        legs.append(paws)
+
+func cloth(h:H)->void:
+    if h.cover==cover_id and h.centre==cover_cell:return
+    cover_id=h.cover
+    cover_cell=h.centre
+    for part:Node in fabric.get_children():part.queue_free()
+    fabric.visible=h.cover!=0
+    if not h.cover:return
+    fabric.position=V.point(V.position_of(h.centre))
+    var frame:=J.new()
+    var sheet:=J.new()
+    for j:int in 6:
+        var z:=j-2.5
+        for side:int in [-1,1]:
+            frame.beam(Vector3(1.5*side,-.85,z),Vector3(1.5*side,1.46,z),.046,"797d70")
+        for k:int in 10:
+            var lo:=PI*k/10.
+            var hi:=PI*(k+1)/10.
+            var a:=Vector3(1.5*cos(lo),1.46+sin(lo)*.98,z)
+            var b:=Vector3(1.5*cos(hi),1.46+sin(hi)*.98,z)
+            frame.beam(a,b,.04,"d3c496")
+            if j==0:
+                var d:=Vector3.BACK*5.
+                sheet.tri(a,b,a+d,"ffffff")
+                sheet.tri(a+d,b,b+d,"ffffff")
+    if h.cover==2:
+        for sign_:int in [-1,1]:
+            var a:=Vector3(sign_*1.5,-.39,-2.5)
+            var b:=a+Vector3.UP*1.85
+            sheet.tri(a,b,b+Vector3.BACK*5.,"ffffff")
+            sheet.tri(a,a+Vector3.BACK*5.,b+Vector3.BACK*5.,"ffffff")
+    attach(fabric,frame.bake())
+    var roof:=attach(fabric,sheet.bake())
+    var mat:=StandardMaterial3D.new()
+    mat.albedo_color=Color("13463f9a") if h.cover==1 else Color("d5f7f270")
+    mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+    mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+    roof.material_override=mat
+
+func sync(w:W,dt:float,overhead:bool)->void:
+    var h:=w.holding
+    cloth(h)
+    phase+=dt
+    var t:=phase
+    var temp:=w.air().temp
+    refuges[0].visible=h.wall
+    refuges[1].visible=h.pond
+    refuges[2].visible=h.basking(w.minute,temp)
+    refuges[3].visible=h.hunting(w.minute,temp)
+    refuges[0].position=V.point(h.WALL)
+    refuges[1].position=V.point(h.POOL,.04)
+    refuges[2].position=V.point(h.WALL+Vector2(.64*sin(t*.53),-.55),.04)
+    refuges[2].rotation.y=1.5*cos(t*.53)
+    refuges[3].position=V.point(h.POOL+Vector2(1.57,.4*cos(t)),.03+.21*maxf(0.,sin(t*3.))**6)
+    refuges[3].rotation.y=t*.43
+    turbine.visible=h.wheel
+    if turbine.visible and h.last_wet>=0 and w.minute-h.last_wet<=2:rotor.rotation.x-=dt*.93
+    var lit:=h.burn_until>w.minute
+    glow.visible=lit
+    glow.light_energy=1.55+.32*sin(t*12.1)+.19*cos(t*9.7)
+    for j:int in flames.size():
+        var flame:=flames[j]
+        flame.visible=lit
+        if lit:
+            flame.scale.y=.68+.25*sin(t*10.+j*3.)+.15*cos(t*15.+j)
+            flame.position.y=.3+.23*flame.scale.y
+            flame.rotation.z=.19*sin(t*4.+j*2.)
+    owl.rotation.y=atan2(w.player.x-H.BIN.x,w.player.y-H.BIN.y)+.15*sin(t*.88)
+    owl.rotation.z=.085*sin(t*1.8)
+    if overhead:owl.rotation.x=-.38
+    else:owl.rotation.x=.045*cos(t*2.8)
+    runs[0].visible=h.hens>=0
+    runs[1].visible=h.ducks
+    runs[2].visible=h.pigs>=0
+    if h.hens>=0:runs[0].position=V.point(h.RUNS[h.hens])
+    runs[1].position=V.point(h.DUCKS)
+    if h.pigs>=0:runs[2].position=V.point(h.PADDOCKS[h.pigs])
+    if last_release!=h.release:
+        last_release=h.release
+        duck_progress=0.
+    duck_progress=move_toward(duck_progress,1. if h.release==w.day() else 0.,dt*.105)
+    gather=move_toward(gather,1. if h.dog and h.herd else 0.,dt*.135)
+    for j:int in animals.size():
+        var n:=animals[j]
+        n.visible=h.dog if not j else (h.hens>=0 if j<4 else (h.ducks if j<8 else h.pigs>=0))
+        if not n.visible:continue
+        var u:=t+j*2.39
+        var p:=Vector2.ZERO
+        var moving:=.4
+        if j==0:
+            var goal:=w.player+Vector2(1.28,.86)
+            if h.herd:goal=Vector2(17,-4)+Vector2(cos(t*.69),sin(t*.69))*(9.-4.*gather)
+            if trail.is_zero_approx() or trail.distance_to(goal)>40.:trail=goal
+            var v:=goal-trail
+            if v.length()>.05:dog_yaw=atan2(v.x,v.y)
+            trail=trail.move_toward(goal,dt*7.)
+            p=trail
+            n.rotation.y=dog_yaw
+            moving=clampf(v.length()*4.,0.,1.)
+            tail.rotation.y=.49*sin(u*8.)
+        elif j<4:
+            p=h.RUNS[h.hens]+Vector2(cos(u*.66)*.77,.53+sin(u*.78)*.52)
+            necks[j].rotation.x=.23+1.73*pow(maxf(0.,sin(u*3.21)),2.)
+            n.rotation.y=u*.6
+        elif j<8:
+            var d:=smoothstep(.0,1.,clampf(duck_progress*1.2-(j-4)*.065,0.,1.))
+            p=h.DUCKS.lerp(h.POOL,d)+Vector2((j-5.5)*.55,.88+sin(u*.98)*.34)
+            n.rotation.y=-2.27+.2*sin(u*8.)
+            moving=1. if d>0. and d<1. else .2
+            necks[j].rotation.x=.4+1.62*pow(maxf(0.,sin(u*2.)),4.)
+        else:
+            p=h.PADDOCKS[h.pigs]+Vector2((-1. if j==8 else 1.)*(.68+.19*sin(u)),.48+cos(u*.7)*.43)
+            n.rotation.y=.97*sin(u*.44)
+            necks[j].rotation.x=.56+.31*sin(u*3.4)
+            necks[j].rotation.y=.26*cos(u*4.)
+        n.position=V.point(p,.028+.021*absf(sin(u*8.))*moving)
+        var feet:Array=legs[j]
+        for k:int in feet.size():
+            var leg:MeshInstance3D=feet[k]
+            leg.rotation.x=(1. if k in [0,3] else -1.)*.54*moving*sin(u*11.)

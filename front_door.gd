@@ -40,7 +40,8 @@ func front_return() -> void:
         else:hud.front="modes"
     elif hud.front=="confirm":
         hud.front="home" if hud.pending=="quick" else ("custom" if hud.pending=="custom" else "modes")
-    elif hud.front in ["custom","survival"]:hud.front="modes"
+    elif hud.front=="biomes":hud.front=hud.case_parent
+    elif hud.front in ["custom","survival","detective"]:hud.front="modes"
     else:hud.front="home"
 
 func front_start(route:String,confirmed:bool=false) -> void:
@@ -87,7 +88,18 @@ func front_action(id:String) -> void:
     elif id=="continue_farm" and files.latest!="":
         load_present(files.latest)
     elif id=="quick":front_start("quick")
-    elif id in ["modes","settings","mods","biomes","community"]:hud.front=id
+    elif id=="biomes":
+        hud.wildlife_card=false
+        hud.case_parent=hud.front
+        hud.front="biomes"
+        hud.regions.reset(0)
+    elif id=="atlas_wild":hud.wildlife_card=not hud.wildlife_card
+    elif id.begins_with("atlas_"):
+        hud.wildlife_card=false
+        hud.regions.choose(id.trim_prefix("atlas_"))
+        return
+    elif id.begins_with("case_"):hud.case_command(id.trim_prefix("case_"))
+    elif id in ["modes","settings","mods","community"]:hud.front=id
     elif id=="front_folder":
         var path:=ProjectSettings.globalize_path("user://overrides")
         if DirAccess.make_dir_recursive_absolute(path)==OK:OS.shell_open(path)
@@ -98,6 +110,9 @@ func front_action(id:String) -> void:
     elif id=="enter_mode":
         var route:=hud.INDEX[hud.mode_index].to_lower()
         match route:
+            "inspector gardener":
+                hud.front="detective"
+                hud.case_command("start")
             "consultant":
                 hud.front="career"
                 hud.career.action("office")
@@ -179,7 +194,7 @@ func ramble_open() -> void:
     hud.menu="Valley"
     hud.ramble=hud.Ramble.new()
     add_child(hud.ramble)
-    hud.ramble.setup(state,climbing_rig.foliage,grove.meadow_mat)
+    hud.ramble.setup(state,climbing_rig.foliage,grove.meadow_mat,hud.high)
     sound.rill.volume_db=-60.
     sound.sync(0.,0.,0.,0.,1,true,false,0.)
 
@@ -200,8 +215,15 @@ func rambler_input(event:InputEvent) -> void:
         var k:=event as InputEventKey
         if not k.pressed or k.echo:return
         match k.keycode:
+            KEY_0,KEY_1,KEY_2,KEY_3:trail.equip(k.keycode-KEY_0)
             KEY_F4:ramble_close()
-            KEY_ESCAPE,KEY_B:trail.journal=not trail.journal
+            KEY_ESCAPE,KEY_B:
+                trail.journal=not trail.journal
+                trail.town=false
+            KEY_R:
+                trail.journal=true
+                trail.town=false
+                trail.atlas=true
             KEY_G:
                 if not trail.seated and not trail.journal:trail.binoculars=not trail.binoculars
             KEY_E:trail.interact()
@@ -219,12 +241,207 @@ func rambler_input(event:InputEvent) -> void:
         var btn:=event as InputEventMouseButton
         if not btn.pressed:return
         if trail.journal:
-            match hud.clicked(btn.position):
+            var hit:=hud.clicked(btn.position)
+            if hit.begins_with("trail_"):
+                trail_action(hit)
+                return
+            match hit:
                 "print_notes":hud.book_command("print_notes")
                 "walk_done":ramble_close()
-                "walk_more":trail.journal=false
+                "walk_more":
+                    trail.journal=false
+                    trail.town=false
         elif btn.button_index==MOUSE_BUTTON_LEFT:trail.interact()
         elif btn.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
             trail.zoom=clampf(trail.zoom+2.*btn.factor*(1. if btn.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1.),6.,35.)
     elif event is InputEventPanGesture:
         trail.zoom=clampf(trail.zoom+(event as InputEventPanGesture).delta.y,6.,35.)
+
+func trail_action(id:String)->void:
+    var r:=hud.ramble
+    var h:=state.holding
+    hud.hits.clear()
+    if id=="trail_map":
+        r.atlas=true
+        r.page=floori(r.destination/5.)
+    elif id=="trail_animals":r.atlas=false
+    elif id.begins_with("trail_page"):r.page=clampi(id.trim_prefix("trail_page").to_int(),0,5)
+    elif id.begins_with("trail_pin"):
+        r.destination=clampi(id.trim_prefix("trail_pin").to_int(),0,29)
+        r.journal=false
+    elif id.begins_with("trail_go"):r.travel_to(id.trim_prefix("trail_go").to_int())
+    elif r.town:
+        var week:=floori(state.day()/7.)
+        var t:=state.trade
+        var g:=state.garden
+        if id in ["trail_sell","trail_logs"] and not g.rules.market():
+            r.report="No trading in this scenario."
+            return
+        if id not in ["trail_sell","trail_logs"] and not g.rules.neighbours():
+            r.report="The village is quiet in a solo scenario."
+            return
+        match id:
+            "trail_give","trail_sell":
+                if id=="trail_give" and h.shared==week:r.report="The basket is full. Come back next week."
+                elif g.basket[0]<1:r.report="Bring an apple in your basket from the tree by the gate."
+                else:
+                    g.basket[0]-=1
+                    if id=="trail_give":
+                        h.trust+=2
+                        h.shared=week
+                        h.morale=mini(100,h.morale+5)
+                        r.report="The volunteers pass your apple along the table. Trust +2."
+                    else:
+                        t.pennies+=t.price(0)
+                        t.sold+=1
+                        r.report="An apple sold. Your purse is a little heavier."
+            "trail_logs":
+                if t.pennies<2:r.report="You need 2 p for two logs."
+                else:
+                    t.pennies-=2
+                    h.logs+=2
+                    r.report="Two dry logs for the hearth. You have %d."%h.logs
+            "trail_speak":r.report="Mabel   ·   "+hud.remark(1)
+            "trail_kit":r.report="Kit   ·   "+hud.remark(2)
+            "trail_council":
+                if h.trust<4:r.report="Earn 4 trust by helping neighbours before calling a workday."
+                elif h.event_week==week:r.report="One workday per week. Let everyone rest."
+                elif t.pennies<4:r.report="The village hall costs 4 p."
+                else:
+                    t.pennies-=4
+                    h.event_week=week
+                    h.trust+=1
+                    h.extra+=2
+                    r.report="Everyone turns the heap. Two portions of compost come home with you."
+
+func yard_open(tab:int=0)->void:
+    if clock.testing or clock.confirm or hud.resting or hud.growing:
+        hud.toast("Manage the household in the present")
+        return
+    hud.yard_at=cam.focus if cam.overhead() else cam.aim
+    hud.menu="Holding"
+    hud.yard_tab=tab
+    hud.yard_note="Professor Lint   ·   "+hud.remark(0)
+    hud.hits.clear()
+    dragging=""
+
+func household(id:String)->void:
+    var h:=state.holding
+    var t:=state.trade
+    var g:=state.garden
+    hud.hits.clear()
+    if id=="front_back":
+        hud.menu=""
+        changed=true
+        return
+    if id.begins_with("yardtab"):
+        hud.yard_tab=clampi(id.trim_prefix("yardtab").to_int(),0,4)
+        hud.yard_note=str(["Each helper speeds planned jobs. Low morale means they leave.","Rotate runs before the ground turns bare. The first shelters use salvaged timber.","Mulch helps soil life. Roots need room, air and moisture too.","A full battery cannot store more. Rotavating uses 3 Wh per pass.","Habitat encourages visitors. It never guarantees a pest-free crop."][hud.yard_tab])
+        return
+    if not id.begins_with("farm_") or clock.testing:return
+    var msg:=""
+    match id.trim_prefix("farm_"):
+        "idle":
+            clock.rate=0
+            clock.paused=false
+            hud.menu=""
+            hud.clean=true
+            hud.quiet_garden=true
+            hud.turn_left=0.
+        "wall":
+            h.wall=true
+            msg="A dry wall with crevices. Look near the sunlit stones during the day."
+        "pond":
+            h.pond=true
+            msg="A shallow refuge in the hollow. Look for frogs after dark."
+        "manual":
+            hud.menu="Almanac"
+            hud.book_command("manual")
+        "today":msg=h.S.TASKS[h.S.month(state.minute)]
+        "meal":
+            var k:=8 if g.basket[8]>0 else 0
+            if h.day_meal==state.day():msg="You have already eaten today."
+            elif g.basket[k]<=0:msg="Bring a broad bean or apple in your basket."
+            else:
+                g.basket[k]-=1
+                h.health=mini(100,h.health+3)
+                h.energy=mini(100,h.energy+25)
+                h.morale=mini(100,h.morale+3)
+                if k==8:h.protein_until=state.minute+1440
+                h.day_meal=state.day()
+                msg="A bowl of beans. Extra practice for one day." if k==8 else "Apple supper. Energy restored."
+        "ask":
+            hud.narrator=(hud.narrator+1)%3
+            msg=str(["Professor Lint","Mabel","Kit"][hud.narrator])+"   ·   "+hud.remark(hud.narrator)
+        "employee","volunteer":
+            if not g.rules.neighbours():msg="No recruitment in a solo game."
+            elif h.worker:msg="Someone is already helping. A tea break lifts their spirits."
+            elif id=="farm_employee" and t.pennies<3:msg="Earn 3 p before offering a job."
+            elif id=="farm_volunteer" and h.trust<4:msg="Reach 4 trust by making deliveries or sharing food."
+            else:
+                h.worker=2 if id=="farm_employee" else 1
+                if h.worker==2:t.pennies-=3
+                h.spirit=74
+                msg="Nell has an extra pair of hands. Planned jobs take less time."
+        "restteam":
+            if not h.worker or t.pennies==0:msg="A tea break needs a helper and 1 p."
+            else:
+                t.pennies-=1
+                h.spirit=mini(100,h.spirit+18)
+                msg="A shared pot of tea. Crew morale is now %d."%h.spirit
+        "dog":
+            if not h.dog:
+                h.dog=true
+                msg="Meet Bracken. Choose Gather sheep to send the dog out."
+            else:
+                h.herd=not h.herd
+                msg="Bracken circles the eastern flock." if h.herd else "Bracken returns to heel."
+        "hens","pigs":
+            var hen:=id=="farm_hens"
+            var spot:=(1+(h.hens if hen else h.pigs))%3
+            var p:=h.RUNS[spot] if hen else h.PADDOCKS[spot]
+            if g.nearest(p,3.)>=0:msg="A crop occupies the next pitch. Harvest it before moving."
+            else:
+                if hen:h.hens=spot
+                else:h.pigs=spot
+                h.improve(state.minute,hen)
+                msg="Pitch %d ready in the east field. Check again after 07:00."%(spot+1)
+        "ducks":
+            if not h.ducks:
+                h.ducks=true
+                msg="Duck house built. Release the flock once a day."
+            elif h.release==state.day():msg="The ducks already ran today."
+            else:
+                h.let_out(state.day())
+                msg="The ducks head for the hollow. Slug activity falls along their route."
+        "automatic":
+            if not h.ducks:msg="Build the duck house first."
+            else:
+                h.duck_auto=not h.duck_auto
+                msg="Daily release enabled." if h.duck_auto else "You control the gate."
+        "blend":msg=h.mix(state.minute)
+        "litter":
+            if h.litter<2:msg="The run needs two units of bedding before you can collect."
+            else:
+                h.litter-=2
+                h.green+=1
+                h.brown+=1
+                msg="Straw and droppings are ready to compost. Mix a batch."
+        "net","tunnel":
+            if state.place_cover(hud.yard_at,1 if id=="farm_net" else 2):msg="Frame in place. Check the bed with the sun and root lenses."
+            else:msg="Find a clear patch away from paths, buildings or trees and reopen Farm & crew."
+        "clear":
+            h.cover=0
+            h.centre=-1
+            msg="Frame packed away. Rain can reach the whole bed."
+        "mill":
+            h.wheel=not h.wheel
+            msg="Wheel connected. Only runoff leaving the catchment earns charge." if h.wheel else "Wheel uncoupled."
+        "tank":msg="A millimetre of rain across this 15 m² roof gives 15 litres before overflow. The hose draws tank water first."
+        "burn":msg="The hearth is alight." if h.fire(state.minute) else ("The fire is still warm." if h.burn_until>state.minute else "Out of logs.")
+        "stoke":
+            h.auto_fire=not h.auto_fire
+            msg="The timer checks every winter midnight." if h.auto_fire else "Back to manual stoking."
+        "supply":msg="%d logs left. %d hours of warmth remain."%[h.logs,ceili(maxi(0,h.burn_until-state.minute)/60.)]
+    hud.yard_note=msg
+    changed=true

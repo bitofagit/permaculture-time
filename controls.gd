@@ -1,7 +1,7 @@
 extends "res://front_door.gd"
 func select_lens(index:int) -> void:
     if cam.kind!=Cam.Kind.LENS:return
-    var count:=Cam.OPTICS.size() if state.mode==Walk.Mode.DEV else 2
+    var count:=Cam.OPTICS.size()
     cam.choose_optic(posmod(index,count))
     survey.direction=Vector3.INF
     survey.last=-1.
@@ -9,6 +9,9 @@ func select_lens(index:int) -> void:
 
 func finish(_code:int=0) -> void:pass
 func action(key:Key) -> void:
+    if hud.menu=="Holding":
+        if key in [KEY_ESCAPE,KEY_F9]:household("front_back")
+        return
     if hud.menu=="Bindings":
         if key==KEY_ESCAPE:command("front_back")
         return
@@ -22,7 +25,9 @@ func action(key:Key) -> void:
         return
     if hud.menu=="Almanac":
         if key in [KEY_ESCAPE,KEY_Q,KEY_F1]:command("close")
-        elif key in [KEY_LEFT,KEY_RIGHT]:command("leaf"+str(posmod(hud.leaf+(1 if key==KEY_RIGHT else -1),3)))
+        elif key in [KEY_LEFT,KEY_RIGHT]:
+            if hud.manual:command("page_next" if key==KEY_RIGHT else "page_last")
+            else:command("leaf"+str(posmod(hud.leaf+(1 if key==KEY_RIGHT else -1),4)))
         return
     if hud.menu=="Laptop":
         if key in [KEY_ESCAPE,KEY_J]:network_action("front_back")
@@ -74,6 +79,10 @@ func action(key:Key) -> void:
     if hud.menu!="":
         if key in [KEY_Q,KEY_F1]:command("almanac")
         return
+    if cam.kind==Cam.Kind.LENS and key>=KEY_1 and key<=KEY_9:
+        select_lens(Cam.DIAL[key-KEY_1])
+        return
+    if key==KEY_F9:command("yard")
     if key>=KEY_0 and key<=KEY_5:command("tool"+str(key-KEY_0))
     match key:
         KEY_Q,KEY_F1:command("almanac")
@@ -148,6 +157,13 @@ func interact() -> void:
         elif hud.site_valid:paint(hud.aim_point)
         return
     if cam.overhead() or not cam.on_field():return
+    if not clock.testing and state.held==0 and hud.packet<0:
+        if state.player.distance_to(state.holding.BIN)<2.45:
+            yard_open(2)
+            return
+        if state.player.distance_to(state.holding.HEARTH)<1.9:
+            yard_open(3)
+            return
     var place:=destination()
     if place!="":
         village_open(place)
@@ -298,6 +314,12 @@ func scrub(x:float,fine:bool) -> void:
 
 func command(id:String) -> void:
     if id=="block" or id=="":return
+    if hud.menu=="Holding":
+        household(id)
+        return
+    if id=="yard":
+        yard_open()
+        return
     if id=="bed_method":
         if hud.menu=="" and seed_selected() and not clock.confirm and not hud.growing:
             hud.no_dig=not hud.no_dig
@@ -389,9 +411,6 @@ func command(id:String) -> void:
     if id.begins_with("mode") and not clock.testing:
         if state.mode!=Walk.Mode.DEV:previous_mode=state.mode
         state.mode=id.trim_prefix("mode").to_int() as Walk.Mode
-        if state.mode!=Walk.Mode.DEV and cam.optic>Cam.Optic.CLOSE:
-            cam.choose_optic(Cam.Optic.DISTANCE)
-            survey.direction=Vector3.INF
         if not state.can_use(state.held):state.held=0
         hud.brush=0
         hud.start_stage=0 if state.mode==Walk.Mode.FARM else 1
@@ -473,8 +492,15 @@ func command(id:String) -> void:
             hud.rain_level=(hud.rain_level+1)%hud.RAIN_LEVELS.size()
             sound.set_rain_level(hud.rain_level)
         "quality":
-            hud.high=!hud.high
+            var next:=0 if hud.high and not hud.ultra else (1 if hud.ultra else 2)
+            hud.high=next!=0
+            hud.ultra=next==2
             weather.set_quality(hud.high)
+            weather.environment.ssil_enabled=hud.ultra
+            weather.environment.ssr_enabled=hud.ultra
+            if hud.ultra:
+                get_viewport().msaa_3d=Viewport.MSAA_4X
+                weather.sun.directional_shadow_max_distance=124
             # The same simulated steps, in smaller batches on lighter settings.
             clock.replay_budget_usec=clock.REPLAY_BUDGET_USEC if hud.high else clock.LIGHT_BUDGET_USEC
         "screen":

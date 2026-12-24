@@ -6,14 +6,26 @@ var fixed_light:=false
 var fine_step:=0.
 var last_fine_pointer:=Vector2.INF
 
+var quiet_garden:=false
+var turn_text:=""
+var turn_left:=0.
 func _draw()->void:
     draw_content()
-    pad_overlay()
+    if not clean and not clock.waiting and turn_left>0. and menu=="" and dial<0 and not clock.confirm:
+        var centre:=Vector2(size.x*.5-292,143)
+        plate(Rect2(centre,Vector2(584,96)),16)
+        txt(centre+Vector2(20,29),turn_text.get_slice("   •   ",0)+"    /    Professor Lint",21,BRASS,bold)
+        note(centre+Vector2(20,57),turn_text.get_slice("   •   ",1),544,SNOW,18)
+    if dial>=0:wheel_view()
+    else:pad_overlay()
 
 func draw_content() -> void:
     hits.clear()
     blocks.clear()
     track=Rect2()
+    if menu=="Valley" and ramble.journal and (ramble.atlas or ramble.town):
+        ramble_book()
+        return
     if menu=="Almanac" or (menu=="Valley" and ramble.journal):
         spread()
         return
@@ -25,6 +37,9 @@ func draw_content() -> void:
         return
     if menu=="Start":
         front_view()
+        return
+    if menu=="Holding":
+        yard_view()
         return
     if menu=="Laptop":
         network_view()
@@ -84,10 +99,12 @@ func draw_content() -> void:
 
 func header() -> void:
     plate(Rect2(24,20,611,62),31)
-    button("almanac",Rect2(41,31,193,40),"Almanac    Q",false,false,20)
+    button("almanac",Rect2(41,31,193,40),"Journal    Q",false,false,20)
     button("menu",Rect2(250,31,113,40),"Menu   ▾")
     button("water",Rect2(372,31,126,40),"Water   ▾",readout)
     button("plants",Rect2(507,31,110,40),"Plants   K",packet>=0 or (brush>=6 and cam.kind==Camera.Kind.PLAN))
+    if not clock.testing:
+        button("yard",Rect2(41,92,164,36),"Farm & crew  F9",false,false,16)
     var end:=size.x-119
     var forecast:=Rect2(end-375,17,375,69)
     plate(forecast,25)
@@ -272,7 +289,7 @@ func bottom() -> void:
         title="Field goggles"
         sub="Tab    Return to mouse look" if cam.free_pointer else "Mouse   Look     X   Lens     Hold Ctrl   HUD"
     if cam.overhead():
-        title="Ponder  /  Plan" if cam.kind==Camera.Kind.PLAN else "Bird’s-eye"
+        title="Ponder  /  Professor Lint" if cam.kind==Camera.Kind.PLAN else "Bird’s-eye"
         if clock.testing:title="Timey-wimey   ·   "+("At pin" if clock.at_pin() else "Forecast")
         sub="Drag   Pan     Shift + drag   Tilt     Scroll   Zoom"
         if brush>=6 and cam.kind==Camera.Kind.PLAN:

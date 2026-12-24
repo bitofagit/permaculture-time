@@ -45,6 +45,8 @@ const OUTSIDE:=[
     "Watch a garden through the day. Which jobs are people doing and which are insects doing?"
 ]
 var specimen_view:=preload("res://render_3d/specimen.gd").new()
+var field_text:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/valley_notes.json"))["crops"]
+var favourites:=PackedInt32Array([8,20,10,0,12,22])
 var selected:=8 # Broad bean, the first page of the orchard challenge.
 var packet:=-1
 var start_stage:=0
@@ -133,9 +135,8 @@ func book_view() -> void:
     draw_circle(pic+Vector2(160,176),137.,Color("e5d4a4"),true,-1,true)
     draw_arc(pic+Vector2(160,176),145.,0.,TAU,90,Color("b9ac7b"),1.4,true)
     draw_texture_rect(specimen_view.get_texture(),Rect2(pic+Vector2(0,16),Vector2(320,320)),false)
-    panel(Rect2(pic+Vector2(94,7),Vector2(132,31)),INK,14)
-    centre(pic+Vector2(160,29),"Inspect in 3D",16,BRASS)
-    hits["study"]=Rect2(pic,Vector2(320,398))
+    hits["study"]=Rect2(pic+Vector2(0,46),Vector2(320,352))
+    button("favourite",Rect2(pic+Vector2(18,6),Vector2(284,36)),("Remove from wheel" if selected in favourites else "Add to plant wheel"),selected in favourites,false,16)
     centre(pic+Vector2(160,348),G.STRATA[card.band]+"   ·   "+("Perennial" if card.perennial else "Annual"),17,INK)
     centre(pic+Vector2(160,377),"Root radius   %.2f m"%card.radius,16,Color("625636"))
     var a:=o+Vector2(664,139)
@@ -145,10 +146,12 @@ func book_view() -> void:
     txt(a+Vector2(1,104),"Soil target   %.1f mm or more"%(card.minimum*.001),18,PALE)
     txt(a+Vector2(1,134),"Harvest   %d units"%card.units if card.units else "Habitat plant   ·   No crop",18,PALE)
     txt(a+Vector2(1,179),"SPOT IT OUTSIDE",14,MINT,caps)
-    draw_multiline_string(ui,a+Vector2(0,207),card.observe,HORIZONTAL_ALIGNMENT_LEFT,362.,19,-1,SNOW)
+    var field:Array=field_text[card.id]
+    draw_multiline_string(ui,a+Vector2(0,207),str(field[0]),HORIZONTAL_ALIGNMENT_LEFT,362.,16,2,SNOW)
+    draw_multiline_string(ui,a+Vector2(0,249),str(field[1]),HORIZONTAL_ALIGNMENT_LEFT,362.,16,2,MINT)
     if state.mode!=W.Mode.FARM:
         button("stage",Rect2(o+Vector2(664,400),Vector2(368,38)),"Stage %d   ·   %s    ▸"%[start_stage,card.labels[start_stage]])
-    else:txt(o+Vector2(664,424),"Hold Z for this patch   ·   X for ideal",17,MINT,bold)
+    else:txt(o+Vector2(664,433),"Z this patch    X ideal    ·    Click model for 3D",15,MINT,bold)
     button("carry",Rect2(o+Vector2(664,452),Vector2(174,52)),("Plan" if cam.overhead() else ("Take seed" if start_stage==0 else "Take plant"))+"     E",true)
     button("carry_mulch",Rect2(o+Vector2(848,452),Vector2(184,52)),"No-dig  ·  "+heap_label(),false,false,16)
     panel(Rect2(o+Vector2(32,527),Vector2(1003,103)),TILE,15)
@@ -524,8 +527,13 @@ func plant_section(pt:Vector2)->void:
     elif site.ground[i]==site.TURF and card.id!="grass":why="Grass competes for water and space."
     elif site.ground[i]==site.BANK:why="Slow drainage. Watch for puddles."
     var advice:="Clear of close neighbours."
+    var margin:=g.margin(aim_point) if g.rules.values[g.rules.WILDLIFE] and card.id in G.Web.TENDER else 0
     if plan.crowded:advice=plan.partner+" too close. Move out."
     elif plan.shaded and card.id in G.OPEN_SUN:advice=plan.canopy+" casts shade. Try the edge."
+    elif card.id=="winter_cabbage" and margin&1:advice="Scent may confuse leaf beetles."
+    elif card.id=="winter_cabbage" and state.holding.wall and aim_point.distance_to(state.holding.WALL)<5. and g.rules.values[g.rules.WILDLIFE]:advice="Warm wall · lizards hunt by day."
+    elif card.id in G.Web.TENDER and state.holding.pond and aim_point.distance_to(state.holding.POOL)<6. and g.rules.values[g.rules.WILDLIFE]:advice="Pond · frogs hunt slugs at night."
+    elif margin&2 and card.id in G.Web.TENDER and state.holding.S.month(state.minute) in [3,4,5,6,7,8]:advice="Flowers may draw aphid hunters."
     elif plan.flowers!="" and g.rules.values[g.rules.WILDLIFE]>0:
         advice=plan.flowers+" may draw bees at bloom."
     elif plan.change>0:advice="Low cover and shelter help here."
@@ -566,3 +574,66 @@ func plant_section(pt:Vector2)->void:
     if pt.y>94. and pt.y<size.y-155.:
         draw_arc(pt,19.,.14,TAU-.14,40,NIGHT,4.,true)
         draw_arc(pt,19.,.14,.14+(TAU-.28)*grade/5.,40,tint,2.8,true)
+
+const SEED_FILE:="user://favourite_plants.cfg"
+func load_seeds()->void:
+    var cfg:=ConfigFile.new()
+    if cfg.load(SEED_FILE)!=OK:return
+    var raw:Variant=cfg.get_value("wheel","seeds")
+    if raw is PackedInt32Array:
+        var list:PackedInt32Array=raw
+        if list.size()>8:return
+        for k:int in list:
+            if k<0 or k>=G.TYPES:return
+        favourites=list
+
+func favourite(id:int)->void:
+    if favourites.has(id):favourites.remove_at(favourites.find(id))
+    else:
+        if favourites.size()>=8:favourites.remove_at(0)
+        favourites.append(id)
+    if DisplayServer.get_name()!="headless" and not "--capture" in OS.get_cmdline_user_args() and not "--verify" in OS.get_cmdline_user_args():
+        var cfg:=ConfigFile.new()
+        cfg.set_value("wheel","seeds",favourites)
+        if cfg.save(SEED_FILE)!=OK:toast("Could not save favourites")
+
+var dial:=-1
+var sector:=-1
+var slices:Array[String]=[]
+const DIAL_NAMES:Array[String]=["Lenses","Tools","Plant wheel","Farm"]
+func set_dial(kind:int)->void:
+    dial=kind
+    sector=-1
+    slices.clear()
+    match kind:
+        0:
+            for n:int in Camera.DIAL:slices.append(Camera.OPTICS[n])
+        1:slices.assign(["Stow","Spade","Rake","Hoe","Rotavator","Hose"])
+        2:
+            for n:int in favourites:slices.append(G.cards[n].title)
+            slices.append("Plant book")
+        3:slices.assign(["Farm & crew","Ponder","Almanac","Time pin","Valley","Weather","Bird’s-eye","No-dig"])
+
+func wheel_view()->void:
+    var c:=size*.5
+    draw_rect(Rect2(Vector2.ZERO,size),Color("0e222180"))
+    var radius:=minf(size.y*.356,312.)
+    draw_circle(c,radius+5.,Color("0c2428f3"),true,-1.,true)
+    brass_ring(c,radius)
+    var arc:=TAU/slices.size()
+    for j:int in slices.size():
+        var ang:=-PI*.5+j*arc
+        var a:=ang-arc*.5+.012
+        var b:=ang+arc*.5-.012
+        var on:=sector==j
+        draw_arc(c,radius*.693,a,b,32,Color("916135") if on else Color("26483f"),radius*.516,true)
+        var d:=Vector2.from_angle(ang)
+        var p:=c+d*radius*.716
+        centre(p+Vector2(0,6),slices[j],17,SNOW if on else PALE,bold)
+        draw_circle(c+d*radius*.905,5. if on else 2.5,BRASS)
+        if on:draw_arc(c,radius*.965,a,b,32,BRASS,6.,true)
+    brass_ring(c,radius*.413)
+    centre(c+Vector2(0,-35),DIAL_NAMES[dial].to_upper(),14,BRASS,caps)
+    centre(c+Vector2(0,7),"Aim with RS" if sector<0 else slices[sector],25,SNOW,display)
+    centre(c+Vector2(0,43),"Release to cancel" if sector<0 else "Release to choose",16,MINT)
+    centre(c+Vector2(0,radius+40),"↑ Lenses      ← Tools      → Plants      ↓ Farm",19,SNOW,bold)

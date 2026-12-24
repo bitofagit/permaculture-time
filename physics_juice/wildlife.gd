@@ -5,6 +5,7 @@ const Garden:=preload("res://sim/garden.gd")
 const Motion:=preload("res://render_3d/farm_motion.gd")
 const V:=preload("res://sim/valley.gd")
 const Grove:=preload("res://render_3d/orchard.gd")
+var herding:=0.
 var shapes:=ImmediateMesh.new()
 var plumage:=StandardMaterial3D.new()
 var wings:=MeshInstance3D.new()
@@ -104,6 +105,9 @@ func graze(t:float,i:int) -> void:
     var home:=grazers[i]
     var basis:=home.basis*Basis(Vector3.UP,turn)
     var centre:=home.origin+basis.x*.82
+    if i>3 and herding>0.:
+        var pen:=Vector3(17.+cos(i*2.4)*2.6,0.,-4.+sin(i*2.4)*2.6)
+        centre=centre.lerp(pen,herding)
     centre.y=V.height(centre.x,centre.z)
     var back:=basis.z*.36
     var side:=basis.x*.26

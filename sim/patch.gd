@@ -2,6 +2,7 @@ extends RefCounted
 ## The terrain and permanent shelter are shared between all timelines. These
 ## are game indices (0..1), not laboratory measurements or weather readings.
 const V:=preload("res://sim/valley.gd")
+var holding:=preload("res://sim/holding.gd").new()
 var clay:=PackedFloat32Array()
 enum { TURF, PATH, BANK, BARE }
 const MULCH:=5 # field treatment only, never the hose tool ID
@@ -55,6 +56,8 @@ func texture(i:int) -> String:
     return "Heavy clay" if clay[i]>.65 else ("Clay loam" if clay[i]>.27 else "Loam")
 
 func light(i:int) -> String:
+    if holding.cover==holding.NET and holding.contains(i):return "Shade net"
+    if holding.cover==holding.TUNNEL and holding.contains(i):return "Tunnel"
     return "Shade" if sun[i]<.5 else ("Part sun" if sun[i]<.8 else "Open sun")
 
 func breeze(i:int) -> String:
@@ -67,8 +70,11 @@ static func drain_label(drain:int) -> String:
 func potential(i:int,drain:int,crop:KitchenGarden.Card) -> float:
     var understory:bool=crop.id in ["wild_garlic","lettuce","water_mint","bracken","alpine_strawberry","nettle"]
     var wetland:bool=crop.id in ["reed","willow","water_mint","alder"]
-    var shade_loss:=(1.-sun[i])*(.19 if understory else (.72 if crop.season=="warm" else .54))
+    var light_here:=sun[i]
+    if holding.contains(i):light_here*=.62 if holding.cover==holding.NET else .88
+    var shade_loss:=(1.-light_here)*(.19 if understory else (.72 if crop.season=="warm" else .54))
     var exposure_loss:=wind[i]*clampf(.06+.075*crop.height,.075,.21)
+    if holding.contains(i) and holding.cover==holding.TUNNEL:exposure_loss*=.4
     var restriction:=1.-smoothstep(23.,202.,float(drain))
     var soil_loss:=(.075*clay[i]+.26*restriction)*(.35 if wetland else 1.)
     return maxf(.22,(1.-shade_loss)*(1.-exposure_loss)*(1.-soil_loss))
@@ -94,12 +100,18 @@ static func realised(seed_value:int,i:int,minute:int) -> float:
 # Young roots compete most with intact turf. The existing clay, wind,
 # shade, frost and moisture terms are applied separately, exactly once.
 func bed_name(i:int,work:int)->String:
+    if work==6:return "Hen scratch"
+    if work==7:return "Rooted soil"
+    if work==8:return "Poached soil"
     if work==MULCH and ground[i]==PATH:return "Mulched path"
     if work in [1,2,3,4] and ground[i]==PATH:return "Worked path"
     if work>0 and work<BEDS.size():return str(BEDS[work])
     return str(["Meadow grass","Stony path","Clay bank","Bare soil"][ground[i]])
 
 func bed_rate(i:int,work:int,crop:KitchenGarden.Card,young:bool)->float:
+    if work==8:return .53
+    if work==6:return .85 if young else .95
+    if work==7:return .91
     if ground[i]==PATH:
         if work==4:return .82
         if work in [1,2,3]:return .69

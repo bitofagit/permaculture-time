@@ -1,4 +1,31 @@
-# Mossbeck 0.2.29 • Designing a living farm
+# Mossbeck 0.2.30 • Designing a living farm
+
+## A garden with company
+
+**Who is hunting tonight?** Build both refuges via F9. Walk north of the yard to the wall at (10, 8). Point lens 8 at the ground nearby on a warm day. Look again by the pond at (4, −4) on a mild night. Hold E or R3 to file the first reading for each patch and lens. Q opens your notes. You can keep watching that patch live as conditions change.
+
+* **The sunny wall** gives a lizard cover. In life, common lizards take spiders and insects. Mossbeck imagines that a few of those insects are leaf beetles near winter cabbage. Flea beetle setbacks apply to seedlings, which have little leaf area to spare. [Flea beetles and seedlings](https://extension.umn.edu/garden-and-home/yard-and-garden/yard-and-garden-insects/flea-beetles). A sighting cannot tell you how much damage was avoided. [Amphibian and Reptile Conservation on common lizards](https://www.arc-trust.org/common-lizard).
+* **The pond** brings a frog out on mild nights. Young lettuce and beans lose a little less growth to slugs within six metres. The ducks share that pressure along their path to the hollow. Frogs eat slugs and gardens also benefit from leaving cover for other wildlife. [RHS wildlife gardening](https://www.rhs.org.uk/garden-inspiration/design/wild-and-wonderful-garden).
+* **The flower margin** gives hoverflies a reason to visit. Some hoverfly larvae eat aphids. The game links nearby flowering herbs to lower losses on susceptible crops when insect flight is possible. [University of Minnesota on hoverflies](https://extension.umn.edu/garden-and-home/yard-and-garden/yard-and-garden-insects/syrphid-flies).
+* **The scent experiment** puts rosemary or water mint close to a cabbage. Mossbeck gives a small host-finding penalty to simulated leaf beetles. This pairing is a game hypothesis. Repellent claims vary by plant, pest and trial. Keep another row for comparison. [University of Minnesota on companion planting evidence](https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/companion-planting-in-home-gardens).
+
+Try a small crop at a canopy edge with living ground cover. Look at the roots and compare it with a plant in the middle of an equally dense stand. Watch the difference between the shade enjoyed by some leafy crops and a bean short of light. [RHS crops for shade](https://www.rhs.org.uk/garden-inspiration/grow-your-own/crops-for-shade). A late-winter prompt suggests trying a few early beans undercover. Adjust real planting to conditions where you live. [RHS February jobs](https://www.rhs.org.uk/advice/grow-your-own/in-month/february-jobs).
+
+## Follow the flock
+
+Hens scratch the surface in a movable tractor. Duck runs affect slug activity. A pigsty is the shelter, with hurdles around the paddock. Rooting turns patches unevenly. Linger on wet ground and the simulated soil takes in less water. Compare a run moved regularly with one left in place. [UK Farm Animal Welfare Council on outdoor pigs](https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/325253/FAWC_report_on_the_welfare_of_pigs_kept_oudoors.pdf#page=40) and [AHDB on wet paddocks](https://ahdb.org.uk/news/blog-ten-top-tips-to-reduce-the-impact-of-wetter-winters-on-outdoor-pig-paddocks).
+
+The crew menu lets you collect litter and combine it with browns in the heap. Batch days and portions describe an in-game resource. They cannot establish that manure is safe for food production. [Code of practice for poultry manure](https://www.ashford.gov.uk/media/5jibnnz0/agricultural-use-of-poultry-manure.pdf#page=3). The root lens uses a rough indicator of possible fungal associations. Visible fruiting bodies and decomposing litter have other roles too. [RHS on fungi in gardens](https://www.rhs.org.uk/biodiversity/nuisance-fungi).
+
+## Short visits further afield
+
+The regional studies are fictional dilemmas. Pick a first move, read its consequence, then decide what you would keep in place for the long term. Use the plant button to compare 16 additional 3D specimens. The Yorkshire cabinet holds four contrasts from warmer climates. The main farm still grows 33 kinds.
+
+* The Moroccan case borrows the idea of a layered orchard from a documented oasis system. It assumes a shared channel and a fictional shortage. [FAO on Tafilalet](https://www.fao.org/4/ap023e/ap023e.pdf#page=63).
+* The Western Australian case separates salt-tolerant cover in a low spot from work on the recharge area. [WA agriculture department on dense saltbush plantings](https://www.dpird.wa.gov.au/environment-and-sustainability/soils/managing-soils/dense-saltbush-plantings/).
+* The Bahia case asks which trees can shelter cacao. [FAO on the Cabruca cocoa project](https://www.fao.org/fileadmin/user_upload/GSP/INSOP/cocoa-growing_plantations_2025/Item_9_Brazil_GEF_Cabruca_cocoa_project_by_Anderson_Bonilha.pdf#page=2).
+* Optional wildlife cards ask you to leave room for other species. If you encounter a snake, move slowly away and avoid disturbing it. [Town of Victoria Park snake guidance](https://www.victoriapark.wa.gov.au/residents/safety-and-rangers/pets-and-animals/snakes.aspx).
+* The old works remain restricted. Growing a fungus cannot establish that PFAS are gone or that a crop is safe. The case ends with a request for specialist assessment. [EPA on PFAS destruction and disposal](https://www.epa.gov/pfas/fact-sheet-2026-interim-guidance-destruction-and-disposal-pfas).
 
 ## Would you put a broad bean here?
 

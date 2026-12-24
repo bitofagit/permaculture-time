@@ -17,8 +17,10 @@ var aim:=Vector2()
 var focus:=Vector2()
 var lens:=0.
 var mag:=1.
-enum Optic { DISTANCE, CLOSE, WATER, SOIL, CONTOURS }
-const OPTICS:Array[String]=["Distance","Close","Water","Root zone","Contours"]
+enum Optic { DISTANCE, CLOSE, WATER, SOIL, CONTOURS, NITROGEN, GUILD, LIGHT, LIFE }
+# Preserve saved optic IDs, restoring the four original P4S number keys.
+const DIAL:Array[int]=[0,2,5,6,3,4,7,8,1]
+const OPTICS:Array[String]=["Standard","Close","Hydration","Root zone","Contours","Nitrogen","Guild","Sun & shade","Wildlife"]
 var optic:=Optic.DISTANCE
 var macro:bool:
     get:return optic==Optic.CLOSE

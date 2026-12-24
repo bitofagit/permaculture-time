@@ -93,6 +93,13 @@ func load_present(key:String) -> bool:
     var raw:PackedByteArray=data.world
     var actor:PackedByteArray=data.actor
     state.restore(raw)
+    sound.month_seen=-1
+    sound.announced=-1
+    hud.turn_left=0.
+    hud.scan_down=false
+    hud.sparkle=0.
+    hud.offset=0
+    hud.filter_id=-1
     var view:Dictionary=data.view
     clock.rate=data.rate
     clock.remainder=data.part

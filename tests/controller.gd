@@ -145,7 +145,7 @@ func run()->void:
     tap(ok)
     k.keycode=KEY_9
     game._unhandled_input(k)
-    check(b.resolve(b.KEYBOARD,KEY_9)==KEY_Q and b.resolve(b.KEYBOARD,KEY_Q)==-1 and b.keyboard_hint("Almanac    Q")=="Almanac    9","custom journal key and prompt")
+    check(b.resolve(b.KEYBOARD,KEY_9)==KEY_Q and b.resolve(b.KEYBOARD,KEY_Q)==KEY_9 and b.keyboard_hint("Almanac    Q")=="Almanac    9","custom journal key and prompt")
     game.pad_focus("bind_next")
     tap(ok)
     await see()

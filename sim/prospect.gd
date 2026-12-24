@@ -30,6 +30,9 @@ var budget:=PackedInt32Array()
 var young_rate:=1.
 var settled_rate:=1.
 var flower_help:=1.
+var local_farm:G
+var boundary:=0
+var planted:=Vector2.ZERO
 
 func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,index:int=-1,raised_age:int=0,where:Vector2=Vector2.INF,mulch:bool=false) -> void:
     annual=not card.perennial
@@ -54,6 +57,9 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
         # The forecast freezes current neighbours for this quick preview.
         # A time trial, by contrast, lets canopies actually close.
         if not where.is_finite():where=garden.sites[index] if index>=0 else G.V.position_of(i)
+        local_farm=garden
+        planted=where
+        boundary=garden.margin(where,index)
         var near:=garden.profile(card,where,index,false)
         multiplier*=1.+.01*near.change
         # Freeze present blooms and measured flight for the pod interval.
@@ -125,6 +131,7 @@ func project(water:G.Field,i:int,card:G.Card,potential:float,scenario:int) -> Pa
     # Use current stores and calendar normals, never the future weather seed.
     # A colder, drier or windier start puts the late bound further out.
     var snow:=water.snow
+    var shelter:=water.patch.holding.cover if water.patch.holding.contains(i) else 0
     var speed:=rate
     var steady:=0.
     for d:int in WINDOW:
@@ -132,7 +139,16 @@ func project(water:G.Field,i:int,card:G.Card,potential:float,scenario:int) -> Pa
         var wet:=water.patch.moisture(soil,pool,card)
         if d>=WINDOW-14:steady+=wet/14.
         var temp:=Climate.normal(t)+scenario*3.
-        speed=rate*Climate.growth(card.season,temp,water.patch.wind[i]*(23.-scenario*7.)*wind_factor,.4-scenario*.25)
+        var inside:=temp+(2. if shelter==2 else 0.)
+        if shelter==1:inside-=maxf(0.,temp-20.)*.6
+        speed=rate*Climate.growth(card.season,inside,water.patch.wind[i]*(23.-scenario*7.)*wind_factor,.4-scenario*.25)
+        # Two representative observation windows avoid treating a
+        # midnight planting as permanent night for the whole forecast.
+        if local_farm and k>1 and card.id in G.Web.TENDER:
+            var morning:=t-posmod(t,DAY)+660
+            var day_effect:=local_farm.local_effect(planted,card.id,k-1,morning,water,inside+3.,boundary)
+            var night_effect:=local_farm.local_effect(planted,card.id,k-1,morning+660,water,inside-3.,boundary)
+            speed*=1.+.5*(day_effect+night_effect)
         var ticks:=floori(S.gain(card.season,t,DAY,10)*speed*wet)
         while k<6 and age+ticks>=budget[k]:
             result[k]=S.target(card.season,t,ceili((budget[k]-age)/(speed*wet)))
@@ -148,8 +164,10 @@ func project(water:G.Field,i:int,card:G.Card,potential:float,scenario:int) -> Pa
             var melt:=mini(snow,roundi(temp*1.6)*DAY)
             rain+=melt
             snow-=melt
+        if shelter==2:rain=0
         var soak:=mini(pool+rain,drain*(144+scenario*12))
         var loss:=water.patch.evaporation(treatment,72*Climate.evaporation(temp,18.-scenario*5.,.5,.35))
+        if shelter==1:loss=roundi(loss*.70)
         soil=clampi(soil+soak-loss,0,24000)
         pool=0
     # Extend with a seasonal envelope. Dry or frozen weeks in the

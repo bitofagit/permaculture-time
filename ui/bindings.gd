@@ -12,7 +12,7 @@ const KEYS:={
     KEY_W:"Forward",KEY_S:"Backwards",KEY_A:"Strafe left",KEY_D:"Strafe right",
     KEY_SPACE:"Jump / climb",KEY_SHIFT:"Sprint (hold)",KEY_E:"Interact / plant",KEY_V:"Change view",
     KEY_G:"Goggles",KEY_X:"Lens / ideal growth",KEY_Z:"Local growth / undo",KEY_K:"Plants",
-    KEY_Q:"Almanac",KEY_I:"Tool list",KEY_0:"Stow tool",KEY_TAB:"Toggle pointer",
+    KEY_Q:"Farm journal",KEY_I:"Tool list",KEY_0:"Stow tool",KEY_TAB:"Toggle pointer",
     KEY_P:"Ponder / plan",KEY_B:"Bird’s-eye / bestiary",KEY_N:"Face north",KEY_T:"Pin time / hop off",
     KEY_O:"Play / pause",KEY_F:"Time speed / favourite",KEY_U:"Fast growth",KEY_Y:"Reverse",
     KEY_BACKSPACE:"Return to pin",KEY_C:"Clock display",KEY_R:"Rest",KEY_J:"Laptop / guide",
@@ -20,7 +20,7 @@ const KEYS:={
     KEY_1:"Tool 1",KEY_2:"Tool 2",KEY_3:"Tool 3",KEY_4:"Tool 4",KEY_5:"Tool 5",
     KEY_H:"Hide HUD",KEY_M:"Mute",KEY_L:"Graphics",KEY_HOME:"Return to gate",
     KEY_LEFT:"Look left",KEY_RIGHT:"Look right",KEY_UP:"Look up",KEY_DOWN:"Look down",
-    KEY_EQUAL:"Zoom in",KEY_MINUS:"Zoom out",KEY_F11:"Full screen",KEY_6:"No-dig planting"
+    KEY_EQUAL:"Zoom in",KEY_MINUS:"Zoom out",KEY_F11:"Full screen",KEY_6:"No-dig planting",KEY_7:"Light lens",KEY_8:"Wildlife lens",KEY_9:"Close lens",KEY_F9:"Farm & crew"
 }
 const BUTTONS:=[JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_LEFT_STICK,JOY_BUTTON_RIGHT_STICK,
     JOY_BUTTON_X,JOY_BUTTON_Y,LT,RT,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,

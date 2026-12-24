@@ -121,6 +121,7 @@ func village_action(id:String) -> void:
         elif id=="festive" and person==0 and t.book_christmas(state.minute):sound.play("brass")
         elif id=="give" and t.deliver(person,g,state.minute):
             sound.play("bloom")
+            state.holding.trust+=3
             hud.slip="+%d p   ·   Delivered"%t.reward(person,state.minute)
         elif id in ["seeds","pots"] and person==0 and t.requests[person]==Trade.ACCEPTED:
             if id=="pots" and (state.mode!=Walk.Mode.FARM or state.pots_free()==0):return

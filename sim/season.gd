@@ -54,3 +54,21 @@ static func target(group:String,start:int,amount:int) -> int:
         day=0
         m=(m+1)%12
     return time
+
+# Meteorological seasons on the farm's non-leap Yorkshire calendar.
+# Months are zero-based. Late winter has its own nudge, but no extra cue.
+static func quarter(t:int)->int:return floori(((month(t)+1)%12)/3.)
+const TASKS:Array[String]=[
+    "Check log stores, mend the net and look for standing water after rain.",
+    "Try a few broad beans under cover. Leave cold, sticky soil to drain.",
+    "Compare a sheltered bean row with the open field. Keep an eye on frost.",
+    "Sow a short lettuce row. Check moisture under mulch before watering.",
+    "Check late frost before moving tender plants outside. Leave flowers for visitors.",
+    "Inspect bean tips for aphids. Compare a flowering edge with an open one.",
+    "Try shade netting over lettuce. Compare soil moisture outside the net.",
+    "Make another small sowing of salad leaves. Watch the tank in dry weather.",
+    "Keep roots in the soil. Try a patch of clover beside a harvested bed.",
+    "Gather fallen leaves for the heap and take stock of stored food.",
+    "Check runoff after storms. Plan a sheltered spot for a fruit tree.",
+    "Feed the hearth, mend tools and mark wet ground before planning spring."
+]

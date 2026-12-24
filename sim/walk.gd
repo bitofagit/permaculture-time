@@ -14,6 +14,8 @@ const START:=7*60+40
 const STORM:=9*60
 const USES:=3
 const Home:=preload("res://sim/homestead.gd")
+const Holding:=preload("res://sim/holding.gd")
+var holding:=Holding.new()
 var home:=Home.new()
 const Notes:=preload("res://sim/field_notes.gd")
 var diary:=Notes.new()
@@ -70,6 +72,7 @@ func _init() -> void:
     garden.census(water,minute)
     trade.rules=garden.rules
     water.farm()
+    water.patch.holding=holding
     survey.resize(V.COUNT)
     valid.resize(V.COUNT)
     valid.fill(1)
@@ -131,7 +134,7 @@ func points() -> int:
     var bonus:=mini(12,floori(seen/180.)+floori(studied/24.))
     for i:int in range(1,6):
         if experience[i]>=USES:bonus+=2
-    return 6+int(diary.calm(minute))+garden.discoveries()+bonus+observer+int(home_read)*2+int((stamps&1)!=0)+int((stamps&2)!=0)+int((stamps&4)!=0)
+    return 6+floori(holding.discoveries()/5.)+int(holding.morale>=85)+int(diary.calm(minute))+garden.discoveries()+bonus+observer+int(home_read)*2+int((stamps&1)!=0)+int((stamps&2)!=0)+int((stamps&4)!=0)
 
 func mark(q:Vector2) -> void:
     flag=V.cell(q)
@@ -177,7 +180,7 @@ func compost_season()->int:
 
 func compost_left(include_orders:bool=true)->int:
     if mode!=Mode.FARM:return garden.LIMIT
-    var left:=garden.COMPOST_BATCH
+    var left:=garden.COMPOST_BATCH+holding.extra
     if garden.compost_year==compost_season():left-=garden.compost_used
     if include_orders:
         for code:int in orders:
@@ -199,12 +202,15 @@ func grow(kind:int,p:Vector2,stage:int,by_hand:bool,mulch:bool=false) -> bool:
             if garden.compost_year!=compost_season():
                 garden.compost_year=compost_season()
                 garden.compost_used=0
-            garden.compost_used+=1
+            if holding.extra>0:holding.extra-=1
+            else:garden.compost_used+=1
         water.treatment[cell]=water.patch.MULCH
         water.revision+=1
     # A planting hole is visual only. It cannot award a hoed bed.
     water.tracks.sweep(p,p,5 if water.treatment[cell]==water.patch.MULCH else 3)
-    if by_hand:note(V.cell(p),3)
+    if by_hand:
+        note(V.cell(p),3)
+        if mode==Mode.FARM:holding.drill(minute,water.patch.light(cell)!="Open sun",air().temp>22.)
     else:garden.journal|=1<<11
     return true
 
@@ -225,6 +231,7 @@ func apply(i:int,t:int,by_hand:bool,tip:Vector2=Vector2.INF,previous:Vector2=Vec
         if t==4:loosen(previous,tip)
         water.tracks.sweep(previous,tip,t)
     if by_hand and practice:
+        if mode==Mode.FARM:holding.drill(minute,water.patch.light(i)!="Open sun",air().temp>22.)
         experience[t]+=1
         note(i,3)
     return true
@@ -308,7 +315,7 @@ func work_frame(dt:float,farmer_available:bool) -> void:
         if live_actor==1:player=next
         else:helper=next
     else:
-        stroke_time+=dt
+        stroke_time+=dt*(1.4 if holding.worker else (.8 if holding.energy<12 else 1.))
         duty=1 if stroke_time<.58 else 2
         if stroke_time>=1.16:
             if apply(cell,tool,false):finished+=1
@@ -345,7 +352,7 @@ func crew() -> void:
         pace_helper=(helper-last)*4.
         return
     duty+=1
-    if duty<3:return
+    if duty<(2 if holding.worker else 3):return
     if apply(cell,tool,false):finished+=1
     else:blocked+=1
     stamina-=5
@@ -357,7 +364,10 @@ func advance(working:bool=false) -> void:
     tick_rain=shower_at(minute)
     var liquid:=water.liquid(tick_rain,air().temp,1)
     home.advance(minute,1,water.climate,water.weather_seed)
+    var before:=water.exported_ml
     water.advance(liquid,air().drying)
+    home.charge+=holding.generate(water.exported_ml-before,minute,home.CAPACITY-home.charge)
+    chores(minute,1)
     garden.advance(water,minute)
     if flag>=0:
         flag_peak=maxi(flag_peak,water.surface[flag])
@@ -387,6 +397,8 @@ func values(obj:Object) -> Dictionary:
 func snapshot() -> PackedByteArray:
     var data:={"garden":garden.pack(),"trade":values(trade),"walk":values(self),"field":values(water),"traces":water.tracks.pack()}
     # Optional sections preserve the original garden array layout.
+    data["holding"]=holding.pack()
+    if not holding.scans.is_empty():data["scans"]=holding.scans
     data["fold"]=1
     if garden.compost_used:data["compost"]=PackedInt32Array([garden.compost_year,garden.compost_used])
     data["booking"]=trade.booking.pack()
@@ -438,6 +450,12 @@ func move_to_fold(a:Dictionary,b:Dictionary) -> void:
 
 func restore(raw:PackedByteArray) -> void:
     var all:Dictionary=bytes_to_var(raw)
+    holding=Holding.new()
+    if all.has("holding"):
+        var ledger:PackedInt64Array=all.holding
+        holding.restore(ledger)
+    if all.has("scans"):holding.scans=all.scans
+    water.patch.holding=holding
     var config:PackedInt32Array=all.get("scenario",PackedInt32Array())
     garden.rules.choose(config)
     if all.has("diary"):
@@ -478,3 +496,56 @@ func unqueue() -> void:
     if orders.is_empty():return
     orders.remove_at(orders.size()-1)
     if orders.is_empty():end_work()
+
+func chores(t:int,minutes:int)->void:
+    trade.pennies=holding.work_time(t,minutes,trade.pennies)
+    var day_id:=floori(t/1440.)
+    var dawn:=day_id*1440+420
+    if dawn<=t:dawn+=1440
+    while dawn<=t+minutes:
+        var d:=floori(dawn/1440.)
+        var h:=holding
+        h.slugs=mini(100,h.slugs+7)
+        if h.duck_auto:h.let_out(d)
+        if h.hens>=0:
+            h.hen_days+=1
+            h.litter+=1
+            animal_soil(h.RUNS[h.hens],false,h.hen_days)
+        if h.pigs>=0:
+            h.pig_days+=1
+            h.litter+=2
+            animal_soil(h.PADDOCKS[h.pigs],true,h.pig_days)
+        dawn+=1440
+
+func animal_soil(p:Vector2,pig:bool,days:int)->void:
+    # A daily strip rather than a per-hoof soil simulation. Repeated
+    # trampling on wet ground reduces intake, even after the pen moves.
+    for x:int in range(-1,2):
+        var q:=p+Vector2(x,posmod(days-1,3)-1)
+        var i:=V.cell(q)
+        if not practicable(i) or garden.nearest(q,.72)>=0:continue
+        var damage:=days>5 or (pig and (water.surface[i]>0 or water.absorbed[i]>16500))
+        if damage and water.treatment[i]!=8:
+            water.drainage[i]=maxi(18,water.drainage[i]>>1)
+            holding.compacted+=1
+        var kind:=8 if damage else (7 if pig else 6)
+        if water.treatment[i]!=kind:
+            water.treatment[i]=kind
+            water.tracks.sweep(q,q,1 if damage else (3 if pig else 2))
+            water.revision+=1
+        if pig:holding.last_rooted=i
+        else:holding.last_scratched=i
+
+func place_cover(at:Vector2,kind:int)->bool:
+    if not at.is_finite() or kind not in [1,2]:return false
+    var p:=at.round()
+    if maxf(absf(p.x),absf(p.y))>36.:return false
+    for x:int in range(-2,3):
+        for z:int in range(-2,3):
+            var q:=p+Vector2(x,z)
+            if not practicable(V.cell(q)) or q.distance_to(holding.BIN)<2.:return false
+            var crop:=garden.nearest(q,.71)
+            if crop>=0 and garden.card(crop).is_tree:return false
+    holding.centre=V.cell(p)
+    holding.cover=kind
+    return true

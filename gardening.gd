@@ -48,6 +48,10 @@ func plant_key(key:Key) -> void:
             else:plant_command("crop_"+str(hud.ORDER[posmod(hud.ORDER.find(hud.selected)+step,33)]))
 
 func plant_command(id:String) -> void:
+    if id=="favourite":
+        hud.favourite(hud.selected)
+        hud.hits.clear()
+        return
     if id=="forest" or id.begins_with("mix_"):
         hud.log_open=false
         hud.forest_open=true
@@ -115,7 +119,7 @@ func blocked(p:Vector2,kind:int,planning:bool) -> String:
     var stage:=Garden.initial_stage(hud.brush) if planning else hud.start_stage
     if state.is_pot(kind,stage) and state.pots_free()==0:return "Pots planted or reserved   ·   K for seed"
     if state.garden.sites.size()>=Garden.LIMIT:return "Garden full   ·   Harvest an annual first"
-    if state.garden.nearest(p,.69)>=0:return "Already planted   ·   Leave room for roots"
+    if not state.garden.has_space(kind,p):return "Already planted   ·   Leave room for roots"
     var id:=V.cell(p)
     var centre:=V.position_of(id)
     if V.paved(centre):return "Flagstones   ·   Find soil beyond the yard"
@@ -253,7 +257,8 @@ func garden_view(p:Vector2,planning:bool,cut:bool) -> void:
     var site:=V.position_of(V.cell(p)) if planting else p
     hud.crop_focus=-1
     if walking or lens or planning:
-        hud.crop_focus=g.nearest(site,.69 if kind>=0 else .83)
+        if kind<0 or not g.has_space(kind,site):
+            hud.crop_focus=g.nearest(site,.69 if kind>=0 else .83)
         if walking and kind<0:
             # Let a player stand close to a crop. Use the centre ray for
             # precise work, then a narrow forward strip for upright trees.
@@ -291,7 +296,7 @@ func garden_view(p:Vector2,planning:bool,cut:bool) -> void:
         crops.preview.place(root,cam.position.distance_to(root),hud.can_sow)
         hud.gem=crops.preview.seed.global_position
         hud.seed_stage=5
-    var roots:=(planning and (planting or hud.layer==2)) or (walking and kind>=0) or (lens and hud.crop_focus>=0 and cam.optic<=1)
+    var roots:=(planning and (planting or hud.layer==2)) or (walking and kind>=0) or (lens and (cam.optic==Cam.Optic.GUILD or (hud.crop_focus>=0 and cam.optic<=1)))
     crops.visible=not cut
     crops.tend(state)
     crops.roots(state,site,hud.ghost_kind,not hud.clean and not cut and roots,hud.can_sow,planning)

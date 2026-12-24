@@ -5,7 +5,7 @@ const Web:=preload("res://sim/food_web.gd")
 const PEN:=Color("302f29")
 const FOX:=Color("8e3923")
 const FERN:=Color("275841")
-const TABS:Array[String]=["The web","Crops","Bestiary"]
+const TABS:Array[String]=["The web","Crops","Bestiary","Scans"]
 const HINTS:Array[String]=["Watch the path as you arrive.","Search the meadow beside the path.","Follow the bend in the beck.","Look high above open grass.","Move slowly by the trees.","Scan the wooded slope.","Look across the water."]
 var leaf:=0
 var offset:=0
@@ -32,10 +32,24 @@ func pencil(p:Vector2,s:String,w:float,colour:Color=PEN)->void:
     draw_multiline_string(ui if print_notes else scrawl,p,prompt(s),HORIZONTAL_ALIGNMENT_LEFT,w,19 if print_notes else 27,3,colour)
 
 func book_command(id:String)->void:
-    if id=="close":menu=""
+    if id=="close":
+        if manual:manual=false
+        else:menu=""
+    elif id=="manual":
+        manual=not manual
+        volume=0
+    elif id=="manual_home":volume=0
+    elif id=="page_next":volume=posmod(volume+1,state.garden.cards.size()+1)
+    elif id=="page_last":volume=posmod(volume-1,state.garden.cards.size()+1)
+    elif id=="older":offset+=4
+    elif id=="newer":offset=maxi(0,offset-4)
+    elif id=="filter":
+        filter_id=posmod(filter_id+2,10)-1
+        offset=0
     elif id=="print_notes":print_notes=not print_notes
     elif id.begins_with("leaf"):
-        leaf=clampi(id.trim_prefix("leaf").to_int(),0,2)
+        manual=false
+        leaf=clampi(id.trim_prefix("leaf").to_int(),0,3)
         offset=0
     elif id=="earlier":offset=maxi(0,offset-10)
     elif id=="later" and offset+10<state.garden.sites.size():offset+=10
@@ -53,25 +67,31 @@ func spread()->void:
     var tab:=2 if valley else leaf
     panel(Rect2(o+Vector2(-4,18),Vector2(1190,712)),Color("0e100d77"),23)
     draw_texture_rect(preload("res://art/fieldbook.svg"),Rect2(o,Vector2(1180,720)),false)
+    if manual and not valley:
+        reference(o)
+        return
     paper(o)
     draw_texture_rect(grain,Rect2(o+Vector2(29,31),Vector2(1120,639)),false)
     sketches.study(self,"sprig",o+Vector2(413,54),.94,-.064)
     var a:=o+Vector2(83,0)
     var b:=o+Vector2(632,0)
-    txt(a+Vector2(0,61),"MOSSBECK    /    ALMANAC",15,FOX,caps)
-    txt(a+Vector2(-3,121),str(["The living farm","Plant ledger","Valley bestiary"][tab]),39,PEN,display)
+    txt(a+Vector2(0,61),"MOSSBECK    /    FARM JOURNAL",15,FOX,caps)
+    txt(a+Vector2(-3,121),str(["The living farm","Plant ledger","Valley bestiary","Lens notes"][tab]),39,PEN,display)
     txt(b+Vector2(0,61),("TIME TRIAL    /    " if clock.testing else "FARM    /    ")+W.stamp(state.minute).to_upper(),15,FOX,caps)
     if tab==0:living(a,b)
     elif tab==1:crop_ledger(a,b)
-    else:watch_list(a,b)
+    elif tab==2:watch_list(a,b)
+    else:observations(a,b)
     var row:=o+Vector2(35,735)
     if valley:
+        choice("trail_map",row+Vector2(279,0),"Walking routes   R",253)
         choice("walk_more",row,"Keep walking   ·   B",265,true)
         choice("walk_done",row+Vector2(823,0),"Return to farm   ·   F4",289)
     else:
-        for i:int in 3:choice("leaf"+str(i),row+Vector2(193*i,0),TABS[i],177,i==leaf)
-        choice("close",row+Vector2(914,0),"Close    Q / Esc",196)
-    choice("print_notes",row+Vector2(589,0),"Handwriting" if print_notes else "Print notes",186)
+        for i:int in 4:choice("leaf"+str(i),row+Vector2(149*i,0),TABS[i],139,i==leaf)
+        choice("manual",row+Vector2(782,0),"Almanac",156)
+        choice("close",row+Vector2(948,0),"Close   Q",155)
+    choice("print_notes",row+Vector2(596,0),"Handwriting" if print_notes else "Print notes",176)
     txt(a+Vector2(0,651),"MOSSBECK     •     YORKSHIRE",13,FOX,caps)
     txt(b+Vector2(0,651),"FIELD NOTES      /      %02d"%[tab+1],13,FOX,caps)
 
@@ -188,3 +208,110 @@ func watch_list(a:Vector2,b:Vector2)->void:
         pencil(p+Vector2(0,35),W.Notes.SIGNS[i] if logged else HINTS[i],453)
     txt(b+Vector2(0,542),"%d of 7 seen    /    "%diary.count()+("Peace of mind  +1" if diary.calm(state.minute) else "Upper Beck"),20,FERN,bold)
     pencil(b+Vector2(0,585),"F4 to walk. G for a closer look, E to record.",448,FOX)
+
+var manual:=false
+var volume:=0
+var filter_id:=-1
+var scan_down:=false
+var scan_time:=0.
+var scan_cell:=-1
+var sparkle:=0.
+const WAIT:=1.55
+
+func scan_tick(dt:float)->bool:
+    sparkle=maxf(0.,sparkle-dt)
+    if cam.kind!=Camera.Kind.LENS or menu!="" or clock.testing or dial>=0:
+        scan_down=false
+    if not scan_down or not cam.sample_hit:
+        scan_cell=-1
+        scan_time=0.
+        return false
+    var slot:=cam.optic*V.COUNT+V.cell(cam.aim)
+    if slot!=scan_cell:
+        scan_time=0.
+        scan_cell=slot
+    var records:=state.holding.scans
+    if records.has(slot):return false
+    scan_time+=dt
+    if scan_time<WAIT:return false
+    if records.size()>=512:
+        scan_down=false
+        toast("Lens notebook full   ·   512 entries")
+        return false
+    records[slot]=(W.stamp(state.minute)+"   /   "+" · ".join(readings())).left(300)
+    sparkle=1.45
+    filter_id=-1
+    offset=0
+    return true
+
+func scan_ring()->void:
+    var slot:=cam.optic*V.COUNT+V.cell(cam.aim)
+    var known:=state.holding.scans.has(slot)
+    var key:=cap(JOY_BUTTON_RIGHT_STICK) if pad_active else bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_E))
+    var hint:="Hold "+key+"   ·   add to journal"
+    if known:hint="Filed  ·  Journal  /  Scans"
+    if not cam.sample_hit:hint="Aim at a visible patch"
+    txt(Vector2(83,363),hint,18,BRASS,bold)
+    var c:=size*.5
+    if scan_time>0. and not known:
+        draw_arc(c,34,0.,TAU,66,DEEP,8.,true)
+        draw_arc(c,34,-PI*.5,TAU*minf(1.,scan_time/WAIT)-PI*.5,66,BRASS,5.,true)
+    if sparkle>0.:
+        var p:=c+Vector2(-105,-67+sparkle*12)
+        plate(Rect2(p,Vector2(210,37)),12)
+        txt(p+Vector2(17,26),"+1   •   Journal entry",19,MINT,bold)
+
+func observations(a:Vector2,b:Vector2)->void:
+    var logbook:=state.holding.scans
+    var keys:Array[int]=[]
+    for slot:int in logbook:
+        if filter_id<0 or floori(slot/float(V.COUNT))==filter_id:keys.append(slot)
+    keys.reverse()
+    if offset>=keys.size():offset=0
+    choice("filter",b+Vector2(0,81),"Lens   /   "+("All" if filter_id<0 else Camera.OPTICS[filter_id]),253)
+    if offset>0:choice("newer",b+Vector2(266,81),"←",75)
+    if offset+4<keys.size():choice("older",b+Vector2(354,81),"→",75)
+    if keys.is_empty():
+        pencil(a+Vector2(0,209),"No notes here yet. Raise the goggles with G and find a patch of ground.",441)
+        pencil(b+Vector2(0,209),"Hold E or the right stick button until the ring fills. Switch lens to see another side of the same patch.",440)
+    for j:int in mini(keys.size()-offset,4):
+        var k:=keys[offset+j]
+        var p:=(a if j<2 else b)+Vector2(0,182+219*(j%2))
+        var q:=V.position_of(k%V.COUNT)
+        txt(p,Camera.OPTICS[floori(k/float(V.COUNT))].to_upper()+"    /    %d, %d"%[q.x,q.y],17,FERN,caps)
+        draw_multiline_string(ui if print_notes else scrawl,p+Vector2(0,42),str(logbook[k]),HORIZONTAL_ALIGNMENT_LEFT,436,18 if print_notes else 25,5,PEN)
+
+func reference(o:Vector2)->void:
+    var a:=o+Vector2(74,0)
+    var b:=o+Vector2(630,0)
+    for pos:Vector2 in [a,b]:
+        draw_rect(Rect2(pos+Vector2(-32,33),Vector2(505,623)),Color("eef0da"))
+        draw_rect(Rect2(pos+Vector2(-19,47),Vector2(478,595)),FERN,false,1.5)
+        txt(pos+Vector2(1,86),"THE MOSSBECK ALMANAC     /     %02d"%(volume+1),15,FERN,caps)
+        draw_line(pos+Vector2(0,102),pos+Vector2(434,102),FERN)
+    if volume==0:
+        txt(a+Vector2(0,157),"Room for hunters",34,FERN,display)
+        txt(b+Vector2(0,157),"Scent & shelter",34,FERN,display)
+        var items:Array[String]=[
+            "Sunny stone • A lizard hunts small insects by day. In this model, warm wall edges lose less cabbage growth to leaf beetles. Lizards also eat useful invertebrates.",
+            "Wildlife pond • Frogs hunt small slugs on mild nights. Try lettuce or young beans near the hollow. Ducks share the slug supply along their run.",
+            "Build refuges in Farm & crew → Habitats. Scan with lens 8 by day and after dark. Compare equal beds beyond the wall or pond.",
+            "Try rosemary or water mint near cabbage. The game makes host finding a little harder for beetles. A smell alone is unreliable. Many pests ignore it.",
+            "Let clover or herbs flower. Adult hoverflies visit flowers. Many of their larvae eat aphids. Compare bean tips at the edge with a bare row.",
+            "Pack different heights together. Leave light and root room for seedlings. Test two plots in T and change just one thing."]
+        for i:int in items.size():note((a if i<3 else b)+Vector2(0,202+145*(i%3)),items[i],434,PEN,18)
+    else:
+        var c:=state.garden.cards[volume-1]
+        var facts:Array=field_text[c.id]
+        txt(a+Vector2(0,159),c.title,32,FERN,display)
+        txt(b+Vector2(0,159),"Try it in the field",31,FERN,display)
+        note(a+Vector2(0,218),str(facts[0]),417,PEN,21)
+        note(a+Vector2(0,366),str(facts[1]),417,PEN,21)
+        note(b+Vector2(0,219),str(facts[2]),421,PEN,21)
+        note(b+Vector2(0,415),"This month in Yorkshire",421,FOX,19)
+        note(b+Vector2(0,456),state.holding.S.TASKS[state.holding.S.month(state.minute)],420,PEN,20)
+    var row:=o+Vector2(42,735)
+    choice("manual",row,"←  Farm journal",236)
+    choice("page_last",row+Vector2(418,0),"Previous",184)
+    choice("page_next",row+Vector2(616,0),"Next",155,true)
+    choice("manual_home",row+Vector2(818,0),"Pests & habitats",255)

@@ -18,6 +18,7 @@ var menu:=""
 var hop_error:=""
 var clean:=false
 var high:=true
+var ultra:=false
 var muted:=false
 const RAIN_LEVELS:Array[String]=["Soft","Faint","Off"]
 var rain_level:=0
@@ -99,7 +100,7 @@ func modal() -> void:
     plate(Rect2(o,Vector2(952,604)),22)
     txt(o+Vector2(32,59),"Mossbeck",39,SNOW,display)
     txt(o+Vector2(273,53),"FIELD GUIDE    /    "+W.MODES[state.mode].to_upper(),16,BRASS,caps)
-    choice("almanac",o+Vector2(514,25),"Almanac   Q",164)
+    choice("almanac",o+Vector2(514,25),"Journal   Q",164)
     var dev:=state.mode==W.Mode.DEV
     button("dev",Rect2(o+Vector2(702,24),Vector2(216,45)),"Trial in progress" if clock.testing else ("Dev mode   ·   On" if dev else "Dev mode   ·   Off"),dev and not clock.testing,clock.testing)
     for i:int in PAGES.size():
@@ -127,7 +128,7 @@ func modal() -> void:
         "Survey":
             txt(a,"Learn by looking",33,SNOW,display)
             para(b,"G puts on goggles. Move the mouse to look and scroll to zoom. X or click cycles lenses. Hold Ctrl to click the HUD. Tab keeps the pointer free.")
-            para(b+Vector2(0,134),"Dev adds Water, Root zone and Contours to your goggles. P opens your survey map. Inspect nearby soil to learn more. B shows a plain aerial view.")
+            para(b+Vector2(0,134),"Use 1–9 for lenses. Hold E to file a note. Q opens your journal and the Almanac. P opens your survey map. Inspect nearby soil to learn more. B shows a plain aerial view.")
             para(b+Vector2(0,260),"Drag to pan. Slide a finger up or down to zoom. Shift-drag tilts and rotates. Click the compass for a north-facing view uphill. Right-drag pans with a brush.",595.,BRASS)
         "Equipment":
             txt(a,"From hands to plans",33,SNOW,display)
@@ -166,7 +167,7 @@ func modal() -> void:
         "Settings":
             txt(a,"Settings",33,SNOW,display)
             choice("clock",b,"Clock    ·    "+("Analogue" if analogue else "Digital"),300.)
-            choice("quality",b+Vector2(0,65),"Graphics    ·    "+("Full" if high else "Light"),300.)
+            choice("quality",b+Vector2(0,65),"Graphics    ·    "+("Ultra" if ultra else ("Full" if high else "Light")),300.)
             choice("sound",b+Vector2(0,130),"Sound    ·    "+("Muted" if muted else "On"),300.)
             choice("screen",b+Vector2(0,195),"Toggle full screen",300.)
             choice("gain",b+Vector2(316,0),"Mouse look   ·   "+FEEL[gain],292.)
@@ -186,7 +187,36 @@ func readings() -> Array[String]:
     var i:=V.cell(p)
     var f:=state.water
     if not cam.sample_hit:return ["Out of sight","Try a clearer angle","Aim towards the ground"]
+    var crop:=state.garden.nearest(p,1.4)
+    var bed:=f.patch.bed_name(i,f.treatment[i])
     match cam.optic:
+        Camera.Optic.NITROGEN:
+            var legume:=crop>=0 and state.garden.card(crop).id in ["broad_bean","white_clover","climbing_bean"] and state.garden.stage(crop)>=2
+            var food:=f.treatment[i]==f.patch.MULCH
+            return ["Legume present" if legume else ("Organic cover" if food else "No visible input"),"Compost  ·  "+("decaying" if food else "none applied"),"N clues only  ·  no soil assay"]
+        Camera.Optic.GUILD:
+            if crop<0:return ["No crop here",bed,"Try a tree or a mixed bed"]
+            var g:=state.garden
+            var mix:=g.profile(g.card(crop),g.sites[crop],crop,false)
+            return [g.card(crop).title,"Crowded roots" if mix.crowded else ("Canopy overhead" if mix.shaded else "Room for roots"),g.NAMES[g.guild[crop]] if g.guild[crop]>=0 else ("Flowers in reach" if mix.flowers!="" else "No named guild")]
+        Camera.Optic.LIGHT:
+            var shade:=crop>=0 and state.garden.profile(state.garden.card(crop),state.garden.sites[crop],crop,false).shaded
+            return ["Under crown" if shade else f.patch.light(i),f.patch.breeze(i)+"  ·  "+state.air().season,"Try lettuce in part shade"]
+        Camera.Optic.LIFE:
+            var web:=state.garden.web
+            var root:=crop>=0 and state.garden.soil_life(crop,f,state.minute)>1.
+            var h:=state.holding
+            var g:=state.garden
+            var air:=state.air()
+            if not g.rules.values[g.rules.WILDLIFE]:return ["Wildlife off","Custom rules","No effects on crops"]
+            var line:="Root fungi  ·  potential" if root else "Q   Open the food web"
+            var bits:=g.margin(p)
+            var title:="Farm activity"
+            if bits&1:title="Scent · cabbage cover"
+            if bits&2 and h.S.month(state.minute) in [3,4,5,6,7,8]:line="Flowers  →  aphid hunters"
+            if p.distance_to(h.POOL)<6. and h.pond:line="Frog  →  slugs" if h.hunting(state.minute,air.temp) else "Pond  ·  try a mild night"
+            if p.distance_to(h.WALL)<5. and h.wall:line="Lizard  →  beetles" if h.basking(state.minute,air.temp) else "Wall  ·  try a warm day"
+            return [title,"Bee flight  %d   Aphids  %d"%[web.today[web.POLLEN],web.today[web.SAP]],line]
         Camera.Optic.WATER:
             return ["%.2f L held"%(f.surface[i]*.001),"Leaving   %.2f L/min"%(f.flow[i]*.001),"Blue pools  ·  pale currents"]
         Camera.Optic.SOIL:
@@ -202,22 +232,26 @@ func readings() -> Array[String]:
     if cam.specimen=="":detail="Water   %.1f mm"%(f.surface[i]*.001)
     return [title,detail,"%d m² surveyed"%state.seen]
 
+func scan_ring()->void:pass
+
 func inspect() -> void:
     var data:=readings()
     var ink:=BRASS
     if cam.optic==Camera.Optic.WATER:ink=Color("82e6ff")
     if cam.optic==Camera.Optic.SOIL:ink=MINT
-    plate(Rect2(62,156,314,192),18)
+    plate(Rect2(62,156,330,238),18)
+    scan_ring()
     txt(Vector2(83,194),Camera.OPTICS[cam.optic]+" lens    %.1f×"%cam.mag,22,ink,bold)
     txt(Vector2(83,239),data[0],25,SNOW,display)
     txt(Vector2(83,277),data[1],18,PALE)
     txt(Vector2(83,317),data[2],18,MINT)
     var x:=size.x-264
-    var n:=Camera.OPTICS.size() if state.mode==W.Mode.DEV else 2
+    var n:=Camera.DIAL.size()
     plate(Rect2(x,156,220,112+n*45),17)
     txt(Vector2(x+18,193),"OPTICAL WORKS",15,BRASS,caps)
     for i:int in n:
-        button("optic"+str(i),Rect2(x+14,211+i*45,192,37),Camera.OPTICS[i],cam.optic==i,false,18)
+        var id:=Camera.DIAL[i]
+        button("optic"+str(id),Rect2(x+14,211+i*45,192,37),str(i+1)+"   "+Camera.OPTICS[id],cam.optic==id,false,18)
     txt(Vector2(x+19,243+n*45),"Tab   Resume aiming" if cam.free_pointer else ("Release Ctrl to aim" if cam.hud_hold else "Hold Ctrl   Pointer"),17,MINT,bold)
 
 func pad_settings(o:Vector2,w:float)->void:

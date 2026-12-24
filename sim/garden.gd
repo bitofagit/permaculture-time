@@ -106,6 +106,7 @@ var journal:=0
 # A disposable cache. Rebuild on emergence, canopy closure, harvest and
 # restore. O(n²) on those changes, O(1) per plant in each growing minute.
 var structure:=PackedInt32Array()
+var margins:=PackedByteArray()
 var flower_edge:=PackedByteArray()
 class Profile:
     var mask:=0
@@ -177,10 +178,12 @@ func profile(c:Card,p:Vector2,skip:int=-1,future:bool=true)->Profile:
     return plan
 
 func refresh_structure()->void:
+    margins.resize(sites.size())
     structure.resize(sites.size())
     flower_edge.resize(sites.size())
     for i:int in sites.size():
         var near:=profile(card(i),sites[i],i,false)
+        margins[i]=margin(sites[i],i)
         structure[i]=near.change
         flower_edge[i]=int(near.flowers!="")
 
@@ -238,7 +241,15 @@ func allowed(kind:int,p:Vector2) -> bool:
     if kind<0 or kind>=TYPES or sites.size()>=LIMIT or not p.is_finite():return false
     if maxf(absf(p.x),absf(p.y))>37.:return false
     if p.distance_to(V.MINT)<.65 or p.distance_to(V.NETTLE)<.65:return false
-    return nearest(p,.69)<0
+    return has_space(kind,p)
+
+func has_space(kind:int,p:Vector2)->bool:
+    # Interleave different layers more closely than two plants in one layer.
+    # Mature reach still sets competition, light and canopy exposure.
+    for j:int in sites.size():
+        var gap:=.69 if cards[kind].band==card(j).band else .44
+        if sites[j].distance_squared_to(p)<gap*gap:return false
+    return true
 
 static func overlap(a:int,p:Vector2,b:int,q:Vector2) -> bool:
     return p.distance_to(q)<=cards[a].radius+cards[b].radius+.00001
@@ -336,14 +347,26 @@ func response(i:int,water:Field,minute:int) -> float:
     var roots:=site.moisture(water.absorbed[cell],water.surface[cell],card(i))
     var air:=water.climate.at(minute,water.weather_seed)
     var local_temp:=air.temp+(site.sun[cell]-.75)*1.8-site.wind[cell]*.7
-    var climate:=water.climate.growth(card(i).season,minf(air.temp,local_temp),air.gust*site.wind[cell]*rules.wind(),air.cloud)
+    var temp:=minf(air.temp,local_temp)
+    var cover:=site.holding.cover if site.holding.contains(cell) else 0
+    if cover==1:temp-=maxf(0.,air.temp-20.)*.6
+    if cover==2:temp+=2.
+    var climate:=water.climate.growth(card(i).season,temp,air.gust*site.wind[cell]*rules.wind(),air.cloud)
     var recovery:=1.-.42*frost[i]/1440.
     var growth:=minf(1.,base*roots*climate*recovery*site.realised(water.weather_seed,cell,minute))
-    return growth*bed*(1.+.01*wildlife(i))*(1.+.01*structure[i])*visits(flower_edge[i]!=0,phase,minute)
+    var pressure:=1.+local_effect(sites[i],card(i).id,phase,minute,water,temp,margins[i])
+    return growth*pressure*bed*soil_life(i,water,minute)*(1.+.01*wildlife(i))*(1.+.01*structure[i])*visits(flower_edge[i]!=0,phase,minute)
 
 func wildlife(i:int)->int:
     var c:=card(i)
     return rules.values[rules.WILDLIFE]*web.effect(c.id,stage(i),c.is_tree)
+
+# Small game index for undisturbed mulch with established roots.
+# Fungi on fallen logs do not imply that a root symbiosis is present.
+func soil_life(i:int,water:Field,minute:int)->float:
+    if not water.farming or stage(i)<2 or card(i).id not in water.patch.holding.PARTNERS:return 1.
+    if water.treatment[V.cell(sites[i])]!=water.patch.MULCH:return 1.
+    return 1.+.04*clampf((minute-planted_at[i])/86400.,0.,1.)
 
 func census(water:Field,minute:int)->void:
     var day:=floori(minute/1440.)
@@ -428,7 +451,7 @@ func advance_today(water:Field,start:int,minutes:int)->void:
         develop(i,water,start,minutes)
         if stage(i)!=was:
             journal|=1<<10
-            if was==0 or (was<4 and stage(i)>=4 and card(i).band==0) or (was<3 and stage(i)>=3 and card(i).id in Web.HERBS):update=true
+            if was==0 or (was<2 and stage(i)>=2 and card(i).id in ["rosemary","water_mint"]) or (was<4 and stage(i)>=4 and card(i).band==0) or (was<3 and stage(i)>=3 and card(i).id in Web.HERBS):update=true
     if update:refresh()
 
 func pack() -> Array:return [kinds,sites,ages,strain,guild,basket,journal,remainder,vigour,planted_at,frost]
@@ -445,3 +468,38 @@ func restore(a:Array) -> void:
     planted_at=a[9]
     frost=a[10]
     refresh_structure()
+
+# Cache proximity when planting, harvesting or changing stage. A one-year
+# forecast must not look up every neighbour for every simulated hour.
+const SCENT:=1
+const FLOWER:=2
+func margin(p:Vector2,skip:int=-1)->int:
+    var result:=0
+    for j:int in sites.size():
+        if j==skip or p.distance_squared_to(sites[j])>6.25:continue
+        var id:=card(j).id
+        if id in ["rosemary","water_mint"] and stage(j)>=2:result|=SCENT
+        if id in Web.HERBS and stage(j)>=3:result|=FLOWER
+    return result
+
+# Capped recoveries remove part of a specific penalty. No free growth
+# from stacking ten herbs or from a predator with no prey. A mixed margin
+# changes host finding, not every individual insect's behaviour.
+func local_effect(q:Vector2,id:String,phase:int,t:int,water:Field,temp:float,bits:int)->float:
+    if not rules.values[rules.WILDLIFE] or phase<=0 or phase>=5:return 0.
+    var h:=water.patch.holding
+    var effect:=0.
+    if phase<3 and id in Web.TENDER:
+        var slugs:=h.slugs*.0014 if h.in_lane(q) else (.034 if temp>5. else 0.)
+        if h.hunting(t,temp) and q.distance_squared_to(h.POOL)<36.:slugs*=.48
+        effect-=slugs
+    if phase<3 and temp>=10. and id=="winter_cabbage":
+        # Flea beetle loss belongs to the small seedling window.
+        var holes:=.066
+        if bits&SCENT:holes*=.8
+        if h.basking(t,temp) and q.distance_squared_to(h.WALL)<25.:holes*=.7
+        effect-=holes
+    if bits&FLOWER and id in Web.TENDER and Season.month(t) in [3,4,5,6,7,8]:
+        var loss:=roundi(web.today[Web.SAP]*.15)
+        effect+=loss*.0025*clampf(web.today[Web.POLLEN]/40.,0.,1.)
+    return effect

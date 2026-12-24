@@ -1,4 +1,24 @@
-# Mossbeck 0.2.29 simulation notes
+# Mossbeck 0.2.30 simulation notes
+
+## What the valley costs
+
+The simulation still owns 81 × 81 one-metre farm cells. The excursion spans 960 × 960 m. Running the same detailed water ledger across that square would multiply cell work by about 140. The excursion instead evaluates height from coordinates and a seed. It carries no farm water. Its river and the new wildlife pond illustrate habitat and cannot fill the tank.
+
+`render_3d/marches.gd` streams 48 m squares around the walker. A 2 m pitch gives 24 × 24 quads per patch. The cap is 25 patches on Light and 49 otherwise. Shared meshes and MultiMesh batches carry repeated grass and trees. Walking adds at most one queued patch per frame. Jumping to a route primes nearby ground synchronously. Watch the worst frame on arrival, not just the average. Fourteen reusable animal rigs bound wildlife work. Run `tests/country.gd` for the corner walk, all landmarks, tile budget and peak build time. A CPU headless time is no GPU frame-rate guarantee. Ultra adds screen-space effects and multisampling. No hardware ray tracing or console validation is implied.
+
+## What a time pin owns
+
+`sim/holding.gd` packs the numeric household fields in a fixed order. Keep the order stable and version any subsequent changes. A missing ledger on older saves yields defaults. Lens notes are separately validated text, up to 512 keys of the form lens × 6561 + patch. The old passive survey still unlocks map detail. A deliberate scan captures a one-time inscription. Two lenses on one patch have independent keys. Physical aiming, menu focus, sound and chapter selection stay out of the snapshot.
+
+Livestock affect a three-cell strip at 07:00. Daily wages, heat, energy and crew morale use midnight boundaries. Both long and short time paths use these same boundaries. Ducks get one release per day. A tunnel diverts the same integer millilitres onto the two banks. A wheel credits a whole Wh per 400 litres exported with room in the battery. At two metres of assumed head the theoretical energy is 400 × 9.81 × 2 / 3600 ≈ 2.18 Wh before losses. The virtual wheel uses about 46% of that. Repeated internal flow earns nothing. [US Department of Energy hydropower handbook](https://www1.eere.energy.gov/water/pdfs/doewater-10107-vol.1-pt1.pdf#page=37).
+
+## Neighbours, cache invalidation and forecasting
+
+At most 96 planted individuals participate. Recompute the proximity and vertical structure caches on planting, harvest, relevant stage changes and restore. The bounded O(n²) pass stores two local flags per site, so an hourly plant response can test them in constant time. Check both the in-hand placement path and simulated planting when changing gaps. A mixed layer uses a 0.44 m game minimum. The same layer uses 0.69 m. Mature overlap can still cost light or root space.
+
+Local modifiers reduce only part of a matching loss. A nearby established scented herb affects the cabbage beetle term. Flowering herbaceous neighbours can recover part of the modelled aphid loss in flying weather. Effects do not accumulate with the number of identical neighbours. The frost gate and moisture response remain independent. A quick Z forecast freezes the local planting and samples two daily windows. A full time trial resamples visitors, weather and growth. This is a comparison model. The percentages and distance thresholds are invented for play.
+
+Run `godot --headless --path . --script res://tests/expansion.gd --quit-after 180` after an editor import. The test covers three passes through a 30-day future, restoration of the original ledger, runoff conservation, controller release, all 21 exhibits, journal writes and regional cases. Supply MOSSBECK_PREVIOUS pointing at a disposable 0.2.29 test fixture to exercise the upgrade. The screenshot harness is `tests/field_view.gd` with MOSSBECK_SHOTS set to an existing folder and the --capture user argument.
 
 Mossbeck models one fictional farm. Its authored soil, clock, rainfall and tool responses are for comparing experiments in play. The plant book models growth and planting patterns with illustrative parameters. The farm and its schematic groundwater section are unsuitable for real site design or plant identification.
 

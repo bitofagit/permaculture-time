@@ -50,6 +50,11 @@ func pad_connected(device:int,connected:bool)->void:
                 break
 
 func pad_release()->void:
+    hud.searching=-1
+    hud.scan_down=false
+    pending_wheel=-1
+    centre_stick=false
+    hud.dial=-1
     select_elapsed=-1.
     if pad_preview!=KEY_NONE:
         end_growth()
@@ -119,7 +124,7 @@ func pad_page()->void:
                 break
         return
     if hud.menu=="Almanac":
-        pad_focus("leaf"+str(hud.leaf))
+        pad_focus("page_next" if hud.manual else "leaf"+str(hud.leaf))
         return
     if hud.menu=="Start" and hud.front=="confirm":
         pad_focus("front_back")
@@ -197,6 +202,7 @@ func pad_frame(dt:float)->void:
     var right:=stick(pad_axes[2],pad_axes[3])
     hud.pad_left=left
     hud.pad_right=right
+    if wheel_frame(dt,right):return
     # Accept a stick click just before the first movement sample. Once
     # running, a return to the radial dead zone stops sprint immediately.
     if cam.pad_sprint:
@@ -239,7 +245,7 @@ func pad_trigger(axis_id:int,down:bool)->void:
             end_growth()
             pad_preview=KEY_NONE
         return
-    if pad_menu() or hud.menu=="Valley" or cam.kind!=Cam.Kind.WALK or hud.growing:return
+    if pending_wheel>=0 or pad_menu() or hud.menu=="Valley" or cam.kind!=Cam.Kind.WALK or hud.growing:return
     if seed_selected() or (not state.held and growing_crop()):
         pad_preview=KEY_Z if axis_id==4 else KEY_X
         preview_hold(pad_preview)
@@ -253,9 +259,23 @@ func start_sprint()->void:
     cam.pad_sprint=true
     sprint_grace=.25 if stick(pad_axes[0],pad_axes[1]).is_zero_approx() else 0.
 
-func pad_button(button:int,down:bool)->void:
+func pad_button(button:int,down:bool,tapped:bool=false)->void:
+    if not tapped and pending_wheel>=0:
+        if button==pending_wheel and not down:release_wheel()
+        elif down and button in [JOY_BUTTON_B,JOY_BUTTON_START]:pad_release()
+        return
+    if not tapped and down and button in WHEELS and hud.menu=="" and not pad_menu() and not clock.confirm and not hud.growing and dragging=="":
+        pad_release()
+        pending_wheel=button
+        wheel_time=0.
+        return
     var ok:=JOY_BUTTON_A
     var back:=JOY_BUTTON_B
+    if button==JOY_BUTTON_RIGHT_STICK:
+        if not down:hud.scan_down=false
+        if cam.kind==Cam.Kind.LENS and hud.menu=="" and not pad_menu():
+            hud.scan_down=down
+            return
     if not down:
         if button==JOY_BUTTON_BACK and select_elapsed>=0.:
             pad_release()
@@ -276,6 +296,7 @@ func pad_button(button:int,down:bool)->void:
         match hud.menu:
             "Almanac":action(KEY_Q)
             "Valley":
+                hud.ramble.town=false
                 hud.ramble.journal=not hud.ramble.journal
                 hud.hits.clear()
             "Plants":
@@ -296,7 +317,9 @@ func pad_button(button:int,down:bool)->void:
         if button==JOY_BUTTON_RIGHT_STICK:
             pad_turn=true
         elif button==back or button==JOY_BUTTON_START:
-            if hud.menu=="Valley":hud.ramble.journal=false
+            if hud.menu=="Valley":
+                hud.ramble.journal=false
+                hud.ramble.town=false
             elif cam.free_pointer and hud.menu=="" and not clock.confirm:action(KEY_TAB)
             else:action(KEY_ESCAPE)
         elif button==ok:
@@ -314,6 +337,7 @@ func pad_button(button:int,down:bool)->void:
         return
     if hud.menu=="Valley":
         if button==ok:hud.ramble.interact()
+        elif button==JOY_BUTTON_DPAD_RIGHT:hud.ramble.equip((hud.ramble.kit+1)%4)
         elif button==JOY_BUTTON_LEFT_STICK and not hud.ramble.seated:start_sprint()
         elif button==side_button and not hud.ramble.seated:hud.ramble.binoculars=not hud.ramble.binoculars
         elif button in [JOY_BUTTON_START,top_button,JOY_BUTTON_DPAD_UP]:hud.ramble.journal=true
@@ -481,3 +505,62 @@ func _unhandled_input(event:InputEvent)->void:
         elif not (event is InputEventKey or event is InputEventMouseButton or event is InputEventPanGesture or event is InputEventMagnifyGesture):return
         pad_reset()
     super._unhandled_input(event)
+
+# D-pad taps retain the old shortcuts. Delay dispatch until release so a
+# long press never opens a second menu. Resolve only the logical button,
+# letting swapped D-pads, paddles and layout overrides use the same paths.
+const WHEELS:=[JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_DOWN]
+var pending_wheel:=-1
+var wheel_time:=0.
+var centre_stick:=false
+
+func wheel_frame(dt:float,right:Vector2)->bool:
+    if centre_stick:
+        if right.length()<.22:centre_stick=false
+        return true
+    if pending_wheel<0:return false
+    wheel_time+=dt
+    if hud.menu!="" or clock.confirm or hud.growing:
+        pending_wheel=-1
+        hud.dial=-1
+        return false
+    if wheel_time<.27:return true
+    if hud.dial<0:hud.set_dial(WHEELS.find(pending_wheel))
+    var count:=hud.slices.size()
+    if right.length()<.30:hud.sector=-1
+    elif right.length()>.46:hud.sector=posmod(roundi((right.angle()+PI*.5)*count/TAU),count)
+    return true
+
+func release_wheel()->void:
+    var key:=pending_wheel
+    pending_wheel=-1
+    var choice:=hud.sector
+    var kind:=hud.dial
+    hud.dial=-1
+    if hud.menu!="" or clock.confirm:return
+    if kind<0:
+        pad_button(key,true,true)
+        return
+    centre_stick=choice>=0
+    if choice<0:return
+    match kind:
+        0:
+            if cam.overhead() and clock.testing:
+                hud.toast("Hop off before putting on goggles")
+                return
+            if cam.kind!=Cam.Kind.LENS:command("lens")
+            select_lens(Cam.DIAL[choice])
+        1:
+            if cam.kind==Cam.Kind.LENS:command("lens")
+            choose(choice)
+        2:
+            if choice>=hud.favourites.size():plants_open()
+            else:
+                hud.selected=hud.favourites[choice]
+                hud.start_stage=0
+                hud.study=false
+                plant_command("carry")
+        3:
+            var commands:Array[Key]=[KEY_F9,KEY_P,KEY_Q,KEY_T,KEY_F4,KEY_F3,KEY_B,KEY_6]
+            action(commands[choice])
+    hud.hits.clear()

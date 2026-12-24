@@ -83,7 +83,7 @@ func advance(dt:float,walker:Vector2,sitting:bool)->float:
                 behaviour="Patrolling"
         if species!=3:place=place.move_toward(toward,dt*speed)
     # The boundary turns a fleeing animal back into habitat.
-    place=place.clamp(Vector2(-80,-80),Vector2(80,80))
+    place=place.clamp(nest-Vector2.ONE*14.,nest+Vector2.ONE*14.)
     var step:=place-prior
     if step.length_squared()>.0000001:
         rotation.y=lerp_angle(rotation.y,atan2(-step.x,-step.y),minf(1.,dt*8.))

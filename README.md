@@ -1,4 +1,13 @@
-# P4S · Mossbeck 0.2.29
+# P4S · Mossbeck 0.2.30
+
+## A first walk through 0.2.30
+
+* **G → 8 → hold E** on a visible patch until the brass ring closes. Open **Q → Scans** and filter by lens. The **Almanac** button opens the printed companion with a pest sheet, crop notes and seasonal ideas.
+* **F9 → Habitats** adds a pond and a dry stone wall at fixed sites. **Livestock** opens Bracken’s commands and the poultry and pig runs. **People → Stay a while** returns to real time with an uncluttered view and a quieter score. H brings the HUD back.
+* Hold the D-pad for a wheel. Up selects a lens, left a tool, right favourite seeds and down a destination or action. Point with the right stick and release the D-pad. Centre the stick first to cancel. Hold R3 in goggles to scan.
+* **F4 → R** opens six walks. At the entrance use 1, 2 or 3 for target practice and 0 to stow. Visit the town for trading, sharing and a community day. The valley is a separate excursion outside the farm water model.
+* From the title, **Biome** opens five short visits. **Other modes → Inspector Gardener** gives you two timed investigations. These use miniature landscapes and leave your farm intact.
+* For seasonal sound and optional local MIDI, see [the listening guide](docs/SOUND.md). For system limits, see [the simulation notes](docs/CONTRACTS.md).
 
 A field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Time stops when you leave.
 
@@ -26,11 +35,11 @@ Press **L3** once while moving to sprint. Let the stick rest or run into somethi
 * Choose **Add** to give an action a second button. To clear it, select the extra and press it again. Try PL, PR, L4 or R4. A paddle that the driver presents as a copy of A will always act like A. Mossbeck can assign only inputs it receives separately.
 * **Reset this tab** asks for a second press. Settings persist across farms on this machine. Each controller family has its own set. The keyboard is shared.
 
-Tap **Select / −** on the farm or map to open the almanac, and tap again to close it. **↑** still opens it. On a valley walk, Select opens the bestiary. In the plant book it toggles the field journal. Hold **Select / −** for the HUD pointer on foot, or for play and pause on the map. Clicking the left stick also plays and pauses on the map. The shoulder buttons turn almanac pages. Choose **Print notes** if you prefer typeset text.
+Tap **Select / −** on the farm or map to open the farm journal, and tap again to close it. **↑** still opens it. On a valley walk, Select opens the bestiary. In the plant book it toggles the field journal. Hold **Select / −** for the HUD pointer on foot, or for play and pause on the map. Clicking the left stick also plays and pauses on the map. The shoulder buttons turn journal pages. Choose **Print notes** if you prefer typeset text.
 
 ## The valley and the orchard
 
-**Q** opens the almanac, **K → Forest garden** shows planting examples and **F4** opens the valley from level ground in the present. In the valley use G to watch, E to interact, B for the bestiary and F4 to return. At home, J opens the laptop. The guide under Esc adapts to gamepad input. Settings shows the connected controller, stick motion and the last button. See [the field notes](docs/FIELD_NOTES.md) for plant selection, physics limits, research and developer guidance.
+**Q** opens the farm journal, **K → Forest garden** shows planting examples and **F4** opens the valley from level ground in the present. In the valley use G to watch, E to interact, B for the bestiary and F4 to return. At home, J opens the laptop. The guide under Esc adapts to gamepad input. Settings shows the connected controller, stick motion and the last button. See [the field notes](docs/FIELD_NOTES.md) for plant selection, physics limits, research and developer guidance.
 
 ## Saving the farm
 
@@ -221,7 +230,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 | Weather | F3, or Ctrl and click the weather. Escape closes the outlook |
 | Time | T or drag the clock to start. T asks to hop off. Backspace rewinds to the pin. Click the clock or C for digital or analogue |
 | Playback | O, Play button or Space on the map, F cycles 1×, 4×, 16×, 48×, 240×, 960×, 2880×. Shift + F cycles backwards. Y switches direction in a trial |
-| Pause menu | Escape or J. Rules opens Farm, Creative and Dev. Save & load or F5 opens saved farms. Q opens the almanac. Use Save & quit to exit |
+| Pause menu | Escape or J. Rules opens Farm, Creative and Dev. Save & load or F5 opens saved farms. Q opens the farm journal. Use Save & quit to exit |
 | Other controls | Home to gate, H interface, M sound, L graphics, F11 full screen. Dev F6 shed, F7 farmhouse, F8 hollow |
 
 ## Run and check

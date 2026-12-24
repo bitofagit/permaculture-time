@@ -3,6 +3,7 @@ extends Node
 var players:Dictionary[String,AudioStreamPlayer]={}
 var rill:=AudioStreamPlayer3D.new()
 var muted:=false
+var hush:=0.
 var next_step:=.0
 var rain_trim:=0.
 var rain_source:="built-in"
@@ -46,7 +47,7 @@ func setup(folder:String) -> void:
     print("Rain asset: ",rain_source)
     add_sound("shower",true,replacement)
     for id:String in ["larks","beck","turning"]:add_sound(id,true)
-    for id:String in ["brass","stake","bloom","leaf","boot","trot0","trot1","supper"]:add_sound(id,false)
+    for id:String in CUES+["pulse","brass","stake","bloom","leaf","boot","trot0","trot1","supper"]:add_sound(id,false)
 
 func play(id:String) -> void:
     if DisplayServer.get_name()!="headless":players[id].play()
@@ -66,7 +67,7 @@ func sync(dt:float,rain:float,aerial:float,pace:float,rate:int,menu:bool,shelter
     var drops:=clampf(rain,0.,1.)
     var cover:=6. if sheltered else 0.
     fade("shower",linear_to_db(.0001+drops*.39)-damp-cover+dim+rain_trim,dt,.98)
-    fade("beck",-13.-rain*4.+dim,dt)
+    fade("beck",-13.-hush-15.*pulse_mix-duck_music-rain*4.+dim,dt)
     players["beck"].pitch_scale=lerpf(players["beck"].pitch_scale,1.+.15*log(float(rate))/log(2.),minf(1.,dt*2.))
     next_step-=dt*pace
     if pace>.45 and next_step<0. and not menu:
@@ -82,7 +83,7 @@ func time_music(dt:float,visits:int,pinned:bool,menu:bool) -> void:
     var gain:=-57.
     if pinned:gain=-26.+minf(6.,(visits-1)*1.5)
     elif visits>=3:gain=-37.
-    fade("turning",gain-(9. if menu else 0.),dt,1.3)
+    fade("turning",gain-hush-15.*pulse_mix-duck_music-(9. if menu else 0.),dt,1.3)
 
 func fade(id:String,db:float,dt:float,speed:float=5.) -> void:
     var player:=players[id]
@@ -94,3 +95,74 @@ func flow(dt:float,centre:Vector3,strength:float,aerial:float) -> void:
         else:rill.position=rill.position.lerp(centre,minf(1.,dt*8.))
     var gain:=linear_to_db(.001+.28*strength*(1.-aerial))
     rill.volume_db=lerpf(rill.volume_db,gain,minf(1.,dt*4.))
+
+# This player uses real seconds. A seek can simulate thousands of dates.
+# Let the final one settle before making a single change to the mix.
+const S:=preload("res://sim/season.gd")
+const CUES:Array[String]=["winter","spring","summer","autumn"]
+const GAIN:Array[float]=[-7.,-1.,-12.,-8.]
+var month_seen:=-1
+var pending_month:=-1
+var dwell:=0.
+var current_cue:=-1
+var cue_time:=0.
+var duck_music:=0.
+var announced:=-1
+var swiftly:=false
+
+func calendar(dt:float,t:int,unstable:bool,fast:bool,paused:bool)->String:
+    var m:=S.month(t)
+    var q:=S.quarter(t)
+    var report:=""
+    if month_seen<0:month_seen=m
+    if unstable or m!=pending_month:
+        dwell=0.
+        pending_month=m
+        swiftly=unstable or fast
+    elif not paused:
+        dwell+=dt
+        if dwell>=.42 and m!=month_seen:
+            var old:=floori(((month_seen+1)%12)/3.)
+            month_seen=m
+            if old!=q or m==1:
+                report=("Late winter" if m==1 else CUES[q].capitalize())+"   •   "+S.TASKS[m]
+            if old!=q and announced!=q:
+                announced=q
+                current_cue=q
+                cue_time=0.
+                var next:=players[CUES[q]]
+                next.volume_db=-60.
+                play(CUES[q])
+    cue_time+=dt
+    var active:=current_cue>=0 and cue_time<24.
+    for j:int in CUES.size():
+        var id:=CUES[j]
+        var on:=active and j==current_cue
+        var target:=GAIN[j]-hush+(2. if swiftly else 0.)-(9. if paused else 0.)
+        fade(id,target if on else -65.,dt,3.2 if on else 1.8)
+        if not on and players[id].volume_db< -56.:players[id].stop()
+    var length:float=[11.,17.,21.,23.][maxi(current_cue,0)]
+    duck_music=lerpf(duck_music,19. if active and cue_time<length else 0.,1.-exp(-dt*(2. if cue_time<length else .72)))
+    return report
+
+var sampler:=preload("res://audio/field_player.gd").new()
+var external_score:=false
+var last_pin:=false
+var pulse_time:=0.
+var pulse_mix:=0.
+
+func pulse(dt:float,pinned:bool,menu:bool)->void:
+    if pinned and not last_pin:
+        if external_score:
+            if not sampler.playing:sampler.begin()
+        elif not players["pulse"].playing:
+            players["pulse"].volume_db=-55.
+            play("pulse")
+            pulse_time=21.
+    last_pin=pinned
+    pulse_time=maxf(0.,pulse_time-dt)
+    var available:=sampler.playing if external_score else pulse_time>0.
+    var on:=pinned and available and not menu and duck_music<3.
+    pulse_mix=lerpf(pulse_mix,1. if on else 0.,1.-exp(-dt*1.7))
+    if external_score:sampler.mix(dt,pulse_mix)
+    else:fade("pulse",-4. if on else -62.,dt,1.6)

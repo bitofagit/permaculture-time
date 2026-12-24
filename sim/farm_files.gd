@@ -80,6 +80,12 @@ func valid_world(raw:PackedByteArray) -> bool:
     var decoded:Variant=bytes_to_var(raw)
     if not decoded is Dictionary:return false
     var data:Dictionary=decoded
+    if data.has("scans"):
+        if not data.scans is Dictionary or len(data.scans)>512:return false
+        for stamp:Variant in data.scans:
+            if not stamp is int or stamp<0 or stamp>=9*V.COUNT:return false
+            if not data.scans[stamp] is String or len(data.scans[stamp])>300:return false
+    if data.has("holding") and not W.Holding.valid(data.holding):return false
     if data.has("compost"):
         if not data.compost is PackedInt32Array:return false
         var compost:PackedInt32Array=data.compost
@@ -140,7 +146,7 @@ func valid_record(value:Variant) -> bool:
     # Saves before 0.2.29 always used ordinary planting.
     if view_schema.has("no_dig") and not view.has("no_dig"):view["no_dig"]=false
     if not same_shape(view,view_schema):return false
-    if view.kind not in range(4) or view.optic not in range(5) or view.layer not in range(4):return false
+    if view.kind not in range(4) or view.optic not in range(9) or view.layer not in range(4):return false
     if view.packet< -1 or view.packet>=G.TYPES or view.stage not in range(6):return false
     if view.brush<0 or view.brush>=G.PLANT+G.TYPES*6:return false
     if view.previous not in [0,1,2]:return false

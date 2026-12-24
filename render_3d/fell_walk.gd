@@ -1,5 +1,5 @@
 extends Node3D
-## One compact walking area beyond the farm. Generated only when visited.
+## A streamed walking area beyond the farm. Generated only when visited.
 ## The valley is intentionally outside the 81 x 81 water ledger. Its beck
 ## and vegetation are scenery and do not create water or farm grid cells.
 const W:=preload("res://sim/walk.gd")
@@ -32,73 +32,79 @@ var on_hill:=false
 var world:W
 var elapsed:=0.
 
-static func channel(z:float)->float:return 14.+sin(z*.054)*6.+sin(z*.15)*2.
+const T:=preload("res://sim/trails.gd")
+const Country:=preload("res://render_3d/marches.gd")
+var country:=Country.new()
+var destination:=0
+var monument:=-1
+var atlas:=false
+var page:=0
+var near_town:=false
+var town:=false
+var report:=""
+var wander:=-1
+var old_chunk:=Vector2i(-999,-999)
+
 static func terrain(p:Vector2)->float:
-    var ridge:=smoothstep(70.,143.,p.length())
-    var hill:=23.*exp(-p.distance_squared_to(CIRCLE)/880.)
-    var field:=2.7+.085*(34.-p.y)+1.6*sin(.082*p.x+.5)*cos(.092*p.y)+.42*sin(p.y*.21)
-    var valley:=field+hill+ridge*(23.+9.*cos(p.x*.085)+12.*sin(p.y*.074))
-    var bed:=.6+.028*(34.-p.y)
-    return lerpf(bed-.19,valley,smoothstep(1.62,17.,absf(p.x-channel(p.y))))
-
+    return T.deck(p) if absf(p.y)<1.4 and absf(p.x-14.)<4.7 else Country.level(p)
 static func point(p:Vector2,lift:float=0.)->Vector3:return Vector3(p.x,terrain(p)+lift,p.y)
-static func path(z:float)->float:return -smoothstep(-28.,36.,-z)*31.+2.7*sin(z*.104)
 
-func land()->void:
-    var st:=SurfaceTool.new()
-    st.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var rng:=RandomNumberGenerator.new()
-    rng.seed=1819
-    # One indexed surface. Extra detail close to the walker comes from
-    # the meadow instances, never from refining this mesh on each frame.
-    for z:int in range(-152,153):
-        for x:int in range(-152,153):
-            var p:=Vector2(x,z)
-            var y:=terrain(p)
-            var blend:=.5+.24*sin(x*.19+z*.36)+.26*sin(z*.087+x*.14)
-            var tone:=Color("568046").lerp(Color("a3ae50"),blend)
-            if y>13.:tone=tone.lerp(Color("986779"),smoothstep(13.,24.,y)*(.31+blend*.65))
-            var lane:=1.-smoothstep(.51,1.26,absf(p.x-path(z))+.25*sin(z*.82))
-            if z> -38:tone=tone.lerp(Color("b69366"),lane)
-            if absf(x-channel(z))<2.:tone=Color("7d7558")
-            st.set_color(tone.srgb_to_linear()*rng.randf_range(.93,1.08))
-            st.add_vertex(Vector3(x,y,z))
-            if x> -152 and z> -152:
-                var j:=(z+152)*305+x+152
-                for idx:int in [j-306,j-305,j,j-306,j,j-1]:st.add_index(idx)
-    st.generate_normals()
-    var mat:=StandardMaterial3D.new()
-    mat.vertex_color_use_as_albedo=true
-    mat.roughness=.96
-    var mesh:=MeshInstance3D.new()
-    mesh.mesh=st.commit()
-    mesh.material_override=mat
-    add_child(mesh)
-    var water:=SurfaceTool.new()
-    water.begin(Mesh.PRIMITIVE_TRIANGLES)
-    for z:int in range(-151,152):
-        for side:int in [-1,1]:
-            water.add_vertex(Vector3(channel(z)+side*1.97,.6+.028*(34.-z),z))
-        if z> -151:
-            var end:=(z+151)*2+1
-            for idx:int in [end-3,end-2,end,end-3,end,end-1]:water.add_index(idx)
-    water.generate_normals()
-    var beck:=MeshInstance3D.new()
-    beck.mesh=water.commit()
-    var ripples:=StandardMaterial3D.new()
-    ripples.albedo_color=Color("479592")
-    ripples.roughness=.19
-    ripples.cull_mode=BaseMaterial3D.CULL_DISABLED
-    beck.material_override=ripples
-    add_child(beck)
+func travel_to(id:int)->void:
+    destination=clampi(id,0,29)
+    page=floori(destination/5.)
+    var anchor:=T.SITES[destination]
+    pos=anchor+Vector2(0,7)
+    if id==1:pos=Vector2(7,1)
+    if id==20:pos=Country.TOWN+Vector2(0,3)
+    var d:=(Country.TOWN if id==20 else anchor)-pos
+    yaw=atan2(-d.x,-d.y)
+    pitch=-.16
+    binoculars=false
+    seated=false
+    walker.hide()
+    journal=false
+    town=false
+    atlas=false
+    duration=0.
+    kit=0
+    country.move(pos,true)
+    update(0.,Vector2.ZERO)
 
-func setup(s:W,foliage:ShaderMaterial,meadow:ShaderMaterial)->void:
+func focus_area()->void:
+    var key:=Country.tile(pos)
+    if key==old_chunk:return
+    old_chunk=key
+    # Reuse the seven rigs twice. Outside the original reserve their
+    # home ranges move in broad steps. No extra per-animal node growth.
+    for i:int in actors.size():
+        var a:=actors[i]
+        var anchor:=SITES[i]
+        if pos.length()>73.:
+            anchor+=Country.centre(key)
+            if i%7==2 and absf(pos.x)<65.:anchor.x=T.channel(anchor.y)+2.7
+        if anchor.distance_to(a.nest)>1.:
+            a.nest=anchor
+            a.place=anchor
+            a.escape=0.
+
+func setup(s:W,foliage:ShaderMaterial,meadow:ShaderMaterial,high:bool=true)->void:
     world=s
     position.x=4900.
     add_child(eye)
-    eye.far=355.
+    set_range()
+    eye.far=153. if high else 102.
     eye.make_current()
-    land()
+    var sky:=get_world_3d().environment
+    if sky:
+        eye.environment=sky.duplicate() as Environment
+        eye.environment.fog_mode=Environment.FOG_MODE_DEPTH
+        eye.environment.fog_depth_begin=21.
+        eye.environment.fog_depth_end=eye.far-9.
+        eye.environment.fog_density=1.
+        eye.environment.fog_depth_curve=1.75
+    add_child(country)
+    country.init(high,foliage,meadow,Season.month(s.minute),clampf(s.water.snow/22000.,0.,1.))
+    country.move(pos,true)
     var rnd:=RandomNumberGenerator.new()
     rnd.seed=5053
     var stones:=StandardMaterial3D.new()
@@ -116,38 +122,6 @@ func setup(s:W,foliage:ShaderMaterial,meadow:ShaderMaterial)->void:
         rock.rotation=Vector3(rnd.randf_range(-.14,.13),j*2.4,.12)
         rock.position=point(CIRCLE+Vector2.RIGHT.rotated(j*TAU/9.)*4.8,.82)
         add_child(rock)
-    var shade:=foliage.duplicate() as ShaderMaterial
-    shade.set_shader_parameter("opening",0.)
-    for j:int in 171:
-        var q:=Vector2(rnd.randf_range(-104.,104.),rnd.randf_range(-104.,104.))
-        if q.distance_to(CIRCLE)<12. or absf(q.x-path(q.y))<5. or absf(q.x-channel(q.y))<3.:continue
-        var tree:=Grove.obj("fell_ash" if j%6!=0 else "fir")
-        tree.rotation.y=j*2.4
-        tree.scale=Vector3.ONE*rnd.randf_range(.62,1.18)
-        tree.position=point(q,-.12)
-        (tree.get_child(0) as MeshInstance3D).material_override=shade
-        add_child(tree)
-    # One draw batch for meadow clumps, even at the horizon.
-    var batch:=MultiMesh.new()
-    batch.transform_format=MultiMesh.TRANSFORM_3D
-    batch.use_colors=true
-    var grass:=Grove.new()
-    grass.meadow_mat=meadow
-    batch.mesh=grass.grass_mesh(false)
-    grass.free()
-    batch.instance_count=20500
-    var count:=0
-    for i:int in batch.instance_count:
-        var q:=Vector2(rnd.randf_range(-77.,77.),rnd.randf_range(-76.,63.))
-        if absf(q.x-path(q.y))<1.1 or absf(q.x-channel(q.y))<2.3:continue
-        batch.set_instance_transform(count,Transform3D(Basis(Vector3.UP,i*2.4).scaled(Vector3.ONE*1.22),point(q,-.042)))
-        batch.set_instance_color(count,Color("86a83d").lerp(Color("a1b858"),rnd.randf()).srgb_to_linear())
-        count+=1
-    batch.visible_instance_count=count
-    var blades:=MultiMeshInstance3D.new()
-    blades.multimesh=batch
-    blades.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    add_child(blades)
     for i:int in BEDS.size():
         var item:=Grove.obj("crops/"+Notes.GOODS[i%3])
         item.scale=Vector3.ONE*PackedFloat32Array([1.46,2.46,.64])[i%3]
@@ -172,6 +146,9 @@ func tell(text:String)->void:
     duration=3.6
 
 func interact()->void:
+    if not journal and not seated and not binoculars and kit!=0:
+        fire_at_straw()
+        return
     if journal:return
     if seated:
         seated=false
@@ -181,6 +158,18 @@ func interact()->void:
         var kind:=actors[focus].species
         var fresh:=world.diary.record(kind)
         tell(Notes.NAMES[kind]+(" added to your bestiary" if fresh else "   ·   "+actors[focus].behaviour))
+    elif near_town:
+        town=true
+        journal=true
+        report="The market bell rings. A neighbour waves you over."
+    elif monument>=0:
+        var fresh:=world.holding.discover(monument)
+        tell(("New entry   ·   " if fresh else "")+T.HINTS[monument])
+        if fresh:
+            if monument%2:world.holding.brown+=1
+            else:world.holding.green+=1
+            if monument%5==0:world.holding.logs+=1
+            destination=posmod(monument+1,30)
     elif patch>=0:
         var k:=patch%3
         var window:=Notes.INTERVALS[k]
@@ -218,8 +207,14 @@ func update(dt:float,motion:Vector2,sprint:bool=false)->void:
     else:
         var speed:=1.9 if binoculars else (7.4 if sprint else 5.1)
         var next:=pos+motion.rotated(-yaw)*dt*speed
-        pos=next.clamp(Vector2(-83,-83),Vector2(83,83))
+        pos=next.clamp(Vector2.ONE*-T.LIMIT,Vector2.ONE*T.LIMIT)
         edge_contact=pos!=next
+    country.move(pos)
+    focus_area()
+    monument=-1
+    near_town=pos.distance_to(Country.TOWN)<7.
+    for i:int in T.SITES.size():
+        if pos.distance_to(T.SITES[i])<5.1:monument=i
     eye.position=point(pos,1.61)
     eye.rotation=Vector3(pitch,yaw,0.)
     eye.fov=zoom if binoculars else 69.
@@ -251,11 +246,124 @@ func update(dt:float,motion:Vector2,sprint:bool=false)->void:
             closest=match_dot
             focus=i
     prompt="Follow the winding path   ·   Look for movement near the beck"
-    if pos.abs().x>81. or pos.abs().y>81.:prompt="Edge of the walking area   ·   Turn back towards the valley"
+    if pos.length()>74.:prompt=T.PLACES[destination]+"   ·   "+T.bearing(T.SITES[destination]-pos)+"   ·   "+str(roundi(pos.distance_to(T.SITES[destination])))+" m"
+    if maxf(absf(pos.x),absf(pos.y))>477.:prompt="Boundary wall   ·   B to choose another trail"
     if patch>=0:prompt="E   Gather "+Notes.CROP[patch].to_lower()
     if on_hill:prompt="E   Sit among the stones"
     if focus>=0:
         var animal:=actors[focus]
         if binoculars:prompt="E   Record "+Notes.NAMES[animal.species]+"   ·   "+animal.behaviour
         elif patch<0 and not on_hill:prompt="G   Watch wildlife"
+    if monument>=0 and not binoculars:prompt="E   Observe   ·   "+T.PLACES[monument]+"   ·   Add a field note"
+    if near_town and not binoculars:prompt="E   Visit Mossbeck market   ·   Talk, trade and share"
+    sport_tick(dt)
     if seated:prompt="E   Stand up   ·   "+("Peace of mind" if quiet>=4. else "Listening…")
+
+# An opt-in target game in the reserve. Only the straw disc can score.
+# The line of sight chooses the end point. The arc is presentation only.
+const Joinery:=preload("res://render_3d/joinery.gd")
+const BUTTS:=Vector2(-5.,24.)
+var kit:=0
+var props:Array[MeshInstance3D]=[]
+var flight:=0.
+var tossed:=MeshInstance3D.new()
+var origin:=Vector3.ZERO
+var finish:=Vector3.ZERO
+var bull:=Vector3.ZERO
+var points:=0
+
+func set_range()->void:
+    var board:=country.asset("archery")
+    add_child(board)
+    board.position=point(BUTTS)
+    bull=board.position+Vector3.UP*1.35
+    for k:int in 3:
+        var tool:=MeshInstance3D.new()
+        var body:=Joinery.new()
+        match k:
+            0:body.rod(Vector3.DOWN*.033,Vector3.UP*.032,.043,"84857D",6)
+            1:
+                body.rod(Vector3.DOWN*.16,Vector3.ZERO,.023,"9E6736")
+                for s:int in [-1,1]:
+                    var p:=Vector3(.105*s,.16,0)
+                    body.rod(Vector3.ZERO,p,.019,"9E6736")
+                    body.rod(p,Vector3(0,.07,.19),.006,"DEAD69")
+            2:
+                for side:int in [-1,1]:
+                    var a:=Vector3.ZERO
+                    for j:int in range(1,8):
+                        var b:=Vector3(0.,side*j*.076,j*j*.0048)
+                        body.rod(a,b,.013,"B88747")
+                        a=b
+                    body.rod(a,Vector3(0,0,.28),.0025,"EFDFBA")
+                body.rod(Vector3(0,0,.28),Vector3(0,0,-.46),.006,"EFDAB1")
+                body.cone(Vector3(0,0,-.44),Vector3(0,0,-.51),.018,0.,"8D948C")
+        tool.mesh=body.bake()
+        eye.add_child(tool)
+        tool.position=Vector3(.256,-.18,-.56)
+        tool.visible=false
+        props.append(tool)
+    add_child(tossed)
+    tossed.mesh=props[0].mesh
+    tossed.hide()
+
+func equip(k:int)->void:
+    if seated or journal:return
+    kit=k
+    binoculars=false
+    if k==0:return
+    var h:=world.holding
+    if pos.distance_to(BUTTS)>24.:
+        kit=0
+        tell("Target practice is by the valley entrance.")
+        return
+    if k!=3 and h.stones==0:
+        h.stones=6
+        tell("Six pebbles picked up by the butts")
+    h.bow=h.bow or k==3
+    h.sling=h.sling or k==2
+    if pos.distance_to(Vector2(0,34))<2.:
+        yaw=atan2(pos.x-BUTTS.x,pos.y-BUTTS.y)
+        pitch=atan2(bull.y-point(pos,1.61).y,pos.distance_to(BUTTS))
+
+func fire_at_straw()->void:
+    if flight>0.:return
+    var h:=world.holding
+    if pos.distance_to(BUTTS)>24.:
+        tell("The straw target is just west of the valley entrance.")
+        return
+    if kit!=3 and not h.stones:
+        h.stones=6
+        tell("You collect six more pebbles.")
+        return
+    var ray:=-eye.basis.z
+    var span:=(bull-eye.position).dot(ray)
+    origin=eye.position+eye.basis*Vector3(.24,-.12,-.49)
+    finish=eye.position+ray*span
+    var error:=finish.distance_to(bull)
+    if span<1. or error>1.6:
+        tell("Aim at the straw disc to take a turn.")
+        return
+    if kit!=3:h.stones-=1
+    h.spent+=1
+    points=3 if error<.19 else (1 if error<.83 else 0)
+    flight=.4
+    tossed.show()
+
+func sport_tick(dt:float)->void:
+    if pos.distance_to(BUTTS)>24.:kit=0
+    for i:int in props.size():
+        props[i].visible=kit==i+1 and not seated and not binoculars
+        props[i].rotation.x=-flight*.7
+    if flight>0.:
+        flight=maxf(0.,flight-dt)
+        var a:=1.-flight/.4
+        tossed.position=origin.lerp(finish,a)+Vector3.UP*.8*a*(1.-a)
+        if flight==0.:
+            tossed.hide()
+            world.holding.targets+=points
+            tell(("Gold!" if points==3 else ("On the straw" if points else "Just wide"))+"    ·    %d points"%world.holding.targets)
+    if kit and not binoculars:
+        prompt=str(["","Pebble","Slingshot","Bow"][kit])+"    ·    E   Try the straw target     0   Stow"
+    elif pos.distance_to(Vector2(0,34))<2.:
+        prompt="Target practice    1   Pebble    2   Slingshot    3   Bow    ·    Pad right to cycle"

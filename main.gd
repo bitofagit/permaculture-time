@@ -47,12 +47,15 @@ func _ready() -> void:
     for i:int in V.COUNT:
         if not grove.clear_position(V.position_of(i)):state.set_solid(i)
     wildlife.setup(grove)
+    add_child(stock)
     farmer.setup(false)
     add_child(climbing_rig)
     climbing_rig.setup(farmer,grove)
     weather.surfaces.assign([crops.nursery,lane.cloth,land.ground,land.fells,grove.powder,grove.meadow_mat,climbing_rig.apple_mat,climbing_rig.foliage,preload("res://render_3d/botanical.tres")])
     mate.setup(true)
     sound.setup(assets(["rain.wav","rain.ogg"]))
+    sound.add_child(sound.sampler)
+    sound.external_score=sound.sampler.setup(assets(["garden.mid"]))
     var canvas:=CanvasLayer.new()
     add_child(canvas)
     hud.state=state
@@ -62,6 +65,7 @@ func _ready() -> void:
         state.garden.web=state.garden.Web.new()
         state.garden.census(state.water,state.minute)
         hud.bindings.load_profile("user://controls.cfg")
+        hud.load_seeds()
         hud.book.load_preferences(hud.book.FILE)
     hud.clock=clock
     hud.cam=cam
@@ -145,6 +149,10 @@ func _process(delta:float) -> void:
     var dt:=minf(delta,.10)
     sync_pointer()
     pad_frame(dt)
+    if hud.dial>=0:
+        last_play_usec=0
+        hud.queue_redraw()
+        return
     if hud.welcome and not away:front_tick(dt)
     if not away:hud.update_drill(dt)
     if hud.menu=="Valley":
@@ -211,9 +219,22 @@ func _process(delta:float) -> void:
         if hud.resting and state.minute>=wake:command("wake")
         present(dt)
         autosave(play_dt)
+    if hud.quiet_garden and (clock.testing or not hud.clean or hud.menu!=""):
+        hud.quiet_garden=false
+        hud.clean=false
+    sound.hush=lerpf(sound.hush,25. if hud.quiet_garden else 0.,1.-exp(-dt))
+    var report:=sound.calendar(dt,state.minute,clock.waiting or dragging=="scrub" or clock.reverse,clock.speed()>16,freeze)
+    if report!="":
+        hud.turn_text=report
+        hud.turn_left=8.
+    if freeze:
+        hud.scan_down=false
+        hud.scan_tick(0.)
+    if not freeze:hud.turn_left=maxf(0.,hud.turn_left-dt)
     sound.flow(dt,rills.centre,rills.strength,1. if freeze else cam.view)
     sound.sync(dt,sky_rain*(1.-weather.snowing),cam.view,state.pace.length(),mini(16,clock.speed()),freeze,cam.indoors,weather.dusk)
     sound.time_music(dt,clock.preview_count,clock.testing,freeze)
+    sound.pulse(dt,clock.testing,freeze)
     hud.queue_redraw()
 
 func present(dt:float) -> void:
@@ -225,6 +246,7 @@ func present(dt:float) -> void:
     survey.fresh=false
     if not clock.testing:survey.scan(cam,state,grove,dt)
     if survey.covered:cam.sample_hit=false
+    if hud.scan_tick(dt):sound.play("bloom")
     var overhead:=cam.overhead()
     var planning:=cam.kind==Cam.Kind.PLAN
     var lens:=cam.kind==Cam.Kind.LENS
@@ -305,6 +327,9 @@ func present(dt:float) -> void:
     grove.lanterns.sync(weather.dusk)
     weather.drops.visible=weather.drops.emitting and not cam.indoors and cam.view<.8
     weather.drops.speed_scale=motion.rain_speed
+    stock.visible=not cut
+    stock.sync(state,dt if hud.menu=="" and not clock.waiting else 0.,cam.overhead())
+    wildlife.herding=stock.gather
     wildlife.sync(motion,sky_rain,cam.view,cam.position,state.garden,state.sun_direction().y)
     grove.meadow_mat.set_shader_parameter("farm_time",motion.weather)
     land.ground.set_shader_parameter("farm_time",motion.weather)

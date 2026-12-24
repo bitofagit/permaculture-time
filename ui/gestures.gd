@@ -9,6 +9,8 @@ var away:=false
 var activation_frame:=-1
 
 func leave_window() -> void:
+    hud.searching=-1
+    hud.scan_down=false
     if away or closing:return
     end_growth()
     hud.slider=-1
@@ -69,6 +71,11 @@ func _unhandled_input(event:InputEvent) -> void:
         sync_pointer()
         return
     var key:=event as InputEventKey
+    if key and key.keycode==KEY_E:
+        if not key.pressed:hud.scan_down=false
+        if cam.kind==Cam.Kind.LENS and hud.menu=="":
+            if not key.echo:hud.scan_down=key.pressed
+            return
     if key and (key.keycode==KEY_SHIFT or key.physical_keycode==KEY_SHIFT) and dragging=="scrub":
         if not key.echo:scrub_precision(key.pressed)
         return
@@ -166,6 +173,7 @@ func _unhandled_input(event:InputEvent) -> void:
                     previous_tip=Vector2.INF
             return
         hud.pointer=b.position
+        if not b.pressed:hud.searching=-1
         if b.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
             if not b.pressed and dragging=="scrub":
                 # A quick second grab is still a drag. Confirm only a

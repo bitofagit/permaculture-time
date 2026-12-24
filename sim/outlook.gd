@@ -24,6 +24,7 @@ func soil_day(w:Walk) -> void:
     var f:=w.water
     var weather:=weather_day(w,w.minute-DAY)
     var rain:=weather.x
+    f.patch.holding.intercept(f.surface,rain)
     var roof_total:=rain*f.roof.size()
     var collected:=mini(f.BUTT_CAP-f.butt,roof_total)
     f.butt+=collected
@@ -44,7 +45,9 @@ func soil_day(w:Walk) -> void:
         var available:=rain+f.surface[i]
         var soak:=mini(available,f.drainage[i]*144)
         var soil:=soak+f.absorbed[i]
-        var lost:=mini(soil,f.patch.evaporation(f.treatment[i],weather.y))
+        var drying:=weather.y
+        if w.holding.cover==1 and w.holding.contains(i):drying=roundi(drying*.70)
+        var lost:=mini(soil,f.patch.evaporation(f.treatment[i],drying))
         soil-=lost
         var deep:=mini(maxi(soil-16000,0),room)
         room-=deep
@@ -73,9 +76,14 @@ func step(w:Walk,minutes:int,age:int) -> void:
         w.home.advance(w.minute+minutes-left,left,w.water.climate,w.water.weather_seed)
         w.pace_helper=Vector2.ZERO
         w.stamina=mini(100,w.stamina+left)
+    w.chores(w.minute,minutes)
     w.minute+=minutes
     w.water.tick+=minutes
-    if age%DAY==0:soil_day(w)
+    if age%DAY==0:
+        var prior:=w.water.exported_ml
+        soil_day(w)
+        # Daily runoff is an estimate. Spread its visible wheel impulse over this hour.
+        w.home.charge+=w.holding.generate(w.water.exported_ml-prior,w.minute,w.home.CAPACITY-w.home.charge)
     if age%60==0:w.garden.advance(w.water,w.minute-60,60)
     w.tick_rain=w.shower_at(w.minute)
     if w.flag>=0:w.flag_flow=0

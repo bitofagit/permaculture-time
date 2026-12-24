@@ -6,7 +6,7 @@ var draft:=Rules.new()
 var pending:=""
 var slider:=-1
 var swash:GradientTexture2D
-const INDEX:Array[String]=["Farm","Challenge","Consultant","Survival","Worm Food","Creative","Custom scenario","Developer"]
+const INDEX:Array[String]=["Farm","Challenge","Consultant","Survival","Worm Food","Creative","Custom scenario","Developer","Inspector Gardener"]
 const EVERY:Array[String]=[
     "Work with the seasons, meet the neighbours and learn the tools by hand.",
     "Mabel’s after three winter cabbages for Christmas. Kit needs three apples. Start with a small purse and decide when to buy rooftop solar.",
@@ -15,7 +15,8 @@ const EVERY:Array[String]=[
     "Some people leave a house. Others leave a haunted compost heap. Meet the ghosts of the croft and tend a memorial orchard.",
     "Place mature plants, test rain and try designs without a time limit. Landscape and campaign editors are planned.",
     "Design a game around your own pace, weather penalties, market and community.",
-    "Inspect water, root zones and contours with all goggles available and unlimited time trials."
+    "Inspect water, root zones and contours with all goggles available and unlimited time trials.",
+    "Parachute into an existing plot. Take a minute to scout. Bring evidence to your neighbour and agree on one change to try."
 ]
 var mode_index:=2
 
@@ -39,24 +40,19 @@ func front_view() -> void:
             note(p+Vector2(40,124),"Your next autosave will replace the current one. Your manual saves will stay in their slots.",655)
             choice("front_back",p+Vector2(40,211),"Cancel   ·   Esc",274)
             choice("front_yes",p+Vector2(333,211),"Start farm",366,true)
-        "biomes","mods","community":
-            var land:=front=="biomes"
-            var o:=sheet("Choose a biome" if land else ("Community" if front=="community" else "Mods"),"MOSSBECK    /    FIELD NOTES")
+        "biomes":region_page()
+        "detective":case_page()
+        "mods","community":
+            var o:=sheet(("Community" if front=="community" else "Mods"),"MOSSBECK    /    FIELD NOTES")
             if front=="community":
                 note(o+Vector2(45,208),"Find a demonstration garden, explore open machinery or study agroecology. Each link opens in your browser.",897)
                 for i:int in LINKS.size():
                     var label:String=["Permaculture Association   /   LAND network","Open Source Ecology   /   Global Village Construction Set","FAO   /   The ten elements of agroecology"][i]
                     button("link"+str(i),Rect2(o+Vector2(45,300+91*i),Vector2(961,70)),label+"    ↗",false,false,22)
-            elif land:
-                txt(o+Vector2(44,220),"Yorkshire uplands",34,SNOW,display)
-                note(o+Vector2(44,272),"A south-facing slope with a beck, exposed ridges, clay pockets and a sheltered farmhouse. This is the playable landscape.",859)
-                choice("front_back",o+Vector2(44,362),"Use Yorkshire uplands",312,true)
-                txt(o+Vector2(44,501),"PLANNED LANDSCAPES",16,BRASS,caps)
-                note(o+Vector2(44,554),"Sandy coast   /   Dry woodland   /   Cool highlands",900,PALE,25)
             else:
                 txt(o+Vector2(44,218),"Local replacements",30,SNOW,display)
                 note(o+Vector2(44,280),"You can already replace the orchard apple model and rain sound with files you own. Put apple.glb or rain.ogg in the overrides folder. Relaunch to see the change.",867)
-                note(o+Vector2(44,410),"A mod browser and campaign editor are planned. This build doesn’t install third-party scripts.",851,BRASS)
+                note(o+Vector2(44,410),"For your own time-lapse music, add garden.mid with C4.wav and optional drum.wav. Use MIDI 60 for middle C and channel 10 for the drum. Restart the game.",851,BRASS)
                 choice("front_folder",o+Vector2(44,533),"Open local overrides folder",390,true)
 
 func home_view() -> void:
@@ -121,22 +117,22 @@ func home_view() -> void:
 func modes_view() -> void:
     var o:=sheet("Other modes","MOSSBECK    /    CHOOSE A LIFE")
     for i:int in INDEX.size():
-        button("pick"+str(i),Rect2(o+Vector2(42,172+57*i),Vector2(334,48)),INDEX[i],mode_index==i)
+        button("pick"+str(i),Rect2(o+Vector2(42,162+54*i),Vector2(334,48)),INDEX[i],mode_index==i)
     var p:=o+Vector2(425,215)
-    var status:String=["FARM","VILLAGE REQUESTS","CAREER    /    3 CLIENTS","COMMUNITY    /    PILOT","IN DEVELOPMENT","SANDBOX","SCENARIO BUILDER","FIELD TOOLS"][mode_index]
+    var status:String=["FARM","VILLAGE REQUESTS","CAREER    /    3 CLIENTS","COMMUNITY    /    PILOT","IN DEVELOPMENT","SANDBOX","SCENARIO BUILDER","FIELD TOOLS","A FIELD MYSTERY"][mode_index]
     txt(p,status,15,BRASS,caps)
     txt(p+Vector2(0,70),INDEX[mode_index],38,SNOW,display)
     note(p+Vector2(0,123),EVERY[mode_index],543,PALE,23)
     if mode_index==4:
         note(p+Vector2(0,300),"The ghost story and human composting campaign are planned for a later build.",536,BRASS)
     else:
-        var label:String=["Start farm","Start challenge","Open practice","Community survival","","Start creative","Choose rules","Start developer"][mode_index]
+        var label:String=["Start farm","Start challenge","Open practice","Community survival","","Start creative","Choose rules","Start developer","Fly to the garden"][mode_index]
         choice("enter_mode",p+Vector2(0,344),label+"   →",367,true)
 
 func settings_view() -> void:
     var o:=sheet("Settings","MOSSBECK    /    DISPLAY AND CONTROLS")
     var keys:Array[String]=["quality","sound","rain_mix","screen","gain","zoom_gain","invert","digital"]
-    var labels:Array[String]=["Graphics   ·   "+("Full" if high else "Light"),"Sound   ·   "+("Muted" if muted else "On"),"Rain   ·   "+RAIN_LEVELS[rain_level],"Toggle full screen","Mouse look   ·   "+FEEL[gain],"Zoom   ·   "+FEEL[zoom_gain],"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),"Clock   ·   "+("Analogue" if analogue else "Digital")]
+    var labels:Array[String]=["Graphics   ·   "+("Ultra" if ultra else ("Full" if high else "Light")),"Sound   ·   "+("Muted" if muted else "On"),"Rain   ·   "+RAIN_LEVELS[rain_level],"Toggle full screen","Mouse look   ·   "+FEEL[gain],"Zoom   ·   "+FEEL[zoom_gain],"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),"Clock   ·   "+("Analogue" if analogue else "Digital")]
     for i:int in keys.size():
         button(keys[i],Rect2(o+Vector2(43+493*floori(i/4.),203+89*(i%4)),Vector2(473,66)),labels[i],false,false,21)
     pad_settings(o+Vector2(43,549),963.)
@@ -147,6 +143,7 @@ func adjust_slider(id:int,x:float) -> void:
 
 func scenario_view() -> void:
     var o:=sheet("Custom scenario","NEW FARM    /    YORKSHIRE UPLANDS")
+    choice("biomes",o+Vector2(594,39),"Regional cases",218)
     for i:int in 3:
         var p:=o+Vector2(60,201+101*i)
         txt(p,Rules.LABELS[i],20,SNOW,bold)
@@ -195,6 +192,7 @@ const Board:=preload("res://render_3d/valley_drill.gd")
 var board:Board
 
 func update_drill(dt:float) -> void:
+    museum_tick(dt)
     if menu!="Start" or front!="survival":
         if board:
             board.queue_free()
@@ -263,9 +261,19 @@ func fell_hud()->void:
         draw_line(c-Vector2(25,0),c+Vector2(25,0),SNOW,1.6,true)
         draw_line(c-Vector2(0,25),c+Vector2(0,25),SNOW,1.6,true)
     panel(Rect2(29,26,406,65),NIGHT,18)
-    txt(Vector2(52,66),"Upper Beck   /   %d of 7 seen"%state.diary.count(),23,SNOW,display)
+    txt(Vector2(52,66),trail.T.habitat(trail.pos)+"   /   %d of 7 seen"%state.diary.count(),23,SNOW,display)
     panel(Rect2(size.x-425,26,395,65),NIGHT,18)
     txt(Vector2(size.x-400,66),"B  Bestiary       F4  Return to farm",20,SNOW,bold)
+    var target:=trail.T.SITES[trail.destination]-trail.pos
+    var pin:=Vector2(c.x,56)
+    var arrow:=target.normalized().rotated(trail.yaw)
+    panel(Rect2(pin.x-196,23,392,69),NIGHT,15)
+    var hub:=pin-Vector2(164,0)
+    draw_arc(hub,19.,0,TAU,36,BRASS,2.,true)
+    draw_line(hub-arrow*11,hub+arrow*13,MINT,3.,true)
+    draw_circle(hub+arrow*13,4.,BRASS)
+    txt(pin+Vector2(-132,-3),trail.T.PLACES[trail.destination]+"   ·   "+trail.T.bearing(target)+"   "+str(roundi(target.length()))+" m",18,SNOW,bold)
+    txt(pin+Vector2(-132,21),"R   Routes     ·     %d / 30 notes"%state.holding.discoveries(),16,BRASS)
     if not trail.seated:draw_circle(c,3.,BRASS)
     panel(Rect2(c.x-407,size.y-117,814,93),NIGHT,19)
     centre(Vector2(c.x,size.y-78),trail.notice if trail.duration>0 else trail.prompt,21,BRASS)
@@ -346,3 +354,256 @@ func binding_view()->void:
     centre(p+Vector2(365,114),b.title(b.tab,b.pending),34,SNOW,display)
     centre(p+Vector2(365,164),"Press a key" if keys else "Press a button, paddle or trigger",22,MINT)
     centre(p+Vector2(365,216),"Esc or click to cancel    ·    %d s"%ceili(b.timeout),17,BRASS)
+
+const Trails:=preload("res://sim/trails.gd")
+var stories:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/valley_notes.json"))
+var narrator:=0
+var saying:=""
+var voice_rng:=RandomNumberGenerator.new()
+func remark(speaker:int)->String:
+    var key:=str(["owlwords","mabel","kit"][speaker])
+    var groups:Array=stories[key]
+    var lines:Array=groups[floori(posmod(W.Season.month(state.minute)-2,12)/3.)]
+    var chosen:=voice_rng.randi_range(0,lines.size()-1)
+    if str(lines[chosen])==saying:chosen=(chosen+1)%lines.size()
+    saying=str(lines[chosen])
+    return saying
+
+func ramble_book()->void:
+    var r:=ramble
+    var h:=state.holding
+    draw_rect(Rect2(Vector2.ZERO,size),Color("0922229c"))
+    var o:=sheet("Mossbeck market" if r.town else "Across the valley","WEEKLY EXCHANGE" if r.town else "FIELD NOTES    /    %d OF 30"%h.discoveries(),"Walk")
+    hits["walk_more"]=hits["front_back"]
+    hits.erase("front_back")
+    if r.town:
+        var week:=floori(state.day()/7.)
+        txt(o+Vector2(44,193),"Week %d    ·    %d p    ·    Trust %d    ·    %s"%[week+1,state.trade.pennies,h.trust,"Village steward" if h.trust>=8 else ("Known grower" if h.trust>=3 else "Visitor")],21,MINT,bold)
+        var names:Array[String]=["Harvest supper","Seed Saturday","Orchard work party","Winter store"]
+        var prompts:Array[String]=["The supper club needs fruit. Keep the best for market or share an apple?","A neighbour wants a stall at the seed fair. Donate an apple for their lunch?","The pruning group forgot lunch. Share a piece of fruit with them?","The village pantry is short this week. Will you share an apple?"]
+        txt(o+Vector2(44,247),names[week%4],29,SNOW,display)
+        note(o+Vector2(44,286),prompts[week%4],932,PALE,19)
+        choice("trail_give",o+Vector2(44,348),"Share apple  ·  +2 trust",294,true)
+        choice("trail_sell",o+Vector2(354,348),"Sell apple  ·  %d p"%state.trade.price(0),293)
+        choice("trail_logs",o+Vector2(661,348),"Buy two logs  ·  2 p",315)
+        choice("trail_speak",o+Vector2(44,405),"Talk to Mabel",294)
+        choice("trail_kit",o+Vector2(354,405),"Talk to Kit",293)
+        choice("trail_council",o+Vector2(661,405),"Host a workday  ·  4 p",315)
+        txt(o+Vector2(46,500),"Basket   ·   %d apples       %s"%[state.garden.basket[0],"Shared this week" if h.shared==week else "New invitation"],18,BRASS,bold)
+        note(o+Vector2(45,548),r.report,933,SNOW,21)
+        return
+    for j:int in 6:
+        choice("trail_page"+str(j),o+Vector2(38+164*j,168),Trails.ROUTES[j],156,j==r.page)
+    for j:int in 5:
+        var i:=r.page*5+j
+        var a:=o+Vector2(46,240+j*67)
+        var d:=Trails.SITES[i]-r.pos
+        var seen:=bool(h.stamps&(1<<i))
+        txt(a+Vector2(0,20),("✓  " if seen else "")+Trails.PLACES[i]+"    ·    "+Trails.bearing(d)+"  "+str(roundi(d.length()))+" m",21,MINT if seen else SNOW,bold)
+        txt(a+Vector2(0,45),Trails.HINTS[i] if seen else "Walk close and press E to make a note.",17,PALE)
+        choice("trail_pin"+str(i),a+Vector2(655,0),"Mark",118,r.destination==i)
+        choice("trail_go"+str(i),a+Vector2(789,0),"Visit",163)
+    choice("trail_go20",o+Vector2(44,597),"Town square",206,true)
+    choice("trail_animals",o+Vector2(265,597),"Bestiary",161)
+    txt(o+Vector2(455,626),"Mark sets a bearing. Visit takes you to the path.",17,BRASS)
+
+var yard_tab:=0
+var yard_note:=""
+var yard_at:=Vector2.ZERO
+const TABS_YARD:Array[String]=["People","Livestock","Soil & cover","Power & heat","Habitats"]
+func yard_view()->void:
+    draw_rect(Rect2(Vector2.ZERO,size),Color("031a1a80"))
+    var h:=state.holding
+    var f:=state.water
+    var o:=sheet("Farm & crew","MOSSBECK   /   %d p    •    %d TIME POINTS    •    %d TRUST"%[state.trade.pennies,state.points(),h.trust],"Close")
+    for j:int in 5:choice("yardtab"+str(j),o+Vector2(42+j*196,163),TABS_YARD[j],187,j==yard_tab)
+    var rows:Array[Array]=[]
+    var body:=""
+    match yard_tab:
+        0:
+            body="Energy %d    ·    Morale %d    ·    Health %d    ·    Strength %d / 10"%[h.energy,h.morale,h.health,h.strength()]
+            rows=[
+                ["meal","Dinner from the basket","One bean serving or apple. A bean meal supports the next day’s practice."],
+                ["idle","Stay a while","Return to real time with a clear view and a quieter score. H brings the HUD back."],
+                ["ask","Ask Professor Lint","The goggled owl, Mabel and Kit have seasonal advice."],
+                ["volunteer","Invite a volunteer","4 trust. A shared day off helps a tired volunteer stay."],
+                ["employee","Offer paid work","3 p now and at midnight. Missed wages hurt morale."],
+                ["restteam","Tea break","Crew morale %d  ·  %s. Costs 1 p and restores 18 morale."%[h.spirit,str(["No helper","Volunteer","Paid worker"][h.worker])]]]
+        1:
+            body="Run litter %d    ·    Slug activity %d / 100    ·    Poached patches %d"%[h.litter,h.slugs,h.compacted]
+            rows=[
+                ["dog",("Gather sheep" if not h.herd else "Heel") if h.dog else "Adopt Bracken","Call the collie to the flock or back to your side."],
+                ["hens","Move tractor" if h.hens>=0 else "Build chicken tractor","East field  ·  %d days here. Hens scratch the surface at dawn."%h.hen_days],
+                ["ducks","Release ducks" if h.ducks else "Build duck house","Ducks follow the wet hollow. Check the slug index by the path."],
+                ["automatic","Dawn release  ·  "+("On" if h.duck_auto else "Off"),"At 07:00, open the duck run once. Keep muck out of the beck."],
+                ["pigs","Move pig hurdles" if h.pigs>=0 else "Build pigsty","%d days here. Wet ground or over five days can reduce drainage."%h.pig_days]]
+        2:
+            body="Greens %d    ·    Browns %d    ·    Compost %d    ·    %s"%[h.green,h.brown,state.compost_left(),"Heap idle" if h.heap<0 else "%d days left"%h.batch_days(state.minute)]
+            rows=[
+                ["blend","Mix compost","One green and one brown. A finished batch yields three portions."],
+                ["litter","Collect bedding","Move two litter units into the heap supplies for composting."],
+                ["net","Rig shade net","Over 3 × 5 m. Slower drying and less light. Aim at open soil first."],
+                ["tunnel","Raise polytunnel","Warmer, sheltered soil. Rain runs off both sides. Check water."],
+                ["clear","Take down cover","Current plot    ·    "+h.LABELS[h.cover]+"    /    One frame to move between beds."]]
+        3:
+            var watts:=0
+            var air:=state.air()
+            if state.home.panels and state.sun_direction().y>0.:watts=60 if air.cloud>.52 else 120
+            body="Battery %d / 600 Wh    ·    Solar ~%d W    ·    Wheel stored %d Wh    ·    %d logs"%[state.home.charge,watts,h.hydro_wh,h.logs]
+            rows=[
+                ["mill","Uncouple wheel" if h.wheel else "Connect wheel","Only outgoing water turns the generator. Standing water adds no power."],
+                ["tank","Trace rainfall","Shed roof → 240 L tank → overflow. Tank %.1f L. Well %.1f L."%[f.butt*.001,f.aquifer*.001]],
+                ["burn","Feed hearth","One log gives eight hours. A warm winter night improves recovery."],
+                ["stoke","Winter timer  ·  "+("On" if h.auto_fire else "Off"),"At midnight, light the hearth in winter if a log is available."],
+                ["supply","Check supplies","Buy logs at the town square or visit the first stop of each trail."]]
+        4:
+            body="Small refuges    /    Lens 8 shows likely activity close to each site."
+            rows=[
+                ["wall","Stone wall   ·   built" if h.wall else "Build a sunny wall","East field (10, 8). Lizards hunt small insects on warm days."],
+                ["pond","Pond   ·   dug" if h.pond else "Dig a wildlife pond","Hollow (4, −4). Frogs take small slugs on milder nights."],
+                ["manual","Read the Almanac","Compare scent, mixed cover and flowers. See who eats whom."],
+                ["today","This month","Advice for this Yorkshire season."]]
+    txt(o+Vector2(47,250),body,21,BRASS,bold,HORIZONTAL_ALIGNMENT_LEFT,970.)
+    for j:int in rows.size():
+        var p:=o+Vector2(44,263+(51 if rows.size()>5 else 59)*j)
+        var row:Array=rows[j]
+        choice("farm_"+str(row[0]),p,str(row[1]),260)
+        note(p+Vector2(284,24),str(row[2]),663,PALE,17)
+    note(o+Vector2(45,604),yard_note,962,MINT,19)
+
+const Cabinet:=preload("res://render_3d/cabinet.gd")
+var cabinet:Cabinet
+var regions:=preload("res://sim/regions.gd").new()
+var wildlife_card:=false
+var case_parent:="home"
+var landing:=0.
+var scout:=0.
+var searching:=-1
+var dwell:=0.
+var found:=0
+var report_step:=0
+var diagnosis:=-1
+var remedy:=-1
+var assignment:=-1
+const AREAS:Array[String]=["Gateway","Watercourse","Canopy","Bean bed"]
+const FINDINGS:=[
+    ["Deep hoof marks. Puddles stay after rain.","The beck runs clear below the field.","New leaves on the willow.","Yellowing runs along the wet track."],
+    ["Crumbly soil where the path ends.","The bank still has thick roots.","Old branches cast uneven shade.","Clusters of aphids on curled young tips."]]
+const CALLS:Array[String]=["Mabel   /   My beans have gone pale since the storm.","Kit   /   The new bean leaves are curling up."]
+const REASONS:Array[String]=["Trampling limits drainage","Aphids feed on shoot tips","Too much shade everywhere"]
+const FIXES:Array[String]=["Clear the whole hedge","Spare the wet gate, divert feet","Check aphids and foster predators"]
+
+func case_command(id:String)->void:
+    if id.begins_with("pin"):id="scan"+id.trim_prefix("pin")
+    if id=="start":
+        assignment=(assignment+1)%2
+        landing=3.
+        scout=60.
+        report_step=0
+        found=0
+        diagnosis=-1
+        remedy=-1
+        searching=-1
+        dwell=0.
+    elif id.begins_with("scan") and landing<=0. and not report_step:
+        searching=clampi(id.trim_prefix("scan").to_int(),0,3)
+        dwell=0.
+    elif id=="report" and landing<=0.:
+        searching=-1
+        report_step=1
+    elif id.begins_with("reason"):
+        diagnosis=id.trim_prefix("reason").to_int()
+        report_step=2
+    elif id.begins_with("fix"):
+        remedy=id.trim_prefix("fix").to_int()
+        report_step=3
+
+func museum_tick(dt:float)->void:
+    if menu!="Start" or front not in ["biomes","detective"]:
+        if cabinet:
+            cabinet.queue_free()
+            cabinet=null
+        return
+    if not cabinet:
+        cabinet=Cabinet.new()
+        add_child(cabinet)
+    var visit:=front=="detective"
+    if visit and report_step==0:
+        if landing>0.:landing=maxf(0.,landing-dt)
+        else:
+            scout=maxf(0.,scout-dt)
+            if searching>=0:
+                dwell+=dt
+                if dwell>=1.35:
+                    found|=1<<searching
+                    searching=-1
+            if scout<=0.:
+                case_command("report")
+                hits.clear()
+    cabinet.display("province_dales" if visit else regions.item(),landing if visit else 0.)
+
+func region_page()->void:
+    var r:=regions
+    var o:=sheet("Restoration cases","REGIONAL FIELD VISITS    /    TWO DECISIONS PER VISIT")
+    for i:int in 5:choice("atlas_site"+str(i),o+Vector2(42+196*i,162),r.TITLES[i],185,r.site==i)
+    if cabinet:draw_texture_rect(cabinet.get_texture(),Rect2(o+Vector2(60,214),Vector2(330,330)),false)
+    var a:=o+Vector2(435,264)
+    txt(a,r.SITE[r.site],25,SNOW,display)
+    if r.stage<2:
+        note(a+Vector2(0,50),r.START[r.site] if r.stage==0 else r.NEXT[r.site],558,PALE,19)
+        for i:int in 2:choice("atlas_"+("a" if i==0 else "b"),a+Vector2(0,141+58*i),str(r.CHOICES[r.site][r.stage][i]),541)
+    else:
+        note(a+Vector2(0,66),"Visit complete    /    %d of 2 choices helped the site."%r.score,510,SNOW,22)
+        choice("atlas_retry",a+Vector2(0,143),"Try a different approach",420,true)
+    note(a+Vector2(0,286),r.last if r.last!="" else "These visits leave your Yorkshire farm untouched.",537,MINT,19)
+    if r.site in [1,2,3]:
+        choice("atlas_wild",o+Vector2(508,92),"Wildlife   /   "+("Hide" if wildlife_card else "Read"),251,wildlife_card)
+        if wildlife_card:
+            for key:String in ["atlas_a","atlas_b","atlas_retry"]:hits.erase(key)
+            plate(Rect2(o+Vector2(421,222),Vector2(602,399)),17)
+            txt(a+Vector2(18,24),"Leave a way through",30,BRASS,display)
+            var visitor:="snakes" if r.site==2 else "snakes or scorpions"
+            note(a+Vector2(18,87),"A gap under a rock may shelter "+visitor+". Leave animals undisturbed. Give them space and choose another path. No reward depends on a closer look.",504,SNOW,22)
+            note(a+Vector2(18,266),"A local guide can tell you which species live here. There is no need to handle wildlife to record a sighting.",515,PALE,19)
+    if r.site==4:note(o+Vector2(52,572),"Restricted site. No food crops.",333,BRASS,19)
+    else:
+        var id:=r.item().trim_prefix("flora_")
+        var title:="Compare climates" if r.site==0 else "Explore plants"
+        if r.specimen>=0:title=id.capitalize()
+        choice("atlas_plant",o+Vector2(51,530),title+"   →",329)
+        note(o+Vector2(53,599),str(r.PURPOSE.get(id,"Browse the 3D collection.")),356,PALE,16)
+
+func case_page()->void:
+    var o:=sheet("Inspector Gardener","ALLOTMENT SERVICE    /    VISIT %02d"%(assignment+1))
+    if cabinet:draw_texture_rect(cabinet.get_texture(),Rect2(o+Vector2(38,166),Vector2(420,420)),false)
+    var a:=o+Vector2(485,197)
+    note(a,CALLS[assignment],515,BRASS,22)
+    if landing>0.:
+        note(a+Vector2(0,98),"Coming in to land… Your minute starts on touchdown.",488,PALE)
+        return
+    if report_step==0:
+        txt(a+Vector2(0,76),"%d s    /    Hold a site to scan"%ceili(scout),21,MINT,bold)
+        for i:int in 4:
+            var p:=a+Vector2(0,101+77*i)
+            choice("case_scan"+str(i),p,str(i+1)+"   "+AREAS[i],172,searching==i)
+            # Pins on the study and the text buttons share a scan handler.
+            var spot:Vector2=[Vector2(322,457),Vector2(170,416),Vector2(291,330),Vector2(252,476)][i]
+            var mark:=o+spot
+            hits["case_pin"+str(i)]=Rect2(mark-Vector2.ONE*20.,Vector2.ONE*40.)
+            draw_circle(mark,16.,MINT if found&(1<<i) else BRASS)
+            draw_circle(mark,13.,DEEP)
+            centre(mark+Vector2(0,6),str(i+1),16,SNOW)
+            if found&(1<<i):note(p+Vector2(184,17),str(FINDINGS[assignment][i]),331,PALE,17)
+            elif searching==i:draw_arc(p+Vector2(204,23),17,-PI*.5,TAU*dwell/1.35-PI*.5,45,BRASS,5.,true)
+        choice("case_report",o+Vector2(90,579),"Talk to the grower",337,true)
+    elif report_step<3:
+        txt(a+Vector2(0,105),"What’s going wrong?" if report_step==1 else "What would you try?",26,SNOW,display)
+        for i:int in 3:
+            choice(("case_reason" if report_step==1 else "case_fix")+str(i),a+Vector2(0,142+68*i),REASONS[i] if report_step==1 else FIXES[i],509)
+        note(o+Vector2(61,560),str(FINDINGS[assignment][3]) if found&8 else "No bean-bed sample this time.",360,MINT,18)
+    else:
+        var proof:=(found&8)!=0 and (assignment==1 or (found&1)!=0)
+        var ok:=diagnosis==assignment and remedy==assignment+1 and proof
+        note(a+Vector2(0,86),"“That fits what you found. Come back for tea and see how they get on.”" if ok else "“Let’s have another look together. There’s no rush.”",493,MINT,23)
+        note(a+Vector2(0,214),"Follow the yellow row back to the trampled gate. Rest the wet ground and compare new growth." if not assignment else "Look beneath curled leaves. Check for aphids and their predators before deciding whether to intervene.",502,PALE,20)
+        choice("case_start",a+Vector2(0,341),"Fly to the next case",397,true)

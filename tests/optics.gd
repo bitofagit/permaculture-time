@@ -119,7 +119,8 @@ func _ready() -> void:
     test(c.mag>1.,"goggles touch zoom")
     key(KEY_X)
     key(KEY_X)
-    test(c.optic==c.Optic.DISTANCE and c.overlay()==-1,"Farm has two lenses")
+    test(c.optic==c.Optic.WATER and c.overlay()==1,"Farm cycles through the expanded optics")
+    key(KEY_1)
     key(KEY_TAB)
     await frames(4)
     angle=c.yaw

@@ -1,0 +1,307 @@
+{
+  "crops": {
+    "apple": [
+      "Oval leaves with a pale felted underside on woody shoots",
+      "Open sunny plots with a little wind shelter suit it",
+      "Watch which bees visit blossom on the sheltered sunny side"
+    ],
+    "damson": [
+      "Small oval leaves and dark bark on a compact plum tree",
+      "Cooler gardens with morning sun often suit this plum",
+      "Note whether blossom opens earlier beside a warm wall"
+    ],
+    "hawthorn": [
+      "Lobed leaves and pale blossom clusters on thorny twigs",
+      "Windy field margins and hedges are typical places",
+      "Record which insects visit the white flowers in late spring"
+    ],
+    "hazel": [
+      "Round hairy leaves and hanging catkins on multi-stemmed shrubs",
+      "Light shade on woodland edges and hedges suits hazel",
+      "Track catkin opening as winter light slowly lengthens"
+    ],
+    "yorkshire_rhubarb": [
+      "Huge crinkled leaves on thick red-green stalks from a crown",
+      "Cool moist ground in a bright kitchen plot suits it",
+      "Compare leaf size on crowns in full sun and light shade"
+    ],
+    "comfrey_b14": [
+      "Large bristly leaves and hanging bell flowers on a stout clump",
+      "Damp beds with sun or light shade support strong growth",
+      "Watch bees work the bells while the clump widens each season"
+    ],
+    "alder": [
+      "Rounded toothed leaves and small woody cones on wet-site trees",
+      "Damp hollows and streamside ground with light suit alder",
+      "Observe how roots hold wet soil as water rises and falls"
+    ],
+    "blackcurrant": [
+      "Lobed leaves that smell strongly when rubbed on the bush",
+      "Cooler plots with sun and moist soil suit this bush",
+      "Note flower clusters and later berry swell on sheltered stems"
+    ],
+    "broad_bean": [
+      "Upright stems with paired oval leaflets and black-marked flowers",
+      "Open beds in the cool spring season suit this crop",
+      "Watch bees enter the flowers and note pods forming afterwards"
+    ],
+    "rosemary": [
+      "Narrow needle leaves on woody stems with a strong scent",
+      "A sunny well-drained spot with shelter suits rosemary",
+      "See if bees visit the pale flowers on warm sheltered days"
+    ],
+    "white_clover": [
+      "Rounded leaflets in groups with a pale mark on creeping stems",
+      "Sunny lawns and mixed garden edges let clover spread",
+      "Watch bees work the white flower heads through the summer"
+    ],
+    "wild_garlic": [
+      "Broad glossy leaves and white star flowers in spring clumps",
+      "Damp shade under trees and hedge bottoms suits it",
+      "Track how the leaves fade as the canopy above thickens"
+    ],
+    "daikon": [
+      "A leafy rosette of lobed greens above a long pale taproot",
+      "Cool open beds with steady moisture suit daikon",
+      "Compare root length in loose soil and in firmer ground"
+    ],
+    "alpine_strawberry": [
+      "Small toothed leaflets and tiny white flowers on compact plants",
+      "Path edges in sun or light shade suit this plant",
+      "Watch runners explore shade and sun patches through the season"
+    ],
+    "grass": [
+      "Narrow blades rising from a dense tuft or spreading sward",
+      "Open ground in full sun readily carries a sward",
+      "Note how shade from taller plants thins the sward nearby"
+    ],
+    "heather": [
+      "Tiny overlapping leaves on wiry stems with purple bell flowers",
+      "Open acid moorland light on upland ground suits heather",
+      "Watch late-summer bees work the flowers on sunny slopes"
+    ],
+    "bramble": [
+      "Arching prickly canes with compound toothed leaves",
+      "Hedges and banks in sun or part shade suit bramble",
+      "Observe how canes root where tips touch damp sheltered soil"
+    ],
+    "bracken": [
+      "Tall triangular fronds that unfurl from underground rhizomes",
+      "Open or lightly shaded slopes often carry bracken",
+      "Track frond height as shade from nearby shrubs increases"
+    ],
+    "water_mint": [
+      "Scented oval leaves on square stems beside wet ground",
+      "Damp ditch edges in sun or light shade suit mint",
+      "Watch insects visit the lilac flower spikes in late summer"
+    ],
+    "potato": [
+      "Compound leaves on bushy stems rising from buried tubers",
+      "Open beds with sun and loose moist soil suit potatoes",
+      "Compare haulm vigour where the bed stays damp or dries out"
+    ],
+    "winter_cabbage": [
+      "Broad waxy leaves forming a tight head on a short stem",
+      "Open beds through cool weather suit winter cabbage",
+      "Note leaf colour as frost and thaw alternate across the bed"
+    ],
+    "carrot": [
+      "Feathery divided leaves above a slender orange taproot",
+      "Open sunny beds with fine soil suit carrot roots",
+      "Compare root shape in deep loose soil and compacted ground"
+    ],
+    "lettuce": [
+      "Soft overlapping leaves in a loose rosette or open head",
+      "Cooler light in beds suits lettuce better than fierce sun",
+      "Watch which plants stay leafy longer in light afternoon shade"
+    ],
+    "himalayan_balsam": [
+      "Tall hollow stems with pink hooded flowers and springing pods",
+      "Damp riverbanks are places where it is often seen",
+      "Observe only. Avoid moving or spreading this invasive plant."
+    ],
+    "tomato": [
+      "Pinnate hairy leaves and yellow star flowers on climbing stems",
+      "A warm sunny spot with shelter from wind suits tomato",
+      "Watch flower drop and fruit set on plants in sun and shade"
+    ],
+    "nettle": [
+      "Toothed opposite leaves with stinging hairs on square stems",
+      "Rich damp ground in sun or light shade suits nettles",
+      "Note how patches thicken where soil stays moist and sheltered"
+    ],
+    "dandelion": [
+      "Jagged basal leaves and yellow flower heads on hollow stalks",
+      "Sunny lawns, paths and open garden soil suit it",
+      "Watch seed heads form and which pollinators visit the flowers"
+    ],
+    "sweetcorn": [
+      "Tall jointed stems with long strap leaves and tasselled tops",
+      "Warm sunny ground with shelter from cold wind suits it",
+      "Observe pollen shed from tassels onto silks on still days"
+    ],
+    "climbing_bean": [
+      "Twining stems with heart-shaped leaflets and bright flowers",
+      "Sunny sheltered beds with support suit climbing beans",
+      "Watch how vines seek light and which bees visit the flowers"
+    ],
+    "squash": [
+      "Huge rough leaves and yellow trumpet flowers on trailing vines",
+      "Warm sunny plots with room to spread suit squash",
+      "Track vine reach as shade from taller crops falls on leaves"
+    ],
+    "gooseberry": [
+      "Lobed leaves and sharp spines on a compact bushy shrub",
+      "Cooler light with some afternoon shade suits gooseberry",
+      "Watch bees visit the small hanging flowers in early spring"
+    ],
+    "willow": [
+      "Narrow leaves on flexible twigs, often near damp ground",
+      "Wet hollows with plenty of light suit willow growth",
+      "Observe catkins and early insect visits as spring arrives"
+    ],
+    "reed": [
+      "Tall hollow stems with long blades and feathery seed heads",
+      "Shallow water or wet margins in sun suit common reed",
+      "Watch how stems lean and recover after wind across open water"
+    ]
+  },
+  "mabel": [
+    [
+      "On a cold spring day I start my broad beans under cover.",
+      "Sow lettuce little and often so the leaves keep coming through the spring.",
+      "Spring cabbage wants firm soil and a bit of space to swell before summer.",
+      "The Dales wind dries a seedbed fast, so firm the soil after sowing.",
+      "Start lettuce under cover if frost still nips the tops of the beds.",
+      "Broad beans like a sunny bed and a stout stick once they stand up tall.",
+      "Cabbage seedlings need netting early, or the pigeons will have a feast.",
+      "Water new sowings in the morning, then let the soil warm through the day.",
+      "I’ve a spare tray of beans. We can try a short row each and compare notes."
+    ],
+    [
+      "Pick lettuce in the cool of the morning before the leaves go limp.",
+      "A steady supply of water can help prevent cabbage heads splitting.",
+      "Broad beans crop from the bottom up, so pick the lowest pods first.",
+      "Sow a late lettuce now for leaves that will last into early autumn.",
+      "Summer heat can make lettuce bolt. Try a little afternoon shade.",
+      "Hoe between cabbage rows while the weeds are small and easy to lift.",
+      "Pinch the tops of broad beans once the first pods have set.",
+      "Mulch around cabbages with compost to keep the roots cool and moist.",
+      "Sit in the shade with me. The lettuces won’t mind."
+    ],
+    [
+      "Sow hardy lettuce now if you want leaves through a mild Dales autumn.",
+      "Plant spring cabbage in autumn so it can settle before the hard frosts.",
+      "Leave healthy bean roots in the soil. Decomposers will get to work.",
+      "Autumn rain helps new cabbage plants, but do not let the beds sit soggy.",
+      "The last summer lettuce looks tired, so lift it before the nights bite.",
+      "Firm autumn cabbage well, or the winter wind will rock the plants loose.",
+      "Hardy beans may survive a mild winter. Wet upland clay is a gamble.",
+      "Cover lettuce with fleece on frosty nights and uncover it by mid morning.",
+      "I can take a basket into town. You’ve done enough for one day."
+    ],
+    [
+      "Winter is for planning, and cabbage still needs a check after heavy snow.",
+      "Keep lettuce under cover and pick only a few outer leaves at a time.",
+      "I wait for spring here. Winter rain can rot broad beans in heavy soil.",
+      "Snow can flatten cabbage, so shake it off before the heads crush.",
+      "Upland frost lasts, so wait for a thaw before you work a wet winter bed.",
+      "Start broad beans in pots indoors if the outdoor soil is still like iron.",
+      "Check stored crops and separate damaged ones before problems spread.",
+      "A quiet winter bed still wants a look, even if the lettuce is ticking over.",
+      "I’ve put another cup by the fire. Come in out of that."
+    ]
+  ],
+  "kit": [
+    [
+      "The hedges are waking. Look for bees on willow catkins.",
+      "Shelter the new lambs with a thick hawthorn hedge, not a bare fence.",
+      "Watch the lapwings on wet pasture. They show where the ground still holds water.",
+      "A late frost can nip the apple blossom. Keep a fleece sheet ready in the cart.",
+      "Sow the hardy greens in the lee of the barn, where the wind loses its bite.",
+      "Grazing can start on the drier slopes first. The boggy bottoms need more time.",
+      "Save the rainwater from the roof. Spring growth drinks more than you think.",
+      "Listen for the curlew over the moor. That call means the high fields are stirring.",
+      "Show me where the last frost settled. We can mark it together."
+    ],
+    [
+      "Move the sheep before the grass is cropped to the roots. Rest is part of the yield.",
+      "A living hedge keeps the wind off the beds and gives the wrens somewhere to nest.",
+      "Mulch the thirsty rows with last year's straw. Water is too precious to waste.",
+      "Sit still by the stone wall at dusk. The swallows will tell you how the day went.",
+      "Hay needs a dry spell. Watch the sky and cut only what you can turn in time.",
+      "The south slope bakes. Keep the taller beans as a light shade for the lettuce.",
+      "Repair the dry stone gaps now, while the weather lets you work without hurry.",
+      "Share the cart space. One full load of compost beats three half-empty trips.",
+      "Let’s watch the ducks take their usual shortcut."
+    ],
+    [
+      "Leave the seed heads standing. Goldfinches will thank you through the lean weeks.",
+      "Bring the flock down from the high pasture before the first hard frost.",
+      "Stack the fallen leaves in the lee of the wall. They make a fine winter mulch.",
+      "Check the barn roof after the gales. A small leak wastes a whole store of hay.",
+      "Plant the garlic in well-drained beds. Upland clay holds water longer than you like.",
+      "The hedges are heavy with hips. Leave them for the fieldfares when they arrive.",
+      "Rake the paths clear so the autumn rain can run off without washing the soil.",
+      "Keep a quiet corner of the orchard unmown. The late moths still need that cover.",
+      "We’ve enough apples for the neighbours. Save the wonky one for me."
+    ],
+    [
+      "Watch the fieldfares strip the hawthorn. A full hedge carries them through winter.",
+      "Keep the flock on the sheltered side of the hill when the east wind comes down.",
+      "The cart tracks freeze hard. Stick to the old route and spare the wet turf.",
+      "Prune the apples on a dry day, while the sap is still and the cuts stay clean.",
+      "Frost can lift young plants. Check the soil around their roots.",
+      "Mend the gaps in the hedge while the leaves are off and you can see the work.",
+      "Keep an eye on the tank. Snow on the roof waits for a thaw.",
+      "Stand by the barn door at dusk. The owls hunt the field edges when the light goes.",
+      "I’ll hold the gate while you mend the hinge."
+    ]
+  ],
+  "owlwords": [
+    [
+      "The beck is in a hurry after rain. I prefer to watch where it pauses and thinks.",
+      "A thin leaf mulch keeps spring soil damp without smothering the first shoots.",
+      "Hawthorn hedges slow the west wind and give nesting birds a quiet edge of shade.",
+      "After heavy rain, watch where the hillside sheds water first.",
+      "Woodlice and worms are busy under damp bark. Leave a little litter for them to work.",
+      "Young ash leaves wait for a mild week. Late frost in a hollow can still nip them.",
+      "Plant a rowan on the windward side. Its leaves show where the gale still bites.",
+      "Moss on the north wall stays wet longest. That is a useful clue for thirsty seedlings.",
+      "The first bee of spring has found the currants. I’ll keep watch while you put the kettle on."
+    ],
+    [
+      "Compare the cool shade of bracken with the open slope beside it.",
+      "A rain barrel by the shed fills quickly in a summer storm. Use that water on the beds.",
+      "Bees work the clover while it is open. Keep a strip uncut so they have a late feast.",
+      "Dry stone walls hold the day's warmth. On still evenings, feel which beds stay cooler.",
+      "Brown stems keep air gaps among the soft greens in a compost heap.",
+      "Heather bloom draws hoverflies to the moor edge. Watch them, then see where they rest.",
+      "A mulch of chopped bracken slows summer drying. Leave a gap around each stem.",
+      "Wind from the west dries the ridge first. Water the high beds before the hollow ones.",
+      "There’s a cool patch under the apple tree. Room for two if you count me."
+    ],
+    [
+      "Fallen oak leaves make a fine blanket. Rake them onto beds before the first frost.",
+      "Watch where autumn rain sheets off the path. A small log across the slope can slow it.",
+      "Some fungi fruit after damp nights. Look for them on fallen wood.",
+      "Rowan berries hang bright. Birds will take them, and the tree still shades the wall.",
+      "Cut back spent stems, but leave hollow ones. Solitary bees may still be tucked inside.",
+      "A hazel windbreak still holds leaves. Stand behind it and feel how much quieter it is.",
+      "Worms pull fallen leaves down overnight. At dawn, look for little casts on the path.",
+      "Soggy hollows grow rushes. Mark them now, so spring planting stays on the drier rise.",
+      "Leave a handful of windfalls. The blackbirds will tidy up after us."
+    ],
+    [
+      "Frost draws a map of cold air. Hollows whiten first, while the slope stays darker.",
+      "Bare trees let winter light through. Note where shade returns when leaves come back.",
+      "A blanket of mulch slows changes in soil temperature.",
+      "Gales test every hedge. Mend gaps with woven stems before the next storm arrives.",
+      "Snowmelt runs in little rills. Follow one downhill and see where it soaks away.",
+      "On still nights the woods go quiet. Listen for the small rustle of mice in the hedge.",
+      "Ivy on an old wall shelters insects through frost. Leave it unless it smothers stone.",
+      "Winter is a good time to plan water. Sketch where rain gathers before the thaw begins.",
+      "A wet window is a perfectly good place to plan a garden."
+    ]
+  ]
+}
