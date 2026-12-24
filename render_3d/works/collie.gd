@@ -99,3 +99,13 @@ func build() -> void:
     tuft(Vector3(-0.05, 0.60, -0.34), Vector3(-0.07, 0.64, -0.39), 0.022, soot)
     tuft(Vector3(0.04, 0.598, -0.33), Vector3(0.06, 0.636, -0.385), 0.020, ink)
     puff(Vector3(0.0, 0.545, -0.36), Vector3(0.0, 0.01, 0.03), 0.048, 0.036, coal)
+
+static func bell()->ArrayMesh:
+    var m:=preload("res://render_3d/joinery.gd").new()
+    m.rod(Vector3(0,.545,.17),Vector3(0,.56,.26),.174,"156157",10)
+    m.rod(Vector3(0,.55,.188),Vector3(0,.55,.205),.18,"f9ca54",10)
+    for x:float in [-.172,.172]:
+        var top:=Vector3(x,.59,.235)
+        m.cone(top,top+Vector3.DOWN*.119,.04,.083,"d3902f")
+        m.rod(top+Vector3.DOWN*.119,top+Vector3.DOWN*.142,.091,"fee897",9)
+    return m.bake()

@@ -89,6 +89,19 @@ func valid_world(raw:PackedByteArray) -> bool:
     if data.has("pastures") and not W.Pasture.valid(data.pastures):return false
     if data.has("rota") and not W.Holding.valid_rota(data.rota):return false
     if data.has("holding") and not W.Holding.valid(data.holding):return false
+    if data.has("tupping"):
+        if not data.has("pastures") or not data.get("walk") is Dictionary:return false
+        var world_info:Dictionary=data.walk
+        if not world_info.get("minute") is int:return false
+        var pens:PackedInt64Array=data.pastures
+        var stamp_min:int=world_info.minute
+        if not W.Holding.Lambing.valid(data.tupping,stamp_min,pens):return false
+    if data.has("leys"):
+        if not data.get("walk") is Dictionary:return false
+        var walking:Dictionary=data.walk
+        if not walking.get("minute") is int:return false
+        var date:int=walking.minute
+        if not W.Holding.Leys.valid(data.leys,floori(date/1440.)):return false
     if data.has("verge"):
         if not data.verge is Dictionary or len(data.verge)>24:return false
         var dates:Dictionary=data.verge

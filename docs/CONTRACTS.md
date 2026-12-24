@@ -1,4 +1,15 @@
-# Mossbeck 0.2.43 simulation notes
+# Mossbeck 0.2.44 simulation notes
+
+## The flock and the clock
+
+* `sim/lambing.gd` records one optional integer in `tupping`, the minute of the last deliberate invitation. `sim/farm_files.gd` requires a real, completed sheep fold and a visit between its completion and the saved minute. The old holding array is unchanged. An absent field starts with no family. An old save never inherits a prior session’s pregnancy.
+* The meeting takes effect on confirmation in the present. Only the camera uses elapsed seconds. The ram’s two beats are evaluated from time in `render_3d/courtship.gd`. Rehearsal, replay, skip and focus changes do not touch the breeding date. End the shot by restoring camera and controller state together.
+* Date arithmetic yields age, size and the number of lambs in constant time. There is no birth event to replay or double-count at a checkpoint. One date-derived litter replaces the last at the next invitation. There is no genetic model, fertility loss, health simulation or off-screen population. The feed model adds one cover point per lamb at 42 days, two at 120 days, only on grazing rounds. These figures are gameplay choices.
+* `render_3d/ranch.gd` keeps at most two young outside the adult group. The second ewe stays in the fold even during an escape. Twelve possible positions per lamb are scored against the rail, other sheep and its sibling. Clearing the scene cache or reversing past the due minute removes both. Long-distance simulation never advances walking poses minute by minute.
+* `sim/shepherd.gd` steers a fixed group of six with pressure, separation and cohesion. Integrate in steps no longer than 1/60 s. Each ewe reads the same positions before moves. The gap and exit constrain crossings. Book once after the last ewe, with a second guard in `sim/leys.gd` for repeated drives on one day.
+* The three meadows occupy 13 optional integers in `leys`. Store cover after grazing, the last use day, wet ground flags and the circuit record. Reconstruct growth only when someone asks. The seasonal sum is bounded by one year and saturates at 100. The journal reads that same model and the original verge cut dates. Reading a preview never writes to the ledger.
+* Regression entry points are `tests/lambing.gd`, `tests/drive.gd` and `tests/leys.gd`. Run each with Godot 4.6 from the project folder, for example `godot --headless --script res://tests/lambing.gd -- --capture`. The drive test includes pointer targets without whistle assistance, mixed inputs and assisted drives at four frame steps.
+
 
 ## The yard and the time pin
 

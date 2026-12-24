@@ -523,6 +523,15 @@ func household(id:String)->void:
         hud.menu=""
         changed=true
         return
+    if id=="farm_family" and not clock.testing:
+        hud.yard_tab=7
+        return
+    if hud.yard_tab==7 and id.begins_with("farm_") and not clock.testing:
+        flock_visit(id)
+        return
+    if id=="farm_drive":
+        visit_high_fields()
+        return
     if id=="yardtab6" or id=="farm_pens":
         hud.yard_tab=6
         hud.draft_field(hud.stock_kind,hud.yard_at)
@@ -880,3 +889,50 @@ func compost_action(id:String)->void:
             last_tile=-1
             hud.toast("Paint a bed, then Play   ·   One portion per square metre")
     changed=true
+
+const Courtship:=preload("res://render_3d/courtship.gd")
+var courtship:Courtship
+
+func flock_visit(id:String)->void:
+    if courtship or clock.testing:return
+    var h:=state.holding
+    var k:=h.P.SHEEP
+    var n:=h.fields.index(k)
+    if id=="farm_invite" or id=="farm_replay":
+        # Change the farm once, on deliberate invitation, not at the end
+        # of the shot. Skipping, replaying and losing focus are harmless.
+        if id=="farm_invite":
+            if not h.lambing.invite(h.fields,state.minute):return
+            changed=true
+        courtship=Courtship.new()
+        add_child(courtship)
+        courtship.eye.make_current()
+        hud.hide()
+        return
+    if id=="farm_fold":
+        hud.yard_tab=6
+        hud.draft_field(k,Vector2(-31,0))
+        if n<0:field_action("pen_build")
+        return
+    if n<0 or id not in ["farm_due","farm_look"]:return
+    var age:=h.lambing.age(state.minute)
+    if h.lambing.joined<0 or (id=="farm_due")!=(age<0):return
+    hud.stock_kind=k
+    field_action("pen_view")
+    cam.focus+=Vector2(0.,1.34).rotated(-h.P.axis(h.fields.pens[n][h.P.TURN]))
+    cam.altitude=8.7
+    cam.angle=.95
+    if id=="farm_due":
+        begin_time()
+        clock.project()
+        clock.seek(h.lambing.due()-state.minute)
+        hud.toast("Lambing forecast   ·   Return to the pin to leave today untouched")
+    present(0.)
+
+func end_visit()->void:
+    if not courtship:return
+    cam.make_current()
+    courtship.queue_free()
+    courtship=null
+    hud.show()
+    hud.queue_redraw()

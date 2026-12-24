@@ -5,7 +5,7 @@ const Web:=preload("res://sim/food_web.gd")
 const PEN:=Color("302f29")
 const FOX:=Color("8e3923")
 const FERN:=Color("275841")
-const TABS:Array[String]=["The web","Crops","Bestiary","Scans"]
+const TABS:Array[String]=["The web","Crops","Bestiary","Scans","Pastures"]
 const HINTS:Array[String]=["Watch the path as you arrive.","Search the meadow beside the path.","Follow the bend in the beck.","Look high above open grass.","Move slowly by the trees.","Scan the wooded slope.","Look across the water."]
 var leaf:=0
 var offset:=0
@@ -49,7 +49,7 @@ func book_command(id:String)->void:
     elif id=="print_notes":print_notes=not print_notes
     elif id.begins_with("leaf"):
         manual=false
-        leaf=clampi(id.trim_prefix("leaf").to_int(),0,3)
+        leaf=clampi(id.trim_prefix("leaf").to_int(),0,TABS.size()-1)
         offset=0
     elif id=="earlier":offset=maxi(0,offset-10)
     elif id=="later" and offset+10<state.garden.sites.size():offset+=10
@@ -76,19 +76,20 @@ func spread()->void:
     var a:=o+Vector2(83,0)
     var b:=o+Vector2(632,0)
     txt(a+Vector2(0,61),"MOSSBECK    /    FARM JOURNAL",15,FOX,caps)
-    txt(a+Vector2(-3,121),str(["The living farm","Plant ledger","Valley bestiary","Lens notes"][tab]),39,PEN,display)
+    txt(a+Vector2(-3,121),str(["The living farm","Plant ledger","Valley bestiary","Lens notes","Pasture diary"][tab]),39,PEN,display)
     txt(b+Vector2(0,61),("TIME TRIAL    /    " if clock.testing else "FARM    /    ")+W.stamp(state.minute).to_upper(),15,FOX,caps)
     if tab==0:living(a,b)
     elif tab==1:crop_ledger(a,b)
     elif tab==2:watch_list(a,b)
-    else:observations(a,b)
+    elif tab==3:observations(a,b)
+    else:pasture_notes(a,b)
     var row:=o+Vector2(35,735)
     if valley:
         choice("trail_map",row+Vector2(279,0),"Walking routes   R",253)
         choice("walk_more",row,"Keep walking   ·   B",265,true)
         choice("walk_done",row+Vector2(823,0),"Return to farm   ·   F4",289)
     else:
-        for i:int in 4:choice("leaf"+str(i),row+Vector2(149*i,0),TABS[i],139,i==leaf)
+        for i:int in TABS.size():choice("leaf"+str(i),row+Vector2(119*i,0),TABS[i],113,i==leaf)
         choice("manual",row+Vector2(782,0),"Almanac",156)
         choice("close",row+Vector2(948,0),"Close   Q",155)
     choice("print_notes",row+Vector2(596,0),"Handwriting" if print_notes else "Print notes",176)
@@ -326,3 +327,64 @@ func reference(o:Vector2)->void:
     choice("page_last",row+Vector2(418,0),"Previous",184)
     choice("page_next",row+Vector2(616,0),"Next",155,true)
     choice("manual_home",row+Vector2(818,0),"Pests & habitats",255)
+
+# No new counters to keep in sync. On a forecast this reads the projected
+# farm, including the cut dates that were present at that minute.
+const DiaryVerge:=preload("res://sim/cutting.gd")
+var verges:=DiaryVerge.new()
+
+func pasture_notes(a:Vector2,b:Vector2)->void:
+    var l:=state.holding.leys
+    var day:=state.day()
+    var ink:=Color("93683a")
+    txt(a+Vector2(0,166),"KIT’S MEADOWS     /     GRASS COVER",15,FERN,caps)
+    for i:int in 3:
+        var p:=a+Vector2(0,214+i*85)
+        var cover:=l.cover(i,day)
+        var rested:=l.cover(i,day+7)
+        var colour:=FERN if cover>=l.SAFE else FOX
+        txt(p,l.NAMES[i]+("   ✓" if l.circuit&(1<<i) else ""),21,colour,bold)
+        txt(p+Vector2(172,0),"%d%% now     ·     %d%% in a week"%[cover,rested],17,PEN)
+        var start:=p+Vector2(2,24)
+        Pencil.trace(self,[start,start+Vector2(429,0)],Color("b6a882"),2.,i)
+        for stripe:int in 3:
+            var s:=start+Vector2(0,stripe*3.-3.)
+            Pencil.trace(self,[s,s+Vector2(4.29*rested,0)],ink,3.2,stripe+i)
+            if cover:Pencil.trace(self,[s,s+Vector2(4.29*cover,0)],colour,3.2,stripe+i)
+        var mark:=start+Vector2(4.29*l.SAFE,0)
+        Pencil.trace(self,[mark+Vector2.UP*11,mark+Vector2.DOWN*11],FOX,2.2,i)
+    pencil(a+Vector2(0,470),"Leave 35% on each field to earn Kit’s bell for Bracken. Gold shows a week of rest.",453,FERN)
+    txt(a+Vector2(0,573),"%d drives   ·   %d rotations"%[l.moves,l.rounds],19,PEN,bold)
+    txt(a+Vector2(0,608),"Six before tea   /   Farm & crew",17,FOX)
+    txt(b+Vector2(0,120),"Edges & hedges",33,PEN,display)
+    txt(b+Vector2(0,166),"STEMS    /    AVERAGE HEIGHT    /    FULL AGAIN",15,FERN,caps)
+    for j:int in verges.VERGES.size():
+        var total:=0.
+        var stems:=0
+        var ready:=state.minute
+        for i:int in range(6*j,6*j+6):
+            if not verges.standing(state,i):continue
+            total+=verges.regrowth(state,i)
+            stems+=1
+            if state.holding.cut_dates.has(i):
+                ready=maxi(ready,state.holding.cut_dates[i]+1440*verges.DAYS[verges.kinds[i]])
+        var label:String=["West verge","Yard edge","East bank","Hedgerow"][j]
+        var pos:=b+Vector2(0,206+47*j)
+        txt(pos,label,19,PEN,bold)
+        var report:="Ground in use"
+        if stems:
+            var date:="Full" if ready<=state.minute else W.stamp(ready).get_slice("   ",0)
+            report="%d stems     ·     %d%%     ·     %s"%[stems,roundi(100.*total/stems),date]
+        txt(pos+Vector2(156,0),report,18,FERN)
+    var family:=state.holding.lambing
+    var age:=family.age(state.minute)
+    txt(b+Vector2(0,422),"The sheep fold",30,PEN,display)
+    var line:="No ram booked. See the Lambing book under Livestock."
+    if family.joined>=0:
+        if age<0:line="Expecting. Look in on "+W.stamp(family.due())+"."
+        else:
+            line=("Twins" if family.count(state.minute)==2 else "One lamb")+"   ·   "
+            line+=("Born today. " if age==0 else ("One day old. " if age==1 else "%d days old. "%age))
+            line+="Still close to Mum." if age<42 else "Grazing with Mum."
+    pencil(b+Vector2(0,473),line,447)
+    txt(b+Vector2(0,597),"Growth and lambing dates are game estimates.",17,FOX)

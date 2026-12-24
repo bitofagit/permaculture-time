@@ -14,6 +14,7 @@ var last_fields:P
 var revision:=-1
 var frames:Array[MeshInstance3D]=[]
 var groups:Array[Array]=[]
+var nursery:Array[Animal]=[]
 var workers:Array[Builder]=[]
 var phase:=0.
 var ghost:=MeshInstance3D.new()
@@ -117,6 +118,8 @@ func rebuild(w:W,g:Grove)->void:
         for a:Animal in group:a.queue_free()
     for person:Builder in workers:
         if is_instance_valid(person):person.queue_free()
+    for lamb:Animal in nursery:lamb.queue_free()
+    nursery.clear()
     frames.clear()
     groups.clear()
     workers.clear()
@@ -223,6 +226,24 @@ func livestock(row:PackedInt64Array,j:int,w:W,dt:float)->void:
         elif cycle<17. and i:
             q=leader+Vector2(1.08,.41*sign_x)
         q=q.clamp(Vector2(-r+.79,-r+1.94),Vector2(r-1.48,r-.72))
+        if i and k==P.SHEEP:
+            # Four sheep cannot drink at the same time. Check positions
+            # after clamping to the rail, where the last pair used to stack.
+            var free:=q
+            var best:=-INF
+            for spot:int in 13:
+                var option:=q if not spot else Vector2(-1.81+(spot-1)%4*1.01,-.84+floori((spot-1)/4.)*1.32)
+                var gap:=1.15
+                for m:int in i:
+                    var other:Animal=group[m]
+                    var local:=(Vector2(other.position.x,other.position.z)-p).rotated(turn)
+                    gap=minf(gap,local.distance_to(option))
+                if not spot and gap>.94:break
+                var score:=gap-.119*option.distance_to(q)
+                if score>best:
+                    free=option
+                    best=score
+            q=free
         if not i:leader=q
         if not i and row[P.LOOSE]:
             # An open run gives ranging birds a foraging circuit. Ground
@@ -237,6 +258,60 @@ func livestock(row:PackedInt64Array,j:int,w:W,dt:float)->void:
         var target:=p+q.rotated(-turn)
         target=target.clamp(Vector2(-39,-39),Vector2(39,39))
         a.animate(V.point(target,.012+lift),dt,dip,resting,airborne)
+
+    if k==P.SHEEP:
+        var mother:Animal=group[1]
+        follow_ewe(w,row,mother,group,dt,resting)
+
+# Young follow the second ewe. The first may go missing. Keep offsets in
+# local pen space, so a quarter turn still keeps a lamb inside its gate.
+func follow_ewe(w:W,row:PackedInt64Array,mother:Animal,group:Array,dt:float,resting:bool)->void:
+    var family:=w.holding.lambing
+    var number:=family.count(w.minute)
+    while nursery.size()>number:
+        nursery[-1].queue_free()
+        nursery.remove_at(nursery.size()-1)
+    while nursery.size()<number:
+        var animal:=Animal.new()
+        animal.make(P.SHEEP,3+nursery.size())
+        nursery.append(animal)
+        add_child(animal)
+    if not number:return
+    var centre:=P.site(row)
+    var turn:=P.axis(row[P.TURN])
+    var side:=P.span(P.SHEEP)
+    var local:=(Vector2(mother.position.x,mother.position.z)-centre).rotated(turn)
+    for i:int in number:
+        var lamb:=nursery[i]
+        var u:=phase+i*2.52
+        var near:=family.age(w.minute)<42
+        var q:=local
+        var best:=-INF
+        # Favour the open side of the fold. When the ewe drinks, the
+        # trough and her neighbours can otherwise hide the entire litter.
+        for j:int in 12:
+            var bearing:=(j+.5)*TAU/12.
+            var option:=local+Vector2.from_angle(bearing)*(.91+.13*sin(u*1.6)+.25*i)
+            option=option.clamp(Vector2(.59-side,1.92-side),Vector2(side-1.38,side-.64))
+            var trial:=centre+option.rotated(-turn)
+            var clear:=1.12
+            for adult:Animal in group:
+                clear=minf(clear,trial.distance_to(Vector2(adult.position.x,adult.position.z)))
+            if i:
+                var sibling:=nursery[0].position
+                clear=minf(clear,trial.distance_to(Vector2(sibling.x,sibling.z)))
+            var score:=clear+.082*(option.y-local.y)-.045*(option.x-local.x)
+            if lamb.initialized:score-=.06*trial.distance_to(Vector2(lamb.position.x,lamb.position.z))
+            if score>best:
+                best=score
+                q=option
+        var target:=centre+q.rotated(-turn)
+        var spring:=sin(PI*clampf(fposmod(u,4.38)/.38,0.,1.)) if near and not resting else 0.
+        lamb.scale=Vector3.ONE*family.stature(w.minute)
+        lamb.animate(V.point(target,.012),dt,not near and cos(u)>.3,resting,false)
+        lamb.position.y=V.point(Vector2(lamb.position.x,lamb.position.z),.012+spring*.175).y
+        lamb.rotation.z=.112*spring
+        if near:lamb.neck.rotation.x=.19+.18*sin(u*4.)
 
 func sync(w:W,g:Grove,dt:float)->void:
     var yards:=w.holding.fields

@@ -50,6 +50,7 @@ func pad_connected(device:int,connected:bool)->void:
                 break
 
 func pad_release()->void:
+    if hud.drive:hud.drive.help=false
     if hud.visit:hud.visit.stop_scan()
     hud.scan_down=false
     pending_wheel=-1
@@ -129,6 +130,9 @@ func pad_page()->void:
     if not pad_menu():return
     if hud.sky_site:
         pad_focus("pen_right")
+        return
+    if hud.menu=="Holding" and hud.yard_tab==7:
+        pad_focus("farm_replay")
         return
     if hud.menu=="Holding" and hud.yard_tab==6:
         pad_focus("pen_kind"+str(hud.stock_kind))
@@ -317,6 +321,9 @@ func start_sprint()->void:
 
 func pad_button(button:int,down:bool,tapped:bool=false)->void:
     if hud.table:
+        if hud.drive and button==JOY_BUTTON_A:
+            drive_key(KEY_SPACE,down)
+            return
         if down:
             match button:
                 JOY_BUTTON_A:table_key(KEY_SPACE)
@@ -527,8 +534,23 @@ func listen_for_binding(event:InputEvent)->void:
             elif b.resolve(Bindings.MAP,code)==JOY_BUTTON_B:b.cancel()
     hud.queue_redraw()
 
+# The button that opened the cutaway is usually released during it.
+# Forget that press so the very next confirm still works after the shot.
+func end_visit()->void:
+    super.end_visit()
+    held_codes.clear()
+    pad_axes.fill(0.)
+    pad_release()
+    last_panel=""
+
 func _unhandled_input(event:InputEvent)->void:
     if closing or away:return
+    if courtship:
+        if event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode==KEY_ESCAPE:end_visit()
+        elif event is InputEventJoypadButton:
+            var pad:=event as InputEventJoypadButton
+            if pad.pressed and hud.bindings.resolve(Bindings.MAP,pad.button_index)==JOY_BUTTON_B:end_visit()
+        return
     if hud.menu=="Farmers" and hud.fitting_dialog=="name" and event is InputEventKey:
         hud.name_key(event as InputEventKey)
         return

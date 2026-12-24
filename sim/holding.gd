@@ -1,4 +1,8 @@
 extends RefCounted
+const Leys:=preload("res://sim/leys.gd")
+var leys:=Leys.new()
+const Lambing:=preload("res://sim/lambing.gd")
+var lambing:=Lambing.new()
 ## Small persistent ledgers for the household and the wider valley.
 ## No off-screen scenes or individual fungal strands enter farm snapshots.
 const V:=preload("res://sim/valley.gd")

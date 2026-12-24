@@ -249,11 +249,16 @@ func finish_table()->void:
     if not hud.table:return
     if hud.roundup and hud.roundup.phase==hud.Round.HOME and not hud.roundup.practice:
         hud.toast("Safe inside   ·   Stronger fences reduce escapes")
+    if hud.drive and hud.drive.home_gate():
+        hud.yard_note=hud.drive.outcome
     hud.exit_table()
     changed=true
     dragging=""
 
 func table_key(key:Key)->void:
+    if hud.drive:
+        drive_key(key)
+        return
     if key==KEY_ESCAPE or (key==KEY_K and not hud.roundup):
         finish_table()
     elif key==KEY_Q and hud.roundup:
@@ -293,3 +298,70 @@ func trim_frame(dt:float)->void:
         sound.play_take(CUTS[c.tool])
         hud.toast(result)
         changed=true
+
+func visit_high_fields()->void:
+    if clock.testing or clock.confirm or hud.table:return
+    dragging=""
+    hud.open_table(hud.Drive.new(state))
+
+func drive_key(key:Key,pressed:bool=true)->void:
+    var r:=hud.drive
+    if not r:return
+    if not pressed:
+        if key in [KEY_SPACE,KEY_E,KEY_ENTER]:r.help=false
+        return
+    if key==KEY_ESCAPE:
+        finish_table()
+        return
+    var accept:=key in [KEY_SPACE,KEY_E,KEY_ENTER]
+    if r.stage==r.Stage.CHOOSE:
+        if key in [KEY_LEFT,KEY_A]:r.choose(r.choice-1)
+        elif key in [KEY_RIGHT,KEY_D]:r.choose(r.choice+1)
+        elif key in [KEY_1,KEY_2,KEY_3]:r.choose(key-KEY_1)
+        elif key==KEY_P:hud.drive_peek=not hud.drive_peek
+        elif key==KEY_Q and not r.rehearsal:r.voluntary=not r.voluntary
+        elif accept:
+            r.start()
+            hud.hits.clear()
+            sound.play_take("gate_creak_open")
+            sound.play_take("collie_isolated_bark_alert")
+    elif r.home_gate():
+        if key==KEY_P:
+            finish_table()
+            visit_high_fields()
+        elif accept:finish_table()
+    elif key==KEY_Q:
+        r.quiet()
+        sound.play_take("handler_lie_down" if r.down else "handler_walk_on")
+        if r.down:sound.play_take("collie_crouch_shift")
+    elif accept:
+        r.help=true
+        r.aim=Vector2.INF
+        sound.play_take("handler_walk_on")
+
+func drive_click(p:Vector2,pressed:bool)->void:
+    var r:=hud.drive
+    hud.pointer=p
+    if not pressed:
+        hud.holding_click=false
+        r.help=false
+        return
+    var id:=hud.clicked(p)
+    if id.begins_with("ley_"):
+        r.choose(id.trim_prefix("ley_").to_int())
+        return
+    match id:
+        "leave":drive_key(KEY_ESCAPE)
+        "prev":drive_key(KEY_LEFT)
+        "next":drive_key(KEY_RIGHT)
+        "week","again":drive_key(KEY_P)
+        "down","mode":drive_key(KEY_Q)
+        "assist","go":drive_key(KEY_SPACE)
+        _:
+            var q:=hud.table.on_grass(p)
+            if r.stage==r.Stage.CHOOSE:
+                for i:int in 3:
+                    if absf(q.x-r.FIELD_X[i])<3.84 and q.y<=r.FENCE+.25:r.choose(i)
+            elif r.stage==r.Stage.DRIVE:
+                r.aim=q
+                hud.holding_click=true

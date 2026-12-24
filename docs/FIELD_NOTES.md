@@ -1,4 +1,40 @@
-# Mossbeck 0.2.43 • A day in the yard
+# Mossbeck 0.2.44 • The high fields
+
+## A visit from the tup
+
+**F9 → Livestock → Lambing book → Watch a rehearsal** plays the two-second scene on any farm. Look for the ewe’s glance at the camera. Escape or controller Back ends the shot. You can replay it as often as you like.
+
+To start a family, choose **Place a sheep fold**, check the outline and confirm the site. Let the build finish. Open the book again and choose **Invite the ram**. Bring any stray home first, refill an empty trough and leave at least 35% ground cover. If needed, choose **Tend the fold → Rest ground**. The book shows the expected date.
+
+**Preview lambing** opens Timey-wimey at the fold. Drag back across the date to see who was there the day before. Press Play to see the youngsters follow the ewe. Return to the pin to keep today or confirm a hop to adopt the forecast. In the present, the book also lets you visit the lambs. Replaying the film never starts another pregnancy.
+
+The game models one ewe and a visiting ram. A visit always results in one lamb or twins after 147 game days. From six weeks, lambs take an extra share of grass as the flock grazes. A new invitation is possible after a year. At that point the previous youngsters join the wider valley flock. They do not remain individually tracked.
+
+## Six before tea
+
+Open **F9 → Six before tea**. Play as Bracken and steer six ewes through the gap in the dry stone wall and into a meadow of your choice.
+
+* Pick a gate with **1–3**, arrows, the D-pad or a click. **P** shows a week of rest. **Q** switches to practice before you start.
+* Use **Space** or controller Confirm to start. Steer with **WASD**, the left stick or a click and drag. Work round behind the group. Give the last ewe time to catch up.
+* **Q** or D-pad down asks Bracken to lie down or walk on. Hold **Space**, Confirm or **Kit’s whistle** to get help. Release to take over.
+* **Esc** or Back returns to the yard. Leaving early costs nothing. Once all six cross, the day’s visit is recorded. **P** offers another run.
+
+On a farm with neighbours the first completed working drive of the day brings home straw for compost. Local trade adds two pence. Try leaving at least 35% cover on each of the three fields over several visits. A rotation earns trust and Kit’s bell for Bracken. Practice is always available, even on a farm without neighbours.
+
+Open **Q → Pastures** to compare today’s grass with next week’s estimate, read the cut edges and check your lambing date. The page follows the date selected in Timey-wimey.
+
+## Where the numbers come from
+
+Many flocks breed seasonally. The game lets you choose a month so you can compare the ground conditions at lambing. [MSD Veterinary Manual on seasonality](https://www.msdvetmanual.com/management-and-nutrition/management-of-reproduction-sheep/overview-of-reproduction-in-sheep)
+
+Real gestation varies around an average of 147 days. Mossbeck uses that average as a fixed interval. [MSD Veterinary Manual on sheep breeding](https://www.msdvetmanual.com/management-and-nutrition/preventative-health-care-and-husbandry-of-sheep/breeding-parturition-and-common-lamb-diseases-of-sheep)
+
+Young lambs depend heavily on milk, with grass contributing more as they grow. The game represents that gradual transition in steps. [AHDB, Ewe fertility for better returns, page 17](https://media.ahdb.org.uk/media/Default/Imported%20Publication%20Docs/Ewe%20fertility%20for%20better%20returns.pdf#page=17)
+
+Leaving leaf area after grazing helps the pasture recover. The 35% line, recovery rates and rewards are game rules. [AHDB on overgrazing and leaf recovery](https://ahdb.org.uk/knowledge-library/the-impact-of-overgrazing-on-forage-production)
+
+Use the game to explore timing and trade-offs. It does not model animal health or provide a stocking plan.
+
 
 ## A morning round
 

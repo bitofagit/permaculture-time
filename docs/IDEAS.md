@@ -1,5 +1,13 @@
 # Mossbeck • 24 December playtest list
 
+## New in 0.2.44
+
+* Watch a rehearsal, then invite the visiting ram to a completed sheep fold. Try skipping the scene and replaying it. Check the due date stays put.
+* Preview lambing. Rewind by one day, play through the birth date, then try the same forecast again. Compare the family at birth, six weeks and seven months.
+* Take Bracken to three different meadows over three mornings. Compare the cover left on a wet bank with a dry one. Find the bell and read the Pastures page.
+* Cut a short verge and leave the other side standing. Check both heights in the journal now and after a fortnight in Timey-wimey.
+* Further work could add species-specific breeding calendars and long-term flock records. The current family belongs to the sheep fold.
+
 ## New in 0.2.43
 
 * Physical fork, barrow and changing compost bays. Follow one batch from a pen to a crop.

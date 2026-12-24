@@ -166,13 +166,19 @@ func finish(result:int=0) -> void:
 
 func _process(delta:float) -> void:
     var dt:=minf(delta,.10)
+    if courtship:
+        last_play_usec=0
+        if not away and courtship.step(dt):end_visit()
+        return
     sync_pointer()
     pad_frame(dt)
     if hud.table:
         last_play_usec=0
         if not away:
             var input:=Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move
+            var paid_before:=hud.drive!=null and hud.drive.paid
             hud.table_tick(dt,input.limit_length())
+            if hud.drive and hud.drive.paid and not paid_before:changed=true
             if hud.roundup and hud.roundup.back_inside>1.24:finish_table()
         hud.queue_redraw()
         return

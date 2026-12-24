@@ -31,6 +31,9 @@ func make(kind:int,index:int)->void:
     if bird:size=.58 if k==P.QUAIL else (.77 if k in [P.HEN,P.PIGEON,P.GUINEA] else 1.)
     if bee:size=.48
     if k==P.RABBIT:size=.49
+    if k==P.SHEEP:
+        var fleece:Array[String]=["f9ebd2","ece6d6","eedebe","f7edd7","e5dfcd","f5e8cf"]
+        coat=fleece[index%6]
     if index==1:size*=.87
     if k==P.PEAFOWL and index==1:coat="8e785c"
     scale=Vector3.ONE*size
@@ -77,7 +80,19 @@ func make(kind:int,index:int)->void:
         var width:=.279 if k in [P.SHEEP,P.YAK,P.CATTLE,P.BUFFALO] else .224
         chest.rod(Vector3(0,0,-.385),Vector3(0,0,.327),width,coat,12)
         chest.cone(Vector3(0,0,.327),Vector3(0,.012,.441),width,.139,coat)
-        if k in [P.SHEEP,P.ALPACA,P.YAK]:
+        if k==P.SHEEP:
+            # Overlapping rounded locks break up the straight body cylinder.
+            for j:int in 5:
+                for s:int in 7:
+                    var angle:=(s-3)*.59+.08*sin(j*3.3)
+                    var norm:=Vector3(sin(angle),cos(angle),0.)
+                    var p:=norm*.228+Vector3(0,0,j*.161-.342)
+                    var rad:=.101+.019*cos(j+s*5.)
+                    chest.cone(p-norm*.074,p+norm*.043,rad*.72,rad,coat,7)
+                    chest.cone(p+norm*.043,p+norm*.116,rad,.049,coat,7)
+            if index==0:
+                chest.rod(Vector3(0,.338,.17),Vector3(0,.349,.17),.081,"b36a3e")
+        elif k in [P.ALPACA,P.YAK]:
             for i:int in 4:chest.rod(Vector3(0,0,-.38+i*.193),Vector3(0,0,-.215+i*.193),width+.035,coat,9)
         if k==P.CAMEL:chest.cone(Vector3.UP*.12,Vector3.UP*.427,.232,.068,coat,12)
         if k==P.CATTLE:
@@ -88,12 +103,18 @@ func make(kind:int,index:int)->void:
         var top:=Vector3(0,.566 if long_neck else (.03 if k==P.PIG else .214),.197)
         var muzzle:=Vector3(0,-.071,.183 if long_neck else .155)
         face.cone(Vector3(0,0,-.046),top,.196,.105,coat,11)
-        face.cone(top-Vector3.BACK*.071,top+muzzle,.145,.098,coat,12)
+        var mask:="4e4036" if k==P.SHEEP and index%3!=2 else coat
+        face.cone(top-Vector3.BACK*.071,top+muzzle,.145,.098,mask,12)
+        if k==P.SHEEP:face.cone(top+Vector3.UP*.104,top+Vector3(.0,.189,-.043),.139,.072,coat,9)
         face.rod(top+muzzle,top+muzzle+Vector3.BACK*.04,.087,"bb6563" if k==P.PIG else DARK,10)
         for s:float in [-1.,1.]:
             var ear:=top+Vector3(s*.086,.059,0)
             var length:=.344 if k==P.RABBIT else (.219 if k in [P.DONKEY,P.LLAMA] else .11)
-            face.cone(ear,ear+Vector3(s*.084,length,-.046),.048,.016,coat)
+            if k==P.SHEEP:
+                var tip:=ear+Vector3(s*.194,.042,-.088)
+                face.cone(ear,tip,.074,.032,mask)
+                face.rod(tip,tip+Vector3.UP*.035,.03,"dfb451",6)
+            else:face.cone(ear,ear+Vector3(s*.084,length,-.046),.048,.016,coat)
             var eye:=top+Vector3(.109*s,.019,.061)
             face.rod(eye,eye+Vector3.RIGHT*s*.026,.026,DARK)
             if horns:

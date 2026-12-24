@@ -9,6 +9,9 @@ var away:=false
 var activation_frame:=-1
 
 func leave_window() -> void:
+    if hud.drive:
+        hud.drive.help=false
+        hud.drive.aim=Vector2.INF
     hud.carry=-1
     hud.holding_click=false
     if hud.visit:hud.visit.stop_scan()
@@ -119,6 +122,17 @@ func scroll(amount:float) -> void:
 func _unhandled_input(event:InputEvent) -> void:
     if closing or away:return
     if hud.table:
+        if hud.drive:
+            if event is InputEventKey:
+                var press:=event as InputEventKey
+                if not press.echo:drive_key(press.keycode,press.pressed)
+            elif event is InputEventMouseMotion:
+                hud.pointer=(event as InputEventMouseMotion).position
+                if hud.holding_click:hud.drive.aim=hud.table.on_grass(hud.pointer)
+            elif event is InputEventMouseButton:
+                var mouse:=event as InputEventMouseButton
+                if mouse.button_index==MOUSE_BUTTON_LEFT:drive_click(mouse.position,mouse.pressed)
+            return
         if event is InputEventKey:
             var key:=event as InputEventKey
             if key.pressed and not key.echo:table_key(key.keycode)

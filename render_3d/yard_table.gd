@@ -40,6 +40,12 @@ var last_body:=Vector2.ZERO
 var last_dog:=Vector2.ZERO
 var last_hand:=Vector2.ZERO
 var game:Round
+const Drive:=preload("res://sim/shepherd.gd")
+const Uplands:=preload("res://render_3d/uplands.gd")
+var drive:Drive
+var hillside:Uplands
+var previous_centre:=Vector2.ZERO
+var bell:MeshInstance3D
 var bounce:=0.
 var arrival:=-1
 
@@ -59,6 +65,29 @@ func _init(w:W,roundup:Round=null)->void:
     eye.rotation.x=-1.18 if game else -1.32
     eye.position=Vector3.UP*(.32 if game else .65)+eye.basis.z*(10. if game else 2.16)
     add_child(eye)
+    if game is Drive:
+        drive=game
+        # A neighbouring field, spatially separated so the paused farm
+        # casts no shadows or stray weather through this camera.
+        position=Vector3(-190,160,125)
+        eye.environment=Environment.new()
+        eye.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+        eye.environment.ambient_light_color=Color("f4f3ff")
+        eye.environment.ambient_light_energy=.69
+        eye.far=67.
+        eye.size=19.8
+        eye.rotation.x=-1.025
+        eye.position=eye.basis.z*30.
+        hillside=Uplands.new()
+        add_child(hillside)
+        hillside.build(drive)
+        meadow()
+        dog.scale*=1.41
+        escaped.scale*=1.19
+        for ewe:Animal in flock:ewe.scale*=1.34
+        farmer.rotation.y=1.4
+        helper.rotation.y=-1.4
+        return
     if game:
         var n:=farm.holding.fields.index(game.kind)
         built=n>=0 and farm.holding.fields.pens[n][P.READY]<=farm.minute
@@ -78,6 +107,7 @@ func _init(w:W,roundup:Round=null)->void:
     else:packing()
 
 func terrain(p:Vector2)->Vector3:
+    if drive:return Uplands.ground(p.x,p.y)
     var q:=Vector2(position.x,position.z)+p.rotated(-rotation.y)
     return Vector3(p.x,V.height(q.x,q.y)+farm.water.offset(q)-position.y,p.y)
 
@@ -127,7 +157,7 @@ func stock(count:int,cart:int,pos:Vector2,grab:int,dt:float)->void:
         held.scale=Vector3.ONE*1.18
 
 func meadow()->void:
-    if not built:
+    if not built and not drive:
         var land:=J.new()
         for side:int in [-1,1]:
             for i:int in 5:
@@ -149,10 +179,12 @@ func meadow()->void:
     for i:int in game.followers.size():
         var ewe:=Animal.new()
         add_child(ewe)
-        ewe.make(P.SHEEP,i%2)
+        ewe.make(P.SHEEP,i+1)
         ewe.position=terrain(game.followers[i])
         flock.append(ewe)
     coat=prop(Sheepdog.new().bake(),Vector3.ZERO,dog)
+    bell=prop(Sheepdog.bell(),Vector3.ZERO,coat)
+    bell.visible=farm.holding.leys.rounds>0
     var plume:=J.new()
     plume.cone(Vector3.ZERO,Vector3(0,-.15,-.34),.064,.077,"222123")
     plume.cone(Vector3(0,-.15,-.34),Vector3(0,-.18,-.58),.077,.029,"faf1dc")
@@ -169,8 +201,32 @@ func meadow()->void:
     last_hand=game.hand
     pose(0.)
 
+func on_grass(p:Vector2)->Vector2:
+    # Invert the orthographic camera against the same shallow relief.
+    var origin:=to_local(eye.project_ray_origin(p))
+    var dir:=eye.project_ray_normal(p)
+    var v:=origin
+    for i:int in 4:v=origin+dir*((Uplands.level(v.x,v.z)-origin.y)/dir.y)
+    return Vector2(v.x,v.z).clamp(Vector2(-Drive.WIDTH,Drive.FENCE),Vector2(Drive.WIDTH,Drive.MAX_Z))
+
 func pose(dt:float)->void:
     var r:=game
+    bell.visible=farm.holding.leys.rounds>0
+    if drive:
+        hillside.animate(drive,dt)
+        var aim_at:=Vector2.ZERO
+        var field_size:=19.8
+        if drive.home_gate():
+            aim_at=drive.entry()+Vector2(0,-1.11)
+            field_size=10.2
+        elif drive.stage==Drive.Stage.DRIVE:
+            aim_at=Vector2(0.,-.25)
+            field_size=18.1
+        var smooth:=1.-exp(-dt*2.36)
+        previous_centre=previous_centre.lerp(aim_at,smooth)
+        eye.size=lerpf(eye.size,field_size,smooth)
+        eye.rotation.x=lerpf(eye.rotation.x,-1.025 if not drive.home_gate() else -.79,smooth)
+        eye.position=terrain(previous_centre)+eye.basis.z*30.
     farmer.move_to(r.player,(r.player-last_body)/maxf(.001,dt),dt)
     farmer.position=terrain(r.player)
     helper.move_to(r.hand,(r.hand-last_hand)/maxf(.001,dt),dt)
@@ -179,6 +235,7 @@ func pose(dt:float)->void:
     dog.position=terrain(r.collie)
     var c:=smoothstep(0.,1.,r.crouch)
     var look:=step if step.length()>.001 and c<.15 else r.animal-r.collie
+    if drive and step.length()<.001 and not drive.home_gate():look=drive.centroid-r.collie
     dog.rotation.y=lerp_angle(dog.rotation.y,atan2(look.x,look.y),minf(1.,dt*9.))
     coat.position.y=-.22*c+.012*sin(r.time*5.)
     coat.rotation.x=.237*c
@@ -200,7 +257,7 @@ func pose(dt:float)->void:
         var ewe:=flock[i]
         var diff:=target-ewe.position
         if diff.length()>.001:ewe.heading=lerp_angle(ewe.heading,atan2(diff.x,diff.z),minf(1.,dt*8.))
-        ewe.animate(target,dt,false,false,false)
+        ewe.animate(target,dt,drive!=null and drive.passed[i+1]!=0 and diff.length()<.009,false,false)
         ewe.position=target
         if diff.length()>.001:
             for j:int in ewe.legs.size():ewe.legs[j].rotation.x=sin(ewe.phase*9.)*(.56 if j in [0,3] else -.56)
@@ -210,7 +267,7 @@ func pose(dt:float)->void:
     var stride:=p-escaped.position
     if stride.length_squared()>.000001:
         escaped.heading=lerp_angle(escaped.heading,atan2(stride.x,stride.z),minf(1.,dt*9.))
-    escaped.animate(p,dt,false,false,false)
+    escaped.animate(p,dt,drive!=null and drive.passed[0]!=0 and stride.length()<.009,false,false)
     if stride.length_squared()>.000001:
         for i:int in escaped.legs.size():
             escaped.legs[i].rotation.x=sin(r.time*9.)*(.57 if i in [0,3] else -.57)

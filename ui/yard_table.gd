@@ -1,4 +1,4 @@
-extends "res://ui/compost.gd"
+extends "res://ui/high_fields.gd"
 ## Focus mode borrows the farm camera. Stock moves atomically on
 ## release. Cancelling a drag never has to undo a debit or restore a crop.
 const YardStage:=preload("res://render_3d/yard_table.gd")
@@ -38,6 +38,8 @@ func open_table(r:Round=null)->void:
     table_msg=""
     table_ready=false
     roundup=r
+    drive=r as Drive
+    drive_peek=false
     packing_practice=false
     if not r:
         barn_side=absf(state.player.x-V.STORE.x)<3.35 and absf(state.player.y-30.1)<2.55
@@ -57,6 +59,8 @@ func exit_table()->void:
     table=null
     carry=-1
     roundup=null
+    drive=null
+    holding_click=false
     menu=table_back
     hits.clear()
     pointer=Vector2(-300,-300)
@@ -118,6 +122,16 @@ func table_tick(dt:float,move:Vector2)->void:
     if not roundup:
         table.stock(mini(6,whole_heads()),tub().heads,pointer-table_origin(),carry,dt)
         return
+    if drive:
+        var previous:=drive.count
+        drive.tick(dt,move)
+        if drive.home_gate() and not drive.paid:
+            drive.book(state)
+            yard_cue.emit("gate_creak_close")
+            yard_cue.emit("handler_thatll_do")
+        elif drive.count!=previous:yard_cue.emit("ewe_bleat_low")
+        table.pose(dt)
+        return
     var r:=roundup
     if r.phase==Round.GATHER and mark_to.is_finite() and move.is_zero_approx():
         var gap:=mark_to-table.screen(r.player)
@@ -158,6 +172,9 @@ func table_tag(p:Vector2,label:String,tone:Color=SNOW)->void:
     txt(p+Vector2(-width*.5,4),label,17,tone,bold,HORIZONTAL_ALIGNMENT_CENTER,width)
 
 func table_view()->void:
+    if drive:
+        hill_view(table)
+        return
     hits.clear()
     var mid:=size.x*.5
     var r:=roundup

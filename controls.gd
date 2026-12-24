@@ -54,7 +54,7 @@ func action(key:Key) -> void:
         if key in [KEY_ESCAPE,KEY_Q,KEY_F1]:command("close")
         elif key in [KEY_LEFT,KEY_RIGHT]:
             if hud.manual:command("page_next" if key==KEY_RIGHT else "page_last")
-            else:command("leaf"+str(posmod(hud.leaf+(1 if key==KEY_RIGHT else -1),4)))
+            else:command("leaf"+str(posmod(hud.leaf+(1 if key==KEY_RIGHT else -1),hud.TABS.size())))
         return
     if hud.menu=="Laptop":
         if key in [KEY_ESCAPE,KEY_J]:network_action("front_back")

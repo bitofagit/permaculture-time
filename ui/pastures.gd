@@ -114,6 +114,7 @@ func fields_view(o:Vector2)->void:
         if slot_id>=0:badge=" ! " if h.fields.pens[slot_id][Pasture.LOOSE] else " • "
         button("pen_kind"+str(i),Rect2(pos,Vector2(138,31)),Pasture.NAMES[i]+badge,k==i,false,15)
     pasture_map(o)
+    if k==Pasture.SHEEP:button("farm_family",Rect2(o+Vector2(40,596),Vector2(282,33)),"Lambing book",true,false,16)
     if k!=Pasture.BEE:button("pen_practice",Rect2(o+Vector2(40,638),Vector2(282,31)),"Shepherd the flock" if k==Pasture.SHEEP else "Practise roundup",false,false,16)
     var a:=o+Vector2(710,0)
     txt(a+Vector2(0,246),Pasture.HOMES[k],26,SNOW,display)
@@ -249,3 +250,56 @@ func duck_overlay(path:PackedVector2Array)->void:
     for p:Vector2 in state.garden.sites:
         if h.on_path(p,path):
             draw_circle(cam.unproject_position(V.point(p,.35)),8.,MINT,false,2.,true)
+
+func family_view(o:Vector2)->void:
+    var h:=state.holding
+    var family:=h.lambing
+    var now:=state.minute
+    var n:=h.fields.index(Pasture.SHEEP)
+    var reason:=family.issue(h.fields,now)
+    var age:=family.age(now)
+    var expecting:=family.joined>=0 and age<0
+    var heading:="A visit from the tup"
+    var copy:="Invite the valley ram for one visit. Autumn is a good time to plan ahead for spring grass. You can try any month here."
+    var title:="If they meet today"
+    var target:=now+family.TERM
+    var foot:="One ewe, one visit per year. You decide when to invite him."
+    if expecting:
+        target=family.due()
+        heading="Expecting   ·   %d days to go"%ceili((target-now)/1440.)
+        title="Lambing due"
+        copy="A quiet corner for the ewe. Have a peep at lambing in Timey-wimey, then rewind or keep that day as your new present."
+        foot="Return to the pin to leave today untouched."
+    elif age>=0:
+        heading=("Twins" if family.count(now)==2 else "One lamb")+"   ·   "+("born today" if not age else "%d days old"%age)
+        title="Born"
+        target=family.due()
+        copy="Little shadows following Mum. At six weeks they’ll start taking a share of the grass in this fold." if age<42 else "The youngsters take %d extra points of ground cover on each grazing round. Rest the fold to let it recover."%family.grazing(now)
+        foot="The youngsters join the valley flock when you invite the ram back."
+    var a:=o+Vector2(47,0)
+    txt(a+Vector2(0,257),"LAMBING BOOK     /     MOSSBECK FOLD",15,BRASS,caps)
+    txt(a+Vector2(0,312),heading,35,SNOW,display)
+    note(a+Vector2(0,345),copy,496,PALE,19)
+    var b:=o+Vector2(598,239)
+    panel(Rect2(b,Vector2(409,212)),Color("223f37"),9,EDGE)
+    txt(b+Vector2(23,37),title.to_upper(),16,BRASS,caps)
+    txt(b+Vector2(23,87),W.stamp(target),33,SNOW,display)
+    var progress:=clampf((now-family.joined)/float(family.TERM),0.,1.) if family.joined>=0 else 0.
+    draw_line(b+Vector2(25,120),b+Vector2(383,120),EDGE,4.)
+    draw_line(b+Vector2(25,120),b+Vector2(25+358*progress,120),MINT,4.)
+    draw_circle(b+Vector2(25+358*progress,120),6.,BRASS)
+    txt(b+Vector2(23,163),"147 game days   ·   One lamb or twins",17,PALE)
+    txt(b+Vector2(23,190),"Today   ·   "+W.stamp(now),16,BRASS)
+    txt(a+Vector2(0,482),reason if reason else "Trough ready   ·   Enough grass   ·   All sheep home",18,MINT,bold)
+    var manage:="Place a sheep fold" if n<0 else "Tend the fold"
+    if reason=="":
+        choice("farm_invite",a+Vector2(0,506),"Invite the ram",303,true)
+    elif expecting:
+        choice("farm_due",a+Vector2(0,506),"Preview lambing",303,true)
+    else:
+        choice("farm_fold",a+Vector2(0,506),manage,303,true)
+    choice("farm_replay",a+Vector2(318,506),"Replay the visit" if family.joined>=0 else "Watch a rehearsal",305)
+    if n>=0 and (reason=="" or expecting or age>=0):
+        choice("farm_fold" if reason=="" or expecting else "farm_look",a+Vector2(638,506),manage if reason=="" or expecting else "Visit the lambs",321)
+    note(a+Vector2(0,590),foot,953,PALE,18)
+    note(a+Vector2(0,631),"A rehearsal or replay never changes your flock. Select Livestock to go back.",942,BRASS,16)

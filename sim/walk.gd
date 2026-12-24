@@ -463,6 +463,8 @@ func snapshot() -> PackedByteArray:
     var data:={"garden":garden.pack(),"trade":values(trade),"walk":values(self),"field":values(water),"traces":water.tracks.pack()}
     # Optional sections preserve the original garden array layout.
     data["holding"]=holding.pack()
+    if holding.lambing.joined>=0:data["tupping"]=holding.lambing.joined
+    if holding.leys.moves:data["leys"]=holding.leys.pack()
     if not holding.cut_dates.is_empty():data["verge"]=holding.cut_dates
     var cart:=holding.barrow
     if holding.litter or cart.heads or not cart.fallen.is_empty() or cart.pushing or cart.raw or cart.ripe or cart.waiting or cart.location!=cart.HOME or cart.yaw or cart.assigned():
@@ -531,6 +533,12 @@ func restore(raw:PackedByteArray) -> void:
     if all.has("holding"):
         var ledger:PackedInt64Array=all.holding
         holding.restore(ledger)
+    if all.has("tupping"):
+        var visit:int=all.tupping
+        holding.lambing.joined=visit
+    if all.has("leys"):
+        var fields:PackedInt32Array=all.leys
+        holding.leys.restore(fields)
     if all.has("verge"):
         var dates:Dictionary=all.verge
         holding.cut_dates.assign(dates)
@@ -863,7 +871,9 @@ func pasture_round(t:int)->void:
             continue
         row[Pasture.WATER]-=1
         h.add_litter(Holding.Cart.FIRST_PEN+k,2 if Pasture.large(k) or k==Pasture.PIG else 1)
-        row[Pasture.COVER]=maxi(0,row[Pasture.COVER]-(15 if k==Pasture.PIG else (6 if Pasture.bird(k) else 10)))
+        var grazing:=15 if k==Pasture.PIG else (6 if Pasture.bird(k) else 10)
+        if k==Pasture.SHEEP:grazing+=holding.lambing.grazing(t)
+        row[Pasture.COVER]=maxi(0,row[Pasture.COVER]-grazing)
         row[Pasture.LAST]=Pasture.GRAZED
         var i:=V.cell(p)
         if k in [Pasture.PIG,Pasture.HEN,Pasture.GUINEA]:

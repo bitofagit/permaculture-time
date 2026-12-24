@@ -27,6 +27,7 @@ var wakes:Array[MeshInstance3D]=[]
 var last_release:=-1
 var phase:=0.
 var tail:MeshInstance3D
+var bell:MeshInstance3D
 
 func attach(root:Node3D,mesh:Mesh,p:Vector3=Vector3.ZERO)->MeshInstance3D:
     var m:=MeshInstance3D.new()
@@ -121,6 +122,7 @@ func _ready()->void:
             brush.cone(Vector3.ZERO,Vector3(0,-.27,-.32),.058,.083,"282427")
             brush.cone(Vector3(0,-.27,-.32),Vector3(0,-.30,-.52),.086,.024,"f7ead3")
             tail=attach(root,brush.bake(),Vector3(0,.51,-.38))
+            bell=attach(root,preload("res://render_3d/works/collie.gd").bell())
         var paws:Array[MeshInstance3D]=[]
         var n:=2 if species in [1,2] else 4
         var length:=.21 if n==2 else (.40 if not species else .36)
@@ -216,6 +218,7 @@ func sync(w:W,dt:float,overhead:bool)->void:
         last_release=h.release
         duck_progress=0.
     duck_progress=move_toward(duck_progress,1. if h.release==w.day() else 0.,dt*.105)
+    bell.visible=h.leys.rounds>0
     gather=move_toward(gather,1. if h.dog and h.herd else 0.,dt*.135)
     var built:=h.housed(w.minute)
     var path:=h.lane(w.minute)

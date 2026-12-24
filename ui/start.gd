@@ -432,6 +432,9 @@ func yard_view()->void:
     var f:=state.water
     var o:=sheet("Farm & crew","MOSSBECK   /   %d p    •    %d TIME POINTS    •    %d TRUST"%[state.trade.pennies,state.points(),h.trust],"Close")
     for j:int in TABS_YARD.size():choice("yardtab"+str(j),o+Vector2(42+j*140,163),TABS_YARD[j],132,j==yard_tab)
+    if yard_tab==7:
+        family_view(o)
+        return
     if yard_tab==6:
         fields_view(o)
         return
@@ -494,6 +497,8 @@ func yard_view()->void:
                 rows.append(["duty"+str(k),str(h.JOBS[k])+("   ·   On" if h.tasks&(1<<k) else "   ·   Off"),tasks[k]])
             rows.append(["rota_off","Clear rota","One job at 07:00. A tired helper pauses below 38 morale."])
     if yard_tab==1:
+        body="Litter %d    ·    Slugs %d/100    ·    Poaching %d"%[h.litter,h.slugs,h.compacted]
+        choice("farm_family",o+Vector2(516,213),"Lambing book",230)
         choice("farm_pond_view" if h.pond else "farm_pond",o+Vector2(760,213),"Watch duck pond" if h.pond else "Dig duck pond",250)
     txt(o+Vector2(47,250),body,21,BRASS,bold,HORIZONTAL_ALIGNMENT_LEFT,970.)
     for j:int in rows.size():
@@ -501,7 +506,16 @@ func yard_view()->void:
         var row:Array=rows[j]
         choice("farm_"+str(row[0]),p,str(row[1]),260)
         note(p+Vector2(284,24),str(row[2]),663,PALE,17)
-    note(o+Vector2(45,604),yard_note,962,MINT,19)
+    if yard_tab in [0,1]:
+        var l:=h.leys
+        var label:="Six before tea" if state.garden.rules.neighbours() and l.available(state.day()) else "Practise the drive"
+        choice("farm_drive",o+Vector2(44,575),label,260,true)
+        var brief:="Play as Bracken   ·   Choose a meadow and bring six ewes through the gate."
+        if l.last>=0:
+            brief="%s   ·   %d%% cover   ·   %d rotations   ·   %s"%[l.NAMES[l.last],l.cover(l.last,state.day()),l.rounds,"Kit’s ready" if l.available(state.day()) else "Next visit tomorrow"]
+        note(o+Vector2(328,599),brief,661,PALE,17)
+        note(o+Vector2(45,644),yard_note,962,MINT,16)
+    else:note(o+Vector2(45,604),yard_note,962,MINT,19)
 
 const Cabinet:=preload("res://render_3d/cabinet.gd")
 var cabinet:Cabinet
