@@ -61,7 +61,7 @@ func front_start(route:String,confirmed:bool=false) -> void:
         state.home.panels=false
         state.home.challenge=true
         state.trade.pennies=20
-        state.trade.accept(0)
+        state.trade.accept(0,state.minute)
         state.trade.accept(1)
         hud.toast("Village challenge   ·   F2 for requests   ·   J at home to buy solar")
         hud.tip_left=8.

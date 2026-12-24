@@ -105,6 +105,13 @@ func load_present(key:String) -> bool:
     var kind:int=view.kind
     cam.change(kind,state)
     place_actor(actor)
+    var world:Dictionary=bytes_to_var(raw)
+    if not world.has("fold") and (world.walk.player!=state.player or
+            (state.player.y>19. and state.player.x< -2. and absf(state.player.y-V.GATE)<1.)):
+        cam.feet=Cam.Travel.new()
+        cam.climbing=false
+        cam.clamber=0.
+        state.pace=Vector2.ZERO
     for field:String in ["first","yaw","pitch","mag","optic","focus","angle","altitude","distance"]:
         cam.set(field,view[field])
     cam.lift=1. if cam.overhead() else 0.

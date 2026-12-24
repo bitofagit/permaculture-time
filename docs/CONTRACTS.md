@@ -24,6 +24,18 @@ The five-minute interval uses active play seconds and ignores in-game speed. The
 
 Run `godot --headless --script res://tests/saving.gd` for state, recovery, bad format, interruption, failed exit, retries and camera checks. Set SHOT to a writable folder and run `godot --fixed-fps 30 -- --capture --saves` for the visual route. To verify the same exported app across two processes, set MOSSBECK_SAVE_TEST to a new positive integer for both launches. Use `-- --verify --write-saves`, then `-- --verify --read-saves`. The isolated .test directory must be new on the first launch. Compare the two FARM DIGEST lines and require CHECK PASS on each launch. Ordinary verification and capture runs skip player saves.
 
+## The fold and the winter order
+
+The walkable yard is measured in metres. Keep the three rectangles in `V.paved` in step with the ground shader. Field work, vegetation and the slow effective infiltration rate use that same footprint. The house sits level. The shallow yard falls towards the south and meets a level threshold under the gate.
+
+The original save format includes the navigation mask. Pre-fold imports check the exact old mask by inverting only the recorded changed bits of the live one. Regenerate this list by comparing `state.valid` at startup in each version if the layout changes again. The import keeps raised or dug soil offsets outside the paving, adopts the current foundation heights, reroutes surviving jobs and rehomes displaced crops at the closest unoccupied usable cell. Ties follow row order. The read operation leaves the original file alone. Subsequent saves contain the fold version and a separate booking array.
+
+The timber rack uses nine physical bins. The outside view shows the first nine stored species. Inside, the rack pages over the ordered union of basket and stored species. A transfer keeps the same species in its bin. The render cache compares the counts, page and selection list, then writes one MultiMesh on change. The vegetables illustrate the crop. Read the brass labels for quantities.
+
+A new booking records the first minute of Boxing Day, unused pots and whether the festive order was filled. The calendar has 365 days. The countdown uses absolute minutes so scrubbing to last autumn does not reset the deadline. Before that cutoff Mabel takes three normal heads by portion count. After it she accepts one for soup. Completing either closes the same request. Existing promises with no date retain their original terms until the player opts in.
+
+The three spring-grown pots begin with thirteen ideal growth days remaining, a tuning choice for the 30 September opening. Age follows the normal seasonal model from there. A seed always begins at zero. Farm mode reserves stage four of winter cabbage for pots. Queued jobs reserve a pot until cancelled or planted. Only a successful planting spends one. Z and X use the same starting age as the simulation. A successful forecast is a possible outcome.
+
 ## Market Day
 
 The garden owns the basket. `sim/trade.gd` owns two additional arrays keyed by plant-book species, the two requests, purse, sales, visits, supper invitation and bunting. Plant indices can disappear after a harvest. Capture the crop card and location before calling `harvest`. Subsequent animation in `render_3d/picking.gd` cannot change any inventory. Three reusable displays represent fruits, roots and leaves. They illustrate the action and do not count the yield.
@@ -117,9 +129,9 @@ Snow is a uniform store in mL per square metre. At 0°C or colder, precipitation
 
 Growth slows with cold, heat, gusts and cloud, and pauses at freezing. A crop from shoot to pre-harvest can accumulate up to 24 hours of frost stress below its family threshold. Warm hours above 5°C reduce this stress. Injured leaves droop and lose colour. This is a reversible game penalty. It cannot kill a plant or spoil a mature harvest. The weather screen uses the simulated hourly conditions over the next day. Z uses seasonal scenarios for longer projections.
 
-The hose regression in tests/time.gd places 8 L at the gate in dry weather. In this build the whole field holds 158 mL of the dose in soil after one minute and 3,434 mL after ten. The remainder is still on the surface, including any water that has travelled downhill. Playing those ten minutes at 240× gives the same snapshot as ten one-minute steps at 1×. These are values from the game model.
+The hose regression in tests/time.gd places 8 L at the gate in dry weather. In this build the whole field holds 158 mL of the dose in soil after one minute and all 8,000 mL after ten. The level gate apron spreads the dose over neighbouring cells. Playing those ten minutes at 240× gives the same snapshot as ten one-minute steps at 1×. These are values from the game model.
 
-The isolated 192-minute regression disables the farm stores and runs one full shower with 48 minutes of drainage. Its expected totals are 243,721,467 mL input, 168,840,656 mL absorbed, 33,402,552 mL exported and 41,478,259 mL on the surface. The highest peak in that fixture is 1,278,113 mL at (2, −5).
+The isolated 192-minute regression disables the farm stores and runs one full shower with 48 minutes of drainage. Its expected totals are 243,721,467 mL input, 163,906,131 mL absorbed, 35,421,097 mL exported and 44,394,239 mL on the surface. The highest peak in that fixture is 1,290,526 mL at (2, −5).
 
 ## Observation and work
 

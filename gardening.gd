@@ -69,6 +69,8 @@ func plant_command(id:String) -> void:
         hud.specimen_view.show_plant(-1)
         if id=="carry":
             hud.clean=false
+            if state.mode==Walk.Mode.FARM and hud.start_stage==Goods.POT_STAGE:
+                hud.start_stage=0
             if cam.overhead():
                 if cam.kind!=Cam.Kind.PLAN:cam.change(Cam.Kind.PLAN,state)
                 hud.brush=Garden.job(hud.selected,hud.start_stage)
@@ -106,6 +108,8 @@ func plant_command(id:String) -> void:
 
 func blocked(p:Vector2,kind:int,planning:bool) -> String:
     if not clock.editable():return "Pause or wait for the timeline"
+    var stage:=Garden.initial_stage(hud.brush) if planning else hud.start_stage
+    if state.is_pot(kind,stage) and state.pots_free()==0:return "Pots planted or reserved   ·   K for seed"
     if state.garden.sites.size()>=Garden.LIMIT:return "Garden full   ·   Harvest an annual first"
     if state.garden.nearest(p,.69)>=0:return "Already planted   ·   Leave room for roots"
     var id:=V.cell(p)
@@ -153,7 +157,8 @@ func preview_hold(key:Key) -> void:
         hud.prospect=hud.Prospect.new(state.water,V.cell(site),g.card(i),state.minute,0,g,i)
     else:
         var stage:=Garden.initial_stage(hud.brush) if cam.overhead() else hud.start_stage
-        hud.prospect=hud.Prospect.new(state.water,V.cell(hud.aim_point),Garden.cards[kind],state.minute,stage,state.garden)
+        var raised:=Goods.pot_age() if state.is_pot(kind,stage) else 0
+        hud.prospect=hud.Prospect.new(state.water,V.cell(hud.aim_point),Garden.cards[kind],state.minute,stage,state.garden,-1,raised)
     var height:=Garden.cards[kind].height
     hud.inset=planted or cam.overhead() or height>1.38 or height<.52 or not cam.first
     if hud.inset:hud.specimen_view.show_plant(kind)
@@ -210,10 +215,16 @@ func tend_by_hand() -> void:
         hud.toast(hud.seed_hint if hud.seed_hint!="" else "Leave room for the next seed")
         return
     clock.remember(["plant",hud.packet,p,hud.start_stage])
-    if state.mode==Walk.Mode.FARM:hud.start_stage=0
+    var pot:=state.is_pot(hud.packet,hud.start_stage)
+    if state.mode==Walk.Mode.FARM and (not pot or state.pots_free()==0):hud.start_stage=0
     sound.play("stake")
     changed=true
     hud.toast(Garden.cards[hud.packet].title+" planted   ·   T to watch it grow")
+    if pot:
+        if state.pots_free()>0:hud.toast("Mabel’s cabbage planted   ·   %d pots left"%state.pots_free())
+        else:
+            hud.packet=-1
+            hud.toast("Last pot planted   ·   T to watch them grow   ·   F2 for Christmas")
     celebrate(before)
 
 func celebrate(before:int) -> void:

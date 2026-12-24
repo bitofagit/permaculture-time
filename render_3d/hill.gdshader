@@ -67,14 +67,20 @@ void fragment(){
   vec3 track=mix(gravel,base,crown*(.64+.35*rough));
   track=mix(track,vec3(.164,.096,.049)*(.58+.8*grit),ruts*(.58+.37*rough));
   col=mix(col,track,path);
-  float court=1.-smoothstep(.91,1.04,max(abs(p.x)/9.12,abs(p.y-32.86)/4.39)+.12*(rough-.5));
+  // Valley.paved in metres. Staggered sandstone with a worn border course.
+  vec2 bay=abs(p-vec2(0.,30.4))-vec2(9.15,6.55);
+  vec2 stoop=abs(p-vec2(-12.15,27.35))-vec2(4.65,3.25);
+  vec2 walk=abs(p-vec2(-5.3,21.3))-vec2(2.12,3.94);
+  float fold_edge=min(max(bay.x,bay.y),min(max(stoop.x,stoop.y),max(walk.x,walk.y)));
+  float court=1.-smoothstep(-.12,.2,fold_edge+.21*(rough-.5));
   vec2 setts=p*vec2(1.7,2.9);
   setts.x+=step(.5,fract(setts.y*.5))*.49;
   vec2 edge_gap=abs(fract(setts)-.5);
   float joint=smoothstep(.416,.498,max(edge_gap.x,edge_gap.y));
   float block=noise(floor(setts)*2.7);
   vec3 flags=mix(vec3(.183,.15,.113),vec3(.41,.353,.253),block)*(.91+.14*grit-.31*joint);
-  col=mix(col,flags,court*(.6+.37*rough));
+  flags*=1.-.26*(1.-smoothstep(.06,.24,abs(fold_edge+.23)));
+  col=mix(col,flags,court*(.86+.14*rough));
   path=max(path,court);
   // Distance to a moving implement, with a crumbling verge and curved ribs.
   vec2 pass_data=texture(tracks,grid).rg;

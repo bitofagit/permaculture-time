@@ -18,7 +18,8 @@ var home:=Home.new()
 const Notes:=preload("res://sim/field_notes.gd")
 var diary:=Notes.new()
 var water:=Field.new()
-var trade:=preload("res://sim/trade.gd").new()
+const Trade:=preload("res://sim/trade.gd")
+var trade:=Trade.new()
 var garden:=preload("res://sim/garden.gd").new()
 var mode:=Mode.FARM
 var minute:=START
@@ -151,11 +152,29 @@ func note(i:int,level:int) -> bool:
 func practicable(i:int) -> bool:
     if i<0 or i>=V.COUNT or valid[i]==0:return false
     var p:=V.position_of(i)
-    if p.y>26. and absf(p.y-V.lane(p.x))<1.55:return false
+    if V.paved(p) or (p.y>26. and absf(p.y-V.lane(p.x))<1.55):return false
     return not V.inside(p) and not V.shed(p) and not water.roof.has(i)
 
+# Farm mode reserves the filling-out stage of winter cabbage for the
+# three pots. A queued pot is only spent when planting actually succeeds.
+func is_pot(kind:int,stage:int)->bool:
+    return mode==Mode.FARM and stage==Trade.POT_STAGE and kind==Trade.crop(0)
+
+func pots_free()->int:
+    var spare:=trade.booking.plants
+    if spare>0:
+        var job:=garden.job(Trade.crop(0),Trade.POT_STAGE)
+        for code:int in orders:
+            if floori(float(code)/V.COUNT)==job:spare-=1
+    return maxi(0,spare)
+
 func grow(kind:int,p:Vector2,stage:int,by_hand:bool) -> bool:
+    var pot:=is_pot(kind,stage)
+    if pot and (trade.booking.plants<=0 or (by_hand and pots_free()<=0)):return false
     if not practicable(V.cell(p)) or not garden.plant(kind,p,stage,minute):return false
+    if pot:
+        trade.booking.plants-=1
+        garden.ages[-1]=Trade.pot_age()
     water.tracks.sweep(p,p,3)
     if by_hand:note(V.cell(p),3)
     else:garden.journal|=1<<11
@@ -214,7 +233,8 @@ func reserved(i:int) -> bool:
 func queue_job(i:int,t:int) -> bool:
     if t<1 or not practicable(i):return false
     if t>=6:
-        if mode==Mode.FARM and garden.initial_stage(t)>1:return false
+        if mode==Mode.FARM and garden.initial_stage(t)>1:
+            if not is_pot(garden.species(t),garden.initial_stage(t)) or pots_free()<=0:return false
         if not garden.allowed(garden.species(t),V.position_of(i)):return false
         if reserved(i):return false
     elif not learned(t):return false
@@ -338,11 +358,53 @@ func values(obj:Object) -> Dictionary:
 func snapshot() -> PackedByteArray:
     var data:={"garden":garden.pack(),"trade":values(trade),"walk":values(self),"field":values(water),"traces":water.tracks.pack()}
     # Optional sections preserve the original garden array layout.
+    data["fold"]=1
+    data["booking"]=trade.booking.pack()
     data["web"]=garden.web.history
     if garden.rules.active:data["scenario"]=garden.rules.values
     data["home"]=home.pack()
     data["diary"]=diary.pack()
     return var_to_bytes(data)
+
+func move_to_fold(a:Dictionary,b:Dictionary) -> void:
+    # Rebase worked soil against the new terrain, preserving the depth of
+    # each furrow in micrometres and leaving all water counters untouched.
+    a.valid=valid
+    for i:int in V.COUNT:
+        var depth:int=b.grade[i]-b.base_grade[i]
+        b.grade[i]=water.base_grade[i]+depth
+        if V.paved(V.position_of(i)):
+            b.grade[i]=water.base_grade[i]
+            b.drainage[i]=water.base_drain[i]
+            b.treatment[i]=0
+    b.base_drain=water.base_drain
+    b.base_grade=water.base_grade
+    # Keep seed, age, vigour and yields if a new wall covers a saved crop.
+    # Search nearby first. Only upgraded saves pay this one-off cost.
+    for i:int in range(1,garden.sites.size()):
+        var site:=garden.sites[i]
+        if site.y<16. or site.x>10. or practicable(V.cell(site)):continue
+        var distance:=INF
+        var next:=site
+        for j:int in V.COUNT:
+            var p:=V.position_of(j)
+            var d:=p.distance_squared_to(site)
+            if d>=distance or maxf(absf(p.x),absf(p.y))>37. or not practicable(j):continue
+            if garden.nearest(p,.70)>=0 or p.distance_to(V.NETTLE)<.65 or p.distance_to(V.MINT)<.65:continue
+            distance=d
+            next=p
+        garden.sites[i]=next
+    garden.refresh()
+    for actor:String in ["player","helper"]:
+        var p:Vector2=a[actor]
+        var old:=(p-Vector2(-16,-12)).abs()
+        var home:=(p-V.BARN).abs()
+        if (old.x<7.4 and old.y<3.6) or (home.x<7.4 and home.y<3.6):
+            a[actor]=V.DOOR+Vector2(0,1.) if actor=="player" else Vector2(-3,14)
+    # Replan retained work on the new grid. Discard only jobs on lost soil.
+    var pending:PackedInt32Array=a.orders
+    for j:int in range(pending.size()-1,-1,-1):
+        if not practicable(pending[j]%V.COUNT):pending.remove_at(j)
 
 func restore(raw:PackedByteArray) -> void:
     var all:Dictionary=bytes_to_var(raw)
@@ -366,10 +428,14 @@ func restore(raw:PackedByteArray) -> void:
         garden.web.restore(records)
     var goods:Dictionary=all["trade"]
     for key:String in goods:trade.set(key,goods[key])
+    var order:PackedInt64Array=all.get("booking",PackedInt64Array([0,0,0]))
+    trade.booking.load_data(order)
     trade.update_help()
     var a:Dictionary=all["walk"]
     var b:Dictionary=all["field"]
+    if not all.has("fold"):move_to_fold(a,b)
     for key:String in a:set(key,a[key])
+    if not all.has("fold"):end_work()
     for key:String in b:water.set(key,b[key])
     if not all.has("web"):garden.census(water,minute)
     var traces:PackedByteArray=all["traces"]

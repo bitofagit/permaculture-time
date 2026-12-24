@@ -5,7 +5,7 @@ const Garden:=preload("res://sim/garden.gd")
 const CAPACITY:=60
 const NAMES:Array[String]=["Mabel","Kit"]
 const NEED:Array[String]=["winter_cabbage","apple"]
-const JOBS:Array[String]=["A chair for everyone","Three for the road"]
+const JOBS:Array[String]=["The Christmas cabbage craze","Three for the road"]
 const REWARD:Array[int]=[40,12]
 enum { OFFER, ACCEPTED, THANKED }
 var rules:=preload("res://sim/scenario.gd").new()
@@ -18,6 +18,60 @@ var visits:=0
 var supper:=false
 const COST:=30
 var decorated:=false
+
+# Deadline in absolute game minutes, exclusive of Boxing Day. Calendar
+# year zero starts on 1 January, the player arrives on 30 September.
+# Older promises have no deadline and retain the single-head supper.
+const CHRISTMAS:=358
+const PREMIUM:=20
+const POTS:=3
+const POT_STAGE:=4
+const FINISH_DAYS:=13
+class Booking:
+    var until:=0
+    var plants:=0
+    var festive:=false
+    func pack()->PackedInt64Array:
+        return PackedInt64Array([until,plants,int(festive)])
+    func load_data(data:PackedInt64Array)->void:
+        until=data[0]
+        plants=data[1]
+        festive=data[2]==1
+var booking:=Booking.new()
+
+static func valid_booking(data:Variant)->bool:
+    if not data is PackedInt64Array:return false
+    var a:PackedInt64Array=data
+    if a.size()!=3 or a[1]<0 or a[1]>POTS or a[2] not in [0,1]:return false
+    if a[0]==0:return a[1]==0 and a[2]==0
+    return a[0]>0 and a[0]%1440==0 and Garden.Season.day_of_year(a[0])==CHRISTMAS+1
+
+static func deadline(minute:int)->int:
+    var days:=posmod(CHRISTMAS-Garden.Season.day_of_year(minute),365)
+    return minute-minute%1440+(days+1)*1440
+
+func due(minute:int)->String:
+    var end:=deadline(minute) if requests[0]==OFFER else booking.until
+    if end==0:return "Village supper"
+    if minute>=end:return "After Christmas"
+    var nights:=floori(end/1440.)-floori(minute/1440.)-1
+    return "Christmas Day" if nights==0 else "25 Dec   ·   %d days left"%nights
+
+func festive_order(minute:int)->bool:
+    if requests[0]==OFFER:return true
+    if requests[0]==THANKED:return booking.festive
+    return minute<booking.until
+
+func target(person:int,minute:int)->int:
+    return need(person)*(POTS if person==0 and festive_order(minute) else 1)
+
+func reward(person:int,minute:int)->int:
+    return REWARD[person]+(PREMIUM if person==0 and festive_order(minute) else 0)
+
+static func pot_age()->int:
+    # The grower has already done nearly a whole season of work. Only the
+    # final part uses this farm's soil, water, frost and daylight response.
+    return Garden.cards[crop(0)].span()-FINISH_DAYS*Garden.Season.UNIT
 
 func buy_flags() -> bool:
     if not supper or decorated or pennies<COST:return false
@@ -52,24 +106,33 @@ func update_help() -> void:
     # Derive the benefit from the recorded favours after every rewind.
     rules.help_count=requests.count(THANKED) if rules.mutual() else 0
 
-func accept(person:int) -> bool:
+func accept(person:int,minute:int=0) -> bool:
     if not rules.neighbours():return false
     if person<0 or person>=requests.size() or requests[person]!=OFFER:return false
     requests[person]=ACCEPTED
+    if person==0:book_christmas(minute)
     return true
 
-func deliver(person:int,g:Garden) -> bool:
+func book_christmas(minute:int)->bool:
+    # A pre-fold promise can be upgraded by the player exactly once.
+    if not rules.neighbours() or requests[0]!=ACCEPTED or booking.until!=0:return false
+    booking.until=deadline(minute)
+    booking.plants=POTS
+    return true
+
+func deliver(person:int,g:Garden,minute:int=0) -> bool:
     if not rules.neighbours():return false
     if person<0 or person>=requests.size() or requests[person]!=ACCEPTED:return false
     var k:=crop(person)
-    var n:=need(person)
+    var n:=target(person,minute)
     if g.basket[k]+barn[k]<n:return false
     var hand:=mini(n,g.basket[k])
     g.basket[k]-=hand
     barn[k]-=n-hand
+    if person==0:booking.festive=festive_order(minute)
     requests[person]=THANKED
     update_help()
-    pennies+=REWARD[person]
+    pennies+=reward(person,minute)
     return true
 
 func together() -> bool:return requests[0]==THANKED and requests[1]==THANKED

@@ -290,7 +290,8 @@ def gate():
         x=j*1.91
         loft((x,0,0),[(-.54,.253,.25),(1.64,.253,.25),(1.762,.18,.18)],'795335',4,.03,.21,pi/4)
         for y in [.31,1.21]:box((x,y,0),(.386,.11,.39),'3b4540')
-        for k in range(2):
+        # Keep the hinged gatepost, open the shed side into the fold.
+        for k in range(2 if j>0 else 0):
             for y in [.51,.95,1.35]:
                 box((x+j*(1.25+k*2.5),y-.09*k,0),(2.53,.145,.12),'a47646',-.04*j)
             box((x+j*(2.5+k*2.5),.44-.09*k,0),(.222,2.24,.242),'815b3c')

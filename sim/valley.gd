@@ -10,7 +10,7 @@ const N := 81
 const COUNT := N * N
 const TREE := Vector2(6.4, 17.8)
 const FIRS:Array[Vector2]=[Vector2(9,-6),Vector2(13,-9)]
-const BARN := Vector2(-16.0, -12.0)
+const BARN := Vector2(-13.9, 21.3)
 const SPAWN := Vector2(0.0, 27.2)
 const HOLLOW := Vector2(4.0, -4.0)
 const GATE := 23.0
@@ -26,6 +26,14 @@ const WAGON:=Vector2(4.5,28.62)
 # the terrain samples used by runoff and infiltration.
 static func lane(x:float) -> float:
     return 28.62+.95*sin(maxf(absf(x)-9.,0.)*.19)
+
+# Distance to the nearest edge of the three runs of stone flags.
+# The same metre dimensions drive hill.gdshader, vegetation and the hoe.
+static func paved(p:Vector2) -> bool:
+    if p.y<17. or p.y>37.:return false
+    return (absf(p.x)<9.15 and absf(p.y-30.4)<6.55) or \
+        (absf(p.x+12.15)<4.65 and absf(p.y-27.35)<3.25) or \
+        (absf(p.x+5.3)<2.12 and absf(p.y-21.3)<3.94)
 
 static func loading_bay(p:Vector2) -> bool:
     return absf(p.y-STORE.y)<2.62 and (absf(p.x-STORE.x)<3.16 or absf(p.x-GARAGE.x)<3.16)
@@ -50,7 +58,16 @@ static func height(x: float, z: float) -> float:
     h -= 0.56*bell(x-channel(z),0,2.1,1)
     h -= 0.18*bell(x-path(z),0,1.1,1)
     h += 0.08*sin(x*0.85+z*0.72)*sin(z*0.76-x*0.26)
-    h = lerpf(h, 7.15, 1.0-smoothstep(1.0,1.8,maxf(absf(x+16.0)/5.5,absf(z+12.0)/3.9)))
+    # One shallow fall through the fold, with a level house and log store.
+    # Blend at the verges so the cart can leave without a step in the road.
+    var bank:=maxf(absf(x+3.5)-12.,absf(z-28.25)-4.8)
+    h=lerpf(12.42+.115*(z-25.),h,smoothstep(0.,3.8,bank))
+    # A level threshold stops the foundation of the gate sinking below
+    # the uphill approach. The jump solver measures the rail from here.
+    var lip:=maxf(absf(x-2.4)-4.6,absf(z-GATE)-1.)
+    h=lerpf(12.36,h,smoothstep(0.,1.25,lip))
+    var home:=maxf(absf(x-BARN.x+1.35)-6.02,absf(z-BARN.y)-3.86)
+    h=lerpf(12.42,h,smoothstep(0.,3.4,home))
     var pad:=maxf(absf(x+6.2)/2.48,absf(z-16.2)/1.93)
     return lerpf(11.24,h,smoothstep(1.,1.57,pad))
 
@@ -74,7 +91,7 @@ const WELL:=Vector2(-2.4,18.2)
 const BUTT:=Vector2(-3.5,17.7)
 const MINT:=Vector2(3.3,19.5)
 const NETTLE:=Vector2(4.45,17.6)
-const DOOR:=Vector2(-16.,-8.7)
+const DOOR:=BARN+Vector2(0,3.3)
 
 static func inside(p:Vector2) -> bool:
     var q:=(p-BARN).abs()

@@ -61,7 +61,17 @@ def house():
             box((0,1.65,z+.21),(1.5,1.2,.16),sage)
             for n in range(6):box((0,1.2+n*.17,z+.3),(1.15,.021,.05),'e6c695',.14*sin(n))
         else:
-            box((1.05,.97,z+1.),(.16,2.55,2.09),sage)
+            # Door pinned back against the stone so arrivals can cross the
+            # yard to the threshold from either side. Dark strap hinges.
+            for j in range(11):
+                box((1.2+j*.18,1.16,z+.37),(.174,2.31,.109),color('395d55',.88+.11*(j%3)))
+            for y in [.28,1.95]:
+                box((1.83,y,z+.438),(1.56,.092,.041),iron)
+                for j in [1.21,1.75,2.43]:oval((j,y,z+.465),(.026,.026,.015),brass)
+            box((2.86,1.11,z+.441),(.133,.292,.04),iron)
+            oval((2.86,1.14,z+.511),(.09,.09,.085),brass)
+            box((2.03,1.43,z+.45),(.58,.12,.05),brass)
+            box((2.03,1.43,z+.48),(.51,.053,.027),dark)
             box((0,2.48,z+.23),(2.4,.21,.92),dark)
         for n in range(11):
             box((s*(.17+n*.4),6.70-n*.24,0),(.51,.18,7.04),R.choice(['53606a','4e555e','4d5a63']),-.54*s)

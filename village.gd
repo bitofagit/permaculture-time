@@ -39,12 +39,24 @@ func village_open(place:String) -> void:
         equipment.hide()
         lane.portrait(person)
     hud.select_goods(0)
+    if place=="Barn":
+        farmer.hide()
+        equipment.hide()
+        lane.rack.inspect(lane.shot)
+        show_bins()
+
+func show_bins() -> void:
+    lane.rack.update(state.trade.barn,hud.goods(),hud.shelf_start())
 
 func village_close() -> void:
     hud.menu=""
     hud.place=""
     hud.hits.clear()
     lane.who=-1
+    if lane.rack.lamp.visible:
+        lane.rack.lamp.hide()
+        lane.rack.update(state.trade.barn)
+        lane.shot.set_perspective(46.,.05,4000.)
     cam.make_current()
     farmer.visible=not cam.hidden
     equipment.show()
@@ -81,7 +93,10 @@ func village_tick(dt:float) -> void:
         var before:=lane.beat()
         if lane.ride(dt):arrive()
         elif before!=lane.beat():sound.play("trot"+str(lane.beat()%2))
-    elif hud.place!="Market":lane.idle(dt,state)
+    elif hud.place!="Market":
+        if hud.place=="Barn":
+            lane.shot.size=lane.rack.frame_height(get_viewport().get_visible_rect().size)
+        lane.idle(dt,state)
 
 func village_action(id:String) -> void:
     # The sign and the notebook are read-only. Transactions require the
@@ -102,20 +117,32 @@ func village_action(id:String) -> void:
     if where!="Market" and destination()!=where:return
     var person:=Trade.NAMES.find(where)
     if person>=0:
-        if id=="promise" and t.accept(person):sound.play("brass")
-        elif id=="give" and t.deliver(person,g):
+        if id=="promise" and t.accept(person,state.minute):sound.play("brass")
+        elif id=="festive" and person==0 and t.book_christmas(state.minute):sound.play("brass")
+        elif id=="give" and t.deliver(person,g,state.minute):
             sound.play("bloom")
-            hud.slip="+%d p   ·   Delivered"%Trade.REWARD[person]
-        elif id=="seeds" and person==0 and t.requests[person]==Trade.ACCEPTED:
+            hud.slip="+%d p   ·   Delivered"%t.reward(person,state.minute)
+        elif id in ["seeds","pots"] and person==0 and t.requests[person]==Trade.ACCEPTED:
+            if id=="pots" and (state.mode!=Walk.Mode.FARM or state.pots_free()==0):return
             village_close()
             hud.selected=Trade.crop(0)
             hud.start_stage=0
             hud.study=false
             plant_command("carry")
+            if id=="pots":
+                hud.start_stage=Trade.POT_STAGE
+                hud.toast("Mabel’s pots   ·   %d left   ·   Z to check the soil   ·   E to plant"%state.pots_free())
         return
     if where not in ["Barn","Garage","Market"]:return
+    if where=="Barn" and id.begins_with("bin_"):
+        var chosen:=id.trim_prefix("bin_").to_int()
+        if chosen in hud.goods():hud.item=chosen
+        hud.slip=""
+        show_bins()
+        return
     if id in ["previous_goods","next_goods"]:
         hud.select_goods(-1 if id=="previous_goods" else 1)
+        if where=="Barn":show_bins()
         hud.slip=""
         return
     if where=="Garage" and id=="depart":
@@ -141,8 +168,9 @@ func village_action(id:String) -> void:
     var moved:=0
     var amount:=1 if id.ends_with("_one") else Trade.CAPACITY
     if where=="Barn":
-        if id=="store":moved=t.move_stock(g,Trade.Store.BASKET,Trade.Store.BARN,k,g.basket[k])
-        if id=="collect":moved=t.move_stock(g,Trade.Store.BARN,Trade.Store.BASKET,k,t.barn[k])
+        if id in ["store","store_one"]:moved=t.move_stock(g,Trade.Store.BASKET,Trade.Store.BARN,k,1 if id=="store_one" else g.basket[k])
+        if id in ["collect","collect_one"]:moved=t.move_stock(g,Trade.Store.BARN,Trade.Store.BASKET,k,1 if id=="collect_one" else t.barn[k])
+        show_bins()
     elif where=="Garage":
         if id in ["load_one","load_stack"]:
             moved=t.move_stock(g,Trade.Store.BASKET,Trade.Store.CART,k,amount)

@@ -9,7 +9,7 @@ var swash:GradientTexture2D
 const INDEX:Array[String]=["Farm","Challenge","Consultant","Survival","Worm Food","Creative","Custom scenario","Developer"]
 const EVERY:Array[String]=[
     "Work with the seasons, meet the neighbours and learn the tools by hand.",
-    "Mabel needs a winter cabbage and Kit needs three apples. Start with a small purse and decide when to buy rooftop solar.",
+    "Mabel’s after three winter cabbages for Christmas. Kit needs three apples. Start with a small purse and decide when to buy rooftop solar.",
     "Follow referrals from a market garden to an orchard and a school. Take short courses, investigate the land and earn your first fees.",
     "Play a community emergency exercise. Share tools, manage energy and read the fire forecast before a dry storm reaches the village.",
     "Some people leave a house. Others leave a haunted compost heap. Meet the ghosts of the croft and tend a memorial orchard.",

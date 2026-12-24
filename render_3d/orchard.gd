@@ -250,6 +250,7 @@ func make_walls() -> void:
         var z:=rnd.randf_range(-35,36)
         var x:=(V.path(z) if i%2==0 else V.channel(z))+rnd.randf_range(-2.4,2.4)
         var s:=rnd.randf_range(.03,.25) if i%2==0 else rnd.randf_range(.05,.63)
+        if V.paved(Vector2(x,z)) or V.inside(Vector2(x,z)):continue
         stones.append(Transform3D(Basis(Vector3.UP,rnd.randf()*TAU).scaled_local(Vector3(s,s*.35,s*.82)),V.point(Vector2(x,z))))
         colors.append(Color("524737").lerp(Color("c6b48e"),rnd.randf()).srgb_to_linear())
     stones_group=instances(pebbles,stones,colors)
@@ -325,7 +326,7 @@ func sow() -> void:
             var grain:=sin(x*1.42+z*.77)+sin(z*1.8+x*.42)
             var strip:=absf(z-V.lane(x))
             if (strip<1.52 and (strip>.29 or absf(x)<9.)) or V.loading_bay(p):continue
-            if z>29. and z<35.8 and absf(x)<9.:continue
+            if V.paved(p):continue
             if V.shed(p) or p.distance_to(V.MINT)<.64 or p.distance_to(V.NETTLE)<.64:continue
             if V.clay(x,z)>rnd.randf_range(.36,.9) or p.distance_to(V.BARN)<5: continue
             if kind and grain<.38:continue
@@ -351,7 +352,8 @@ func yard_clearance(q:Vector3) -> float:
     var dz:=absf(q.z-V.WELL.y)
     var beam:=maxf(dx-.88,maxf(dz-.135,q.y-beam_top))
     var barrel:=maxf(Vector2(q.x,q.z).distance_to(V.BUTT)-.48,q.y-lid)
-    var rail:=maxf(absf(q.z-V.GATE)-.22,maxf(1.6-absf(q.x),q.y-rail_top))
+    var span:=minf(maxf(1.6-q.x,q.x-7.1),absf(q.x+1.91)-.26)
+    var rail:=maxf(absf(q.z-V.GATE)-.22,maxf(span,q.y-rail_top))
     var gate:=maxf(absf(q.x+1.56)-.16,maxf(absf(q.z-V.GATE+1.71)-1.71,q.y-rail_top+.20))
     return minf(minf(rail,gate),minf(roof,minf(beam,barrel)))
 
@@ -362,7 +364,7 @@ func obstructed(q:Vector3,soft_yard:bool=false) -> bool:
     if p.y>26. and ((V.loading_bay(p) and h<5.4) or (V.cart_body(p) and h<2.32)):return true
     # The gate is a rigid model on one foundation, even where the hill falls away.
     if not soft_yard and absf(p.y-V.GATE)<3.7 and q.y<V.height(0,V.GATE)+2.05:
-        if absf(p.y-V.GATE)<.38 and absf(p.x)>1.52 and absf(p.x)<7.17:return true
+        if absf(p.y-V.GATE)<.38 and ((p.x>1.52 and p.x<7.17) or absf(p.x+1.91)<.31):return true
         if absf(p.x+1.56)<.33 and p.y<=V.GATE:return true
     var ledge:=Steps.at(p)
     if soft_yard and ledge in [Steps.SHED,Steps.RIM,Steps.BEAM,Steps.BUTT,Steps.FENCE,Steps.LEAF]:ledge=Steps.NONE

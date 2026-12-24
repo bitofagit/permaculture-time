@@ -212,6 +212,10 @@ func prompt(msg:String)->String:
         "Drag for date   ·   Shift for time":return ok+"  Drag   ·   R3  Fine"
         "Skip   ·   Space":return "Skip"
         "Walk on or jump from the top":return "Walk on or press "+back+" to jump"
+    if msg.begins_with("Seeds take months") or msg.begins_with("Check each plant"):
+        return msg.replace("with Z","with LT").replace("with E","with "+ok).replace("with T,","with R,").replace(", E to pick",", "+ok+" to pick")
+    if msg.begins_with("Mabel’s pots"):return msg.get_slice("   ·   ",0)+"   ·   LT to check the soil   ·   "+ok+" to plant"
+    if msg.begins_with("Last pot planted"):return "Last pot planted   ·   R to watch them grow"
     if msg.begins_with("Point at open soil"):return "Aim at open soil   ·   ↓ to pan"
     if msg.begins_with("Use G to survey"):return "Use "+west()+" to survey this spot first"
     if msg.begins_with("Already planted"):return "Already planted"

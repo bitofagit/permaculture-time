@@ -25,11 +25,11 @@ var season_end:=0
 
 var wind_factor:=1.
 
-func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,index:int=-1) -> void:
+func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,index:int=-1,raised_age:int=0) -> void:
     annual=not card.perennial
     origin=now
     season_end=now+365*DAY
-    initial_age=card.levels[stage]
+    initial_age=maxi(card.levels[stage],raised_age)
     if garden:
         multiplier=garden.rules.speed(card.is_tree,card.perennial)*(1.+.1*garden.rules.help_count)
         wind_factor=garden.rules.wind()

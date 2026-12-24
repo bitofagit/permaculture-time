@@ -1,4 +1,4 @@
-# P4S · Mossbeck 0.2.25
+# P4S · Mossbeck 0.2.26
 
 A field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Time stops when you leave.
 
@@ -14,13 +14,19 @@ Mossbeck autosaves every five minutes of active play, on normal exit and when yo
 
 The versioned T7 playtests share `Playtests/Farm saves` outside the app folders. Copy the whole folder with the game closed to back it up. A standalone app elsewhere and the editor use Godot’s `user://farms`. The [save format notes](docs/CONTRACTS.md) explain recovery and verification.
 
+## Mossbeck Fold
+
+The flagstones link the house, tool shed, store and cart. Stand in the middle of the yard and face downhill towards the field gate. The tool shed is through the wide opening on your left, with the house further left past the little carved head. Turn uphill to face the barn and garage. The centre arch is open to walkers. The dirt lane carries Pip out to market.
+
+When opening an older save, any planted crop displaced by the new buildings or paving moves to nearby open soil. A farmer saved in the old house starts outside the new front door. An existing promise to Mabel still counts. Talk to her and choose **Swap to Christmas** to change an unfinished one. A completed supper stays completed. Use a new farm to repeat it.
+
 ## Market Day
 
 At the gate, face **Mabel** on the left or **Kit** on the right and press **E**. Click a reply. Hold **Control** and click **Neighbours**, or press **F2** to check both requests. **Home** brings you back to the gate. On Mac keyboards without Home, try **Fn + Left**.
 
 * For a quick visit, promise Kit three apples. Walk through the gate, face the apple tree on the right, press **0** for empty hands and **E** when the harvest prompt appears. Bring three back and keep the rest.
-* Mabel wants one winter cabbage for the hall. Accept, take seeds and compare nearby ground with **Z**. Plant with **E**, then press **0**. Use **T** to explore the coming year. When the plant is mature, press **T** again and confirm to keep the new present. Pick on foot. The plant book counts one head as 22 portions.
-* Turn uphill from the gate. Press **E** by the red barn doors to store or collect a crop. Near Pip or the green garage use **E** to load the cart. Switch crops with the arrow buttons or the left and right keys. Loading takes from your basket before your barn. The cart holds 60 units.
+* **The Christmas cabbage craze** starts with Mabel’s copy of *The Dales Dish*. In Farm mode accept, choose **Take pots** and plant all three on bright open soil with **E**. Hold **Z** for local prospects. These are established plants. Ordinary seed follows the full growth cycle. **T** lets you try a month ahead and confirm a new present before harvesting. Pick with **E** and empty hands. Bring Mabel 66 portions by the end of 25 December for 60p. From Boxing Day she takes 22 for soup and pays 40p. Each normal head yields 22 portions. Both the barn and basket count. **F2** shows progress.
+* At the barn marked **PRODUCE** press **E**. Select a labelled bin or use left and right. Move one unit or the entire stack. New pages appear once nine different crops are in play. Near Pip or the garage use **E** to load the cart. Loading takes from your basket before your barn. The cart holds 60 units.
 * Ride to Fellbridge for an illustrated conversation with Rowan. Sell one unit or a stack, or head home with the rest. **Space** skips the journey. **Esc** leaves a conversation or starts the return ride. Help both neighbours and invite Rowan to the village supper for a new price and the option to buy bunting.
 
 The [simulation notes](docs/CONTRACTS.md) cover replay, rendering and tests. Run `godot --headless --script res://tests/market_state.gd` for movement and transaction checks. Set `SHOT` to a writable directory and run `godot --fixed-fps 30 -- --capture --market` for the complete route.
@@ -99,7 +105,7 @@ Walk through the gate and turn right to the apple beyond the herbs. Before picki
 * G then X lets you inspect a plant. Soil water and standing water affect growth separately. Water takes time to soak in. Growth uses farm days, with a simplified model for teaching. The book is unsuitable for real plant identification.
 * Survey with G, press P for Ponder, press K and choose Plan planting. Click surveyed ground to send Nell. Root zone shows the group links. Right-drag pans and 0 ends painting. Returning to the pin restores the plants, basket and journal.
 * Z estimates the current patch using moisture at the roots, standing water, soil texture, drainage, shelter, light and seasonal growth. X and the plant book use favourable conditions. Dates are illustrative. A farm has its own growing conditions and rewinding repeats the same history.
-* In Farm you sow seeds. In Creative or Dev click the Stage button before selecting a plant to choose anything from seed to a mature crop. Only the existing orchard tree has a climbing route. The garden and basket are part of each farm save.
+* In Farm you normally sow seeds. Mabel can also lend a hand with established winter cabbages. In Creative or Dev click the Stage button before selecting a plant to choose anything from seed to a mature crop. Only the existing orchard tree has a climbing route. The garden and basket are part of each farm save.
 
 ## Moonrise at Mossbeck
 
@@ -206,6 +212,7 @@ godot --headless --script res://tests/planting.gd
 godot --headless --script res://tests/controls.gd
 godot --headless --script res://tests/traversal.gd
 godot --headless --script res://tests/yard.gd
+godot --headless --script res://tests/fold.gd
 godot --headless --fixed-fps 30 -- --verify
 ```
 

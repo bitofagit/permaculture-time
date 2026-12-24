@@ -55,7 +55,8 @@ func village_view() -> void:
     match place:
         "Mabel","Kit":conversation(Trade.NAMES.find(place))
         "Sign","Neighbours":errands()
-        "Barn","Garage":loading()
+        "Barn":shelves()
+        "Garage":loading()
         "Ride":
             panel(Rect2(0,0,size.x,46),INK,0)
             panel(Rect2(0,size.y-87,size.x,87),INK,0)
@@ -67,36 +68,86 @@ func available(i:int) -> int:
     var k:=Trade.crop(i)
     return state.garden.basket[k]+state.trade.barn[k]
 
+func clipping() -> void:
+    # Mabel has brought the actual page with her. Keep it clear of her face.
+    var o:=Vector2(102,144)
+    draw_set_transform(o,-.065)
+    panel(Rect2(5,8,270,336),Color("24181066"),2)
+    panel(Rect2(0,0,270,336),LINEN,2,GILT)
+    draw_rect(Rect2(9,9,252,318),WINE,false,1.5)
+    centre(Vector2(135,34),"T H E   F E S T I V E   I S S U E",12,WINE,bold)
+    centre(Vector2(135,71),"The Dales Dish",32,INK,display)
+    draw_line(Vector2(22,82),Vector2(248,82),WINE,1.5)
+    var heart:=Vector2(135,165)
+    draw_circle(heart,70,Color("e4bc72"),true,-1.,true)
+    for j:int in 8:
+        var a:=j*PI*.25
+        var middle:=heart+Vector2.from_angle(a)*36.
+        draw_circle(middle,28,Color("32543d"),true,-1.,true)
+        draw_circle(middle,26,Color("718541"),true,-1.,true)
+        draw_line(heart,middle+Vector2.from_angle(a)*17.,LINEN,1.8,true)
+    draw_circle(heart,46,INK,true,-1.,true)
+    draw_circle(heart,44,Color("b6c56b"),true,-1.,true)
+    for j:int in 5:
+        var a:=j*2.4
+        draw_arc(heart+Vector2.from_angle(a)*7.,37.-j*5.,a-1.,a+2.4,30,Color("446038"),3.,true)
+    for s:int in [-1,1]:
+        for n:int in 3:draw_circle(heart+Vector2(s*(87+7*(n%2)),n*9-10),5,WINE)
+    centre(Vector2(135,268),"CABBAGE",32,WINE,display)
+    centre(Vector2(135,294),"IS THE NEW KALE",18,INK,bold)
+    centre(Vector2(135,316),"Three ways to turn heads",14,WINE,display)
+    draw_set_transform(Vector2.ZERO)
+
 func conversation(i:int) -> void:
     var t:=state.trade
     var status:=t.requests[i]
-    ribbon(Trade.JOBS[i])
+    var now:=state.minute
+    var christmas:=i==0 and t.festive_order(now)
+    var late:=i==0 and not christmas and t.booking.until>0
+    ribbon(Trade.JOBS[i] if christmas or i==1 else "Soup at the hall")
+    if christmas:clipping()
     var words:=""
     var y:=size.y-273.
     var x:=(size.x-1070.)*.5
-    var amount:=Trade.need(i)
+    var amount:=t.target(i,now)
     panel(Rect2(x-38,y,1146,247),DEEP,23,EDGE)
     txt(Vector2(x,y+50),Trade.NAMES[i],34,BRASS,display)
-    var goal:="One winter cabbage   ·   %d portions"%amount if i==0 else "Three apples"
-    var label:="%s   /   %d p"%[goal,Trade.REWARD[i]]
+    var goal:="One winter cabbage" if i==0 else "Three apples"
+    if christmas:goal="Three winter cabbages   ·   "+t.due(now)
+    var label:="%s   /   %d p"%[goal,t.reward(i,now)]
     if status==Trade.THANKED:label=slip if slip else "Delivered   ·   Thank you"
-    txt(Vector2(x+350,y+47),label,19,MINT,bold,HORIZONTAL_ALIGNMENT_RIGHT,716)
+    txt(Vector2(x+290,y+47),label,19,MINT,bold,HORIZONTAL_ALIGNMENT_RIGHT,776)
     if status==Trade.OFFER:
-        words="We’ve mended the long table at the hall. Trouble is, I’ve invited half the dale and all I’ve got for the soup is a very large spoon. Could you grow me a cabbage?" if i==0 else "I’ve fixed the wheels on Mabel’s old cart. I promised Pip an apple for pulling it, one for me and one for the road. Could you find us three?"
-        button("promise",Rect2(x,y+173,292,49),"I’ll grow one" if i==0 else "I’ll pick three",true)
+        words="Look what’s in The Dales Dish! Cabbage is the new kale. I’ve promised the hall three for Christmas dinner. Can we put mine in? I started them in pots in spring." if i==0 else "I’ve fixed the wheels on Mabel’s old cart. I promised Pip an apple for pulling it, one for me and one for the road. Could you find us three?"
+        button("promise",Rect2(x,y+173,292,49),"Let’s turn some heads" if i==0 else "I’ll pick three",true)
     elif status==Trade.ACCEPTED:
         var ready:=available(i)>=amount
-        if ready:
-            words="That’s a fine heart on it. Will you spare the whole head for the hall?" if i==0 else "Pip heard those apples before I did. Shall we take three off your hands?"
-            button("give",Rect2(x,y+173,319,49),"Give the cabbage" if i==0 else "Hand over three apples",true)
+        var spare:=state.pots_free()
+        if i==0 and t.booking.until==0:
+            words="Our soup’s still on. But The Dales Dish says cabbage is all the rage. Fancy swapping to three for Christmas dinner? I’ll bring three potted plants and pay 60p."
+            button("give" if ready else "seeds",Rect2(x,y+173,171,49),"Give one" if ready else "Take seeds")
+            button("festive",Rect2(x+180,y+173,193,49),"Swap to Christmas",true)
+        elif ready:
+            words="Three beauties! One for the slaw, one for the braise and one for the centrepiece. Are you sure I can take all three?" if christmas else ("That’ll do nicely for soup. Shall I take one head for the hall?" if i==0 else "Pip heard those apples before I did. Shall we take three off your hands?")
+            button("give",Rect2(x,y+173,319,49),("Give three cabbages" if christmas else "Give one cabbage") if i==0 else "Hand over three apples",true)
+        elif i==0:
+            if late:words="The sprouts stood in at Christmas. Your cabbages are still welcome! One head for the soup at the hall will do nicely."
+            elif state.mode!=state.Mode.FARM:words="Pick winter cabbage in the plant book. You can choose a later stage there. I’ll take three heads for Christmas, or one for soup afterwards."
+            elif spare>0:words="Seeds take months. Mine are nearly there. Find a bright patch, check it with Z and plant each pot with E. Miss Christmas and I’ll still pay 40p for one for soup."
+            else:words="Check each plant with Z. Try a month ahead with T, then keep a good date. Empty hands, E to pick. If we miss Christmas I’ll buy one for soup."
+            if spare and state.mode==state.Mode.FARM:
+                button("pots",Rect2(x,y+173,222,49),"Take pots   ·   %d"%spare,true)
+                button("seeds",Rect2(x+235,y+173,141,49),"Take seed")
+            else:button("seeds",Rect2(x,y+173,319,49),"Take winter cabbage seeds",true)
         else:
-            words="Take a packet. Aim at open soil and hold Z to see how this spot might suit it. Press E to sow. When it’s mature, press 0 for empty hands, aim and press E to pick." if i==0 else "Through the gate, on your right. The big apple tree’s ready when you first arrive. Press 0 for empty hands, face the tree from a few steps away and press E."
-            if i==0:button("seeds",Rect2(x,y+173,319,49),"Take winter cabbage seeds",true)
-        txt(Vector2(x+345,y+204),"Basket + barn    %d / %d"%[available(i),amount],19,MINT,bold)
+            words="Through the gate, on your right. The big apple tree’s ready when you first arrive. Press 0 for empty hands, face the tree from a few steps away and press E."
+        var unit:=" portions" if i==0 else ""
+        txt(Vector2(x+397,y+204),"Basket + barn    %d / %d%s"%[available(i),amount,unit],18,MINT,bold)
     else:
         if t.supper:
-            words="We had to fetch the piano stool for the last guest. Next year I’m growing two." if i==0 else "We got everybody home before the rain. Pip’s still wearing her best ribbon."
+            words="We had to fetch the piano stool for the last guest. Next year I’m growing twice as many." if i==0 else "We got everybody home before the rain. Pip’s still wearing her best ribbon."
         elif t.together():words="Kit’s got the benches out and I’ve got the big pot on. Take Pip to market and invite Rowan. There’s always room for one more."
+        elif christmas:words="The magazine’s asked for a photograph. I’ve had to lend the biggest one my good hat. Get Kit his apples and we can fetch the benches."
         else:words="That’ll fill the pot. Tell Kit we’ll need a lift with the benches. Last I heard, Pip was holding out for apples." if i==0 else "Hear that crunch? Pip’s ready to roll. Take any spare apples up to the garage. Mabel’s still looking for something to put in that pot."
     para(Vector2(x,y+94),words,1060)
     button("close",Rect2(x+836,y+173,230,49),"See you soon   ·   Esc")
@@ -113,15 +164,22 @@ func errands() -> void:
         var status:=t.requests[i]
         var line:=o+Vector2(40,140+128*i)
         panel(Rect2(line,Vector2(910,113)),INK,14,EDGE)
-        txt(line+Vector2(22,42),Trade.NAMES[i]+"    /    "+Trade.JOBS[i],26,BRASS,display)
+        var festive:=i==0 and t.festive_order(state.minute)
+        var title:=Trade.JOBS[i] if i==1 or festive else "Soup at the hall"
+        txt(line+Vector2(22,42),Trade.NAMES[i]+"    /    "+title,25,BRASS,display)
         var task:="One winter cabbage" if i==0 else "Three apples from the orchard"
-        var count:="   ·   %d / %d in basket + barn"%[available(i),Trade.need(i)]
+        if festive:task="3 Christmas cabbages" if status==Trade.THANKED else "3 heads   ·   "+t.due(state.minute)
+        var unit:="portions" if i==0 else "in basket + barn"
+        var count:="   ·   %d / %d %s"%[available(i),t.target(i,state.minute),unit]
         txt(line+Vector2(22,84),task+(count if status!=Trade.THANKED else "   ·   Delivered"),20,PALE)
         var label:="Meet at the gate"
-        if status==Trade.ACCEPTED:label="Ready to give" if available(i)>=Trade.need(i) else "Under way"
-        if status==Trade.THANKED:label="Earned %d p"%Trade.REWARD[i]
+        if status==Trade.ACCEPTED:label="Ready to give" if available(i)>=t.target(i,state.minute) else "Under way"
+        if status==Trade.THANKED:label="Earned %d p"%t.reward(i,state.minute)
         txt(line+Vector2(604,65),label,20,MINT,bold,HORIZONTAL_ALIGNMENT_RIGHT,278)
     var note:="Facing uphill, the garage is on your left and the barn is on your right."
+    if state.trade.requests[0]==Trade.ACCEPTED and state.trade.festive_order(state.minute):
+        note="3 heads for 60p by Christmas   ·   1 for 40p later   ·   22 portions per head"
+        if state.pots_free()>0 and state.mode==state.Mode.FARM:note+="   ·   %d pots left"%state.pots_free()
     if state.trade.together():note="Invite Rowan at market to complete the village supper."
     if state.trade.supper:note="The hall is full! Rowan pays one extra penny for each unit."
     txt(o+Vector2(42,450),note,21,BRASS,bold)
@@ -137,13 +195,82 @@ func goods_row(o:Vector2,width:float) -> void:
         button("next_goods",Rect2(o+Vector2(width-62,0),Vector2(62,49)),"›",false,false,28)
     centre(o+Vector2(width*.5,34),text,24,SNOW,display)
 
+const Rack:=preload("res://render_3d/stock_rack.gd")
+func shelf_start() -> int:
+    return maxi(0,floori(goods().find(item)/float(Rack.SLOTS)))*Rack.SLOTS
+
+func shelves() -> void:
+    # Project the wood lips from the front orthographic view. The click
+    # target covers the full cubby, including those waiting for a harvest.
+    var list:=goods()
+    var t:=state.trade
+    var basket:=state.garden.basket
+    var start:=shelf_start()
+    var px:=size.y/Rack.frame_height(size)
+    var mid:=size*.5
+    for i:int in Rack.SLOTS:
+        var at:=Rack.lip(i)-Rack.CENTRE
+        var lip:=mid-Vector2(at.x,at.y)*px
+        var span:=Rack.GAP*px-12.
+        var rect:=Rect2(lip-Vector2(span*.5,Rack.ROW*px-39.),Vector2(span,Rack.ROW*px-12.))
+        if start+i>=list.size():continue
+        var k:=list[start+i]
+        var active:=k==item
+        var hover:=rect.has_point(pointer)
+        hits["bin_"+str(k)]=rect
+        if active or hover:
+            draw_rect(rect,Color("ffdfa117"))
+            draw_rect(rect,BRASS if active else SNOW,false,3.)
+        var title:=G.cards[k].title if k!=0 else "Apples"
+        panel(Rect2(lip-Vector2(span*.5-4.,22),Vector2(span-8.,44)),AMBER if active else NIGHT,4,GILT)
+        var font_size:=mini(17,floori((span-15.)/maxf(1.,bold.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x)*17.))
+        centre(lip-Vector2(0,3),title,font_size,INK if active else SNOW)
+        centre(lip+Vector2(0,15),"Stored   %d"%t.barn[k],15,INK if active else MINT)
+    var left:=mid-Vector2(px*1.37+336.,201.)
+    var right:=mid+Vector2(px*1.37,-201.)
+    for side:Vector2 in [left,right]:
+        plate(Rect2(side,Vector2(336,402)),17)
+    txt(left+Vector2(27,61),"Produce barn",36,BRASS,display)
+    txt(left+Vector2(28,104),"M O S S B E C K    /    S T O R E S",15,MINT,bold)
+    for j:int in 3:
+        var label:String=["In your basket","On the shelves","On Pip’s cart"][j]
+        var n:int=[Trade.total(basket),Trade.total(t.barn),Trade.total(t.cart)][j]
+        txt(left+Vector2(27,163+45*j),label,21)
+        txt(left+Vector2(188,163+45*j),str(n),22,BRASS,bold,HORIZONTAL_ALIGNMENT_RIGHT,117)
+    button("close",Rect2(left+Vector2(27,320),Vector2(282,52)),"Back to the yard   ·   Esc")
+    if item<0:
+        txt(right+Vector2(26,65),"Bare shelves",32,BRASS,display)
+        para(right+Vector2(27,124),"Beyond the gate there’s an apple tree. With empty hands, face the fruit and press E to pick it.",278)
+        para(right+Vector2(27,286),"Bring your harvest here to fill the shelves.",278,MINT)
+        return
+    var name_text:=Trade.produce(item)
+    var title_size:=mini(27,floori(282.*27./display.get_string_size(name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x))
+    txt(right+Vector2(27,56),name_text,title_size,BRASS,display)
+    for j:int in 2:
+        var count:=basket[item] if j==0 else t.barn[item]
+        var y:=102.+j*112.
+        var id:="store" if j==0 else "collect"
+        var verb:="Store" if j==0 else "Take"
+        txt(right+Vector2(28,y),("In basket   " if j==0 else "On shelf   ")+str(count),19,MINT,bold)
+        if count:
+            button(id+"_one",Rect2(right+Vector2(26,y+15),Vector2(133,48)),verb+" one")
+            button(id,Rect2(right+Vector2(169,y+15),Vector2(140,48)),verb+" all",true)
+        else:txt(right+Vector2(29,y+49),"Empty",18,PALE)
+    if list.size()>1:
+        button("previous_goods",Rect2(right+Vector2(26,319),Vector2(63,49)),"‹",false,false,28)
+        button("next_goods",Rect2(right+Vector2(246,319),Vector2(63,49)),"›",false,false,28)
+    centre(right+Vector2(168,351),"%d of %d"%[list.find(item)+1,list.size()],19,SNOW)
+    panel(Rect2(mid.x-315,size.y-83,630,50),NIGHT,19,EDGE)
+    var tip:="Choose a bin   ·   Arrows change crop"
+    if pad_active:tip="Choose a bin   ·   L and R change crop"
+    centre(Vector2(mid.x,size.y-51),slip if slip else tip,20,BRASS if slip else SNOW)
+
 func loading() -> void:
-    var barn:=place=="Barn"
     var t:=state.trade
     var g:=state.garden
     var o:=(size-Vector2(926,486))*.5
     panel(Rect2(o,Vector2(926,486)),DEEP,24,EDGE)
-    txt(o+Vector2(35,63),"Produce barn" if barn else "Pip’s cart",38,BRASS,display)
+    txt(o+Vector2(35,63),"Pip’s cart",38,BRASS,display)
     button("close",Rect2(o+Vector2(721,26),Vector2(174,48)),"Back   ·   Esc")
     var load_label:="Basket    %d       /       Barn    %d       /       Cart    %d of %d"%[Trade.total(g.basket),Trade.total(t.barn),Trade.total(t.cart),Trade.CAPACITY]
     txt(o+Vector2(37,111),load_label,21,MINT,bold)
@@ -154,23 +281,19 @@ func loading() -> void:
         var stored:=t.barn[item]
         var aboard:=t.cart[item]
         centre(o+Vector2(463,244),"Basket   %d      /      Barn   %d      /      Cart   %d"%[carried,stored,aboard],19,MINT)
-        if barn:
-            if carried:button("store",Rect2(o+Vector2(112,270),Vector2(335,52)),"Store all   ·   %d"%carried,true)
-            if stored:button("collect",Rect2(o+Vector2(477,270),Vector2(335,52)),"Take back   ·   %d"%stored)
-        else:
-            var room:=mini(Trade.CAPACITY-Trade.total(t.cart),carried+stored)
-            if room>0:
-                button("load_one",Rect2(o+Vector2(55,270),Vector2(222,52)),"Load one")
-                button("load_stack",Rect2(o+Vector2(292,270),Vector2(258,52)),"Load   ·   %d"%room,true)
-            if aboard:button("unload",Rect2(o+Vector2(565,270),Vector2(307,52)),"Unload to basket   ·   %d"%aboard)
+        var room:=mini(Trade.CAPACITY-Trade.total(t.cart),carried+stored)
+        if room>0:
+            button("load_one",Rect2(o+Vector2(55,270),Vector2(222,52)),"Load one")
+            button("load_stack",Rect2(o+Vector2(292,270),Vector2(258,52)),"Load   ·   %d"%room,true)
+        if aboard:button("unload",Rect2(o+Vector2(565,270),Vector2(307,52)),"Unload to basket   ·   %d"%aboard)
     else:
         centre(o+Vector2(463,264),"Try the apple tree beyond the gate.",21,MINT)
         centre(o+Vector2(463,303),"Press 0 for empty hands, aim and press E.",19,SNOW)
-    var hint:="Your harvest is safe here for this visit." if barn else "Pip loads from your basket first, then the barn."
-    if not barn and Trade.total(t.cart)==Trade.CAPACITY:hint="Cart full. Unload a stack to change the mix."
+    var hint:="Pip loads from your basket first, then the barn."
+    if Trade.total(t.cart)==Trade.CAPACITY:hint="Cart full. Unload a stack to change the mix."
     txt(o+Vector2(38,403),hint,19,PALE)
     txt(o+Vector2(38,445),slip,19,BRASS,bold)
-    if not barn:button("depart",Rect2(o+Vector2(616,380),Vector2(275,65)),"Ride to market",true,false,22)
+    button("depart",Rect2(o+Vector2(616,380),Vector2(275,65)),"Ride to market",true,false,22)
 
 func square() -> void:
     var y:=size.y-315.

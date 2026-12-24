@@ -28,6 +28,8 @@ func _init() -> void:
         var p := V.position_of(i)
         grade[i] = roundi(1000000 * V.height(p.x,p.y))
         drainage[i] = roundi(lerpf(202.0,27.0,V.clay(p.x,p.y)))
+        # Joints in the flagstones admit water at the compacted-path rate.
+        if V.paved(p):drainage[i]=27
     reset()
 
 func reset() -> void:

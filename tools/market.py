@@ -121,14 +121,32 @@ def store(garage):
         for j in range(-8,9):
             box((i*1.613,4.063,j*.329),(3.63,.052,.061),'516267',a)
         box((i*1.603,3.951,-2.757),(3.677,.185,.126),trim,a)
-        for y in [0,.41,.82]:
+        for y in ([0,.41,.82] if garage else []):
             crate(i*.87,.29+y,.12)
         if garage:wheel((i*.847,.783,-1.76),.48)
     box((0,4.839,0),(.21,.166,5.58),ink)
     box((0,3.741,-2.35),(2.46,.63,.09),trim)
     box((0,3.741,-2.419),(2.379,.544,.062),green)
     if not garage:
-        for x in [-.9,0,.9]:crate(x,.29,-1.31)
+        # Nine open bins. Front faces -Z. Slot centres and shelf heights
+        # match render_3d/stock_rack.gd. A dark backing separates the tiers.
+        for i in range(17):
+            box(((i-8)*.151,1.58,-1.32),(.146,2.49,.065),color('493323',r(.74,1.16)))
+        for x in [-1.242,-.414,.414,1.242]:
+            box((x,1.55,-1.68),(.085,2.55,.66),oak)
+            box((x,1.55,-2.025),(.064,2.57,.045),light)
+        for y in [.445,1.205,1.965,2.725]:
+            box((0,y,-1.7),(2.64,.1,.8),light)
+            box((0,y,-2.104),(2.66,.065,.04),oak)
+            for x in [-1.242,-.414,.414,1.242]:
+                oval((x,y,-2.134),(.019,.019,.012),brass)
+            if y>2.7:continue
+            for x in [-.828,0,.828]:
+                box((x,y+.144,-2.01),(.74,.197,.082),'99633c')
+                box((x,y+.245,-2.01),(.76,.025,.102),'d39a64')
+                box((x,y+.14,-2.056),(.58,.145,.026),brass)
+                box((x,y+.14,-2.073),(.55,.12,.012),green)
+        box((0,2.82,-1.7),(2.74,.088,.86),oak)
     barn_skin()
     save('cart_house' if garage else 'produce_barn')
 store(True)

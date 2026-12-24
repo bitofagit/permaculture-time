@@ -16,7 +16,7 @@ const CHIMNEY:=V.BARN+Vector2(-2.7,-1.5)
 
 static func wall_at(line:int,x:float) -> bool:
     match line:
-        0:return absf(x)>6.85
+        0:return x>6.85 or x< -21.8 or (x> -9.57 and x< -7.55)
         1:return x < -19 or (x > -5 and x<1) or x>7
         2:return x < -21 or x>15
         _:return absf(x)>9
@@ -25,7 +25,8 @@ static func wall_at(line:int,x:float) -> bool:
 # An omitted height queries the outside surface for cameras and map geometry.
 static func at(p:Vector2,feet:float=INF) -> int:
     if absf(p.y-V.GATE)<.54 and absf(p.x)>1.39:
-        return STONE if wall_at(0,p.x) else FENCE
+        if wall_at(0,p.x):return STONE
+        if p.x> -2.19:return FENCE
     if absf(p.x+1.56)<.37 and p.y>V.GATE-3.58 and p.y<V.GATE:return LEAF
     for j:int in range(1,4):
         if absf(p.y-WALLS[j])>3.39:continue

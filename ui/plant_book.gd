@@ -188,6 +188,8 @@ func plant_summary() -> Array[String]:
     var g:=state.garden
     if packet>=0:
         var prompt:="Click / E   Plant    Z   Here    X   Ideal    0   Stow"
+        if state.is_pot(packet,start_stage):
+            return ["Mabel’s cabbage   ·   %d pots"%state.pots_free(),prompt if can_sow else seed_hint]
         return [G.cards[packet].title,prompt if can_sow else seed_hint]
     if crop_focus>=0:
         var i:=crop_focus

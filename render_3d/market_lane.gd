@@ -18,7 +18,7 @@ var cloth:=ShaderMaterial.new()
 var people:Array[Node3D]=[]
 var faces:Array[Node3D]=[]
 var waves:Array[Node3D]=[]
-var stores:Array[Node3D]=[]
+var rack:=preload("res://render_3d/stock_rack.gd").new()
 var loads:Array[Node3D]=[]
 var cart:Node3D
 var nose:Node3D
@@ -59,11 +59,8 @@ func setup(g:Grove) -> void:
         bay.position.y=V.height(bay.position.x,bay.position.z-2.4)
         lettering(bay,Vector3(0,3.75,-2.46),"PRODUCE" if i==0 else "GARAGE",.0056)
         if i==0:
-            for j:int in 3:
-                var box:=Grove.obj("full_crate")
-                bay.add_child(box)
-                box.position=Vector3(.9*(j-1),.68,-1.31)
-                stores.append(box)
+            bay.add_child(rack)
+            rack.setup()
     bunting=g.place("bunting",Vector2(0,V.GATE))
     cloth.shader=preload("res://render_3d/bunting.gdshader")
     var pennants:=piece(bunting,"Pennants") as MeshInstance3D
@@ -108,8 +105,7 @@ func idle(dt:float,s:Walk) -> void:
         waves[i].rotation.z=wave*(2.29+.22*sin(10.*time))
         waves[i].rotation.x=.34*wave+.11*sin(time*3.)
     bunting.visible=s.trade.decorated
-    var stored:=Trade.total(s.trade.barn)
-    for i:int in stores.size():stores[i].visible=stored>i*12
+    if not rack.lamp.visible:rack.update(s.trade.barn)
     var packed:=Trade.total(s.trade.cart)
     for i:int in loads.size():loads[i].visible=packed>i*24
     if direction==0:
