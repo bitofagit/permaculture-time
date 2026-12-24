@@ -28,7 +28,7 @@ static func location() -> String:
     var parent:=OS.get_executable_path().get_base_dir()
     if OS.get_name()=="macOS":parent=parent.path_join("../../..").simplify_path()
     var shelf:=parent.get_base_dir()
-    if not OS.has_feature("editor") and shelf.get_file()=="Playtests" and parent.get_file().begins_with("Mossbeck "):
+    if not OS.has_feature("editor") and shelf.get_file()=="Playtests" and (parent.get_file().begins_with("Mossbeck ") or parent.get_file().begins_with("Permaculture Time ")):
         return shelf.path_join("Farm saves")
     return ProjectSettings.globalize_path("user://farms")
 
@@ -85,6 +85,11 @@ func valid_world(raw:PackedByteArray) -> bool:
     var decoded:Variant=bytes_to_var(raw)
     if not decoded is Dictionary:return false
     var data:Dictionary=decoded
+    if data.has("beck") and not W.Beck.valid(data.beck):return false
+    if data.has("cottage"):
+        if data.has("beck") or not data.cottage is PackedInt64Array or len(data.cottage)!=3:return false
+        for count:int in data.cottage:
+            if count<0 or count>2147483647:return false
     if data.has("scans"):
         if not data.scans is Dictionary or len(data.scans)>512:return false
         for stamp:Variant in data.scans:
@@ -270,7 +275,7 @@ func scan() -> void:
             var minute:int=snapshot.walk.minute
             var part:float=save.part
             var stamp:="%s:%02d"%[W.stamp(minute),floori(part*60.+Clock.EPS)]
-            var label:="Year %d   ·   %s   ·   %s   ·   %d p"%[1+floori(minute/Clock.YEAR),stamp,W.MODES[snapshot.walk.mode],snapshot.trade.pennies]
+            var label:="Year %d   ·   %s   ·   %s   ·   %d p"%[1+floori(minute/Clock.YEAR),stamp,"Story" if snapshot.has("beck") else W.MODES[snapshot.walk.mode],snapshot.trade.pennies]
             rows[key]={"label":label,"saved":data.saved,"recovered":data.recovered,"serial":serial}
             if key!="before" and serial>high:
                 high=serial
@@ -293,7 +298,7 @@ func write(group:String,records:Dictionary) -> bool:
     if not DirAccess.dir_exists_absolute(folder) and DirAccess.make_dir_recursive_absolute(folder)!=OK:return false
     var prior:=newest(group)
     if incompatible:
-        message="These saves need another version of Mossbeck. They have been left alone."
+        message="These saves need another version of Permaculture Time. They have been left alone."
         return false
     var bank:int=prior.get("bank",1)
     var target:=path(group,1-bank)

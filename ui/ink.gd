@@ -196,6 +196,10 @@ func prompt(msg:String)->String:
     var stow:=cap(JOY_BUTTON_B)
     var cycle:=cap(JOY_BUTTON_DPAD_RIGHT)
     match msg:
+        "Farm book   F10":return "Farm book"
+        "Lint   ·   G for goggles, then 3. Hold E on the soil in your orchard.   F10 for the farm book":return "Lint   ·   Open the journal with "+minus()+", then Farm book and Return to orchard."
+        "Your orchard    ·    Hold E on the soil to record nutrients":return "Your orchard    ·    Hold "+bindings.cap(Bindings.WALK,JOY_BUTTON_RIGHT_STICK)+" to record nutrients"
+        "E   Enter farmhouse     J   Laptop     R   Rest until dawn":return use+"   Enter house     "+cycle+"   Laptop"
         "E":return use
         "WASD   Walk     Space   Jump     G   Survey":return "LS   Walk     "+jump+"   Jump     "+west()+"   Survey"
         "Menu   ▾":return "Menu   "+plus()

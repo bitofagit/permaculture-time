@@ -20,7 +20,7 @@ const KEYS:={
     KEY_1:"Tool 1",KEY_2:"Tool 2",KEY_3:"Tool 3",KEY_4:"Tool 4",KEY_5:"Tool 5",
     KEY_H:"Hide HUD",KEY_M:"Mute",KEY_L:"Graphics",KEY_HOME:"Return to gate",
     KEY_LEFT:"Look left",KEY_RIGHT:"Look right",KEY_UP:"Look up",KEY_DOWN:"Look down",
-    KEY_EQUAL:"Zoom in",KEY_MINUS:"Zoom out",KEY_F11:"Full screen",KEY_6:"No-dig planting",KEY_7:"Light lens",KEY_8:"Wildlife lens",KEY_9:"Close lens",KEY_F9:"Farm & crew"
+    KEY_EQUAL:"Zoom in",KEY_MINUS:"Zoom out",KEY_F11:"Full screen",KEY_6:"No-dig planting",KEY_7:"Light lens",KEY_8:"Wildlife lens",KEY_9:"Close lens",KEY_F9:"Farm & crew",KEY_F10:"Farm book"
 }
 const BUTTONS:=[JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_LEFT_STICK,JOY_BUTTON_RIGHT_STICK,
     JOY_BUTTON_X,JOY_BUTTON_Y,LT,RT,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,

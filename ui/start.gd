@@ -83,24 +83,25 @@ func home_view() -> void:
             for h:int in 6:draw_line(Vector2(x-5,y-19+h*7),Vector2(x+5,y-19+h*7),ETCH,1.5,true)
     draw_texture_rect(preload("res://art/crest.svg"),Rect2(o+Vector2(-2,4),Vector2(58,58)),false)
     txt(o+Vector2(73,39),"PERMACULTURE FOR SURVIVAL",15,BRASS,caps)
-    centre(o+Vector2(222,159),"Mossbeck",89,ETCH,display)
-    centre(o+Vector2(222,157),"Mossbeck",89,SNOW,display)
+    centre(o+Vector2(222,109),"Permaculture",58,SNOW,display)
+    centre(o+Vector2(222,168),"Time",69,BRASS,display)
     var resume:=files.latest!=""
-    var sub:="Your first season begins on 30 September."
+    var sub:="Mossbeck Farm    ·    The Yorkshire Pennines"
     if resume:sub=str(files.rows[files.latest].label)
     txt(o+Vector2(3,211),sub,18,PALE)
-    for i:int in 4:
-        var key:String=["continue_farm","quick","modes","choose_file"][i]
-        var label:String=["Continue","Quick start","Other modes","Load farm"][i]
-        var r:=Rect2(o+Vector2(0,254+i*78),Vector2(445,65))
-        var enabled:=(i!=0 or resume) and (i!=3 or not files.rows.is_empty())
+    for i:int in 5:
+        var key:String=["continue_farm","story","quick","modes","choose_file"][i]
+        var label:String=["Continue","New story","Quick start","Other modes","Load farm"][i]
+        var r:=Rect2(o+Vector2(0,237+i*63),Vector2(445,55))
+        var enabled:=(i!=0 or resume) and (i!=4 or not files.rows.is_empty())
         var bright:=i==(0 if resume else 1)
         var over:=r.has_point(pointer) and enabled
         if enabled:hits[key]=r
         enamel(r,bright,over,not enabled)
         var col:=INK if bright else (SNOW if enabled else MUTED)
-        txt(r.position+Vector2(24,42),label,26,col,display)
-        if enabled:txt(r.position+Vector2(390,43),"→",28,col)
+        txt(r.position+Vector2(24,36),label,25,col,display)
+        if i==1:txt(r.position+Vector2(200,34),"The inheritance",17,col)
+        if enabled:txt(r.position+Vector2(390,36),"→",28,col)
         elif i==0:txt(r.position+Vector2(261,40),"No saved farm",17,MUTED)
     for i:int in 3:
         var key:String=["settings","mods","community"][i]

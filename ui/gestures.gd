@@ -39,6 +39,7 @@ func return_to_window() -> void:
 
 func looking() -> bool:
     if hud.visit:return hud.surveying() and not away and not closing and not checking
+    if hud.menu=="District":return not away and not closing and not checking
     if hud.menu=="Valley":return not away and not hud.ramble.journal and not closing and not checking
     return not away and not cam.hud_hold and not cam.overhead() and not cam.free_pointer and hud.menu=="" and not clock.confirm and not closing and not checking
 
@@ -158,6 +159,14 @@ func _unhandled_input(event:InputEvent) -> void:
         return
     if hud.visit and (hud.surveying() or event is InputEventKey):
         inspector_input(event)
+        sync_pointer()
+        return
+    if hud.menu=="District":
+        if back and back.pressed and not back.echo:district_key(back.keycode)
+        elif event is InputEventMouseMotion:hud.trip.turn((event as InputEventMouseMotion).relative*cam.look_gain)
+        elif event is InputEventMouseButton:
+            var btn:=event as InputEventMouseButton
+            if btn.pressed and btn.button_index==MOUSE_BUTTON_LEFT:district_key(KEY_E)
         sync_pointer()
         return
     if hud.menu=="Valley":

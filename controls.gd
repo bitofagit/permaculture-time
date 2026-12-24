@@ -19,7 +19,8 @@ func finish(_code:int=0) -> void:pass
 func step_back() -> void:
     dragging=""
     hud.scan_down=false
-    if hud.table:finish_table()
+    if hud.menu in ["District","Estate"]:estate_back()
+    elif hud.table:finish_table()
     elif hud.growing:end_growth()
     elif hud.menu=="Valley":
         var trail:=hud.ramble
@@ -57,6 +58,17 @@ func action(key:Key) -> void:
     if key==KEY_Q:
         step_back()
         return
+    if hud.menu=="District":
+        district_key(key)
+        return
+    if hud.menu=="Estate":
+        if key==KEY_ESCAPE:estate_back()
+        elif key==KEY_F10:district_end()
+        elif key in [KEY_RIGHT,KEY_LEFT]:estate_action("estate_tab"+str(posmod(hud.estate_tab+(1 if key==KEY_RIGHT else -1),5)))
+        return
+    if key==KEY_F10 and hud.menu in ["","Almanac"]:
+        estate_action("estate")
+        return
     if hud.table:
         table_key(key)
         return
@@ -92,7 +104,8 @@ func action(key:Key) -> void:
     if hud.menu=="Start":
         if key==KEY_ESCAPE:command("front_back")
         elif key==KEY_ENTER:
-            if hud.front=="home":command("continue_farm" if files.latest else "quick")
+            if hud.front=="home":command("continue_farm" if files.latest else "story")
+            elif hud.front=="story":command("story_next")
             elif hud.front=="confirm":command("front_yes")
             elif hud.front=="modes":command("enter_mode")
         elif key==KEY_F11:command("screen")
@@ -257,6 +270,8 @@ func interact() -> void:
         elif hud.target>0 and equipment.rack.models[hud.target-1].visible:take(hud.target)
         else:hud.toast("Aim at a tool or the list on the right wall")
     elif hud.context=="water":command("water")
+    elif hud.context=="house" and (state.story.active or state.player.y>V.BARN.y+1.95) and not clock.testing:
+        district_begin(-1,false)
     elif hud.context=="house":
         if not state.home_read:hud.toast("Field atlas studied   ·   +2 hours")
         state.home_read=true
@@ -409,6 +424,9 @@ func scrub(x:float,fine:bool) -> void:
 func command(id:String) -> void:
     if id=="step_back":
         step_back()
+        return
+    if id=="estate" or id.begins_with("estate_"):
+        estate_action(id)
         return
     if id=="tool0_pan":id="tool0"
     if id=="quick_mute":id="sound"
@@ -655,3 +673,221 @@ func command(id:String) -> void:
             cam.change(next,state)
             sound.play("brass")
             hud.readout=false
+
+# Physical stations and the RTS book dispatch to this one set of actions.
+# The farm clock is held while inside. No changes can escape a forecast.
+func estate_open()->void:
+    if clock.waiting or clock.confirm or hud.growing or hud.resting:return
+    hud.menu="Estate"
+    hud.station=-1
+    hud.message_line=""
+    hud.room_history.clear()
+    hud.estate_tab=0 if state.story.active else 4
+    hud.hits.clear()
+    hud.scan_down=false
+    dragging=""
+
+func district_end()->void:
+    if hud.trip:
+        hud.trip.queue_free()
+        hud.trip=null
+        cam.make_current()
+        fresh_load=true
+    hud.menu=""
+    hud.hits.clear()
+    hud.station=-1
+    hud.return_to_desk=false
+    hud.room_history.clear()
+    changed=true
+
+func district_begin(job:int,from_book:bool=true)->void:
+    if clock.testing or (job>=0 and not state.story.active) or clock.confirm:return
+    var day:=floori(state.minute/1440.)
+    if job>=0 and job!=7 and not state.story.ready(job,day,state.trade.pennies):return
+    if state.holding.barrow.pushing:park_cart(false)
+    if job<0 and hud.trip and hud.trip.field_job<0:
+        hud.menu="District"
+        hud.station=-1
+        hud.hits.clear()
+        return
+    district_end()
+    hud.at_home=from_book
+    hud.trip=hud.District.new()
+    add_child(hud.trip)
+    hud.trip.detailed=hud.high
+    hud.trip.begin(job,state.story,day)
+    if job<0 or job==7:
+        hud.Tailor.wear(hud.trip.actor.rig,hud.outfit)
+        hud.trip.alternate=cam.overhead() if job==7 else cam.first
+    elif cam.overhead():hud.trip.alternate=true
+    hud.menu="District"
+
+func estate_back()->void:
+    hud.message_line=""
+    hud.hits.clear()
+    if hud.menu=="District":
+        var tab:=(-1 if not hud.at_home else 0) if hud.trip.field_job<0 else (2 if hud.trip.field_job<3 else 3)
+        district_end()
+        if tab>=0:
+            estate_open()
+            hud.estate_tab=tab if state.story.active else 4
+    elif not hud.room_history.is_empty():
+        var previous:int=hud.room_history.pop_back()
+        if previous>=10:
+            hud.station=-1
+            hud.estate_tab=previous-10
+        else:hud.station=previous
+    elif hud.trip:
+        hud.menu="District"
+        hud.station=-1
+    elif hud.estate_tab!=0 and state.story.active:
+        hud.estate_tab=0
+        hud.station=-1
+    else:district_end()
+
+func open_station(i:int)->void:
+    if i<0 or i>=hud.District.At.size():return
+    if hud.menu=="Estate":hud.room_history.append(hud.estate_tab+10)
+    else:hud.room_history.clear()
+    hud.station=i
+    hud.estate_tab=4
+    hud.menu="Estate"
+    hud.message_line=""
+    hud.hits.clear()
+    if state.story.active and not clock.testing:
+        state.story.pages|=1<<i
+        changed=true
+
+func district_key(key:Key)->void:
+    var h:=hud.trip
+    if not h:return
+    match key:
+        KEY_ESCAPE,KEY_Q:estate_back()
+        KEY_E,KEY_ENTER:
+            if h.field_job<0:open_station(h.current)
+            elif h.surveying_land:estate_back()
+            elif h.finished:estate_back()
+            else:h.follow_pass=not h.follow_pass
+        KEY_V:h.alternate=not h.alternate
+        KEY_R:
+            if h.field_job>=0 and not h.surveying_land:
+                h.follow_pass=false
+                h.align_vehicle()
+        KEY_F10:
+            if h.field_job<0:estate_open()
+            else:estate_back()
+
+func district_tick(dt:float,motion:Vector2)->void:
+    var h:=hud.trip
+    h.tick(dt,motion)
+    var j:=h.field_job
+    if j<0 or h.surveying_land or h.result!="":return
+    var b:=state.story
+    if not h.finished:
+        if b.passes[j]!=h.stage:
+            b.passes[j]=h.stage
+            changed=true
+        return
+    var prev:=state.trade.pennies
+    state.trade.pennies=b.finish(j,floori(state.minute/1440.),prev)
+    if j<3:h.result="Delivered    +%d p after fuel    +1 board"%(state.trade.pennies-prev)
+    else:h.result="Planted    ·    1 kit and %d p used    ·    Check in 28 days"%b.price(j-3)
+    changed=true
+
+func estate_action(id:String)->void:
+    if id=="estate" and hud.menu in ["","Almanac"]:
+        estate_open()
+        return
+    if hud.menu!="Estate":return
+    hud.hits.clear()
+    hud.message_line=""
+    var code:=id.trim_prefix("estate_")
+    var b:=state.story
+    if not b.active and (code in ["patch","pay","clear","pack"] or code.begins_with("job")):return
+    if code=="back":
+        estate_back()
+        return
+    if code.begins_with("tab"):
+        hud.room_history.clear()
+        if hud.station>=0:
+            if not hud.trip:hud.room_history.append(14)
+            hud.room_history.append(hud.station)
+        hud.estate_tab=clampi(code.substr(3).to_int(),0,4) if b.active else 4
+        hud.station=-1
+        return
+    if code.begins_with("at") and code!="atlas":
+        open_station(code.substr(2).to_int())
+        return
+    if clock.testing or clock.confirm:return
+    if code.begins_with("job"):
+        district_begin(code.substr(3).to_int())
+        return
+    var apples:=state.garden.ids["apple"]
+    var t:=state.trade
+    match code:
+        "enter","walk":district_begin(-1)
+        "pay","clear":
+            var amount:=mini(b.arrears,t.pennies)
+            if code=="pay":amount=mini(amount,10)
+            b.arrears-=amount
+            b.payments+=amount
+            if hud.trip:hud.trip.mail(b.arrears)
+            t.pennies-=amount
+            hud.message_line="Paid %d p. %d p left to clear."%[amount,b.arrears] if b.arrears else "Accounts clear. Put the kettle on."
+        "cook":
+            if b.crates<=0 or state.garden.basket[apples]<=0:return
+            state.garden.basket[apples]-=1
+            b.crates-=1
+            b.sold+=1
+            t.pennies+=9
+            hud.message_line="A crate of apple preserve sent to the village.   +9 p"
+        "pack":
+            if not b.inspected or not b.sown or b.crates<=0:return
+            b.crates-=1
+            b.bundles+=2
+            hud.message_line="Two kits packed with orchard and co-op seed. Choose a field in Land & water."
+        "build":
+            if b.timber<=0:return
+            b.timber-=1
+            b.crates+=2
+            hud.message_line="Two fruit crates made. Use them at the range or the seed trays."
+        "saw":
+            if state.holding.logs<=0:return
+            state.holding.logs-=1
+            b.timber+=2
+            hud.message_line="Two boards cut. Leave a few logs for the fire."
+        "patch","seed":
+            district_end()
+            if code=="patch" or (b.active and not cam.overhead() and not b.in_plot(state.player)):
+                travel(Vector2(9.65,21.3))
+                cam.yaw=.69
+                cam.pitch=-.96
+            if code=="seed":
+                if not cam.overhead() and state.player.distance_to(Vector2(9.65,21.3))<.35:cam.pitch=-.58
+                hud.selected=state.garden.ids["white_clover"]
+                hud.start_stage=0
+                plant_command("carry")
+            else:
+                cam.change(Cam.Kind.LENS,state)
+                select_lens(Cam.Optic.NITROGEN)
+                hud.toast("Your orchard    ·    Hold E on the soil to record nutrients")
+        "yard","animals","power":
+            hud.return_to_desk=true
+            if hud.trip:cam.make_current()
+            yard_open(1 if code=="animals" else (3 if code=="power" else 0))
+        "network":
+            hud.return_to_desk=true
+            hud.news=""
+            hud.menu="Laptop"
+        "clothes":hud.wardrobe_open(true)
+        "atlas":
+            hud.return_to_desk=true
+            state.home_read=true
+            hud.menu="Water"
+        "sleep":
+            district_end()
+            wake=state.minute+1440-posmod(state.minute-385,1440)
+            hud.resting=true
+            clock.rate=clock.RATES.size()-1
+            clock.paused=false
+    changed=true

@@ -1,5 +1,18 @@
 class_name WalkState
 extends RefCounted
+const Beck:=preload("res://sim/beck.gd")
+var story:=Beck.new()
+
+func begin_story()->void:
+    story.active=true
+    story.due=floori(minute/1440.)+28
+    trade.pennies=6
+    player=Vector2(9.65,21.3)
+    var kinds:=["damson","blackcurrant","comfrey_b14","rosemary","white_clover"]
+    var spots:Array[Vector2]=[Vector2(9.4,16.4),Vector2(8.6,18.),Vector2(5.1,19.1),Vector2(6.1,20.55),Vector2(4.9,16.4)]
+    for i:int in kinds.size():
+        garden.plant(garden.ids[kinds[i]],spots[i],4,minute)
+
 const V:=preload("res://sim/valley.gd")
 const Field:=preload("res://sim/rain_field.gd")
 enum Mode { FARM, CREATIVE, DEV }
@@ -249,6 +262,7 @@ func grow(kind:int,p:Vector2,stage:int,by_hand:bool,mulch:bool=false) -> bool:
     var pot:=is_pot(kind,stage)
     if pot and (trade.booking.plants<=0 or (by_hand and pots_free()<=0)):return false
     if garden.soil.ivy.has(cell) or holding.fields.solid(p) or not practicable(V.cell(p)) or not garden.plant(kind,p,stage,minute):return false
+    if story.in_plot(p):story.sown=true
     if pot:
         trade.booking.plants-=1
         garden.ages[-1]=Trade.pot_age()
@@ -483,6 +497,9 @@ func snapshot() -> PackedByteArray:
     if garden.rules.active:data["scenario"]=garden.rules.values
     data["home"]=home.pack()
     data["diary"]=diary.pack()
+    if story.active:data["beck"]=story.pack()
+    elif story.timber!=2 or story.crates or story.sold:
+        data["cottage"]=PackedInt64Array([story.timber,story.crates,story.sold])
     return var_to_bytes(data)
 
 func move_to_fold(a:Dictionary,b:Dictionary,old_house:bool) -> void:
@@ -539,6 +556,15 @@ func restore(raw:PackedByteArray) -> void:
     var was_built:=not holding.fields.pens.is_empty()
     if was_built:mark_yards(false)
     var all:Dictionary=bytes_to_var(raw)
+    story=Beck.new()
+    if all.has("beck"):
+        var book:PackedInt64Array=all.beck
+        story.restore(book)
+    elif all.has("cottage"):
+        var craft:PackedInt64Array=all.cottage
+        story.timber=craft[0]
+        story.crates=craft[1]
+        story.sold=craft[2]
     holding=Holding.new()
     if all.has("holding"):
         var ledger:PackedInt64Array=all.holding
@@ -638,6 +664,7 @@ func chores(t:int,minutes:int)->void:
         trade.pennies=holding.work_time(from_time,dawn-from_time,trade.pennies)
         from_time=dawn
         var d:=floori(dawn/1440.)
+        if story.active:trade.pennies=story.dawn(d,trade.pennies)
         morning_round(dawn)
         var h:=holding
         h.slugs=mini(100,h.slugs+7)

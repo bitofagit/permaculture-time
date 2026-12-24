@@ -9,6 +9,7 @@ func dress_farmer()->void:
     var look:=hud.farmers.looks[hud.farmers.active]
     hud.outfit=hud.Tailor.sew(look)
     hud.Tailor.wear(farmer.rig,hud.outfit)
+    if hud.trip and hud.trip.field_job<0:hud.Tailor.wear(hud.trip.actor.rig,hud.outfit)
     hud.Tailor.wear(boots_view,hud.outfit)
     hud.Tailor.wear(lane.driver.rig,hud.outfit)
     climbing_rig.dress(look)
@@ -72,6 +73,10 @@ func front_tick(dt:float) -> void:
 
 func front_return() -> void:
     hud.hits.clear()
+    if hud.front=="story":
+        if hud.intro_leaf>0:hud.intro_leaf-=1
+        else:hud.front="home"
+        return
     if hud.front=="legacy":
         if hud.inheritance.ask!="":hud.inheritance.action("no")
         elif hud.inheritance.watch:hud.inheritance.action("leave")
@@ -101,7 +106,7 @@ func front_return() -> void:
         elif hud.career.page!="office":hud.career.action("office")
         else:hud.front="modes"
     elif hud.front=="confirm":
-        hud.front="home" if hud.pending=="quick" else ("custom" if hud.pending=="custom" else "modes")
+        hud.front="home" if hud.pending in ["quick","story"] else ("custom" if hud.pending=="custom" else "modes")
     elif hud.front=="biomes":hud.front=hud.case_parent
     elif hud.front in ["custom","survival","detective","course"]:hud.front="modes"
     else:hud.front="home"
@@ -117,6 +122,12 @@ func front_start(route:String,confirmed:bool=false) -> void:
     cam.make_current()
     fresh_load=true
     changed=true
+    if route=="story":
+        state.begin_story()
+        cam.yaw=.69
+        cam.pitch=-.69
+        hud.toast("Lint   ·   G for goggles, then 3. Hold E on the soil in your orchard.   F10 for the farm book")
+        hud.tip_left=15.
     if route=="creative":state.mode=Walk.Mode.CREATIVE
     if route=="developer":state.mode=Walk.Mode.DEV
     if state.mode!=Walk.Mode.FARM:hud.start_stage=1
@@ -160,6 +171,12 @@ func front_action(id:String) -> void:
     elif id=="choose_file":farm_menu(true)
     elif id=="continue_farm" and files.latest!="":
         load_present(files.latest)
+    elif id=="story":
+        hud.intro_leaf=0
+        hud.front="story"
+    elif hud.front=="story" and id in ["story_next","story_skip"]:
+        if id=="story_skip" or hud.intro_leaf>=2:front_start("story")
+        else:hud.intro_leaf+=1
     elif id=="quick":front_start("quick")
     elif id=="biomes":
         hud.wildlife_card=false

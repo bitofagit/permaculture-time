@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_back;
 uniform float farm_time;
+uniform float beck_pressure = 0.0;
 uniform sampler2D field: filter_linear, repeat_disable;
 uniform float lens;
 uniform sampler2D parcels: filter_linear, repeat_disable;
@@ -69,6 +70,7 @@ void fragment(){
   colour=mix(colour,vec3(.42,.69,.67),.39*fresnel);
   colour=mix(colour,vec3(.004,.081,.145),pool);
   colour=mix(colour,vec3(.18,.48,.49),run*.89);
+  colour=mix(colour,vec3(.29,.23,.064),beck_pressure*(1.0-smoothstep(-15.0,0.0,wp.z))*.66);
   ALBEDO=colour;
   EMISSION=vec3(.78,.92,1.)*(.89*white+.15*glint+.39*ripple+.018+.036*fresnel+.21*glimmer+.26*shore)+vec3(.01,.1,.15)*pool*rings
     +mix(vec3(.035,.69,.76),vec3(.004,.05,.24),pool)*lens*(.57*depth+.24*film+.66*run);

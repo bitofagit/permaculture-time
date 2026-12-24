@@ -244,7 +244,7 @@ func visit_wardrobe()->void:
     game.command("fit_confirm")
     await see()
     check(h.menu=="" and h.farmers.looks[h.farmers.active]==prior,"discard in house")
-    tap(BACK)
+    tap(JOY_BUTTON_DPAD_DOWN)  # On foot B stows. Down interacts.
     await see()
     check(h.menu=="Farmers" and h.farmer_return=="","Nintendo interact opens in room")
     await choose("fit_presets")

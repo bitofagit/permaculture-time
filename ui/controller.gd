@@ -89,11 +89,13 @@ static func stick(x:float,y:float)->Vector2:
     return v.normalized()*length
 
 func pad_menu()->bool:
+    if hud.menu=="District":return false
     if hud.visit:return not hud.surveying()
     if hud.menu=="Valley":return hud.ramble.journal
     return hud.menu!="" or clock.confirm or cam.free_pointer or cam.hud_hold
 
 func panel_key()->String:
+    if hud.menu=="Estate":return "estate/"+str(hud.estate_tab)+"/"+str(hud.station)
     if hud.menu=="Holding" and hud.sky_site:return "sky_build"
     if hud.menu=="Holding":return "yard/"+str(hud.yard_tab)+"/"+str(hud.stock_kind)+"/"+str(state.holding.fields.pens.size())
     if hud.menu=="Farmers":return "farmers/"+str(hud.closet_tab)+"/"+hud.fitting_dialog+"/"+str(hud.rail)
@@ -119,7 +121,7 @@ func pad_focus(id:String)->void:
 
 func pad_page()->void:
     var key:=panel_key()
-    hud.pad_pointer=pad_menu() or (cam.overhead() and hud.menu!="Valley")
+    hud.pad_pointer=pad_menu() or (cam.overhead() and hud.menu not in ["Valley","District"])
     if last_panel==key:return
     if hud.pad_pointer and hud.hits.is_empty():return # wait for first draw
     last_panel=key
@@ -128,6 +130,9 @@ func pad_page()->void:
     if not hud.pad_pointer:return
     hud.pointer=pad_cursor
     if not pad_menu():return
+    if hud.menu=="Estate":
+        pad_focus("estate_tab"+str(hud.estate_tab))
+        return
     if hud.sky_site:
         pad_focus("pen_right")
         return
@@ -179,7 +184,7 @@ func pad_page()->void:
         pad_focus("mix_pick0")
         return
     # Give destructive confirmation dialogs a safe default on entry.
-    for id:String in ["case_resume","case_report","case_revise","case_fly","case_trial","case_start","case_lead","case_rethink","no","cancel","stay","continue_farm","quick","enter_mode","custom_start","walk_more","carry","leaf0","close","front_back"]:
+    for id:String in ["case_resume","case_report","case_revise","case_fly","case_trial","case_start","case_lead","case_rethink","no","cancel","stay","continue_farm","story","story_next","quick","enter_mode","custom_start","walk_more","carry","leaf0","close","front_back"]:
         if hud.hits.has(id) and not (id=="front_back" and hud.hits.size()>1):
             pad_focus(id)
             return
@@ -251,6 +256,10 @@ func pad_frame(dt:float)->void:
     var right:=stick(pad_axes[2],pad_axes[3])
     hud.pad_left=left
     hud.pad_right=right
+    if hud.menu=="District":
+        pad_move=left
+        hud.trip.turn(right*right.length()*dt*754.*cam.look_gain)
+        return
     if wheel_frame(dt,right):return
     # Accept a stick click just before the first movement sample. Once
     # running, a return to the radial dead zone stops sprint immediately.
@@ -324,6 +333,14 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
         var consumed:=pending_wheel>=0 or pad_preview!=KEY_NONE
         pad_release()
         if not consumed:step_back()
+        return
+    if hud.menu=="District":
+        if down:
+            match button:
+                JOY_BUTTON_A:district_key(KEY_E)
+                JOY_BUTTON_X:district_key(KEY_V)
+                JOY_BUTTON_Y:district_key(KEY_R)
+                JOY_BUTTON_START:district_key(KEY_F10)
         return
     if hud.table:
         if hud.drive and button==JOY_BUTTON_A:
@@ -409,7 +426,9 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
         JOY_BUTTON_DPAD_LEFT:direction=Vector2.LEFT
         JOY_BUTTON_DPAD_RIGHT:direction=Vector2.RIGHT
     if pad_menu():
-        if hud.sky_site and button in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+        if hud.menu=="Estate" and state.story.active and button in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+            action(KEY_LEFT if button==JOY_BUTTON_LEFT_SHOULDER else KEY_RIGHT)
+        elif hud.sky_site and button in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
             command("pen_left" if button==JOY_BUTTON_LEFT_SHOULDER else "pen_right")
         elif hud.menu=="Farmers" and hud.browsing_rails() and button in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
             command("rail_"+str(hud.rail+(-1 if button==JOY_BUTTON_LEFT_SHOULDER else 1)))
@@ -474,7 +493,7 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
 
 func pad_scope()->int:
     if hud.visit:return Bindings.MAP
-    return Bindings.MAP if pad_menu() or cam.overhead() or hud.menu=="Valley" else Bindings.WALK
+    return Bindings.MAP if pad_menu() or cam.overhead() or hud.menu in ["Valley","District"] else Bindings.WALK
 
 func trigger_pressure(slot:int)->float:
     var value:=0.

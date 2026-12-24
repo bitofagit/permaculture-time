@@ -1,5 +1,5 @@
 class_name FieldHUD
-extends "res://ui/inspection.gd"
+extends "res://ui/estate.gd"
 const BAND:=Color("1a2c26fa")
 const FAINT:=Color("46615a")
 var fixed_light:=false
@@ -22,7 +22,7 @@ func _draw()->void:
         txt(centre+Vector2(20,29),turn_text.get_slice("   •   ",0)+"    /    Professor Lint",21,BRASS,bold)
         note(centre+Vector2(20,57),turn_text.get_slice("   •   ",1),width-40.,SNOW,17 if roots else 18)
     if dial>=0:wheel_view()
-    elif not surveying():
+    elif not surveying() and menu!="District":
         pad_overlay()
         if pad_active and pad_pointer and (visit or (menu=="Start" and front=="course")):
             var item:=clicked(pointer)
@@ -38,6 +38,15 @@ func draw_content() -> void:
     hits.clear()
     blocks.clear()
     track=Rect2()
+    if menu=="Start" and front=="story":
+        story_view()
+        return
+    if menu=="Estate":
+        estate_view()
+        return
+    if menu=="District":
+        district_view()
+        return
     if menu=="Farmers":
         fitting_view()
         return
@@ -112,8 +121,9 @@ func draw_content() -> void:
     if readout:ledger()
     if tip_left>0.:
         var width:=minf(880.,bold.get_string_size(prompt(tip),HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+48)
-        panel(Rect2((size.x-width)*.5,93,width,46),NIGHT,20)
-        txt(Vector2((size.x-width)*.5,123),tip,19,BRASS,bold,HORIZONTAL_ALIGNMENT_CENTER,width)
+        var message_y:=143 if hits.has("estate") else 93
+        panel(Rect2((size.x-width)*.5,message_y,width,46),NIGHT,20)
+        txt(Vector2((size.x-width)*.5,message_y+30),tip,19,BRASS,bold,HORIZONTAL_ALIGNMENT_CENTER,width)
     if not cam.overhead() and cam.kind!=Camera.Kind.LENS and cam.climb_shot()<.15:
         places()
         neighbours_in_sight()
@@ -122,7 +132,7 @@ func draw_content() -> void:
         elif (context!="" or climb_hint!="") and not state.holding.barrow.pushing:
             var t:=climb_hint
             if at_wardrobe():t="E   Wardrobe   ·   Change clothes"
-            elif context=="house" and t=="":t="E   Field atlas     J   Laptop     R   Rest until dawn"
+            elif context=="house" and t=="":t="E   Enter farmhouse     J   Laptop     R   Rest until dawn" if state.story.active or state.player.y>V.BARN.y+1.95 else "E   Field atlas     J   Laptop     R   Rest until dawn"
             elif context=="water" and t=="":t="E    Inspect water stores"
             var span:=maxf(382.,bold.get_string_size(prompt(t),HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+46.)
             panel(Rect2((size.x-span)*.5,size.y-(344 if clock.testing else 206),span,47),NIGHT,22)
@@ -148,6 +158,8 @@ func header() -> void:
     button("plants",Rect2(507,31,110,40),"Plants   K",packet>=0 or (brush>=6 and brush!=G.SPREAD and cam.kind==Camera.Kind.PLAN))
     var yard_y:=89 if cam.kind==Camera.Kind.PLAN and not plain else 92
     button("yard",Rect2(41,yard_y,193,36),"Compost   F9" if clock.testing else "Farm & crew  F9",false,false,16)
+    if state.story.active or context=="house" or cam.overhead():
+        button("estate",Rect2(449,yard_y,169,36),"Farm book   F10",false,false,16)
     var back_action:=""
     if readout or kit or cam.free_pointer:back_action="Back"
     elif cam.kind==Camera.Kind.LENS:back_action="Lift goggles"

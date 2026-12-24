@@ -7,6 +7,39 @@ const H:=preload("res://sim/holding.gd")
 const J:=preload("res://render_3d/joinery.gd")
 var library:Dictionary[String,ArrayMesh]={}
 var owl:MeshInstance3D
+var owl_branch:MeshInstance3D
+var lights:Array[MeshInstance3D]=[]
+const OWL_PERCH:=Vector2(7.44,18.35)
+
+func orchard_visit(w:W,lens:float)->void:
+    if not w.story.active:
+        owl.position=V.point(H.BIN,1.19)+Vector3(-.98,0.,-.42)
+        if owl_branch:owl_branch.hide()
+        for glowbug:MeshInstance3D in lights:glowbug.hide()
+        return
+    if not owl_branch:
+        var oak:=J.new()
+        var base:=V.point(V.TREE,1.21)
+        oak.cone(base,base+Vector3(.61,.34,.37),.105,.068,"655032")
+        oak.cone(base+Vector3(.61,.34,.37),V.point(OWL_PERCH,1.58)+Vector3(.18,0,0),.069,.048,"705336")
+        owl_branch=attach(self,oak.bake())
+        var glint:=J.new()
+        glint.cone(Vector3.DOWN*.038,Vector3.ZERO,.001,.022,"FFE68E")
+        glint.cone(Vector3.ZERO,Vector3.UP*.038,.022,.001,"FFF4C2")
+        var spark:=glint.bake()
+        var light:=spark.surface_get_material(0) as StandardMaterial3D
+        light.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+        for i:int in 18:lights.append(attach(self,spark))
+    owl_branch.show()
+    owl.position=V.point(OWL_PERCH,1.64+.011*sin(phase*2.3))
+    owl.rotation.y=atan2(w.player.x-OWL_PERCH.x,w.player.y-OWL_PERCH.y)
+    for i:int in lights.size():
+        lights[i].visible=lens>.08 and w.story.in_plot(w.player)
+        if not lights[i].visible:continue
+        var p:=w.story.CENTRE+Vector2.UP.rotated(i*2.39+phase*.12)*(1.1+.39*(i%8))
+        lights[i].position=V.point(p,.47+.27*sin(i*3.+phase*1.1))
+        lights[i].scale=Vector3.ONE*lens*(.87+.41*sin(phase*3.+i))
+
 var glow:=OmniLight3D.new()
 var flames:Array[MeshInstance3D]=[]
 var turbine:=Node3D.new()

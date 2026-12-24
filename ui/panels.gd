@@ -118,7 +118,7 @@ func modal() -> void:
     mute_button()
     var o:=size*.5-Vector2(476,302)
     plate(Rect2(o,Vector2(952,604)),22)
-    txt(o+Vector2(32,59),"Mossbeck",39,SNOW,display)
+    txt(o+Vector2(32,59),"Permaculture Time",24,SNOW,display)
     choice("farmers",o+Vector2(268,25),"Farmers",221)
     choice("almanac",o+Vector2(514,25),"Journal   J",164)
     var dev:=state.mode==W.Mode.DEV
@@ -367,7 +367,7 @@ func pad_overlay()->void:
         for slot:int in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
             if bindings.primary(Bindings.MAP,slot)!=slot:move_hint="Stick"
         var msg:=move_hint+"  Move     "+accept_label()+"  Select     "+back_label()+"  Back"
-        if menu=="Plants" or menu=="Almanac":msg+="     "+cap(JOY_BUTTON_LEFT_SHOULDER)+" / "+cap(JOY_BUTTON_RIGHT_SHOULDER)+"  Page"
+        if menu in ["Plants","Almanac","Estate"]:msg+="     "+cap(JOY_BUTTON_LEFT_SHOULDER)+" / "+cap(JOY_BUTTON_RIGHT_SHOULDER)+"  Page"
         var wide:=bold.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+37
         var pos:=Vector2(size.x*.5,size.y-27)
         panel(Rect2(pos-Vector2(wide*.5,24),Vector2(wide,41)),NIGHT,9,GILT)

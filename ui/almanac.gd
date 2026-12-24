@@ -94,6 +94,7 @@ func spread()->void:
         choice("close",row+Vector2(948,0),"Close   Q",155)
     choice("print_notes",row+Vector2(596,0),"Handwriting" if print_notes else "Print notes",176)
     txt(a+Vector2(0,651),"MOSSBECK     •     YORKSHIRE",13,FOX,caps)
+    if not valley:choice("estate",b+Vector2(208,620),"Farm book   F10",233)
     txt(b+Vector2(0,651),"FIELD NOTES      /      %02d"%[tab+1],13,FOX,caps)
 
 # Warm, unruled stock. Keep the existing leather cover and the page
@@ -240,6 +241,9 @@ func scan_tick(dt:float)->bool:
         toast("Lens notebook full   ·   512 entries")
         return false
     records[slot]=(W.stamp(state.minute)+"   /   "+" · ".join(readings())).left(300)
+    if cam.optic==Camera.Optic.NITROGEN and state.story.in_plot(cam.aim) and not state.story.inspected:
+        state.story.inspected=true
+        toast("Orchard soil recorded   ·   Plant in a gap. The farm book has white clover.")
     sparkle=1.45
     filter_id=-1
     offset=0

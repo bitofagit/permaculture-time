@@ -91,7 +91,7 @@ func _ready() -> void:
     canvas.add_child(hud)
     setup_pad()
     present(0.)
-    print("READY | Mossbeck | ",OS.get_name()," | ",DisplayServer.get_name())
+    print("READY | Permaculture Time | ",OS.get_name()," | ",DisplayServer.get_name())
     captured=OS.has_feature("editor") and "--capture" in OS.get_cmdline_user_args() and OS.get_environment("SHOT")!=""
     checking="--verify" in OS.get_cmdline_user_args()
     if not checking and not captured and DisplayServer.get_name()!="headless" and not "--capture" in OS.get_cmdline_user_args():
@@ -170,8 +170,26 @@ func _process(delta:float) -> void:
         last_play_usec=0
         if not away and courtship.step(dt):end_visit()
         return
+    if hud.return_to_desk and hud.menu=="":
+        # Watching construction, placing a pen or following an animal
+        # hands control back to the map. Closing the sheet returns home.
+        if hud.resting or clock.testing or hud.clean or hud.table or hud.kit or hud.packet>=0:
+            district_end()
+        else:
+            hud.return_to_desk=false
+            hud.menu="Estate"
+            hud.hits.clear()
+            if hud.trip:hud.trip.eye.make_current()
     sync_pointer()
     pad_frame(dt)
+    if hud.menu=="District":
+        last_play_usec=0
+        if not away:
+            hud.trip.turn(Vector2(axis(KEY_LEFT,KEY_RIGHT),axis(KEY_UP,KEY_DOWN))*dt*540.)
+            district_tick(dt,(Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move).limit_length())
+            autosave(delta)
+        hud.queue_redraw()
+        return
     if hud.table:
         last_play_usec=0
         if not away:
@@ -418,6 +436,8 @@ func present(dt:float) -> void:
     stock.sync(state,dt if hud.menu=="" and not clock.waiting else 0.,cam.overhead())
     wildlife.herding=stock.gather
     wildlife.sync(motion,sky_rain,cam.view,cam.position,state.garden,state.sun_direction().y)
+    land.water.set_shader_parameter("beck_pressure",state.story.pressure*.01 if state.story.active else 0.)
+    stock.orchard_visit(state,cam.lens)
     grove.meadow_mat.set_shader_parameter("feet",state.player)
     grove.meadow_mat.set_shader_parameter("farm_time",motion.weather)
     land.ground.set_shader_parameter("farm_time",motion.weather)
