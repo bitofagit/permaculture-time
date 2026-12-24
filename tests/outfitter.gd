@@ -50,6 +50,13 @@ func run()->void:
     game.away=false
     game.start_files(folder)
     game.front_open()
+    # The only visible value is the selected sample. Verify all original
+    # saved indices still resolve to the same paint, with no text fallback.
+    var legacy:Array[String]=["cc8a5f","f9d5ba","ecb18e","de9e71","b87449","945332","73422c","583128","3d241c"]
+    var example:=PackedInt32Array(People.START)
+    for i:int in legacy.size():
+        example[People.SKIN]=i
+        check(People.caption(example,People.SKIN)=="" and People.dye(example,People.SKIN)==legacy[i],"unlabelled swatch "+str(i))
     var before:=game.state.snapshot()
     var h:=game.hud
     h.bindings.load_profile(folder.path_join("bindings.cfg"))

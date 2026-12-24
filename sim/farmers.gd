@@ -10,8 +10,10 @@ const TABS:Array[String]=["Face","Hair & hats","Clothes","Kit"]
 const BREAKS:Array[int]=[0,6,12,18,22]
 const DYES:=["Marigold","Teal","Hedgerow","Oxblood","Indigo","Plum","Rose","Oat","Peat","Russet","Slate","Ink","Copper","Mist"]
 const PAINT:=["f5ac21","16645e","476536","972f31","35578b","613f62","ca6261","edd6a5","693c22","b54824","627575","263e44","ce7a19","90b8b2"]
+# These are swatches only. Keep their order stable for saved farmers.
+const SKIN_SWATCHES:=["cc8a5f","f9d5ba","ecb18e","de9e71","b87449","945332","73422c","583128","3d241c"]
 const CHOICES:Array[Array]=[
-    ["Honey","Porcelain","Peach","Sand","Amber","Chestnut","Umber","Walnut","Ebony"],
+    SKIN_SWATCHES,
     ["Oval","Round","Long","Square"],["Espresso","Hazel","Pine","Sea","Slate"],
     ["Soft","Arched","Bold","Straight"],["Button","Broad","Fine","Long"],
     ["Plain","Freckles","Dimple","Laugh lines","Scar"],
@@ -22,7 +24,7 @@ const CHOICES:Array[Array]=[
     ["None","Brass rounds","Dark rounds","Readers"],["Regular","Slim","Broad","Stocky"],
     ["Raincoat","Field jacket","Dungarees","Padded vest"],DYES,DYES,DYES,DYES,DYES,
     ["Bedroll","Satchel","Light"],DYES,["None","Daisy","Leaf","Badge"]]
-const SWATCH:={SKIN:["cc8a5f","f9d5ba","ecb18e","de9e71","b87449","945332","73422c","583128","3d241c"],
+const SWATCH:={SKIN:SKIN_SWATCHES,
     EYES:["332523","855126","397055","36658a","637889"],
     HAIR:["513326","241e22","7f4129","b35325","eab85e","9e9892","eee5cf","28545f","903950"],
     HAT_DYE:PAINT,COAT:PAINT,SCARF:PAINT,PANTS:PAINT,BOOT:PAINT,GLOVE:PAINT,TRIM:PAINT}
@@ -45,6 +47,7 @@ static func dye(look:PackedInt32Array,key:int)->String:
     return str(colours[look[key]])
 
 static func caption(look:PackedInt32Array,key:int)->String:
+    if key==SKIN:return ""
     return str(CHOICES[key][look[key]])
 
 static func valid_name(value:String)->String:

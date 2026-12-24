@@ -236,6 +236,9 @@ func fitting_view()->void:
         if colour:
             hits[id]=Rect2(pos+Vector2(224,2),Vector2(220,45))
             if hits[id].has_point(pointer):panel(hits[id],TILE,5,GILT)
+            if k==Roster.SKIN:
+                panel(hits[id].grow_individual(-18,-9,-18,-9),Color(Roster.dye(outfit_draft,k)),12,SNOW)
+                continue
             draw_circle(pos+Vector2(249,24),13,SNOW,true,-1,true)
             draw_circle(pos+Vector2(249,24),11,Color(Roster.dye(outfit_draft,k)),true,-1,true)
         txt(pos+Vector2(258 if colour else 223,31),label,18,SNOW,bold,HORIZONTAL_ALIGNMENT_CENTER,181 if colour else 223)
