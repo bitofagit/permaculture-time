@@ -19,6 +19,11 @@ func run()->void:
     var bean:=g.ids["climbing_bean"]
     var bean_cell:=V.cell(p+Vector2.RIGHT)
     var before:=g.soil.at(i)
+    var sample:=Z.new()
+    sample.uptake(i,"winter_cabbage",1)
+    check(sample.at(i)==before-Vector3i.ONE,"light seedling demand")
+    sample.uptake(i,"winter_cabbage",2)
+    check(sample.at(i).x==before.x-7,"heavier draw once leaves open")
     check(w.grow(g.ids["sweetcorn"],p,1,true,true),"no-dig corn")
     check(g.soil.at(i)==before+Vector3i(2,6,8) and g.soil.residue[i]==8,"compost split")
     check(g.plant(bean,p+Vector2.RIGHT,5,w.minute) and g.poles[2]<0,"unsupported bean")

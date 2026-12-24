@@ -32,6 +32,9 @@ func uptake(i:int,id:String,step:int)->void:
     var demand:=Vector3i(3,1,2)
     if id in HUNGRY:demand=Vector3i(6,2,4)
     elif id in BEANS:demand=Vector3i(1,1,2)
+    # A shoot has only a fraction of its eventual leaf area. Charge the
+    # small establishment cost once, then use the crop demand at Leaves.
+    if step==1:demand=Vector3i.ONE
     if step>=4:demand.z+=2
     change(i,-demand)
 
