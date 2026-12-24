@@ -68,7 +68,7 @@ static func height(x: float, z: float) -> float:
     h=lerpf(12.36,h,smoothstep(0.,1.25,lip))
     var home:=maxf(absf(x-BARN.x+1.35)-6.02,absf(z-BARN.y)-3.86)
     h=lerpf(12.42,h,smoothstep(0.,3.4,home))
-    var pad:=maxf(absf(x+6.2)/2.48,absf(z-16.2)/1.93)
+    var pad:=maxf(absf(x-SHED.x)/2.48,absf(z-SHED.y)/1.93)
     return lerpf(11.24,h,smoothstep(1.,1.57,pad))
 
 # Keep the worn hillside footpath separate from naturally heavy clay.
@@ -91,9 +91,11 @@ static func position_of(i: int) -> Vector2:
     @warning_ignore("integer_division")
     return Vector2(i%N-HALF,i/N-HALF)
 
-const SHED:=Vector2(-6.2,16.2)
+const SHED:=Vector2(-6.2,13.2)
 const WELL:=Vector2(-2.4,18.2)
-const BUTT:=Vector2(-3.5,17.7)
+# Keep the half-metre X exact. Adding 2.7 to -6.2 can round the overflow
+# into the adjacent catchment cell on the old layout.
+const BUTT:=Vector2(-3.5,SHED.y+1.5)
 const MINT:=Vector2(3.3,19.5)
 const NETTLE:=Vector2(4.45,17.6)
 const DOOR:=BARN+Vector2(0,3.3)

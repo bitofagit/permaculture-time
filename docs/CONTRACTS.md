@@ -1,4 +1,12 @@
-# Mossbeck 0.2.44 simulation notes
+# Mossbeck 0.2.45 simulation notes
+
+## Yard access and save upgrades
+
+* Layout 2 moves the shed and water butt three metres towards decreasing Z. The farm reader compares the whole navigation mask, every roof cell and the outlet with the corresponding layout. Layout 1 uses the shed delta. Pre-courtyard saves use both deltas. Keep the outlet X exact at half-metres to avoid round-off changing the cell.
+* The upgrade keeps the depth of each furrow relative to the new ground, uses the new catchment and moves affected crops to nearby free soil. Plant records stay intact. Actors caught in a wall step out front. A displaced cart returns to its bay with its contents. A new save uses layout 2. Older executables cannot read that layout.
+* The catalogue uses tool names for the five persisted hooks. Catalogue rows above 5 never enter the farm tool mask or the planning queue, where those numbers mean seed and compost jobs. The equipped blade is transient. Only the harvest, regrowth and changed soil or crops belong in farm history.
+* The barrow books the transfer once on input. Elapsed seconds drive the gesture. The fork has a grip at 0.61 m and a second hand at 0.095 m on the local shaft. On release both hands return to the handles. Interrupting a stroke cannot book a second dose.
+* Run tests/yard_access.gd with an optional OLD_YARD path to a 0.2.44 world snapshot. The test uses both approaches to the shed, all eight blades, the five-hook rack and the time confirmation. tests/goggles.gd checks dial order independently of stored lens IDs.
 
 ## The flock and the clock
 

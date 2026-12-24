@@ -169,6 +169,9 @@ func heading() -> Vector2:
 func jump(w:Walk,g:Grove) -> void:
     if overhead():return
     if climbing:
+        # Lower the lenses when we leave the perch, even from macro.
+        # Keep the player's original first/third-person preference.
+        if kind==Kind.LENS:change(Kind.WALK,w)
         climbing=false
         pitch=-.35
         return

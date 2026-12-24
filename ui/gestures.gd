@@ -74,7 +74,7 @@ func inspector_input(event:InputEvent)->void:
         elif key.pressed:
             match key.keycode:
                 KEY_ESCAPE,KEY_F11,KEY_M:action(key.keycode)
-                KEY_Q:
+                KEY_J,KEY_F1:
                     if v.screen in [v.FIELD,v.NOTES,v.CHART]:inspector_action("notes")
                 KEY_B:
                     if v.screen in [v.FIELD,v.NOTES,v.CHART]:inspector_action("map")
@@ -121,6 +121,12 @@ func scroll(amount:float) -> void:
 
 func _unhandled_input(event:InputEvent) -> void:
     if closing or away:return
+    var back:=event as InputEventKey
+    if back and back.keycode==KEY_Q:
+        if back.pressed and not back.echo:
+            step_back()
+            sync_pointer()
+        return
     if hud.table:
         if hud.drive:
             if event is InputEventKey:
@@ -217,7 +223,7 @@ func _unhandled_input(event:InputEvent) -> void:
                     KEY_END:
                         clock.seek(clock.end)
                         return
-            if key.keycode==KEY_X and key.shift_pressed and hud.menu=="" and not clock.confirm:select_lens(cam.optic-1)
+            if key.keycode==KEY_X and key.shift_pressed and hud.menu=="" and not clock.confirm:cycle_lens(-1)
             elif key.keycode==KEY_F and key.shift_pressed and hud.menu=="" and not clock.confirm:clock.cycle(-1)
             else:action(key.keycode)
             sync_pointer()
@@ -249,7 +255,7 @@ func _unhandled_input(event:InputEvent) -> void:
         if looking():
             if b.button_index==MOUSE_BUTTON_LEFT:
                 if cam.kind==Cam.Kind.LENS:
-                    if b.pressed:select_lens(cam.optic+1)
+                    if b.pressed:cycle_lens(1)
                 elif b.pressed and trimmer.cutting.tool:
                     dragging="trim"
                     trim_frame(0.)

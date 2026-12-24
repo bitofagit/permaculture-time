@@ -1,4 +1,20 @@
-# P4S · Mossbeck 0.2.44
+# P4S · Mossbeck 0.2.45
+
+## The way through the yard
+
+The tool shed is three metres farther back. Try pushing a full barrow from the compost bays past the open shed towards the well. **Q** or **B** on Nintendo and Xbox (**Circle** on PlayStation) parks the barrow with its load. Back also puts down a tool, closes a menu, lifts goggles or clears a brush while keeping the map open. In a time trial you still choose whether to hop off. Escape opens the pause menu.
+
+**E** or a tap of **D-pad down** interacts on foot. **J** or **Select** opens the journal. In the farmhouse J opens the laptop and F1 still opens the journal. Use **C** for Bracken’s crouch in the field. Click through the lenses from 1 to 9 in order. Climbing down removes the goggles.
+
+In the shed, **I → Cutting** opens the blades. To hang a favourite, unstar a tool if the five hooks are full, then star its replacement. Aim at it and press E. Hold the left mouse button or right trigger on a highlighted stem. Cutting tools return to the shed when stowed. The five standard kit tools keep their numbered shortcuts.
+
+| Tool | Try it on |
+| --- | --- |
+| Scythe or sickle | Sweep several soft clumps or spare the neighbours with a single cut |
+| Strimmer | A narrow strip of weeds or bramble |
+| Hedge trimmer | An established bush to leave its base growing |
+| Secateurs or loppers | Prune a fruit cane lightly or cut back woody growth harder |
+| Axe or chainsaw | Mature hazel, willow or alder for logs. Hold for three axe strokes or a continuous saw cut |
 
 ## A visit from the tup
 
@@ -14,25 +30,25 @@ The game models one ewe and a visiting ram. A visit always results in one lamb o
 
 Open **F9 → Six before tea**. Play as Bracken and steer six ewes through the gap in the dry stone wall and into a meadow of your choice.
 
-* Pick a gate with **1–3**, arrows, the D-pad or a click. **P** shows a week of rest. **Q** switches to practice before you start.
+* Pick a gate with **1–3**, arrows, the D-pad or a click. **P** shows a week of rest. **C** switches to practice before you start.
 * Use **Space** or controller Confirm to start. Steer with **WASD**, the left stick or a click and drag. Work round behind the group. Give the last ewe time to catch up.
-* **Q** or D-pad down asks Bracken to lie down or walk on. Hold **Space**, Confirm or **Kit’s whistle** to get help. Release to take over.
+* **C** or D-pad down asks Bracken to lie down or walk on. Hold **Space**, Confirm or **Kit’s whistle** to get help. Release to take over.
 * **Esc** or Back returns to the yard. Leaving early costs nothing. Once all six cross, the day’s visit is recorded. **P** offers another run.
 
 On a farm with neighbours the first completed working drive of the day brings home straw for compost. Local trade adds two pence. Try leaving at least 35% cover on each of the three fields over several visits. A rotation earns trust and Kit’s bell for Bracken. Practice is always available, even on a farm without neighbours.
 
-Open **Q → Pastures** to compare today’s grass with next week’s estimate, read the cut edges and check your lambing date. The page follows the date selected in Timey-wimey.
+Open **J → Pastures** to compare today’s grass with next week’s estimate, read the cut edges and check your lambing date. The page follows the date selected in Timey-wimey.
 
 
 ## A morning round
 
-**At the shed.** Open the tool list with **I** inside. Pick one of the four tools across the top. Walk towards a marked tuft and hold the left mouse button or right trigger. Try a broad scythe sweep, then a single strimmer pass. The hedge trimmer shapes bramble. Hold the chainsaw on established hazel until the ring closes. Stow with **0**. Look for bracken and long grass by the sheep, bramble and hazel along the track, and the pink Himalayan balsam by the fir. Cut greens and logs go to the farm. Balsam stays separate.
+**At the shed.** Open the tool list with **I** inside. Choose Cutting to browse eight blades across two pages. Walk towards a marked tuft and hold the left mouse button or right trigger. Try a broad scythe sweep, then a single strimmer pass. The hedge trimmer shapes bramble. Hold the chainsaw on established hazel until the ring closes. Stow with **Q**. Look for bracken and long grass by the sheep, bramble and hazel along the track, and the pink Himalayan balsam by the fir. Cut greens and logs go to the farm. Balsam stays separate.
 
 **At the compost bays.** Choose **F9 → Soil & cover → Compost & spreading → Find wheelbarrow**. Walk up to the handles and press **E** to take the barrow and fork. **V** gives a first-person view. After the morning round aim at bedding by the pen entrance and use **E**, click or the right trigger once per forkful. A pigsty can supply both scoops. Return to the left bay to tip and follow the prompts. Check the changing pile over time. Pick up ready compost on the right, spread it at the roots and inspect with **G → 3**. Press **0** to park with the load intact.
 
 **In the cabbage patch.** With an empty barrow, aim at a ripe winter cabbage and press **E**. Or press **K** while wheeling. Drag whole heads between basket and tray, or use left and right on the D-pad to choose a side and confirm to move one. An empty basket and tray allow **P** for a practice crate. These borrowed cabbages stay in the close-up. Take your own heads to the barn entrance and open **K** there to use the shelves. Six fit, the top two ride high. Take a tight bend at speed and watch the load. Use **E** to rescue a runaway. Pip the cat may have other plans for the afternoon.
 
-**At the fold.** Open **F9 → Build → Sheep → Shepherd the flock**. Use **WASD**, click on the ground or steer with the left stick. Move the white ring behind the ewe towards the gold one. **Space** or confirm switches Bracken’s flank. **Q** or D-pad down asks Bracken to lie down or walk on. Watch the last ewe clear the gate. For a different pace choose **Cattle → Practise roundup**. Lean towards the green using A/D, pointer or stick and tap three times as the rings meet. **P** slows the timing. A rehearsal supplies help. In a real escape you bring your own crew. Approach a gate or pick the marker from above. Leaving midway keeps the animal loose.
+**At the fold.** Open **F9 → Build → Sheep → Shepherd the flock**. Use **WASD**, click on the ground or steer with the left stick. Move the white ring behind the ewe towards the gold one. **Space** or confirm switches Bracken’s flank. **C** or D-pad down asks Bracken to lie down or walk on. Watch the last ewe clear the gate. For a different pace choose **Cattle → Practise roundup**. Lean towards the green using A/D, pointer or stick and tap three times as the rings meet. **P** slows the timing. A rehearsal supplies help. In a real escape you bring your own crew. Approach a gate or pick the marker from above. Leaving midway keeps the animal loose.
 
 **At the water.** Open **F9 → Livestock**, dig the duck pond and choose **Place duck house**. Move the outline and turn the gate with **R**. Check the route to the water before committing. Once the house is built, release the ducks. Compare slug pressure along their path with a patch farther away. Both the cattle and sheep enclosures fit in the upper meadow. Start with the suggested positions on a fresh farm.
 
@@ -80,7 +96,7 @@ See [today’s playtest list](docs/IDEAS.md) for the rest. The new garden studie
 Choose **Other modes → Inspector Gardener → Choose a lesson**. Pick any of the twelve gardens. Try **The Last Basin** in Morocco for a puzzle about water. Flight takes about seven seconds. Steer with WASD or the left stick and look around with the mouse or right stick. The scouting minute starts at touchdown. You can also choose **Free exploration** in advance or keep exploring after the minute runs out.
 
 1. In Guided, spot the damage from the parachute. Follow gold chevrons towards the diamond. Blue motion marks a garden process. You can pursue a different lead at any time. Aim and hold **E**, the left mouse button, the controller’s confirm button or R3 until the ring closes. Scroll or use the triggers to zoom. **G** lowers the goggles. Survey reads every clue. Cycle with X or the shoulders to highlight particular kinds of evidence.
-2. Open **Q** or **Select** for the casebook. **B on the keyboard** or **D-pad down** shows your sketch map. Both pause the clock. Try **Trace the links** to follow the evidence on paper. Once you have a useful pair, you can change one flow and compare the stock that remains. Choose **Guide me** for direction and distance. You must still observe the sample yourself.
+2. Open **J** or **Select** for the casebook. **B on the keyboard** or **D-pad down** shows your sketch map. Both pause the clock. Try **Trace the links** to follow the evidence on paper. Once you have a useful pair, you can change one flow and compare the stock that remains. Choose **Guide me** for direction and distance. You must still observe the sample yourself.
 3. **R** or **D-pad up** points towards the owl. Walk to the lectern, look at Professor Lint and press **E** or confirm. On the Nintendo layout use the right face button marked A. The lower B backs out. Ask early for a lead. With evidence, tell Lint what you suspect and what you would try first.
 4. **See what changed** takes you back after a fictional interval. Check both flags and read the two columns of observations. Tell Lint how far your evidence takes you. **Compare gardens** links a second problem from a different region.
 
@@ -90,7 +106,7 @@ A solved lesson keeps your best clue count, independent seal and follow-up mark 
 
 ## A first walk through the farm
 
-* **G → 8 → hold E** on a visible patch until the brass ring closes. Open **Q → Scans** and filter by lens. The **Almanac** button opens the printed companion with a pest sheet, crop notes and seasonal ideas.
+* **G → 8 → hold E** on a visible patch until the brass ring closes. Open **J → Scans** and filter by lens. The **Almanac** button opens the printed companion with a pest sheet, crop notes and seasonal ideas.
 * **F9 → Habitats** adds a pond and a dry stone wall at fixed sites. **Livestock** opens Bracken’s commands and the poultry and pig runs. **People → Stay a while** returns to real time with an uncluttered view and a quieter score. H brings the HUD back.
 * Hold the D-pad for a wheel. Up selects a lens, left a tool, right favourite seeds and down a destination or action. Point with the right stick and release the D-pad. Centre the stick first to cancel. Hold R3 in goggles to scan.
 * **F4 → R** opens six walks. At the entrance use 1, 2 or 3 for target practice and 0 to stow. Visit the town for trading, sharing and a community day. The valley is a separate excursion outside the farm water model.
@@ -111,7 +127,7 @@ Move a bean towards established white clover. Gold suggests a possible partner. 
 
 **Settings → Remap controls** is available from the title screen and in the farm guide. Move a stick or press a button to see the controller prompts. Mossbeck picks a layout using the name the driver reports. If the labels look wrong, click **Auto** to cycle through layouts and back to detection.
 
-| Layout | Jump or climb on foot · select in menus | Interact on foot · back in menus |
+| Layout | Jump or climb on foot · select in menus | Back or stow on foot · back in menus |
 | --- | --- | --- |
 | Nintendo | A on the right | B at the bottom |
 | Xbox | A at the bottom | B on the right |
@@ -127,7 +143,7 @@ Tap **Select / −** on the farm or map to open the farm journal, and tap again 
 
 ## The valley and the orchard
 
-**Q** opens the farm journal, **K → Forest garden** shows planting examples and **F4** opens the valley from level ground in the present. In the valley use G to watch, E to interact, B for the bestiary and F4 to return. At home, J opens the laptop. The guide under Esc adapts to gamepad input. Settings shows the connected controller, stick motion and the last button. See [the field notes](docs/FIELD_NOTES.md) for plant selection, physics limits, research and developer guidance.
+**J** opens the farm journal, **K → Forest garden** shows planting examples and **F4** opens the valley from level ground in the present. In the valley use G to watch, E to interact, B for the bestiary and F4 to return. At home, J opens the laptop. The guide under Esc adapts to gamepad input. Settings shows the connected controller, stick motion and the last button. See [the field notes](docs/FIELD_NOTES.md) for plant selection, physics limits, research and developer guidance.
 
 ## Saving the farm
 
@@ -225,7 +241,7 @@ Click the speed beside Pause or press F. Watch the sheep graze and step between 
 Walk through the gate and turn right to the apple beyond the herbs. Before picking any fruit, press K for the plant book. Take a broad bean seed. Look down at clear ground, then click or press E to sow it. Step sideways and do the same with daikon. Connect both root circles to the apple. A gold line previews a match. Let both seeds sprout first. Press T and try +30 days at a time until both shoots appear. In shade you may have to wait until spring. Press T again to keep the result. Press 0, step back until the ring reaches the tree, then press E when Pick apples appears. The Orchard Trinity brings the first harvest to 27 apples. Check the basket in the book.
 
 * Browse 33 plants using arrows or clicks. K opens the book and J inside it swaps to the field journal. Each of its 12 challenges reveals an outdoor observation. The five companion groups each extend trial time by an hour on first discovery.
-* G then X lets you inspect a plant. Soil water and standing water affect growth separately. Water takes time to soak in. Growth uses farm days, with a simplified model for teaching. The book is unsuitable for real plant identification.
+* G then 9 lets you inspect a plant. Soil water and standing water affect growth separately. Water takes time to soak in. Growth uses farm days, with a simplified model for teaching. The book is unsuitable for real plant identification.
 * Survey with G, press P for Ponder, press K and choose Plan planting. Click surveyed ground to send Nell. Root zone shows the group links. Right-drag pans and 0 ends painting. Returning to the pin restores the plants, basket and journal.
 * Z estimates the current patch using moisture at the roots, standing water, soil texture, drainage, shelter, light and seasonal growth. X and the plant book use favourable conditions. Dates are illustrative. A farm has its own growing conditions and rewinding repeats the same history.
 * In Farm you normally sow seeds. Mabel can also lend a hand with established winter cabbages. In Creative or Dev click the Stage button before selecting a plant to choose anything from seed to a mature crop. Only the existing orchard tree has a climbing route. The garden and basket are part of each farm save.
@@ -278,17 +294,17 @@ In Bird’s-eye (B) or Ponder / Plan (P), slide one finger vertically to zoom. D
 
 Press G and move the mouse freely to look in any direction. Scroll for magnification. Hold Shift while walking to move faster. Tab releases the pointer for clicking the interface. Tab again returns to aiming. Escape opens the menu and releases the pointer. G puts the goggles away.
 
-Use the **Dev mode** switch at the top right of the pause menu. Switch it off to go back to your previous mode. Finish or discard an open trial before changing rules. Farm and Creative have Distance and Close. Dev adds three live lenses.
+Use the **Dev mode** switch at the top right of the pause menu. Switch it off to go back to your previous mode. Finish or discard an open trial before changing rules. All three farm modes use the same nine numbered lenses.
 
 * Water shows litres held in the targeted square metre and litres leaving per minute.
 * Root zone colours ground by soil moisture, with water depth and the intake limit for that cell.
 * Contours marks each metre of vertical rise in gold and reports local elevation and slope.
 
-X or a click while aiming cycles forward. Shift + X goes backwards. Tab lets you choose a specific lens on the right. Mouse look speed is adjustable under Settings. Control preferences and mode choices last for this session.
+Click while aiming, press X or tap D-pad right to step through lenses 1–9 in order. After 9 you return to 1. Shift + X steps back. Press Space in a tree to put the goggles away and climb down. Tab lets you choose a specific lens on the right. Mouse look speed is adjustable under Settings. Control preferences and mode choices last for this session.
 
 ## Try one experiment
 
-1. Walk through the gate with W. Look for the mint and nettles on the right. Stand a step away, press G then X, and move the mouse to aim. Scroll for detail. In Farm, X returns to the distance lens. G puts the goggles away.
+1. Walk through the gate with W. Look for the mint and nettles on the right. Stand a step away, press G then 9, and move the mouse to aim. Scroll for detail. From Close, X returns to Standard. G puts the goggles away.
 2. Walk to the apple tree beyond the herbs. Space climbs it. Raise the goggles and sweep the valley. Press P and compare the areas shown on Contours, Water, Root zone and Aquifer. B gives a plain aerial view. Return to walking and use Space to come down.
 3. At the shed left of the path, aim at the hoe and press E. Walk onto open soil. Use E three times, moving between strokes. Practise each tool separately. Use G to survey a strip of ground.
 4. Press P, then T to pin the starting farm. Select the hoe brush and drag a row over surveyed land. Press Play. Follow the gold job markers as Nell works. Try F to speed things up. The first shower is scheduled for 09:00. Dark blue shows pools. Pale streaks and moving arrows show water leaving cells.
@@ -307,7 +323,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 | Jump or climb a tree | Space |
 | Grab a reachable ledge | Space again during a jump |
 | Gauging flag | 0 for empty hands, then E on open ground |
-| Goggles, close or distance lens, zoom | G, X or click, scroll or pinch |
+| Goggles, numbered lenses, cycle, zoom | G, 1–9, X or click in number order, Shift+X to reverse, scroll or pinch |
 | Ponder / Plan, Bird’s-eye | P, B. Outside a trial repeat the active key to return on foot |
 | Map pan, rotate and tilt, zoom | Drag or WASD, Shift + drag, scroll. Right-drag pans with a brush selected |
 | Face north | Click compass or N |
@@ -318,7 +334,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 | Weather | F3, or Ctrl and click the weather. Escape closes the outlook |
 | Time | T or drag the clock to start. T asks to hop off. Backspace rewinds to the pin. Click the clock or C for digital or analogue |
 | Playback | O, Play button or Space on the map, F cycles 1×, 4×, 16×, 48×, 240×, 960×, 2880×. Shift + F cycles backwards. Y switches direction in a trial |
-| Pause menu | Escape or J. Rules opens Farm, Creative and Dev. Save & load or F5 opens saved farms. Q opens the farm journal. Use Save & quit to exit |
+| Pause menu | Escape. Rules opens Farm, Creative and Dev. Save & load or F5 opens saved farms. J opens the farm journal. Use Save & quit to exit |
 | Other controls | Home to gate, H interface, M sound, L graphics, F11 full screen. Dev F6 shed, F7 farmhouse, F8 hollow |
 
 ## Run and check

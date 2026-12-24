@@ -172,7 +172,7 @@ func barrow_use()->bool:
         cam.align_cart(state)
         hud.toast("Aim at bedding or compost   ·   K to pack cabbages")
     else:
-        yard_rig.start(barrow_action,barrow_aim,h)
+        yard_rig.start(barrow_action,barrow_aim,h,barrow_source)
         match barrow_action:
             "muck":sound.play_take("fork_stab_hay")
             "tip":sound.play_take("barrow_tip_dump")
@@ -261,7 +261,7 @@ func table_key(key:Key)->void:
         return
     if key==KEY_ESCAPE or (key==KEY_K and not hud.roundup):
         finish_table()
-    elif key==KEY_Q and hud.roundup:
+    elif key==KEY_C and hud.roundup:
         var r:=hud.roundup
         if r.dog and r.phase==r.GATHER:
             r.lie_down()
@@ -294,7 +294,7 @@ func trim_frame(dt:float)->void:
     var result:=c.work(state,targets,dt)
     if result!="":
         trimmer.scatter(c.strike,targets,cam.yaw)
-        const CUTS:Array[String]=["","scythe_swing","strimmer_cut_grass","hedge_trimmer_cut","chainsaw_cut_wood"]
+        const CUTS:Array[String]=["","scythe_swing","strimmer_cut_grass","hedge_trimmer_cut","chainsaw_cut_wood","axe_chop_log","shears_cut","secateurs_snip","wheat_cut_hand"]
         sound.play_take(CUTS[c.tool])
         hud.toast(result)
         changed=true
@@ -319,7 +319,7 @@ func drive_key(key:Key,pressed:bool=true)->void:
         elif key in [KEY_RIGHT,KEY_D]:r.choose(r.choice+1)
         elif key in [KEY_1,KEY_2,KEY_3]:r.choose(key-KEY_1)
         elif key==KEY_P:hud.drive_peek=not hud.drive_peek
-        elif key==KEY_Q and not r.rehearsal:r.voluntary=not r.voluntary
+        elif key==KEY_C and not r.rehearsal:r.voluntary=not r.voluntary
         elif accept:
             r.start()
             hud.hits.clear()
@@ -330,7 +330,7 @@ func drive_key(key:Key,pressed:bool=true)->void:
             finish_table()
             visit_high_fields()
         elif accept:finish_table()
-    elif key==KEY_Q:
+    elif key==KEY_C:
         r.quiet()
         sound.play_take("handler_lie_down" if r.down else "handler_walk_on")
         if r.down:sound.play_take("collie_crouch_shift")
@@ -355,7 +355,7 @@ func drive_click(p:Vector2,pressed:bool)->void:
         "prev":drive_key(KEY_LEFT)
         "next":drive_key(KEY_RIGHT)
         "week","again":drive_key(KEY_P)
-        "down","mode":drive_key(KEY_Q)
+        "down","mode":drive_key(KEY_C)
         "assist","go":drive_key(KEY_SPACE)
         _:
             var q:=hud.table.on_grass(p)

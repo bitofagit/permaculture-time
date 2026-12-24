@@ -34,10 +34,8 @@ func _ready() -> void:
     c.free_pointer=true
     await scene_at("branch_lens",92,30)
     test(c.lens>.94 and not game.farmer.visible and s.observer==2,"goggles at the fork")
-    key(KEY_G)
-    c.free_pointer=true
-    await frames(24)
     key(KEY_SPACE)
+    test(c.kind==c.Kind.WALK and not c.climbing,"Space stows goggles on descent")
     await scene_at("down_branch",130,129)
     test(c.on_field() and not rig.stem.visible and not rig.body.visible and game.farmer.arms[0].visible,"restore walking limbs on descent")
     await scene_at("back_down",45,4)

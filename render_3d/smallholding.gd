@@ -96,11 +96,16 @@ func _ready()->void:
         runs.append(run)
         model(run,id,Vector3(0,0,-1.55) if id=="sty" else Vector3.ZERO)
     var hurdles:=J.new()
-    for j:int in 4:
-        var a:=Vector3(-1.92,0,-2.17).rotated(Vector3.UP,j*PI*.5)
-        var b:=Vector3(-1.92,0,-2.17).rotated(Vector3.UP,(j+1)*PI*.5)
-        for i:int in 3:
-            var post:=a.lerp(b,i/3.)
+    # Recess the corner beside the mucking-out point. The tray, wheel and
+    # fork can approach along the lane without crossing the sty rails.
+    var rim:=[Vector3(-1.92,0,-2.17),Vector3(-2.08,0,.41),Vector3(-.35,0,.41),
+        Vector3(-.35,0,2.04),Vector3(1.92,0,2.17),Vector3(2.17,0,-1.92)]
+    for j:int in rim.size():
+        var a:Vector3=rim[j]
+        var b:Vector3=rim[(j+1)%rim.size()]
+        var spans:=ceili(a.distance_to(b)/1.52)
+        for i:int in spans:
+            var post:=a.lerp(b,i/float(spans))
             hurdles.box(post+Vector3.UP*.32,Vector3(.10,1.42,.10),"64503b")
         for i:int in 3:hurdles.beam(a+Vector3.UP*(.19+i*.31),b+Vector3.UP*(.19+i*.31),.075,"916b47")
     attach(runs[2],hurdles.bake())
@@ -273,7 +278,9 @@ func sync(w:W,dt:float,overhead:bool)->void:
             moving=1. if d>0. and d<1. else .2
             necks[j].rotation.x=.4+1.62*pow(maxf(0.,sin(u*2.)),4.)
         else:
-            p=h.PADDOCKS[h.pigs]+Vector2((-1. if j==8 else 1.)*(.68+.19*sin(u)),.48+cos(u*.7)*.43)
+            var centre:=h.PADDOCKS[h.pigs]
+            var side:=-1. if j==8 else 1.
+            p=centre+Vector2(side*(.74+.15*sin(u)),(-.39 if j==8 else .48)+cos(u*.7)*.29)
             n.rotation.y=.97*sin(u*.44)
             necks[j].rotation.x=.56+.31*sin(u*3.4)
             necks[j].rotation.y=.26*cos(u*4.)

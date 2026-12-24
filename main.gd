@@ -331,6 +331,7 @@ func present(dt:float) -> void:
     elif p.distance_to(V.WELL)<1.55 or p.distance_to(V.BUTT)<1.32:hud.context="water"
     else:hud.context=""
     garden_view(subject,planning,cut)
+    hud.book.edge=trimmer.cutting.tool
     equipment.rack.arrange(state)
     var can_pick:=hud.context=="shed" and cam.kind==Cam.Kind.WALK and cam.view<.02 and cam.clamber==0.
     hud.target=equipment.rack.under_sight(cam,state) if can_pick else 0

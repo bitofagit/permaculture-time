@@ -12,10 +12,10 @@ const KEYS:={
     KEY_W:"Forward",KEY_S:"Backwards",KEY_A:"Strafe left",KEY_D:"Strafe right",
     KEY_SPACE:"Jump / climb",KEY_SHIFT:"Sprint (hold)",KEY_E:"Interact / plant",KEY_V:"Change view",
     KEY_G:"Goggles",KEY_X:"Lens / ideal growth",KEY_Z:"Local growth / undo",KEY_K:"Plants",
-    KEY_Q:"Farm journal",KEY_I:"Tool list",KEY_0:"Stow tool",KEY_TAB:"Toggle pointer",
+    KEY_Q:"Back / stow",KEY_I:"Tool list",KEY_0:"Stow tool",KEY_TAB:"Toggle pointer",
     KEY_P:"Ponder / plan",KEY_B:"Bird’s-eye / bestiary",KEY_N:"Face north",KEY_T:"Pin time / hop off",
     KEY_O:"Play / pause",KEY_F:"Time speed / favourite",KEY_U:"Fast growth",KEY_Y:"Reverse",
-    KEY_BACKSPACE:"Return to pin",KEY_C:"Clock display",KEY_R:"Rest",KEY_J:"Laptop / guide",
+    KEY_BACKSPACE:"Return to pin",KEY_C:"Clock display",KEY_R:"Rest",KEY_J:"Journal / laptop",
     KEY_F2:"Neighbours",KEY_F3:"Forecast",KEY_F4:"Valley walk",KEY_F5:"Save & load",
     KEY_1:"Tool 1",KEY_2:"Tool 2",KEY_3:"Tool 3",KEY_4:"Tool 4",KEY_5:"Tool 5",
     KEY_H:"Hide HUD",KEY_M:"Mute",KEY_L:"Graphics",KEY_HOME:"Return to gate",
@@ -26,9 +26,9 @@ const BUTTONS:=[JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_LEFT_STICK,JOY_BUTTON_RIGHT
     JOY_BUTTON_X,JOY_BUTTON_Y,LT,RT,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,
     JOY_BUTTON_BACK,JOY_BUTTON_START,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,
     JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]
-const ON_FOOT:=["Jump / climb","Interact / stow lenses","Sprint (press once)","Change view",
+const ON_FOOT:=["Jump / climb","Back / stow","Sprint (press once)","Change view",
     "Goggles","Plants","Local growth / zoom","Work / ideal / zoom","Ponder","Pin time",
-    "Journal / hold pointer","Menu","Almanac","Stow","Tool list","Lens / laptop / speed"]
+    "Journal / hold pointer","Menu","Journal","Interact / plant","Tool list","Lens / laptop / speed"]
 const IN_MENU:=["Select / paint / record","Back / cancel","Play / valley sprint","Tilt / fine control",
     "Bird’s-eye / binoculars","Plants / bestiary","Zoom out","Zoom in","Ponder / previous","Time / next",
     "Journal / hold play","Menu","Up / almanac","Down / stow","Left / tools","Right / speed"]

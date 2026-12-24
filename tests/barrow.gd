@@ -17,7 +17,7 @@ func stand(at:Vector2,yaw:float=0.,pitch:float=-.55)->void:
 
 func stroke()->void:
     game.action(KEY_E)
-    game.present(.9)
+    game.present(game.yard_rig.DURATION+.05)
 
 func finish_time()->void:
     while game.clock.waiting:game.clock.seek_step()
@@ -69,7 +69,7 @@ func run()->void:
     game.pad_trigger(5,false)
     game.action(KEY_E)
     check(cart.raw==1 and cart.bedding[C.PIGS]==1,"trigger stroke cannot double fire")
-    game.present(.9)
+    game.present(game.yard_rig.DURATION+.05)
     check(w.holding.take_bedding() and w.holding.litter==0 and cart.assigned()==0,"shared collection skips the carried forkful")
     check(not w.holding.take_bedding(),"no duplicate bedding")
     stand(Vector2(-10.57,16.7))
@@ -135,7 +135,7 @@ func run()->void:
     stand(site+Vector2(0,2.55),0.,-.59)
     check(game.barrow_action=="spread" and V.cell(game.barrow_aim)==i,"reticle chooses cabbage")
     game.action(KEY_E)
-    game.present(.44)
+    game.present(.75*rig.DURATION)
     check(rig.dust[0].visible and cart.ripe==2,"animated scatter")
     game.present(.6)
     stroke()

@@ -68,11 +68,16 @@ const MOVED_CELLS:Array[int]=[
     5127,5128,5129,5130,5131,5132,5136,5137,5138,5139,5140,5206,
     5207,5208,5209,5212,5213,5214,
 ]
+# XOR delta from the courtyard with the shed 3 m closer to the house.
+const SHED_CELLS:Array[int]=[4244,4245,4246,4247,4248,4329,4410,4487,4488,4489,4490,4572,4653,4734]
 func known_layout(data:Dictionary) -> bool:
-    if data.has("fold"):
-        return data.fold is int and data.fold==1 and data.walk.valid==schema.walk.valid
     var now:PackedByteArray=schema.walk.valid
+    if data.has("fold"):
+        if not data.fold is int or data.fold not in [1,2]:return false
+        if data.fold==2:return data.walk.valid==now
     var prior:=now.duplicate()
+    for i:int in SHED_CELLS:prior[i]^=1
+    if data.has("fold"):return data.walk.valid==prior
     for i:int in MOVED_CELLS:prior[i]^=1
     return data.walk.valid==prior
 
@@ -137,7 +142,13 @@ func valid_world(raw:PackedByteArray) -> bool:
         if code<V.COUNT or code>=G.JOB_END*V.COUNT:return false
     for k:String in field:
         if typeof(field[k]) in [TYPE_PACKED_INT32_ARRAY,TYPE_PACKED_INT64_ARRAY] and length_of(field[k])!=length_of(schema.field[k]):return false
-    if field.roof!=schema.field.roof or field.outlet!=schema.field.outlet:return false
+    # The roof and downpipe are fixed catchment geometry. Validate them
+    # against the saved layout before rebasing onto the current terrain.
+    var rows:=0 if data.get("fold",0)==2 else 3*V.N
+    var roof:PackedInt32Array=schema.field.roof
+    if field.outlet!=schema.field.outlet+rows:return false
+    for i:int in roof.size():
+        if field.roof[i]!=roof[i]+rows:return false
     if len(trade.requests)!=2 or len(trade.barn)!=G.TYPES or len(trade.cart)!=G.TYPES:return false
     if not data.get("garden") is Array or not data.get("traces") is PackedByteArray:return false
     var garden:Array=data.garden

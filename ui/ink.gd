@@ -171,14 +171,16 @@ func cap(slot:int)->String:return bindings.cap(hint_scope(),slot)
 func accept_label()->String:return bindings.cap(Bindings.MAP,JOY_BUTTON_A)
 func back_label()->String:return bindings.cap(Bindings.MAP,JOY_BUTTON_B)
 func jump_label()->String:return bindings.cap(Bindings.WALK,JOY_BUTTON_A)
-func use_label()->String:return bindings.cap(Bindings.WALK,JOY_BUTTON_B)
+func use_label()->String:return bindings.cap(Bindings.WALK,JOY_BUTTON_DPAD_DOWN)
 func west()->String:return cap(JOY_BUTTON_X)
 func north_key()->String:return cap(JOY_BUTTON_Y)
 func plus()->String:return cap(JOY_BUTTON_START)
 func minus()->String:return cap(JOY_BUTTON_BACK)
 func prompt(msg:String)->String:
     if bindings.parent_menu!="" and not msg.ends_with("   ·   Esc"):return msg
-    if not pad_active:return bindings.keyboard_hint(msg)
+    if not pad_active:
+        if msg.ends_with("   Esc"):msg=msg.trim_suffix("Esc")+"Q"
+        return bindings.keyboard_hint(msg)
     var ok:=accept_label()
     var back:=back_label()
     var use:=use_label()
@@ -191,13 +193,13 @@ func prompt(msg:String)->String:
     var play:=cap(JOY_BUTTON_LEFT_STICK)
     var fine:=cap(JOY_BUTTON_RIGHT_STICK)
     var tools:=cap(JOY_BUTTON_DPAD_LEFT)
-    var stow:=cap(JOY_BUTTON_DPAD_DOWN)
+    var stow:=cap(JOY_BUTTON_B)
     var cycle:=cap(JOY_BUTTON_DPAD_RIGHT)
     match msg:
         "E":return use
         "WASD   Walk     Space   Jump     G   Survey":return "LS   Walk     "+jump+"   Jump     "+west()+"   Survey"
         "Menu   ▾":return "Menu   "+plus()
-        "Almanac    Q","Almanac   Q":return "Almanac   "+minus()
+        "Journal    J","Journal   J","Journal    F1":return "Journal   "+minus()
         "Plants   K":return "Plants   "+north_key()
         "G   Goggles":return west()+"   Goggles"
         "B   Bird’s-eye":return "Bird’s-eye"
@@ -212,13 +214,12 @@ func prompt(msg:String)->String:
         "Hold Ctrl   Pointer":return "Hold "+minus()+"   Pointer"
         "Mouse   Look     X   Lens     Hold Ctrl   HUD":return "RS  Look     "+cycle+"  Lens     "+zoom_pair+"  Zoom"
         "Hold click   Work     Option   Glance     Hold Ctrl   HUD":return rt+"  Work     RS  Look     "+stow+"  Stow     Hold "+minus()+"  Pointer"
-        "Tab   Resume aiming     0   Stow tool":return minus()+"   Aim     "+stow+"   Stow"
         "Drag   Pan     Shift + drag   Tilt     Scroll   Zoom":return "LS  Pan    RS  Aim    "+fine+"  Tilt    "+zoom_pair+"  Zoom"
-        "Click   Queue     Z   Here     X   Ideal     0   Pan":return ok+"  Queue     "+stow+"  Pan     "+play+"  Play / pause"
-        "E   Pick up      I   Tool list      0   Stow":return use+"   Pick up      "+tools+"   Tool list      "+stow+"   Stow"
+        "Click   Queue     Z   Here     X   Ideal     Q   Pan":return ok+"  Queue     "+stow+"  Pan     "+play+"  Play / pause"
+        "E   Pick up      I   Tool list      Q   Stow":return use+"   Pick up      "+tools+"   Tool list      "+stow+"   Stow"
         "E   Field atlas     J   Laptop     R   Rest until dawn":return use+"   Field atlas     "+cycle+"   Laptop"
         "Aim at a tool to pick it up, or press I for the list":return "Aim and press "+use+" to take a tool.  "+tools+"   List"
-        "Up / down   Browse       F   Favourite       E   Equip       Esc   Close":return "D-pad   Browse       "+ok+"   Select       "+back+"   Close"
+        "Up / down   Browse       F   Favourite       E   Equip       Q   Close":return "D-pad   Browse       "+ok+"   Select       "+back+"   Close"
         "F2   Neighbours     Hold Ctrl   Pointer":return "Hold "+minus()+"   Pointer for Neighbours"
         "E   Inspect water stores":return use+"   Inspect water stores"
         "B  Bestiary       F4  Return to farm":return north_key()+"   Bestiary       "+back+"   Back"
@@ -227,7 +228,7 @@ func prompt(msg:String)->String:
         "F4 to walk. G for a closer look, E to record.":return "Menu to walk. "+west()+" to watch, "+ok+" to record."
         "WASD  Walk     G  Binoculars     Scroll  Zoom     E  Interact":return "LS  Walk     RS  Look     "+west()+"  Binoculars     "+zoom_pair+"  Zoom     "+ok+"  Use"
         "Hold Z for this patch   ·   X for ideal":return lt+"  Here   ·   "+rt+"  Ideal"
-        "Click / E   Plant    Z   Here    X   Ideal    0   Stow":return use+"   Plant    "+lt+"   Here    "+rt+"   Ideal    "+stow+"   Stow"
+        "Click / E   Plant    Z   Here    X   Ideal    Q   Stow":return use+"   Plant    "+lt+"   Here    "+rt+"   Ideal    "+stow+"   Stow"
         "Z    ESTIMATE":return lt+"    ESTIMATE"
         "X    IDEAL SITE":return rt+"    IDEAL SITE"
         "Z   Compare here","X   Compare ideal":return "Release to return"
@@ -250,6 +251,7 @@ func prompt(msg:String)->String:
     if msg.begins_with("U   "):return cycle+"   "+msg.substr(4)
     if msg.begins_with("T    "):return right+msg.substr(1)
     if msg.ends_with("×   F"):return msg.trim_suffix("   F")
+    if msg.ends_with("   Q"):return msg.trim_suffix("Q")+back
     if msg.ends_with("   Esc") or msg.ends_with("   ·   Esc"):return msg.trim_suffix("Esc")+back
     if msg.ends_with("     E"):return msg.trim_suffix("E")+use
     if msg.contains("Hold Z here"):return lt+"   Preview here    "+rt+"   Ideal    "+use+"   Plant"

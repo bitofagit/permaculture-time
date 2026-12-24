@@ -65,7 +65,7 @@ func run()->void:
     h.scan_down=true
     await frames(55)
     h.scan_down=false
-    game.action(KEY_Q)
+    game.action(KEY_J)
     game.command("leaf3")
     await see("journal")
     game.command("manual")

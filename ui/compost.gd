@@ -242,7 +242,7 @@ func yard_panel()->void:
     var testing_heap:=clock.testing and cam.focus.distance_to(h.BIN)<2.9 and plain
     var walking:=cam.kind==Camera.Kind.WALK and cam.view<.06
     if not testing_heap and not walking:return
-    var nearby:=state.player.distance_to(h.BIN)<4.3
+    var nearby:=state.player.distance_to(h.BIN)<4.3 and not V.shed(state.player) and not V.at_rack(state.player)
     var use:=use_label() if pad_active else bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_E))
     if testing_heap or nearby:
         var at:=Vector2(35,151)

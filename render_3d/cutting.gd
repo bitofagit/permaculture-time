@@ -19,6 +19,9 @@ var lengths:=PackedFloat32Array()
 var leans:=PackedFloat32Array()
 
 func grasps()->Array[Vector3]:
+    if cutting.tool==Cut.AXE:return [Vector3(0,0,-.25),Vector3(0,.05,.14)]
+    if cutting.tool==Cut.LOPPERS:return [Vector3(-.18,0,.11),Vector3(.18,0,.11)]
+    if cutting.tool in [Cut.SECATEURS,Cut.SICKLE]:return [Vector3(-.56,.12,.23),Vector3(0,0,.08)]
     if cutting.tool in [Cut.SAW,Cut.CLIP]:
         return [Vector3(-.12,.165,-.166),Vector3(.071,.03,.17)]
     return [Vector3(-.19,-.12,-.41),Vector3(.04,.09,.172)]
@@ -29,9 +32,47 @@ func prop(mesh:ArrayMesh)->MeshInstance3D:
     add_child(m)
     return m
 
-func blade(kind:int)->ArrayMesh:
+static func blade(kind:int)->ArrayMesh:
     var part:=J.new()
-    if kind in [Cut.TRIM,Cut.SCYTHE]:
+    if kind==Cut.AXE:
+        part.rod(Vector3(0,.06,.21),Vector3(0,-.034,-.85),.033,"a75c2e")
+        part.rod(Vector3(0,.06,.22),Vector3(0,.05,.13),.039,"572d1c")
+        part.box(Vector3(0,-.034,-.78),Vector3(.10,.18,.134),"45575a")
+        for s:float in [-1.,1.]:
+            var a:=Vector3(s*.049,-.07,-.709)
+            var b:=Vector3(s*.049,-.07,-.849)
+            var d:=Vector3(0,-.288,-.948)
+            var e:=Vector3(0,-.253,-.644)
+            part.tri(a,b,d,"889896")
+            part.tri(a,d,e,"9faca9")
+            part.rod(a,e,.009,"687878")
+            part.rod(b,d,.009,"687878")
+            part.rod(d,e,.012,"dfeae9")
+    elif kind in [Cut.LOPPERS,Cut.SECATEURS]:
+        var factor:=1. if kind==Cut.LOPPERS else .39
+        var pivot:=Vector3(0,0,-.51*factor)
+        for s:float in [-1.,1.]:
+            var end:=Vector3(s*.2,0,.21)*factor
+            part.rod(end,pivot,.018,"a0acac")
+            part.rod(end,end.lerp(pivot,.36),.03,"b94822")
+            var tip:=pivot+Vector3(-s*.089,0,-.21)*factor
+            part.tri(pivot,tip,pivot+Vector3(-s*.113,0,-.11)*factor,"d9e4e1")
+            part.rod(pivot,tip,.012,"526664")
+        part.rod(pivot+Vector3.UP*.029,pivot+Vector3.DOWN*.029,.039,"d9a84d")
+    elif kind==Cut.SICKLE:
+        part.rod(Vector3(0,0,.18),Vector3(0,0,-.19),.036,"93542a")
+        part.rod(Vector3(0,0,-.13),Vector3(0,0,-.2),.038,"c3a171")
+        var hub:=Vector3(-.218,0,-.194)
+        for j:int in 12:
+            var a:=Vector3.RIGHT.rotated(Vector3.UP,j*.268)
+            var b:=Vector3.RIGHT.rotated(Vector3.UP,(j+1)*.268)
+            var tip:=hub+.22*b
+            var prev:=hub+.22*a
+            var inner:=hub+(.15+.07*pow((j+1)/12.,3))*b
+            part.tri(prev,tip,hub+a*.16,"cedcdb")
+            part.tri(hub+a*.16,inner,tip,"8b9b9d")
+            part.rod(prev,tip,.01,"536869")
+    elif kind in [Cut.TRIM,Cut.SCYTHE]:
         var tip:=Vector3(0,-.65,-1.24)
         part.rod(Vector3(0,.098,.22),tip,.031,"b88049" if kind==1 else "8a9897")
         part.rod(Vector3(-.25,-.12,-.41),Vector3(.24,-.12,-.41),.041,"66432a")
@@ -86,7 +127,7 @@ func plant(kind:int)->ArrayMesh:
 
 func _ready()->void:
     add_child(handle)
-    for i:int in range(1,5):shears.append(blade(i))
+    for i:int in range(1,Cut.NAMES.size()):shears.append(blade(i))
     var reel:=J.new()
     reel.rod(Vector3(-.293,0,0),Vector3(.293,0,0),.012,"f9bf56")
     head.mesh=reel.bake()
@@ -161,6 +202,17 @@ func sync(w:W,cam:Cam,actor:Person,dt:float)->void:
     if k==Cut.SAW:pitch+=c.progress*.67
     var offset:=Vector3(.41-.27*swing,.929+.09*swing,-.411-.161*swing)
     if k==Cut.SAW:offset.y-=.22*c.progress
+    if k==Cut.AXE:
+        var chop:=sin(PI*fposmod(c.progress*3.,1.))
+        pitch=.51-1.41*chop
+        yaw=.18
+        offset=Vector3(.22,.925+.27*chop,-.38)
+        swing=chop
+    elif k in [Cut.SECATEURS,Cut.SICKLE,Cut.LOPPERS]:
+        var short:=k!=Cut.LOPPERS
+        offset=Vector3(.25 if short else .11,.96-.19*swing,-.48-.22*swing)
+        yaw=.27+(.57*swing if k==Cut.SICKLE else .06*swing)
+        pitch=.37+.34*swing
     if k!=Cut.SCYTHE and active:offset.y+=sin(spin*2.)*.019
     handle.position=actor.position+Basis(Vector3.UP,cam.yaw)*offset
     handle.rotation=Vector3(-pitch,cam.yaw+yaw,-.084+.11*swing)

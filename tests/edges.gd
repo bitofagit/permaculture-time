@@ -90,7 +90,7 @@ func run()->void:
     game.command("pen_practice")
     var r:=u.roundup
     var dog:=r.collie
-    game.action(KEY_Q)
+    game.action(KEY_C)
     for tick:int in 25:u.table_tick(.02,Vector2.ZERO)
     check(r.down and r.crouch>.95 and dog==r.collie,"crouch and stay")
     game.pad_button(JOY_BUTTON_DPAD_DOWN,true)

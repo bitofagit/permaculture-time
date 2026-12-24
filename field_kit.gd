@@ -88,17 +88,24 @@ func near_shed() -> bool:
     return cam.kind==Cam.Kind.WALK and V.at_rack(state.player) and clock.editable() and cam.on_field()
 
 func take(t:int) -> void:
-    if not near_shed() or t<1 or t>=Walk.TOOLS.size():return
-    state.kit|=1<<t
-    choose(t)
+    var book:=hud.book
+    if not near_shed() or t<1 or t>=book.COUNT:return
+    if t>book.BASE:
+        choose(0)
+        trimmer.cutting.tool=t-book.BASE
+    else:
+        state.kit|=1<<t
+        choose(t)
+    book.edge=trimmer.cutting.tool
     hud.menu=""
     hud.target=0
     equipment.rack.arrange(state)
     equipment.rack.hover(0)
-    hud.toast(Walk.TOOLS[t]+" equipped   ·   0 to stow")
+    hud.toast(book.name_of(t)+" equipped")
 
 func show_book() -> void:
     if not near_shed():return
+    hud.book.edge=trimmer.cutting.tool
     hud.book.open(state,hud.target)
     hud.book_notice=""
     hud.kit=false
@@ -116,11 +123,7 @@ func book_action(id:String) -> void:
     if not near_shed():return
     if id.begins_with("edge_"):
         var k:=id.trim_prefix("edge_").to_int()
-        if k not in [1,2,3,4]:return
-        choose(0)
-        trimmer.cutting.tool=k
-        hud.menu=""
-        hud.toast(trimmer.Cut.NAMES[k]+"   ·   "+trimmer.Cut.HINTS[k])
+        if k>0 and k<trimmer.Cut.NAMES.size():take(hud.book.BASE+k)
         return
     var book:=hud.book
     hud.book_notice=""
@@ -134,14 +137,19 @@ func book_action(id:String) -> void:
         book.selected=id_tool
         hud.book_notice=book.toggle(id_tool)
         if hud.book_notice=="":
-            hud.book_notice=Walk.TOOLS[id_tool]+" removed from favourites"
+            hud.book_notice=book.name_of(id_tool)+" removed from favourites"
             if book.pins.has(id_tool):
-                hud.book_notice=Walk.TOOLS[id_tool]+" added to favourites"
-                if state.kit&(1<<id_tool):hud.book_notice+="   ·   Return it to hang it up"
+                hud.book_notice=book.name_of(id_tool)+" added to favourites"
+                if book.out(state,id_tool):hud.book_notice+="   ·   Return it to hang it up"
         equipment.rack.arrange(state)
     elif id=="previous":book.page-=1
     elif id=="next":book.page+=1
     elif id=="take":take(book.selected)
+    elif id=="return" and book.selected>book.BASE and book.out(state,book.selected):
+        choose(0)
+        book.edge=0
+        equipment.rack.arrange(state)
+        hud.book_notice=book.name_of(book.selected)+" returned"
     elif id=="return" and book.selected>0 and state.kit&(1<<book.selected):
         var t:=book.selected
         state.kit&=~(1<<t)

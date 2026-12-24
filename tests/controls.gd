@@ -59,14 +59,14 @@ func run() -> void:
     press(KEY_V)
     game.travel(V.MINT+Vector2(0,.95))
     press(KEY_G)
-    press(KEY_X)
+    press(KEY_9)
     cam.pitch=-.915
     game.present(1.)
     check(cam.kind==cam.Kind.LENS and cam.view==0. and cam.macro and cam.specimen=="Mint","close lens sees mint")
     check(w.studied>0,"inspection records detail")
     game.travel(V.NETTLE+Vector2(0,.78))
     press(KEY_G)
-    press(KEY_X)
+    press(KEY_9)
     cam.pitch=-1.
     game.present(1.)
     check(cam.sample_hit and cam.specimen=="Nettle","close lens distinguishes nettle")

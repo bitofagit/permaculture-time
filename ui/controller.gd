@@ -320,6 +320,11 @@ func start_sprint()->void:
     sprint_grace=.25 if stick(pad_axes[0],pad_axes[1]).is_zero_approx() else 0.
 
 func pad_button(button:int,down:bool,tapped:bool=false)->void:
+    if button==JOY_BUTTON_B and down:
+        var consumed:=pending_wheel>=0 or pad_preview!=KEY_NONE
+        pad_release()
+        if not consumed:step_back()
+        return
     if hud.table:
         if hud.drive and button==JOY_BUTTON_A:
             drive_key(KEY_SPACE,down)
@@ -331,7 +336,7 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
                 JOY_BUTTON_DPAD_LEFT:table_key(KEY_LEFT)
                 JOY_BUTTON_DPAD_RIGHT:table_key(KEY_RIGHT)
                 JOY_BUTTON_Y:table_key(KEY_P)
-                JOY_BUTTON_DPAD_DOWN:table_key(KEY_Q)
+                JOY_BUTTON_DPAD_DOWN:table_key(KEY_C)
         return
     if hud.surveying():
         var v:=hud.visit
@@ -369,7 +374,7 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
     if not down:
         if button==JOY_BUTTON_BACK and select_elapsed>=0.:
             pad_release()
-            if hud.menu=="" and not clock.confirm and not hud.growing:action(KEY_Q)
+            if hud.menu=="" and not clock.confirm and not hud.growing:action(KEY_F1)
         # Finish the virtual click even if it opened another menu.
         if button in [ok,back] and pad_down:
             if hud.pad_pointer:pad_click(false)
@@ -384,7 +389,7 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
     if button==JOY_BUTTON_BACK:
         if clock.confirm:return
         match hud.menu:
-            "Almanac":action(KEY_Q)
+            "Almanac":action(KEY_F1)
             "Valley":
                 hud.ramble.town=false
                 hud.ramble.journal=not hud.ramble.journal
@@ -437,10 +442,6 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
         elif button==JOY_BUTTON_LEFT_STICK and not hud.ramble.seated:start_sprint()
         elif button==side_button and not hud.ramble.seated:hud.ramble.binoculars=not hud.ramble.binoculars
         elif button in [JOY_BUTTON_START,top_button,JOY_BUTTON_DPAD_UP]:hud.ramble.journal=true
-        elif button==back:
-            if hud.ramble.seated:hud.ramble.interact()
-            elif hud.ramble.binoculars:hud.ramble.binoculars=false
-            else:ramble_close()
         return
     if button==JOY_BUTTON_START:
         pad_release()
@@ -452,13 +453,6 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
     elif button==ok:
         if cam.overhead():pad_click(true)
         else:action(KEY_SPACE)
-    elif button==back:
-        if cam.overhead():
-            if hud.brush:choose(0)
-            elif clock.testing:action(KEY_T)
-            else:cam.change(Cam.Kind.WALK,state)
-        elif cam.kind==Cam.Kind.LENS:action(KEY_G)
-        else:action(KEY_E)
     elif button==JOY_BUTTON_LEFT_STICK:
         if cam.overhead():action(KEY_O)
         else:start_sprint()
@@ -467,8 +461,10 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
             pad_turn=true
             if dragging=="scrub":scrub_precision(true)
         else:action(KEY_V)
-    elif direction==Vector2.UP:action(KEY_Q)
-    elif direction==Vector2.DOWN:choose(0)
+    elif direction==Vector2.UP:action(KEY_F1)
+    elif direction==Vector2.DOWN:
+        if cam.overhead():choose(0)
+        else:action(KEY_E)
     elif direction==Vector2.LEFT:action(KEY_I)
     elif direction==Vector2.RIGHT:
         if cam.kind==Cam.Kind.LENS:action(KEY_X)
@@ -546,7 +542,9 @@ func end_visit()->void:
 func _unhandled_input(event:InputEvent)->void:
     if closing or away:return
     if courtship:
-        if event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode==KEY_ESCAPE:end_visit()
+        if event is InputEventKey:
+            var key:=event as InputEventKey
+            if key.pressed and not key.echo and (key.keycode==KEY_ESCAPE or hud.bindings.resolve(Bindings.KEYBOARD,key.keycode)==KEY_Q):end_visit()
         elif event is InputEventJoypadButton:
             var pad:=event as InputEventJoypadButton
             if pad.pressed and hud.bindings.resolve(Bindings.MAP,pad.button_index)==JOY_BUTTON_B:end_visit()
@@ -676,6 +674,6 @@ func release_wheel()->void:
                 hud.study=false
                 plant_command("carry")
         3:
-            var commands:Array[Key]=[KEY_F9,KEY_P,KEY_Q,KEY_T,KEY_F4,KEY_F3,KEY_B,KEY_6]
+            var commands:Array[Key]=[KEY_F9,KEY_P,KEY_F1,KEY_T,KEY_F4,KEY_F3,KEY_B,KEY_6]
             action(commands[choice])
     hud.hits.clear()

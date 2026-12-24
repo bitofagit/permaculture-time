@@ -3,16 +3,27 @@ extends RefCounted
 ## existing growth record. Scenery and the original apple are never targets.
 const V:=preload("res://sim/valley.gd")
 const W:=preload("res://sim/walk.gd")
-enum {NONE,SCYTHE,TRIM,CLIP,SAW}
-const NAMES:Array[String]=["","Scythe","Strimmer","Hedge trimmer","Chainsaw"]
-const HINTS:Array[String]=["","Wide sweep through soft growth","Tight cut around beds","Shape established bushes","Hold on a mature woody stem"]
+enum {NONE,SCYTHE,TRIM,CLIP,SAW,AXE,LOPPERS,SECATEURS,SICKLE}
+const NAMES:Array[String]=["","Scythe","Strimmer","Hedge trimmer","Chainsaw","Axe","Loppers","Secateurs","Sickle"]
+const HINTS:Array[String]=["","Wide sweep through soft growth","Tight cut around beds","Shape established bushes","Hold on a mature woody stem","Hold for three steady chops","Cut back woody growth","Snip one fruit cane","Reap one soft stem"]
+const NOTES:Array[String]=[
+    "",
+    "Sweep several clumps of grass, bracken or nettles at once. The cuttings go to your greens.",
+    "Clear a narrow strip, including bramble. Balsam is kept out of the compost.",
+    "Shape a hedge or fruit bush. The established base stays to put out new growth.",
+    "Coppice mature hazel, willow or alder for logs. Hold on the same stem until the ring fills.",
+    "Coppice mature hazel, willow or alder by hand. Keep the same stem in sight for all three blows.",
+    "Cut a hazel, willow or bramble back hard. The base will resprout. Gather the cuttings as greens.",
+    "Pick one bramble, blackcurrant or gooseberry cane. Keep the established plant and collect greens.",
+    "Cut a single clump of soft growth in a crowded bed. Balsam is kept separate from greens."
+]
 const TYPES:Array[String]=["bracken","grass","himalayan_balsam","bramble","hazel"]
 const LABELS:Array[String]=["Bracken","Grass","Himalayan balsam","Bramble","Hazel"]
 const DAYS:Array[int]=[41,14,220,65,365]
-const VERGES:Array[Vector2]=[Vector2(-11,10),Vector2(-8,10),Vector2(10,-3),Vector2(-5,10)]
+const VERGES:Array[Vector2]=[Vector2(-11,10),Vector2(-8,10),Vector2(10,-3),Vector2(-2,9.6)]
 const SOFT:=["bracken","grass","nettle","himalayan_balsam","reed","dandelion"]
 const HEDGES:=["bramble","hazel","blackcurrant","gooseberry","willow","heather"]
-const TIMES:Array[float]=[0.,.68,.19,.33,1.05]
+const TIMES:Array[float]=[0.,.68,.19,.33,1.05,1.68,.56,.34,.49]
 var tool:int=NONE
 var target:=Vector2.INF
 var label:=""
@@ -41,7 +52,10 @@ func standing(w:W,i:int)->bool:
     return w.practicable(V.cell(p)) and not w.holding.fields.removed(p) and w.garden.nearest(p,.68)<0
 
 func supports(id:String)->bool:
-    if tool==SAW:return id in ["hazel","willow","alder"]
+    if tool==NONE:return false
+    if tool==SECATEURS:return id in ["bramble","blackcurrant","gooseberry"]
+    if tool==LOPPERS:return id in ["bramble","hazel","willow"]
+    if tool in [SAW,AXE]:return id in ["hazel","willow","alder"]
     if tool==CLIP:return id in HEDGES
     return id in SOFT or (id=="bramble" and tool==TRIM)
 
@@ -49,8 +63,10 @@ func arc(p:Vector2,origin:Vector2,f:Vector2)->float:
     var gap:=p-origin
     var depth:=gap.dot(f)
     var width:=absf(gap.cross(f))
-    if depth<.35 or depth>2.25 or width>(1.29 if tool==SCYTHE else (.34 if tool==SAW else .54)):return INF
-    return absf(depth-1.51)*.57+width
+    var precise:=tool in [SECATEURS,SICKLE]
+    var spread:=1.29 if tool==SCYTHE else (.31 if precise or tool in [SAW,AXE] else .54)
+    if depth<.35 or depth>(1.65 if precise else 2.25) or width>spread:return INF
+    return absf(depth-(1.08 if precise else 1.51))*.57+width
 
 func select(w:W,f:Vector2)->Array[int]:
     var targets:Array[int]=[]
@@ -69,7 +85,7 @@ func select(w:W,f:Vector2)->Array[int]:
         var p:=sites[j] if i<0 else w.garden.sites[i]
         if i<0:
             if regrowth(w,j)<.56 or not standing(w,j):continue
-        elif w.garden.stage(i)<(4 if tool==SAW else 3):continue
+        elif w.garden.stage(i)<(4 if tool in [SAW,AXE] else 3):continue
         var dist:=p.distance_squared_to(w.player)
         if dist<nearest:
             nearest=dist
@@ -97,14 +113,14 @@ func work(w:W,targets:Array[int],dt:float)->String:
     if targets.is_empty():
         if stroke<=0.:stroke=1.
         return ""
-    if tool==SAW:
-        progress+=dt/TIMES[SAW]
+    if tool in [SAW,AXE]:
+        progress+=dt/TIMES[tool]
         if progress<1.:return ""
     elif stroke>.06:return ""
     strike=target
     progress=0.
     stroke=1.
-    wood=tool==SAW
+    wood=tool in [SAW,AXE]
     var logs:=0
     var greens:=0
     var contained:=0
@@ -116,7 +132,7 @@ func work(w:W,targets:Array[int],dt:float)->String:
         if i<0:w.holding.cut_dates[-i-1]=w.minute
         elif id=="himalayan_balsam":w.garden.lift_plant(i)
         else:
-            w.garden.ages[i]=w.garden.card(i).levels[2 if tool==CLIP else 1]
+            w.garden.ages[i]=w.garden.card(i).levels[2 if tool in [CLIP,SECATEURS] else 1]
             w.garden.remainder[i]=0
         if id=="himalayan_balsam":contained+=1
         elif wood:logs+=1
@@ -124,7 +140,7 @@ func work(w:W,targets:Array[int],dt:float)->String:
     w.garden.refresh()
     w.holding.logs+=logs
     w.holding.green+=greens
-    var result:="Coppiced   ·   +%d wood"%logs if wood else ("Trimmed" if tool==CLIP else "Cut")
+    var result:="Coppiced   ·   +%d wood"%logs if wood else ("Pruned" if tool in [SECATEURS,LOPPERS] else ("Trimmed" if tool==CLIP else "Cut"))
     if greens:result+="   ·   +%d greens for the heap"%greens
     if contained:result+="   ·   Balsam kept separate"
     return result

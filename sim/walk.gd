@@ -476,7 +476,7 @@ func snapshot() -> PackedByteArray:
     if not holding.fields.pens.is_empty():data["pastures"]=holding.fields.pack()
     if holding.tasks or holding.rounds or holding.last_task:data["rota"]=holding.rota()
     if not holding.scans.is_empty():data["scans"]=holding.scans
-    data["fold"]=1
+    data["fold"]=2
     if garden.compost_used:data["compost"]=PackedInt32Array([garden.compost_year,garden.compost_used])
     data["booking"]=trade.booking.pack()
     data["web"]=garden.web.history
@@ -485,14 +485,16 @@ func snapshot() -> PackedByteArray:
     data["diary"]=diary.pack()
     return var_to_bytes(data)
 
-func move_to_fold(a:Dictionary,b:Dictionary) -> void:
+func move_to_fold(a:Dictionary,b:Dictionary,old_house:bool) -> void:
     # Rebase worked soil against the new terrain, preserving the depth of
     # each furrow in micrometres and leaving all water counters untouched.
     a.valid=valid
+    b.roof=water.roof
+    b.outlet=water.outlet
     for i:int in V.COUNT:
         var depth:int=b.grade[i]-b.base_grade[i]
         b.grade[i]=water.base_grade[i]+depth
-        if V.paved(V.position_of(i)):
+        if old_house and V.paved(V.position_of(i)):
             b.grade[i]=water.base_grade[i]
             b.drainage[i]=water.base_drain[i]
             b.treatment[i]=0
@@ -502,7 +504,8 @@ func move_to_fold(a:Dictionary,b:Dictionary) -> void:
     # Search nearby first. Only upgraded saves pay this one-off cost.
     for i:int in range(1,garden.sites.size()):
         var site:=garden.sites[i]
-        if site.y<16. or site.x>10. or practicable(V.cell(site)):continue
+        var under_shed:=V.shed(site) or site.distance_to(V.BUTT)<.65 or water.roof.has(V.cell(site))
+        if not under_shed and (not old_house or site.y<16. or site.x>10. or practicable(V.cell(site))):continue
         var distance:=INF
         var next:=site
         for j:int in V.COUNT:
@@ -518,8 +521,15 @@ func move_to_fold(a:Dictionary,b:Dictionary) -> void:
         var p:Vector2=a[actor]
         var old:=(p-Vector2(-16,-12)).abs()
         var home:=(p-V.BARN).abs()
-        if (old.x<7.4 and old.y<3.6) or (home.x<7.4 and home.y<3.6):
+        if V.shed(p) or p.distance_to(V.BUTT)<.64:
+            a[actor]=V.SHED+Vector2(0,3.1)
+        elif old_house and ((old.x<7.4 and old.y<3.6) or (home.x<7.4 and home.y<3.6)):
             a[actor]=V.DOOR+Vector2(0,1.) if actor=="player" else Vector2(-3,14)
+    var cart:=holding.barrow
+    var restored_player:Vector2=a.player
+    if V.shed(cart.location) or cart.location.distance_to(V.BUTT)<.7 or (cart.pushing and cart.location.distance_to(restored_player)>2.):
+        cart.pushing=false
+        cart.location=cart.HOME
     # Replan retained work on the new grid. Discard only jobs on lost soil.
     var pending:PackedInt32Array=a.orders
     for j:int in range(pending.size()-1,-1,-1):
@@ -593,9 +603,10 @@ func restore(raw:PackedByteArray) -> void:
     trade.update_help()
     var a:Dictionary=all["walk"]
     var b:Dictionary=all["field"]
-    if not all.has("fold"):move_to_fold(a,b)
+    var moved:bool=all.get("fold",0)<2
+    if moved:move_to_fold(a,b,not all.has("fold"))
     for key:String in a:set(key,a[key])
-    if not all.has("fold"):end_work()
+    if moved:end_work()
     for key:String in b:water.set(key,b[key])
     if not all.has("barrow"):holding.recover_bedding(minute)
     if all.has("pastures"):mark_yards(true)

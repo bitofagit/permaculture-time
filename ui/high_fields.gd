@@ -70,10 +70,10 @@ func hill_view(table:HillView)->void:
     hits.clear()
     var r:=drive
     var mid:=size.x*.5
-    var back:=back_label() if pad_active else "Esc"
+    var back:=back_label() if pad_active else "Q"
     var ok:=accept_label() if pad_active else "Space"
     var other:=north_key() if pad_active else "P"
-    var low:=cap(JOY_BUTTON_DPAD_DOWN) if pad_active else "Q"
+    var low:=cap(JOY_BUTTON_DPAD_DOWN) if pad_active else "C"
     var title:="Six before tea"
     if r.stage==Drive.Stage.DRIVE:title=r.Grass.NAMES[r.choice]
     if r.home_gate():title="All six through"

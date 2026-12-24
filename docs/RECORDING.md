@@ -1,6 +1,6 @@
 # The Mossbeck recording book
 
-There are 390 cues here. The 34 marked **Connected** have a trigger in 0.2.43. **Planned** is a wish list for later. The 1541 numbered takes include alternatives. One good take per connected cue is plenty for a first pass.
+There are 390 cues here. The 38 marked **Connected** have a trigger in 0.2.45. **Planned** is a wish list for later. The 1541 numbered takes include alternatives. One good take per connected cue is plenty for a first pass.
 
 ## First session at the fold
 
@@ -144,6 +144,17 @@ In the offline recording book, tick the takes as you go and **export your checkl
 |---|---|---|---|---|
 | `gate_creak_close_01.wav` | 4 | 2 | 1 | Wooden gate swings shut and latches close |
 | `gate_creak_open_01.wav` | 4 | 3 | 1 | Wooden farm gate creaks open close |
+
+### Cutting tools in the shed
+
+Axe, loppers, secateurs and sickle use these four filenames in order. The axe plays once at the end of a successful cut.
+
+| First take | Count | Sec | Priority | Direction |
+|---|---|---|---|---|
+| `axe_chop_log_01.wav` | 6 | 2 | 1 | Axe bites dry firewood log close |
+| `shears_cut_01.wav` | 6 | 1 | 2 | Hand shears cut thin hedge twigs close |
+| `secateurs_snip_01.wav` | 6 | 1 | 1 | Secateurs snip green stem close |
+| `wheat_cut_hand_01.wav` | 6 | 2 | 2 | Hand sickle cuts dry wheat close |
 
 ## Planned
 
@@ -399,7 +410,6 @@ In the offline recording book, tick the takes as you go and **export your checkl
 | `berry_pick_01.wav` | 6 | 1 | 2 | Fingers pick ripe berries close |
 | `egg_collect_01.wav` | 4 | 1 | 2 | Egg lifted from straw nest close |
 | `sack_fill_grain_01.wav` | 4 | 3 | 2 | Grain poured into cloth sack close |
-| `wheat_cut_hand_01.wav` | 6 | 2 | 2 | Hand sickle cuts dry wheat close |
 
 ### Hens
 
@@ -621,12 +631,10 @@ In the offline recording book, tick the takes as you go and **export your checkl
 
 | First take | Count | Sec | Priority | Direction |
 |---|---|---|---|---|
-| `axe_chop_log_01.wav` | 6 | 2 | 1 | Axe bites dry firewood log close |
 | `axe_split_log_01.wav` | 4 | 2 | 1 | Axe splits seasoned log with crack close |
 | `bucket_set_down_01.wav` | 4 | 1 | 1 | Metal bucket set on stone floor close |
 | `hammer_wood_01.wav` | 6 | 1 | 1 | Hammer strikes nail into soft pine close |
 | `hoe_chop_soil_01.wav` | 6 | 1 | 1 | Hoe blade chops dry bed soil close |
-| `secateurs_snip_01.wav` | 6 | 1 | 1 | Secateurs snip green stem close |
 | `spade_dig_soil_01.wav` | 6 | 2 | 1 | Spade blade cuts damp garden soil close |
 | `spade_lift_soil_01.wav` | 6 | 2 | 1 | Loaded spade lifts then dumps wet earth close |
 | `bucket_lift_full_01.wav` | 4 | 1 | 2 | Full water bucket lifts with handle clink close |
@@ -635,7 +643,6 @@ In the offline recording book, tick the takes as you go and **export your checkl
 | `rake_gravel_01.wav` | 6 | 2 | 2 | Metal rake drags farm gravel close |
 | `rake_leaves_01.wav` | 6 | 2 | 2 | Garden rake gathers dry leaves close |
 | `saw_hand_wood_01.wav` | 4 | 3 | 2 | Hand saw cuts dry timber close |
-| `shears_cut_01.wav` | 6 | 1 | 2 | Hand shears cut thin hedge twigs close |
 | `spade_scrape_stone_01.wav` | 4 | 2 | 2 | Spade edge scrapes buried stone close |
 | `tool_hang_hook_01.wav` | 4 | 1 | 2 | Tool hangs on iron barn hook close |
 | `trowel_soil_01.wav` | 4 | 1 | 2 | Small trowel scoops potting soil close |

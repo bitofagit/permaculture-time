@@ -3,8 +3,27 @@ extends RefCounted
 
 const W:=preload("res://sim/walk.gd")
 const SIZE:=5
+# These row numbers belong only to the shed. The walking simulation
+# already reserves IDs above 5 for planting jobs and compost brushes.
+const Cut:=preload("res://sim/cutting.gd")
+const BASE:=5
+const COUNT:=BASE+Cut.SICKLE+1
+var edge:=Cut.NONE
+
+static func name_of(t:int)->String:
+    return W.TOOLS[t] if t<=BASE else Cut.NAMES[t-BASE]
+
+static func tool_id(label:String)->int:
+    if label=="":return 0
+    for t:int in range(1,COUNT):
+        if name_of(t)==label:return t
+    return -1
+
+func out(w:W,t:int)->bool:
+    return bool(w.kit&(1<<t)) if t<=BASE else edge==t-BASE
+
 const FILE:="user://mossbeck_tool_rack.json"
-const CATEGORIES:Array[String]=["All tools","Favourites","In my kit"]
+const CATEGORIES:Array[String]=["All tools","Favourites","In my kit","Cutting"]
 const DESCRIPTIONS:Array[String]=[
     "",
     "Lift the turf and dig 20 cm per stroke. The deepest cut is 60 cm.",
@@ -31,13 +50,13 @@ func load_preferences(file:String) -> void:
     var slots:=PackedInt32Array()
     for value:Variant in ids:
         if not value is String:return
-        var id:=0 if value=="" else W.TOOLS.find(value)
+        var id:=tool_id(str(value))
         if id<0 or (id>0 and slots.has(id)):return
         slots.append(id)
     pins=slots
 
 func toggle(t:int) -> String:
-    if t<1 or t>=W.TOOLS.size():return ""
+    if t<1 or t>=COUNT:return ""
     var pos:=pins.find(t)
     if pos>=0:pins[pos]=0
     else:
@@ -47,7 +66,7 @@ func toggle(t:int) -> String:
         pins[pos]=t
     if path!="":
         var names:Array[String]=[]
-        for id:int in pins:names.append(W.TOOLS[id] if id>0 else "")
+        for id:int in pins:names.append(name_of(id) if id>0 else "")
         var f:=FileAccess.open(path,FileAccess.WRITE)
         if not f:return "Could only save these favourites for this visit."
         f.store_string(JSON.stringify(names))
@@ -56,9 +75,10 @@ func toggle(t:int) -> String:
 
 func entries(w:W) -> Array[int]:
     var result:Array[int]=[]
-    for t:int in range(1,W.TOOLS.size()):
+    for t:int in range(1,COUNT):
+        if category==3 and t<=BASE:continue
         if category==1 and not pins.has(t):continue
-        if category==2 and not (w.kit&(1<<t)):continue
+        if category==2 and not out(w,t):continue
         result.append(t)
     return result
 
@@ -71,12 +91,12 @@ func refresh(w:W) -> void:
 
 func open(w:W,preferred:int) -> void:
     category=0
-    selected=preferred if preferred>0 else (w.held if w.held else 1)
+    selected=preferred if preferred>0 else (BASE+edge if edge else maxi(1,w.held))
     page=floori((selected-1)/float(SIZE))
     refresh(w)
 
 func location(w:W,t:int) -> String:
-    if w.held==t:return "Equipped"
+    if w.held==t or (t>BASE and out(w,t)):return "Equipped"
     if w.kit&(1<<t):return "In your kit"
     var slot:=pins.find(t)
     return "Hook %d"%(slot+1) if slot>=0 else "In storage"

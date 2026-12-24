@@ -39,7 +39,7 @@ func _ready() -> void:
         game.action(KEY_0)
         game.travel(V.MINT+Vector2(0,.96))
         game.action(KEY_G)
-        game.action(KEY_X)
+        game.action(KEY_9)
         game.cam.pitch=-.883
         await photo("mint",24)
         game.action(KEY_G)
@@ -195,7 +195,7 @@ func film() -> void:
         if frame==96:game.test_move=Vector2.RIGHT
         if frame==126:game.test_move=Vector2.ZERO
         if frame==148:game.action(KEY_G)
-        if frame==174:game.action(KEY_X)
+        if frame==174:game.action(KEY_9)
         if frame==251:game.action(KEY_G)
         if frame==280:game.test_move=Vector2(.87,-.49)
         if frame==303:game.test_move=Vector2.ZERO

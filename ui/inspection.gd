@@ -80,7 +80,7 @@ func inspection_view()->void:
         bearing(mid,lead)
         if v.worn and v.glass>.93:scene_mark(mid,lead,false)
     var scan_key:=field_key(KEY_E,JOY_BUTTON_A)
-    var book_key:=field_key(KEY_Q,JOY_BUTTON_BACK)
+    var book_key:=field_key(KEY_J,JOY_BUTTON_BACK)
     var report_key:=field_key(KEY_R,JOY_BUTTON_Y)
     var optic_key:=field_key(KEY_G,JOY_BUTTON_X)
     var target:=""

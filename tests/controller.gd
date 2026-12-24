@@ -145,7 +145,7 @@ func run()->void:
     tap(ok)
     k.keycode=KEY_9
     game._unhandled_input(k)
-    check(b.resolve(b.KEYBOARD,KEY_9)==KEY_Q and b.resolve(b.KEYBOARD,KEY_Q)==KEY_9 and b.keyboard_hint("Almanac    Q")=="Almanac    9","custom journal key and prompt")
+    check(b.resolve(b.KEYBOARD,KEY_9)==KEY_Q and b.resolve(b.KEYBOARD,KEY_Q)==KEY_9 and b.keyboard_hint("Back    Q")=="Back    9","custom back key and prompt")
     game.pad_focus("bind_next")
     tap(ok)
     await see()
@@ -187,14 +187,14 @@ func run()->void:
     tap(ok)
     await see()
     check(h.menu=="" and not h.welcome,"open Quick start")
-    check(h.prompt("E")=="B" and h.prompt("Space   Jump")=="A   Jump","walk prompt matches jump and interact")
+    check(h.prompt("E")=="↓" and h.prompt("Space   Jump")=="A   Jump","walk prompt matches jump and interact")
     k.keycode=KEY_Q
     game._unhandled_input(k)
     check(h.menu=="","old key no longer triggers")
+    game.action(KEY_F1)
     k.keycode=KEY_9
     game._unhandled_input(k)
-    check(h.menu=="Almanac","remapped keyboard key opens journal")
-    game._unhandled_input(k)
+    check(h.menu=="","remapped keyboard key closes journal")
     b.tab=b.KEYBOARD
     b.reset_tab()
     b.reset_tab()
@@ -247,8 +247,8 @@ func run()->void:
     axis(JOY_AXIS_LEFT_X,0.)
     game.travel(origin)
     await see()
-    tap(back)
-    check(game.state.flag>=0 and not c.feet.airborne,"bottom B interacts on foot")
+    tap(JOY_BUTTON_DPAD_DOWN)
+    check(game.state.flag>=0 and not c.feet.airborne,"D-pad down interacts on foot")
     tap(ok)
     check(c.feet.airborne or c.climbing,"Nintendo right cap jumps")
     for i:int in 28:await process_frame
@@ -372,7 +372,7 @@ func run()->void:
         tap(back)
         game.ramble_close()
     else:check(false,"open valley")
-    k.keycode=KEY_Q
+    k.keycode=KEY_J
     k.pressed=true
     game._unhandled_input(k)
     check(not h.pad_active and h.menu=="Almanac","keyboard restores desktop prompts")

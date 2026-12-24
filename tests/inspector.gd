@@ -51,7 +51,7 @@ func run()->void:
     var height:=v.altitude
     step(30,Vector2.RIGHT)
     check(v.altitude<height and v.feet.x>1. and v.remaining==60.,"steer and descend with timer stopped")
-    press(KEY_Q)
+    press(KEY_J)
     var t:=v.elapsed
     step(30)
     check(v.screen==v.NOTES and v.elapsed==t and not game.looking(),"pause flight")

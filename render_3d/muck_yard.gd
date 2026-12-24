@@ -31,7 +31,17 @@ var prior_ripe:=0
 var batch_was:=-1
 var gloves:Array[MeshInstance3D]=[]
 var wheel_angle:=0.
+const DURATION:=1.78
+const TIP_TIME:=.82
+const SHAFT_TOP:=.61
+const SHAFT_MID:=.095
+var source:=-1
 var aside:=0.
+var on_fork:=0.
+var hands:Array[Vector3]=[Vector3.ZERO,Vector3.ZERO]
+
+func using_fork()->bool:
+    return gesture in ["muck","load","spread","mix"]
 const Head:=preload("res://render_3d/works/greens.gd")
 var greens:Array[MeshInstance3D]=[]
 var drops:Array[MeshInstance3D]=[]
@@ -83,7 +93,8 @@ func _ready()->void:
         speck.hide()
         dust.append(speck)
 
-func start(action:String,spot:Vector2,h:H)->void:
+func start(action:String,spot:Vector2,h:H,bed:int=-1)->void:
+    source=bed
     gesture=action
     elapsed=0.
     prior_raw=h.barrow.raw
@@ -116,6 +127,7 @@ func piles(w:W,t:float)->void:
     waiting.scale=Vector3(.385,.16+.09*mini(3,h.manure_pairs),.27)
     for i:int in C.BEDS:
         var n:=cart.bedding[i]
+        if gesture=="muck" and i==source and t<.39:n+=1
         var pile:=pens[i]
         pile.visible=n>0
         if not n:continue
@@ -145,22 +157,20 @@ func sync(w:W,cam:Cam,farmer:Wheel,body:Body,dt:float,hidden:bool)->void:
     if not c.pushing or cam.overhead():gesture=""
     for arm:Node3D in farmer.arms:
         if arm.scale!=Vector3.ONE:arm.scale=Vector3.ONE
+    var duration:=DURATION if using_fork() else TIP_TIME
     if gesture!="":
         elapsed+=dt
-        if elapsed>.82:gesture=""
-    var t:=clampf(elapsed/.82,0.,1.)
+        if elapsed>=duration:gesture=""
+    var t:=clampf(elapsed/duration,0.,1.)
     piles(w,t)
-    # Park on the left when the farmer stops. Keep the working side and
-    # the tips of the fork clear of the centre ray, including in goggles.
-    var working:=gesture in ["muck","load","spread","mix"]
+    # Bring the wheel to rest, lower both handles and step to the right.
+    # No hands remain on the barrow while a forkful is being moved.
+    var working:=using_fork()
     var casting:=gesture=="spread"
-    var stance:=c.pushing and not c.heads and gesture!="tip" and (w.pace.length()<.22 or working)
-    var step:=dt*3.9
-    aside=move_toward(aside,1. if stance else 0.,step) if c.pushing else 0.
-    var loosen:=smoothstep(0.,1.,aside)
-    var angle:=c.yaw+.35*loosen
+    aside=smoothstep(0.,.15,t)*(1.-smoothstep(.86,1.,t)) if working else 0.
+    var angle:=c.yaw+.29*aside
     var f:=Vector2.UP.rotated(-angle)
-    var p:=c.location+Vector2(-.723,.188).rotated(-c.yaw)*loosen
+    var p:=c.location+Vector2(-.41,.09).rotated(-c.yaw)*aside
     var a:=p+f*.572
     var b:=p-f*.36
     var level:=V.height(a.x,a.y)+w.water.offset(a)
@@ -170,12 +180,13 @@ func sync(w:W,cam:Cam,farmer:Wheel,body:Body,dt:float,hidden:bool)->void:
     if prior.is_finite() and p.distance_to(prior)<.61:wheel_angle-=(p-prior).dot(f)/.267
     prior=p
     tyre.rotation.x=wheel_angle
+    var carrying:=1.-aside if c.pushing else 0.
     var tip:=sin(PI*smoothstep(.02,.98,t)) if gesture=="tip" else 0.
-    tray.rotation.x=-1.24*tip
+    tray.rotation.x=-1.24*tip-.064*carrying
     tray.position=Kit.AXLE-tray.basis*Kit.AXLE
     var raw:=c.raw
     var ripe:=c.ripe
-    if (gesture in ["load","muck"] and t<.72) or (gesture=="tip" and t<.49) or (gesture=="spread" and t<.27):
+    if (gesture in ["load","muck"] and t<.735) or (gesture=="tip" and t<.49) or (gesture=="spread" and t<.38):
         raw=prior_raw
         ripe=prior_ripe
     load_mesh.visible=raw+ripe>0
@@ -202,36 +213,54 @@ func sync(w:W,cam:Cam,farmer:Wheel,body:Body,dt:float,hidden:bool)->void:
             veg.position=c.roll_from.lerp(dest,minf(1.,u/.7))+Vector3.UP*hop
             veg.rotation=Vector3(3.1*u,i,-5.6*u*c.last_side)
         else:veg.position=dest
-    fork.position=Vector3(.393,.862,.163)
-    fork.rotation=Vector3(1.32,0.,.06)
-    var swing:=sin(t*PI) if working else 0.
-    if loosen>0.:
+    # The fork travels in the clips along the outside of the right rail.
+    fork.position=Vector3(.413,.81,.072)
+    fork.rotation=Vector3(1.36,0.,.06)
+    on_fork=smoothstep(.105,.20,t)*(1.-smoothstep(.81,.895,t)) if working else 0.
+    if working:
         var axis:=Basis(Vector3.UP,c.yaw)
-        var origin:=V.point(w.player,w.water.offset(w.player))
-        var hand:=origin+axis*Vector3(.339-.12*swing,.966+.13*swing,-.342-.2*swing)
-        var goal:=hand+axis*Vector3(.20,-.272,-1.15)
-        if working:
-            var a1:=load_mesh.global_position+Vector3.UP*.308
-            var b1:=destination+Vector3.UP*(.74 if gesture in ["mix","load"] else .03)
-            var u:=smoothstep(.28,.69,t)
-            if casting:u=1.-smoothstep(.19,.52,t)
-            var path:=b1.lerp(a1,u)+Vector3.UP*(.475*sin(PI*u))
-            goal=goal.lerp(path,smoothstep(.0,.22,t)*(1.-smoothstep(.74,1.,t)))
-            hand.y-=.172*swing
-            hand.x+=.26*(goal.x-hand.x)*swing
-            hand.z+=.26*(goal.z-hand.z)*swing
-        var down:=hand.direction_to(goal)
-        var tool_pose:=Transform3D(Basis(Quaternion(Vector3.DOWN,down)),hand+.486*down)
-        fork.global_transform=fork.global_transform.interpolate_with(tool_pose,loosen)
-    scoop.visible=working and ((casting and t>.14 and t<.52) or (not casting and t>.31 and t<.73))
-    scoop.mesh=compost[0 if gesture=="muck" else 4]
+        var stride:=axis*Vector3(.27,0,-.13)*aside
+        farmer.position+=stride
+        body.position+=stride
+        if body.visible:cam.position+=stride
+        var origin:=farmer.position
+        var dip:=smoothstep(.235,.365,t)*(1.-smoothstep(.38,.57,t))
+        var sweep:=smoothstep(.39,.675,t)
+        var pour:=smoothstep(.655,.748,t)*(1.-smoothstep(.75,.811,t))
+        var across:=(1.-sweep if casting else sweep) if gesture!="mix" else 0.
+        var turn:=across*on_fork
+        farmer.rotation.y=c.yaw+.64*turn
+        farmer.rig.rotation.x=-.21*dip
+        farmer.rig.position.y-=.085*dip
+        farmer.legs[0].rotation.x=.23*dip-.12*aside
+        farmer.legs[1].rotation.x=.23*dip+.14*aside
+        if body.visible:
+            body.rotation.y=farmer.rotation.y
+            cam.position.y-=.135*dip
+        var hand:=origin+axis*Vector3(.31-.11*across,1.06-.22*dip+.08*across,-.215-.12*dip)
+        var local:=axis.inverse()*(destination-origin)
+        var pile:=origin+axis*Vector3(clampf(local.x,-.43,.34),clampf(local.y,.06,.28),-.96-.45*dip)
+        if gesture in ["load","mix"]:pile.y+=.52
+        if casting:pile=origin+axis*Vector3(.18,.82,-1.53)
+        var bin:=tray.to_global(Vector3(.06,1.04,-.11))
+        var arc:=sin(PI*sweep)
+        var goal:=pile.lerp(bin,across)+Vector3.UP*(.42*arc+.29*(1.-dip)*(1.-across))
+        var direction:=hand.direction_to(goal)
+        var pose:=Basis(Quaternion(Vector3.DOWN,direction))*Basis(Vector3.UP,1.84*pour)
+        var tool_pose:=Transform3D(pose,hand+SHAFT_TOP*direction)
+        fork.global_transform=fork.global_transform.interpolate_with(tool_pose,on_fork)
+    scoop.visible=working and t>.369 and t<.735
+    scoop.mesh=compost[0 if gesture in ["muck","mix"] else 4]
     for glove:MeshInstance3D in gloves:glove.visible=false
     if c.pushing and cam.kind==Cam.Kind.WALK and not cam.overhead():
         for i:int in 2:
             var side:=1. if i else -1.
             var target:=tray.to_global(Vector3(Kit.HAND.x*side,Kit.HAND.y,Kit.HAND.z))
-            if i:target=target.lerp(fork.to_global(Vector3(0,.486,0)),loosen)
-            elif working:target=target.lerp(fork.to_global(Vector3(0,.16,0)),swing)
+            var shaft:=fork.to_global(Vector3(0,SHAFT_TOP if i else SHAFT_MID,0))
+            # Reach for the clipped implement before swinging it away.
+            var reach:=smoothstep(.077,.157,t)*(1.-smoothstep(.846,.922,t)) if working else 0.
+            target=target.lerp(shaft,reach)
+            hands[i]=target
             var arm:Node3D=body.arms[i] if body.visible else farmer.arms[i]
             grip(arm,target,side)
             if body.visible:
@@ -245,10 +274,13 @@ func sync(w:W,cam:Cam,farmer:Wheel,body:Body,dt:float,hidden:bool)->void:
     for i:int in dust.size():
         var flake:=dust[i]
         var k:=(t-.38-.007*i)/.36
-        flake.visible=(casting or pouring) and k>0. and k<1.
+        if working:k=(t-.7-.0022*i)/.116
+        flake.visible=(working or pouring) and k>0. and k<1.
         if not flake.visible:continue
         var origin:=tray.to_global(Vector3(0,.8,-.5)) if pouring else scoop.global_position
         var target:=destination+Vector3(cos(i*2.4),0,sin(i*2.4))*(.07+.016*i)
         if pouring:target.y+=.61
+        elif gesture in ["load","muck"]:target=load_mesh.global_position+Vector3.UP*.14
+        elif gesture=="mix":target.y+=.56
         flake.position=origin.lerp(target,k)+Vector3.UP*(.31*4.*k*(1.-k))
         flake.rotation=Vector3(i,8.*k,i*7.)

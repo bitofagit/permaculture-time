@@ -1,4 +1,20 @@
-# Mossbeck 0.2.44 • The high fields
+# Mossbeck 0.2.45 • The high fields
+
+## The way through the yard
+
+The tool shed is three metres farther back. Try pushing a full barrow from the compost bays past the open shed towards the well. **Q** or **B** on Nintendo and Xbox (**Circle** on PlayStation) parks the barrow with its load. Back also puts down a tool, closes a menu, lifts goggles or clears a brush while keeping the map open. In a time trial you still choose whether to hop off. Escape opens the pause menu.
+
+**E** or a tap of **D-pad down** interacts on foot. **J** or **Select** opens the journal. In the farmhouse J opens the laptop and F1 still opens the journal. Use **C** for Bracken’s crouch in the field. Click through the lenses from 1 to 9 in order. Climbing down removes the goggles.
+
+In the shed, **I → Cutting** opens the blades. To hang a favourite, unstar a tool if the five hooks are full, then star its replacement. Aim at it and press E. Hold the left mouse button or right trigger on a highlighted stem. Cutting tools return to the shed when stowed. The five standard kit tools keep their numbered shortcuts.
+
+| Tool | Try it on |
+| --- | --- |
+| Scythe or sickle | Sweep several soft clumps or spare the neighbours with a single cut |
+| Strimmer | A narrow strip of weeds or bramble |
+| Hedge trimmer | An established bush to leave its base growing |
+| Secateurs or loppers | Prune a fruit cane lightly or cut back woody growth harder |
+| Axe or chainsaw | Mature hazel, willow or alder for logs. Hold for three axe strokes or a continuous saw cut |
 
 ## A visit from the tup
 
@@ -14,14 +30,14 @@ The game models one ewe and a visiting ram. A visit always results in one lamb o
 
 Open **F9 → Six before tea**. Play as Bracken and steer six ewes through the gap in the dry stone wall and into a meadow of your choice.
 
-* Pick a gate with **1–3**, arrows, the D-pad or a click. **P** shows a week of rest. **Q** switches to practice before you start.
+* Pick a gate with **1–3**, arrows, the D-pad or a click. **P** shows a week of rest. **C** switches to practice before you start.
 * Use **Space** or controller Confirm to start. Steer with **WASD**, the left stick or a click and drag. Work round behind the group. Give the last ewe time to catch up.
-* **Q** or D-pad down asks Bracken to lie down or walk on. Hold **Space**, Confirm or **Kit’s whistle** to get help. Release to take over.
+* **C** or D-pad down asks Bracken to lie down or walk on. Hold **Space**, Confirm or **Kit’s whistle** to get help. Release to take over.
 * **Esc** or Back returns to the yard. Leaving early costs nothing. Once all six cross, the day’s visit is recorded. **P** offers another run.
 
 On a farm with neighbours the first completed working drive of the day brings home straw for compost. Local trade adds two pence. Try leaving at least 35% cover on each of the three fields over several visits. A rotation earns trust and Kit’s bell for Bracken. Practice is always available, even on a farm without neighbours.
 
-Open **Q → Pastures** to compare today’s grass with next week’s estimate, read the cut edges and check your lambing date. The page follows the date selected in Timey-wimey.
+Open **J → Pastures** to compare today’s grass with next week’s estimate, read the cut edges and check your lambing date. The page follows the date selected in Timey-wimey.
 
 ## Where the numbers come from
 
@@ -38,13 +54,13 @@ Use the game to explore timing and trade-offs. It does not model animal health o
 
 ## A morning round
 
-**At the shed.** Open the tool list with **I** inside. Pick one of the four tools across the top. Walk towards a marked tuft and hold the left mouse button or right trigger. Try a broad scythe sweep, then a single strimmer pass. The hedge trimmer shapes bramble. Hold the chainsaw on established hazel until the ring closes. Stow with **0**. Look for bracken and long grass by the sheep, bramble and hazel along the track, and the pink Himalayan balsam by the fir. Cut greens and logs go to the farm. Balsam stays separate.
+**At the shed.** Open the tool list with **I** inside. Choose Cutting to browse eight blades across two pages. Walk towards a marked tuft and hold the left mouse button or right trigger. Try a broad scythe sweep, then a single strimmer pass. The hedge trimmer shapes bramble. Hold the chainsaw on established hazel until the ring closes. Stow with **Q**. Look for bracken and long grass by the sheep, bramble and hazel along the track, and the pink Himalayan balsam by the fir. Cut greens and logs go to the farm. Balsam stays separate.
 
 **At the compost bays.** Choose **F9 → Soil & cover → Compost & spreading → Find wheelbarrow**. Walk up to the handles and press **E** to take the barrow and fork. **V** gives a first-person view. After the morning round aim at bedding by the pen entrance and use **E**, click or the right trigger once per forkful. A pigsty can supply both scoops. Return to the left bay to tip and follow the prompts. Check the changing pile over time. Pick up ready compost on the right, spread it at the roots and inspect with **G → 3**. Press **0** to park with the load intact.
 
 **In the cabbage patch.** With an empty barrow, aim at a ripe winter cabbage and press **E**. Or press **K** while wheeling. Drag whole heads between basket and tray, or use left and right on the D-pad to choose a side and confirm to move one. An empty basket and tray allow **P** for a practice crate. These borrowed cabbages stay in the close-up. Take your own heads to the barn entrance and open **K** there to use the shelves. Six fit, the top two ride high. Take a tight bend at speed and watch the load. Use **E** to rescue a runaway. Pip the cat may have other plans for the afternoon.
 
-**At the fold.** Open **F9 → Build → Sheep → Shepherd the flock**. Use **WASD**, click on the ground or steer with the left stick. Move the white ring behind the ewe towards the gold one. **Space** or confirm switches Bracken’s flank. **Q** or D-pad down asks Bracken to lie down or walk on. Watch the last ewe clear the gate. For a different pace choose **Cattle → Practise roundup**. Lean towards the green using A/D, pointer or stick and tap three times as the rings meet. **P** slows the timing. A rehearsal supplies help. In a real escape you bring your own crew. Approach a gate or pick the marker from above. Leaving midway keeps the animal loose.
+**At the fold.** Open **F9 → Build → Sheep → Shepherd the flock**. Use **WASD**, click on the ground or steer with the left stick. Move the white ring behind the ewe towards the gold one. **Space** or confirm switches Bracken’s flank. **C** or D-pad down asks Bracken to lie down or walk on. Watch the last ewe clear the gate. For a different pace choose **Cattle → Practise roundup**. Lean towards the green using A/D, pointer or stick and tap three times as the rings meet. **P** slows the timing. A rehearsal supplies help. In a real escape you bring your own crew. Approach a gate or pick the marker from above. Leaving midway keeps the animal loose.
 
 **At the water.** Open **F9 → Livestock**, dig the duck pond and choose **Place duck house**. Move the outline and turn the gate with **R**. Check the route to the water before committing. Once the house is built, release the ducks. Compare slug pressure along their path with a patch farther away. Both the cattle and sheep enclosures fit in the upper meadow. Start with the suggested positions on a fresh farm.
 
@@ -147,7 +163,7 @@ When you have an idea, follow R or D-pad up to Professor Lint and talk to him at
 
 In Guided, look for the red **Start here** label during the descent. Follow the gold tracks and centre the diamond. After every scan, read what you found and ask yourself which explanation would change your mind. Blue marks in the goggles sketch a particular process, such as water flowing into a hollow. You can walk in the opposite direction to the flow.
 
-Use **Q → Trace the links**. The numbers on that page match the map. An arrow down the page means “what I investigated next”. It does not establish that one clue caused the next. The fourth observation is a chance to test another explanation. Use **Guide me** to leave the suggested route. In Independent you supply the argument first. You can try the experiment after a successful interview by choosing **Walk again**.
+Use **J → Trace the links**. The numbers on that page match the map. An arrow down the page means “what I investigated next”. It does not establish that one clue caused the next. The fourth observation is a chance to test another explanation. Use **Guide me** to leave the suggested route. In Independent you supply the argument first. You can try the experiment after a successful interview by choosing **Walk again**.
 
 A stock is an amount at an instant. Think of the water in a bed this morning. Over an interval, water arrives and water leaves. Add the arrivals to the starting stock and subtract the departures to find what remains. The counters are invented examples. Try the change and undo it. What moved? What stayed put? What would you measure on a return visit? A smaller loss can still leave less than you started with.
 
@@ -166,7 +182,7 @@ Play either side first. After the interview, **Compare gardens** opens Lint’s 
 
 ### Reading the second visit
 
-Use **See what changed** after a successful diagnosis. Each return is untimed. Find the two flags, then open Q and compare the original and new observations. Did the owner change two things at once? Was the second storm just as strong? Did recovery reach the edge of the plot? Read Lint’s notes later by opening the solved card and choosing **Return notes**.
+Use **See what changed** after a successful diagnosis. Each return is untimed. Find the two flags, then open J and compare the original and new observations. Did the owner change two things at once? Was the second storm just as strong? Did recovery reach the edge of the plot? Read Lint’s notes later by opening the solved card and choosing **Return notes**.
 
 These are fictional plots. Their dates, counts, readings, owners and outcomes are written teaching examples. They do not predict a real crop, simulate a regional water table or advance your saved farm. The owl looks for one particularly informative comparison and one reasonable first experiment. Other explanations may still be worth investigating in a real garden.
 
@@ -180,7 +196,7 @@ White Ribbon separates a visible sign from a monitoring result. For the wider pr
 
 ## A garden with company
 
-**Who is hunting tonight?** Build both refuges via F9. Walk north of the yard to the wall at (10, 8). Point lens 8 at the ground nearby on a warm day. Look again by the pond at (4, −4) on a mild night. Hold E or R3 to file the first reading for each patch and lens. Q opens your notes. You can keep watching that patch live as conditions change.
+**Who is hunting tonight?** Build both refuges via F9. Walk north of the yard to the wall at (10, 8). Point lens 8 at the ground nearby on a warm day. Look again by the pond at (4, −4) on a mild night. Hold E or R3 to file the first reading for each patch and lens. J opens your notes. You can keep watching that patch live as conditions change.
 
 * **The sunny wall** gives a lizard cover. In life, common lizards take spiders and insects. Mossbeck imagines that a few of those insects are leaf beetles near winter cabbage. Flea beetle setbacks apply to seedlings, which have little leaf area to spare. [Flea beetles and seedlings](https://extension.umn.edu/garden-and-home/yard-and-garden/yard-and-garden-insects/flea-beetles). A sighting cannot tell you how much damage was avoided. [Amphibian and Reptile Conservation on common lizards](https://www.arc-trust.org/common-lizard).
 * **The pond** brings a frog out on mild nights. Young lettuce and beans lose a little less growth to slugs within six metres. The ducks share that pressure along their path to the hollow. Frogs eat slugs and gardens also benefit from leaving cover for other wildlife. [RHS wildlife gardening](https://www.rhs.org.uk/garden-inspiration/design/wild-and-wonderful-garden).

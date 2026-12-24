@@ -15,7 +15,7 @@
 * Rehearse a sheep gather, try a cattle return or resolve a real escape at a gate.
 * Preview the ducks’ route to the pond. Try a flowering bed beside their route.
 * Clear a verge and revisit it after a season. Four cutters have different reach, timing and yield.
-* Supply your own WAVs for 34 cues. The recording book separates those from future ideas.
+* Supply your own WAVs for 38 cues. The recording book separates those from future ideas.
 
 ## New in 0.2.42
 

@@ -25,7 +25,7 @@ func shelf_prompt() -> void:
         for n:int in 4:
             var d:=Vector2.UP.rotated(n*PI*.5)
             draw_line(o+d*14,o+d*20,tint,2.,true)
-        var text:="Open tool list" if target<0 else "Pick up "+W.TOOLS[target].to_lower()
+        var text:="Open tool list" if target<0 else "Pick up "+book.name_of(target).to_lower()
         var width:=bold.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+91
         var a:=Vector2(o.x-width*.5,size.y-(339 if clock.testing else 202))
         panel(Rect2(a,Vector2(width,56)),NIGHT,14,BRASS)
@@ -42,6 +42,38 @@ func icon(c:Vector2,t:int) -> void:
     var metal:=Color("c1d4ce")
     var a:=c+Vector2(15,-46)
     var b:=c+Vector2(-13,28)
+    if t>Catalogue.BASE:
+        var k:=t-Catalogue.BASE
+        if k in [Cut.LOPPERS,Cut.SECATEURS]:
+            var r:=1. if k==Cut.LOPPERS else .68
+            for side:float in [-1.,1.]:
+                var grip:=c+Vector2(side*23,46)*r
+                var end:=c+Vector2(-side*16,-32)*r
+                draw_line(grip,end,metal,6.,true)
+                draw_line(grip,grip.lerp(c,.44),Color("e37243"),9.,true)
+                draw_line(end,c+Vector2(-side*7,-44)*r,metal,5.,true)
+            draw_circle(c,6.,BRASS)
+        elif k in [Cut.SAW,Cut.CLIP]:
+            draw_line(c+Vector2(7,-4),c+Vector2(47,-31),metal,15.,true)
+            for j:int in 7:
+                var tooth:=c+Vector2(8+j*6,-4-j*4)
+                draw_line(tooth+Vector2(-5,-8),tooth+Vector2(5,8),metal,3.,true)
+            draw_arc(c+Vector2(-23,-1),17,PI,TAU,15,BRASS,5.,true)
+            panel(Rect2(c+Vector2(-49,1),Vector2(57,30)),Color("d96734"),6)
+            if k==Cut.SAW:draw_circle(c+Vector2(-9,16),8,INK)
+        elif k==Cut.SICKLE:
+            draw_line(c+Vector2(-12,-8),c+Vector2(-30,39),wood,9,true)
+            draw_arc(c+Vector2(9,-2),28,-PI,1.18,29,metal,7.,true)
+        else:
+            draw_line(a,b,wood,7,true)
+            if k==Cut.AXE:
+                draw_colored_polygon(PackedVector2Array([a+Vector2(13,4),a+Vector2(-28,-10),a+Vector2(-41,18),a+Vector2(8,20)]),metal)
+            elif k==Cut.SCYTHE:draw_arc(b+Vector2(14,-36),40,.28,1.99,25,metal,6.,true)
+            else:
+                draw_line(b+Vector2(-25,0),b+Vector2(27,0),metal,5.,true)
+                draw_circle(a,13,Color("d96734"))
+                draw_line(c+Vector2(-18,-14),c+Vector2(20,0),BRASS,6.,true)
+        return
     if t==5:
         for j:int in 4:draw_arc(c,14+j*6,0.,TAU,50,MINT,3.7,true)
         draw_line(c+Vector2(19,24),c+Vector2(34,43),MINT,6,true)
@@ -71,14 +103,11 @@ func catalogue() -> void:
     var o:=size*.5-Vector2(515,320)
     plate(Rect2(o,Vector2(1030,640)),23)
     txt(o+Vector2(37,64),"Tool shed",40,SNOW,display)
-    for j:int in 4:
-        var widths:Array[int]=[103,123,159,122]
-        var xs:Array[int]=[255,366,497,664]
-        button("edge_"+str(j+1),Rect2(o+Vector2(xs[j],26),Vector2(widths[j],43)),Cut.NAMES[j+1],false,false,16)
+    txt(o+Vector2(261,57),"Star up to five tools to hang them on the rack.",18,PALE)
     button("shelf_close",Rect2(o+Vector2(818,25),Vector2(178,45)),"Back to shed   Esc")
     draw_line(o+Vector2(33,91),o+Vector2(997,91),EDGE,1.)
     for i:int in book.CATEGORIES.size():
-        button("filter_"+str(i),Rect2(o+Vector2(35+i*177,112),Vector2(168,43)),book.CATEGORIES[i],book.category==i)
+        button("filter_"+str(i),Rect2(o+Vector2(35+i*133,112),Vector2(124,43)),book.CATEGORIES[i],book.category==i)
     var ids:=book.entries(state)
     if ids.is_empty():
         txt(o+Vector2(45,243),"No favourites yet" if book.category==1 else "Your kit is empty",27,SNOW,display)
@@ -94,7 +123,7 @@ func catalogue() -> void:
         var shade:=Color("356457") if active else (TILE if r.has_point(pointer) else INK)
         panel(r,shade,10,BRASS if active else Color("35554d"))
         txt(point+Vector2(18,37),"%02d"%t,16,BRASS,bold)
-        txt(point+Vector2(69,38),W.TOOLS[t],21,SNOW,bold)
+        txt(point+Vector2(69,38),book.name_of(t),21,SNOW,bold)
         txt(point+Vector2(278,37),book.location(state,t),17,MINT,bold)
         var slot:=Rect2(point+Vector2(470,0),Vector2(53,60))
         hits["star_"+str(t)]=slot
@@ -107,7 +136,7 @@ func catalogue() -> void:
     else:txt(o+Vector2(37,552),"Star a tool to give it a hook on the rack.",19,PALE)
     detail(o)
     draw_line(o+Vector2(33,579),o+Vector2(997,579),EDGE,1.)
-    var help:="Up / down   Browse       F   Favourite       E   Equip       Esc   Close"
+    var help:="Up / down   Browse       F   Favourite       E   Equip       Q   Close"
     txt(o+Vector2(28,616),help if book_notice=="" else book_notice,17,BRASS,bold,HORIZONTAL_ALIGNMENT_CENTER,974.)
 
 func detail(o:Vector2) -> void:
@@ -122,7 +151,17 @@ func detail(o:Vector2) -> void:
     draw_circle(c,66,TILE)
     draw_arc(c,66,0.,TAU,60,EDGE,1.5,true)
     icon(c,t)
-    centre(x+Vector2(205,187),W.TOOLS[t],32,SNOW,display)
+    centre(x+Vector2(205,187),book.name_of(t),32,SNOW,display)
+    if t>Catalogue.BASE:
+        var k:=t-Catalogue.BASE
+        centre(x+Vector2(205,219),Cut.HINTS[k],18,MINT)
+        draw_multiline_string(ui,x+Vector2(24,256),Cut.NOTES[k],HORIZONTAL_ALIGNMENT_CENTER,362,17)
+        var use:=cap(Bindings.RT) if pad_active else "left mouse"
+        centre(x+Vector2(205,343),"On foot    ·    Hold "+use+" to work",17,BRASS)
+        var out:=book.out(state,t)
+        button("take",Rect2(x+Vector2(24,372),Vector2(168 if out else 362,54)),"Use tool" if out else "Take and equip",true)
+        if out:button("return",Rect2(x+Vector2(206,372),Vector2(180,54)),"Return to shed")
+        return
     centre(x+Vector2(205,219),W.PURPOSE[t],18,MINT)
     draw_multiline_string(ui,x+Vector2(24,260),Catalogue.DESCRIPTIONS[t],HORIZONTAL_ALIGNMENT_CENTER,362,18)
     var uses:=mini(state.experience[t],W.USES)

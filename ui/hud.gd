@@ -142,12 +142,23 @@ func at_wardrobe()->bool:
 
 func header() -> void:
     plate(Rect2(24,20,611,62),31)
-    button("almanac",Rect2(41,31,193,40),"Journal    Q",false,false,20)
+    button("almanac",Rect2(41,31,193,40),"Journal    F1" if context=="house" else "Journal    J",false,false,20)
     button("menu",Rect2(250,31,113,40),"Menu   ▾")
     button("water",Rect2(372,31,126,40),"Water   ▾",readout)
     button("plants",Rect2(507,31,110,40),"Plants   K",packet>=0 or (brush>=6 and brush!=G.SPREAD and cam.kind==Camera.Kind.PLAN))
     var yard_y:=89 if cam.kind==Camera.Kind.PLAN and not plain else 92
     button("yard",Rect2(41,yard_y,193,36),"Compost   F9" if clock.testing else "Farm & crew  F9",false,false,16)
+    var back_action:=""
+    if readout or kit or cam.free_pointer:back_action="Back"
+    elif cam.kind==Camera.Kind.LENS:back_action="Lift goggles"
+    elif cam.overhead():back_action=("Stop painting" if brush or packet>=0 else ("Hop off…" if clock.testing else "Walk"))
+    elif state.holding.barrow.pushing:back_action="Park barrow"
+    elif state.held or (cut_kit and cut_kit.tool):back_action="Stow tool"
+    elif packet>=0:back_action="Put seeds away"
+    elif cam.climbing:back_action="Climb down"
+    if back_action!="":
+        var key:=cap(JOY_BUTTON_B) if pad_active else "Q"
+        button("step_back",Rect2(250,yard_y,190,36),key+"   "+back_action,false,false,16)
     var end:=size.x-119
     var forecast:=Rect2(end-375,17,375,69)
     plate(forecast,25)
@@ -304,7 +315,7 @@ func bottom() -> void:
         title=W.TOOLS[state.held]+"    ·    "+W.PURPOSE[state.held]
         title+="   %d/3"%mini(3,state.experience[state.held]) if state.experience[state.held]<3 else ""
         sub="Hold click   Work     Option   Glance     Hold Ctrl   HUD"
-        if cam.free_pointer:sub="Tab   Resume aiming     0   Stow tool"
+        if cam.free_pointer:sub="Tab   Resume aiming"
         elif cam.glancing:sub="Looking around    ·    Release to face the row"
     if cam.kind==Camera.Kind.WALK and context=="" and cam.on_field() and not state.held and (crop_focus>=0 or packet>=0):
         var summary:=plant_summary()
@@ -333,9 +344,9 @@ func bottom() -> void:
             sub="Choose an outfit or change one piece"
     if context=="shed" and cam.kind==Camera.Kind.WALK:
         title="Tool shed" if state.held==0 else W.TOOLS[state.held]+"   ·   Equipped"
-        sub="E   Pick up      I   Tool list      0   Stow" if not cam.free_pointer else "Tab   Return to mouse look"
+        sub="E   Pick up      I   Tool list      Q   Stow" if not cam.free_pointer else "Tab   Return to mouse look"
     if cam.kind==Camera.Kind.LENS:
-        title="Field goggles"
+        title="Space   Climb down" if cam.climbing else "Field goggles"
         sub="Tab    Return to mouse look" if cam.free_pointer else "Mouse   Look     X   Lens     Hold Ctrl   HUD"
     if cam.overhead():
         title="Ponder  /  Professor Lint" if cam.kind==Camera.Kind.PLAN else "Bird’s-eye"
@@ -343,10 +354,10 @@ func bottom() -> void:
         sub="Drag   Pan     Shift + drag   Tilt     Scroll   Zoom"
         if brush==G.SPREAD and cam.kind==Camera.Kind.PLAN:
             title="Spread compost   ·   "+free_compost()+" free"
-            sub="Paint ground   ·   Play to spread   ·   0 to pan"
+            sub="Paint ground   ·   Play to spread   ·   Q to pan"
         elif brush>=6 and cam.kind==Camera.Kind.PLAN:
             title="Plant   ·   "+G.cards[G.species(brush)].title
-            sub="Click   Queue     Z   Here     X   Ideal     0   Pan" if can_sow else seed_hint
+            sub="Click   Queue     Z   Here     X   Ideal     Q   Pan" if can_sow else seed_hint
         elif brush and cam.kind==Camera.Kind.PLAN:sub="Paint  ·  "+W.TOOLS[brush]+"    Right-drag  ·  Pan"
     elif cam.hud_hold and not cam.free_pointer:
         sub="Click the HUD    ·    Release Ctrl to look"
@@ -356,7 +367,7 @@ func bottom() -> void:
     if cam.kind==Camera.Kind.WALK and state.holding.barrow.pushing:
         title=cart_load()
         var use:=cap(Bindings.RT) if pad_active else "Click"
-        var park:=cap(JOY_BUTTON_DPAD_DOWN) if pad_active else bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_0))
+        var park:=cap(JOY_BUTTON_B) if pad_active else bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_Q))
         sub=use+"   Work     "+park+"   Park"
         if cart_detail!="":sub=cart_detail+"    ·    "+park+" Park"
         var cart:=state.holding.barrow
@@ -365,7 +376,7 @@ func bottom() -> void:
             sub=pack_key+"   Pack cabbages    ·    "+park+"   Park"
     if cut_kit and cut_kit.tool and cam.kind==Camera.Kind.WALK:
         title=cut_kit.NAMES[cut_kit.tool]
-        sub=cut_kit.HINTS[cut_kit.tool]+"   ·   0 stow"
+        sub=cut_kit.HINTS[cut_kit.tool]
         if cut_kit.target.is_finite():
             var p:=cam.unproject_position(V.point(cut_kit.target,.51))
             draw_circle(p,15.,NIGHT,false,5.,true)

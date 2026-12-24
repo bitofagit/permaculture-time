@@ -178,7 +178,7 @@ func table_view()->void:
     hits.clear()
     var mid:=size.x*.5
     var r:=roundup
-    var close:=back_label() if pad_active else "Esc"
+    var close:=back_label() if pad_active else "Q"
     var ok:=accept_label() if pad_active else "Space"
     var extra:=north_key() if pad_active else "P"
     table_tag(Vector2(size.x-106,57),close+"   ·   Back",BRASS)
@@ -209,7 +209,7 @@ func table_view()->void:
         var lead:="Left stick" if pad_active else "WASD or click"
         var hint:=lead+"   ·   Ease in behind"
         if r.dog:
-            var crouch:=cap(JOY_BUTTON_DPAD_DOWN) if pad_active else "Q"
+            var crouch:=cap(JOY_BUTTON_DPAD_DOWN) if pad_active else "C"
             hint+="      "+ok+"   ·   Switch flank      "+crouch+("   ·   Walk on" if r.down else "   ·   Lie down")
         table_tag(Vector2(mid,size.y-55),hint)
         var gate:=table.screen(goal)

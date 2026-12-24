@@ -5,6 +5,7 @@ const W:=preload("res://sim/walk.gd")
 const Cam:=preload("res://render_3d/field_camera.gd")
 const Book:=preload("res://sim/tool_list.gd")
 const Grove:=preload("res://render_3d/orchard.gd")
+const Blade:=preload("res://render_3d/cutting.gd")
 const BOARD:=-1
 const INK:=Color("143d38")
 const BRASS:=Color("f6bf5c")
@@ -58,6 +59,22 @@ func _ready() -> void:
         var model:=Grove.obj("kit"+str(t))
         add_child(model)
         models.append(model)
+    # Reuse the carried mesh. Turn the shaft upright and fit its bounding
+    # box between the adjacent hooks, including the blade of the scythe.
+    for k:int in range(1,Book.Cut.NAMES.size()):
+        var holder:=Node3D.new()
+        var item:=MeshInstance3D.new()
+        item.mesh=Blade.blade(k)
+        holder.add_child(item)
+        add_child(holder)
+        item.rotation.x=-PI*.5
+        if k in [Book.Cut.SCYTHE,Book.Cut.TRIM]:item.rotation.x=-1.11
+        if k==Book.Cut.SCYTHE:item.rotation.y=-.69
+        var box:=item.transform*item.get_aabb()
+        var fit:=minf(1.56/box.size.y,.69/box.size.x)
+        item.scale=Vector3.ONE*minf(fit,1.28)
+        item.position=Vector3(0,.88,0)-box.get_center()*item.scale
+        models.append(holder)
     for i:int in Book.SIZE:
         var x:=(i-2)*.8
         slab(self,Vector3(x,2.076,-1.35),Vector3(.726,.202,.085),INK)
@@ -82,14 +99,15 @@ func _ready() -> void:
     sign_text(board,Vector3(0,-.626,.070),"E    OPEN CATALOGUE",.084,BRASS)
 
 func arrange(w:W) -> void:
-    if last_pins==book.pins and last_kit==w.kit:return
+    var occupied:=w.kit|(book.edge<<16)
+    if last_pins==book.pins and last_kit==occupied:return
     last_pins=book.pins.duplicate()
-    last_kit=w.kit
+    last_kit=occupied
     for n:Node3D in models:n.visible=false
     for i:int in Book.SIZE:
         var t:=book.pins[i]
-        var out:=bool(w.kit&(1<<t))
-        var label:=W.TOOLS[t] if t else "Empty"
+        var out:=book.out(w,t)
+        var label:=book.name_of(t) if t else "Empty"
         cards[i].text=label
         cards[i+Book.SIZE].text=label
         var colour:=BRASS if out else (IVORY if t else Color("99b4aa"))
@@ -127,6 +145,11 @@ func under_sight(cam:Cam,w:W) -> int:
         var shaft:=hit(local,dir,Vector3(0,.89,0),Vector3(.234,1.42,.25))
         var widths:Array[float]=[.48,.71,.39,.73,.68]
         var tip:=hit(local,dir,Vector3(0,.275,0),Vector3(widths[i] if i<widths.size() else .52,.58,.53))
+        if i>=Book.BASE:
+            var item:=model.get_child(0) as MeshInstance3D
+            var bounds:=(item.transform*item.get_aabb()).grow(.07)
+            shaft=hit(local,dir,bounds.get_center(),bounds.size)
+            tip=INF
         if i==4:
             shaft=hit(local,dir,Vector3(0,.85,.09),Vector3(.66,.82,.36))
             tip=INF

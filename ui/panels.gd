@@ -120,7 +120,7 @@ func modal() -> void:
     plate(Rect2(o,Vector2(952,604)),22)
     txt(o+Vector2(32,59),"Mossbeck",39,SNOW,display)
     choice("farmers",o+Vector2(268,25),"Farmers",221)
-    choice("almanac",o+Vector2(514,25),"Journal   Q",164)
+    choice("almanac",o+Vector2(514,25),"Journal   J",164)
     var dev:=state.mode==W.Mode.DEV
     button("dev",Rect2(o+Vector2(702,24),Vector2(216,45)),"Trial in progress" if clock.testing else ("Dev mode   ·   On" if dev else "Dev mode   ·   Off"),dev and not clock.testing,clock.testing)
     for i:int in PAGES.size():
@@ -148,13 +148,13 @@ func modal() -> void:
         "Survey":
             txt(a,"Learn by looking",33,SNOW,display)
             para(b,"G puts on goggles. Move the mouse to look and scroll to zoom. X or click cycles lenses. Hold Ctrl to click the HUD. Tab keeps the pointer free.")
-            para(b+Vector2(0,134),"Use 1–9 for lenses. Hold E to file a note. Q opens your journal and the Almanac. P opens your survey map. Inspect nearby soil to learn more. B shows a plain aerial view.")
+            para(b+Vector2(0,134),"Use 1–9 for lenses. Hold E to file a note. J opens your journal and the Almanac. P opens your survey map. Inspect nearby soil to learn more. B shows a plain aerial view.")
             para(b+Vector2(0,260),"Drag to pan. Slide a finger up or down to zoom. Shift-drag tilts and rotates. Click the compass for a north-facing view uphill. Right-drag pans with a brush.",595.,BRASS)
         "Equipment":
             txt(a,"From hands to plans",33,SNOW,display)
             para(b,"In the shed, aim at a tool and press E. Aim at the list on the right wall and press E to browse. Star favourites to put them on the rack.")
-            para(b+Vector2(0,128),"Use a tool three times. In Ponder, paint surveyed ground and press Play. Your farmer works on foot. Nell handles time trials.")
-            para(b+Vector2(0,246),"Choose 1–5 from your kit. Hold click to work or tap E. 0 stows the tool. I opens the list in the shed. Return tools there to refill their hooks.",595.,BRASS)
+            para(b+Vector2(0,128),"Use a kit tool three times to unlock its Ponder brush. Try the Cutting tab for hand tools you use on foot.")
+            para(b+Vector2(0,246),"Hold click to work. Q stows your tool or parks the barrow. I opens the shed list. Return kit tools there to refill their hooks.",595.,BRASS)
         "Water":
             txt(a,"Where the water went",33,SNOW,display)
             var f:=state.water
@@ -238,7 +238,7 @@ func readings() -> Array[String]:
             var g:=state.garden
             var air:=state.air()
             if not g.rules.values[g.rules.WILDLIFE]:return ["Wildlife off","Custom rules","No effects on crops"]
-            var line:="Root fungi  ·  potential" if root else "Q   Open the food web"
+            var line:="Root fungi  ·  potential" if root else "J   Open the food web"
             var bits:=g.margin(p)
             var title:="Farm activity"
             if bits&1:title="Scent · cabbage cover"
@@ -339,7 +339,7 @@ func pad_instructions(a:Vector2,b:Vector2)->void:
         "Walk":
             title="On foot"
             lines=["Left stick walks, right stick looks. Tap "+bindings.cap(walk,JOY_BUTTON_LEFT_STICK)+" to sprint until you stop or hit something. "+jump_label()+" jumps or climbs.",
-                use_label()+" uses what you’re facing. Hold "+bindings.cap(walk,Bindings.RT)+" to work. "+tools+" for tools, "+bindings.cap(walk,JOY_BUTTON_DPAD_DOWN)+" to stow. Tap "+book+" for the almanac.",
+                use_label()+" uses what you’re facing. Hold "+bindings.cap(walk,Bindings.RT)+" to work. "+tools+" for tools, "+bindings.cap(walk,JOY_BUTTON_B)+" to stow. Tap "+book+" for the almanac.",
                 "Hold "+book+" for the pointer. Press "+lens+" at home for the laptop. "+bindings.cap(walk,JOY_BUTTON_RIGHT_STICK)+" changes view. Choose Settings to remap controls."]
         "Survey":
             title="Survey the hillside"

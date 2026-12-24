@@ -1,4 +1,10 @@
 extends "res://front_door.gd"
+# The dial is in shortcut order. The stored IDs also index saved scans,
+# so advance the dial position and leave the IDs alone.
+func cycle_lens(step:int) -> void:
+    var slot:=Cam.DIAL.find(cam.optic)
+    select_lens(Cam.DIAL[posmod(slot+step,Cam.DIAL.size())])
+
 func select_lens(index:int) -> void:
     if cam.kind!=Cam.Kind.LENS:return
     var count:=Cam.OPTICS.size()
@@ -8,7 +14,49 @@ func select_lens(index:int) -> void:
     sound.play("brass")
 
 func finish(_code:int=0) -> void:pass
+# Back dismisses one layer. Keep destructive decisions (time, saves,
+# construction) inside their existing confirmation and cancellation paths.
+func step_back() -> void:
+    dragging=""
+    hud.scan_down=false
+    if hud.table:finish_table()
+    elif hud.growing:end_growth()
+    elif hud.menu=="Valley":
+        var trail:=hud.ramble
+        if trail.journal or trail.town:
+            trail.journal=false
+            trail.town=false
+            hud.hits.clear()
+        elif trail.seated:trail.interact()
+        elif trail.binoculars:trail.binoculars=false
+        elif trail.kit:trail.equip(0)
+        else:ramble_close()
+    elif hud.menu=="Plants" and hud.log_open:plant_command("pages")
+    elif hud.menu=="Holding" and hud.confirm_clear:hud.confirm_clear=false
+    elif hud.menu=="Holding" and hud.yard_tab==7:household("yardtab1")
+    elif hud.menu!="" or clock.confirm:action(KEY_ESCAPE)
+    elif hud.resting:command("wake")
+    elif hud.clean:hud.clean=false
+    elif hud.readout:hud.readout=false
+    elif hud.kit or cam.free_pointer:
+        hud.kit=false
+        cam.free_pointer=false
+    elif cam.kind==Cam.Kind.LENS:command("lens")
+    elif cam.overhead():
+        if hud.brush or hud.packet>=0:
+            hud.brush=0
+            hud.packet=-1
+            hud.no_dig=false
+            hud.watch_cell=-1
+        elif clock.testing:command("accept")
+        else:cam.change(Cam.Kind.WALK,state)
+    elif state.held or trimmer.cutting.tool or hud.packet>=0 or state.holding.barrow.pushing:choose(0)
+    elif cam.climbing:action(KEY_SPACE)
+
 func action(key:Key) -> void:
+    if key==KEY_Q:
+        step_back()
+        return
     if hud.table:
         table_key(key)
         return
@@ -51,7 +99,7 @@ func action(key:Key) -> void:
         elif key==KEY_M:command("sound")
         return
     if hud.menu=="Almanac":
-        if key in [KEY_ESCAPE,KEY_Q,KEY_F1]:command("close")
+        if key in [KEY_ESCAPE,KEY_J,KEY_F1]:command("close")
         elif key in [KEY_LEFT,KEY_RIGHT]:
             if hud.manual:command("page_next" if key==KEY_RIGHT else "page_last")
             else:command("leaf"+str(posmod(hud.leaf+(1 if key==KEY_RIGHT else -1),hud.TABS.size())))
@@ -94,7 +142,7 @@ func action(key:Key) -> void:
     if hud.menu=="Catalogue":
         handle_book_key(key)
         return
-    if key==KEY_ESCAPE or key==KEY_J:
+    if key==KEY_ESCAPE:
         command("menu" if hud.menu=="" else "close")
         return
     if key==KEY_F3 and hud.menu in ["","Forecast"]:
@@ -104,7 +152,7 @@ func action(key:Key) -> void:
     if key==KEY_L:command("quality")
     if key==KEY_F11:command("screen")
     if hud.menu!="":
-        if key in [KEY_Q,KEY_F1]:command("almanac")
+        if key in [KEY_J,KEY_F1]:command("almanac")
         return
     if cam.kind==Cam.Kind.LENS and key>=KEY_1 and key<=KEY_9:
         select_lens(Cam.DIAL[key-KEY_1])
@@ -112,7 +160,7 @@ func action(key:Key) -> void:
     if key==KEY_F9:command("yard")
     if key>=KEY_0 and key<=KEY_5:command("tool"+str(key-KEY_0))
     match key:
-        KEY_Q,KEY_F1:command("almanac")
+        KEY_J,KEY_F1:command("almanac")
         KEY_F4:ramble_open()
         KEY_F2:village_open("Neighbours")
         KEY_K:
@@ -133,7 +181,7 @@ func action(key:Key) -> void:
         KEY_N:command("north")
         KEY_Y:command("back")
         KEY_Z:command("undo")
-        KEY_X:select_lens(cam.optic+1)
+        KEY_X:cycle_lens(1)
         KEY_TAB:
             if not cam.overhead():
                 cam.free_pointer=!cam.free_pointer
@@ -359,6 +407,9 @@ func scrub(x:float,fine:bool) -> void:
     scrub_x=x
 
 func command(id:String) -> void:
+    if id=="step_back":
+        step_back()
+        return
     if id=="tool0_pan":id="tool0"
     if id=="quick_mute":id="sound"
     if id=="block" or id=="":return

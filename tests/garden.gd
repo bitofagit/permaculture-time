@@ -96,7 +96,7 @@ func _ready() -> void:
     key(KEY_ESCAPE)
     view(g.sites[1]+Vector2(0,1.68),0.,-.78)
     key(KEY_G)
-    key(KEY_X)
+    key(KEY_9)
     c.pitch=-.94
     await frames(32)
     print("LENS ",c.aim," ",c.sample_hit," ",h.crop_focus)

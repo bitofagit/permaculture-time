@@ -84,7 +84,7 @@ func _ready() -> void:
     if h.menu!="":key(KEY_ESCAPE)
     mouse(centre,true)
     mouse(centre,false)
-    test(cam.optic==cam.Optic.CLOSE,"next deliberate click changes the lens")
+    test(cam.optic==cam.Optic.WATER,"next deliberate click selects lens 2")
     key(KEY_G)
     switch_back()
     test(game.looking() and h.menu=="","automatic pause ends on return")
