@@ -2,6 +2,7 @@ class_name FellWalker
 extends Node3D
 const Models := preload("res://render_3d/orchard.gd")
 const V := preload("res://sim/valley.gd")
+const Mount:=preload("res://render_3d/goggle_mount.gd")
 var rig: Node3D
 var legs: Array[Node3D]=[]
 var arms: Array[Node3D]=[]
@@ -26,6 +27,9 @@ func move_to(p:Vector2,velocity:Vector2,dt:float) -> void:
         rotation.y=lerp_angle(rotation.y,atan2(-velocity.x,-velocity.y),1.-exp(-dt*12.))
     phase+=dt*(5.3+velocity.length()*1.14)
     breath+=dt*2.71
+    if rig.has_meta("field_glasses"):
+        var glasses:Mount=rig.get_meta("field_glasses")
+        glasses.stride(phase,gait)
     rig.position.y=.017+.052*absf(sin(phase))*gait+.009*sin(breath)
     head.rotation.x=.025*sin(breath)+.048*gait
     head.rotation.y=.15*sin(.64*breath)*(1.-gait)

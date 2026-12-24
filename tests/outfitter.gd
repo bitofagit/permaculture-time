@@ -80,6 +80,10 @@ func run()->void:
         await choose(id)
     check(h.front=="modes" and h.farmers.active==2 and h.farmers.looks[2][People.STYLE]==1,"copy from other modes")
     await choose("farmers")
+    await choose("fit_tab3")
+    await choose("more22")
+    await choose("less23")
+    check(h.outfit_draft[People.METAL]==1 and People.around_neck(h.outfit_draft),"edit goggles and hang round neck")
     await choose("fit_remove")
     await choose("fit_confirm")
     check(h.farmers.names[2]=="" and h.farmers.active==0,"delete active profile")
@@ -111,7 +115,24 @@ func run()->void:
         var pattern:=PackedInt32Array(People.START)
         for k:int in pattern.size():pattern[k]=i%People.CHOICES[k].size()
         var kit:=Tailor.sew(pattern)
-        check(kit.size()==6 and kit.Head.get_aabb().size.y>.35,"bake variant "+str(i))
+        check(kit.size()==7 and kit.Head.get_aabb().size.y>.35,"bake variant "+str(i))
+    for hat:int in 6:
+        for carry:int in 3:
+            var pattern:=PackedInt32Array(People.START)
+            pattern[People.HAT]=hat
+            pattern[People.CARRY]=carry
+            var kit:=Tailor.sew(pattern)
+            Tailor.wear(game.farmer.rig,kit)
+            Tailor.wear(game.boots_view,kit)
+            var on_neck:=carry==2 or (carry==0 and hat in [1,3])
+            var parent:="Coat" if on_neck else "Head"
+            for rig:Node3D in [game.farmer.rig,game.boots_view]:
+                var glasses:=rig.find_child("FieldGoggles",true,false) as Tailor.Mount
+                check(glasses!=null and glasses.visible and glasses.mesh==kit.FieldGoggles and glasses.get_parent().name==parent,"fit "+parent)
+                glasses.raise_to_eyes(1.)
+                check(not glasses.visible,"hand off to optics")
+                glasses.raise_to_eyes(0.)
+                check(glasses.visible and glasses.position.is_equal_approx(glasses.rest),"return to mount")
     shelter()
     print("OUTFITTER ",checks," checks, failed=",failed)
     game.finish(int(failed))

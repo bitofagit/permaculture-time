@@ -3,6 +3,7 @@ extends Node3D
 ## Reuse the walking model's meshes. Looking down rolls the shoulders back
 ## behind the eye, so the rim of the coat frames the boots. No camera bob
 ## is added here. The visible head is omitted but the shadow keeps its hat.
+const Mount:=preload("res://render_3d/goggle_mount.gd")
 var coat:MeshInstance3D
 var hat:MeshInstance3D
 var arms:Array[MeshInstance3D]=[]
@@ -42,6 +43,9 @@ func pose(at:Vector3,facing:float,pitch:float,velocity:Vector2,dt:float,tool:int
     var bow:=smoothstep(.56,1.47,-pitch)
     phase=fposmod(phase+dt*minf(13.,pace*3.35),TAU)
     breath=fposmod(breath+dt*2.55,TAU)
+    if has_meta("field_glasses"):
+        var glasses:Mount=get_meta("field_glasses")
+        glasses.stride(phase,travel)
     var beat:=sin(phase)
     var sway:=.014*travel*cos(phase)
     var up:=.009+.031*absf(beat)*travel

@@ -1,22 +1,27 @@
 extends "res://ui/field_links.gd"
 
 func glass(raised:float=-1.) -> void:
+    var look:=farmers.looks[farmers.active]
+    var metal:=Color(Roster.dye(look,Roster.METAL))
     var a:=smoothstep(0.,1.,cam.lens if raised<0. else raised)
     var o:=Vector2(size.x*.5,size.y*(a-.5))
     var r:=minf(size.x*.415,size.y*.535)
     if a<.98:
         var amount:=1.-smoothstep(.52,.98,a)
-        var c:=size*.5+Vector2(0.,size.y*(.5-a)*1.29)
+        # Drop from above the eyes or lift from the collar. Optical
+        # behaviour and all nine lenses remain independent of appearance.
+        var approach:=1. if Roster.around_neck(look) else -1.
+        var c:=size*.5+Vector2(0.,size.y*(.5-a)*1.29*approach)
         var radius:=lerpf(65.,size.x*.31,a)
-        draw_line(c-Vector2(radius*1.2,0),c+Vector2(radius*1.2,0),Color(BRONZE,amount),19,true)
+        draw_line(c-Vector2(radius*1.2,0),c+Vector2(radius*1.2,0),Color(metal.darkened(.33),amount),19,true)
         for side:float in [-1.,1.]:
             var glass_c:=c+Vector2(radius*side*1.03,0.)
             draw_circle(glass_c,radius,Color(.05,.25,.25,.38*amount),true,-1,true)
-            draw_arc(glass_c,radius,0,TAU,80,Color(BRONZE,amount),21,true)
-            draw_arc(glass_c,radius-6.,0,TAU,80,Color(BRASS,amount),4,true)
+            draw_arc(glass_c,radius,0,TAU,80,Color(metal.darkened(.26),amount),21,true)
+            draw_arc(glass_c,radius-6.,0,TAU,80,Color(metal.lightened(.29),amount),4,true)
             draw_arc(glass_c,radius*.79,3.45,4.66,36,Color(SNOW,.63*amount),5,true)
     draw_arc(o,r+size.x*.51,0.,TAU,196,Color("120e0bdc"),size.x*1.02,true)
-    brass_ring(o,r)
+    brass_ring(o,r,metal)
     for k:int in 4:
         var v:=Vector2.from_angle(k*PI*.5)
         draw_line(o+v*17,o+v*38,SNOW,2,true)

@@ -123,10 +123,18 @@ func fit_action(id:String,force:bool=false)->bool:
         var count:=Roster.CHOICES[closet_key].size()
         var turn:=1 if id.begins_with("more") else -1
         outfit_draft[closet_key]=id.substr(8).to_int() if swatch else posmod(outfit_draft[closet_key]+turn,count)
-        if closet_key==Roster.PACK:portrait.yaw=PI-.36
+        if closet_key in [Roster.METAL,Roster.CARRY]:
+            portrait.yaw=.24
+            portrait.close=true
+        if closet_key==Roster.PACK:
+            portrait.close=false
+            portrait.yaw=PI-.36
         elif closet_key!=Roster.TRIM and cos(portrait.yaw)<0.:portrait.yaw=.24
     elif id.begins_with("fabric"):
         closet_key=id.substr(6).to_int()
+        if closet_key==Roster.METAL:
+            portrait.yaw=.24
+            portrait.close=true
     else:
         match id:
             "fit_prev":portrait.yaw+=PI/6.
@@ -252,7 +260,10 @@ func fitting_view()->void:
             draw_circle(pos,16,BRASS if on else (SNOW if rect.has_point(pointer) else EDGE),true,-1,true)
             draw_circle(pos,12 if on else 14,Color(str(samples[k])),true,-1,true)
     else:
-        txt(c+Vector2(6,421),"Use − and + to try each "+Roster.LABELS[closet_key].to_lower()+" style.",17,DIM)
+        if closet_key==Roster.CARRY:
+            var where:="around the neck" if Roster.around_neck(outfit_draft) else "on the head"
+            txt(c+Vector2(6,421),"Goggles rest "+where+". Ready for scanning.",17,DIM)
+        else:txt(c+Vector2(6,421),"Use − and + to try each "+Roster.LABELS[closet_key].to_lower()+" style.",17,DIM)
     choice("fit_name",c+Vector2(0,454),"Rename",124)
     choice("fit_undo",c+Vector2(132,454),"Undo",91)
     choice("fit_redo",c+Vector2(231,454),"Redo",91)

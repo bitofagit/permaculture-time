@@ -1,5 +1,9 @@
 # Mossbeck • 24 December playtest list
 
+## New in 0.2.38
+
+Turn the farmer around to check the crown. Choose a frame finish and a carry setting in Kit, then try G on the farm. The field goggles stay with your farmer even when you remove the hat.
+
 ## New in 0.2.37
 
 Choose a skin colour directly from the swatches. Existing farmers keep their appearance.
@@ -13,7 +17,7 @@ Choose a skin colour directly from the swatches. Existing farmers keep their app
 | Take a favourite out | Save & use → Other modes | Check the same coat on a parachute visit or a community survival exercise. |
 | Look down | V on the main farm | Walk, jump and take the rotavator out. The gloves should grip its bar. |
 | Plant a windbreak | Creative → sweetcorn and broad bean | Compare the two sides in a breeze. Cut down the corn and repeat. |
-| Open the editable game | Mossbeck Workshop 0.2.37 → F5 | The wardrobe and plant meshes are live in this copy. It has its own save area. |
+| Open the editable game | Mossbeck Workshop 0.2.38 → F5 | The wardrobe and plant meshes are live in this copy. It has its own save area. |
 
 ## New in 0.2.35
 

@@ -1,4 +1,10 @@
-# Mossbeck 0.2.37 • Designing a living farm
+# Mossbeck 0.2.38 • Designing a living farm
+
+## Where did I put my goggles?
+
+Open **Farmers → Kit**. Pick a frame finish under **Goggles** and a resting position under **Carry**. Auto hangs them at the collar for a flat cap or a broad straw brim. Choose **Around neck** to do this with any hat. Choose **On head** to keep them raised.
+
+Press **G** on the farm to bring the goggles to your eyes and again to return them. The frame finish carries into Inspector Gardener too. All nine lenses work with every finish. The optional spectacles under Hair & hats are separate.
 
 ## A farmer of your own
 

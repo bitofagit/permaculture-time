@@ -86,6 +86,9 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
     else:
         farmer.head.rotation.z=0.
         farmer.arms[1].rotation.z=0.
+    if farmer.rig.has_meta("field_glasses"):
+        var glasses:Walker.Mount=farmer.rig.get_meta("field_glasses")
+        glasses.raise_to_eyes(cam.lens)
     if cam.lens>0. and cam.lens<1.:
         for arm:Node3D in farmer.arms:arm.rotation.x=2.25*sin(cam.lens*PI)
     if cam.feet.pull>0.:

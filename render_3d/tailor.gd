@@ -1,10 +1,11 @@
 extends "res://render_3d/joinery.gd"
-## A fitting changes the six painted meshes, never the skeleton. Pivots
+## A fitting changes the six painted parts and separate field goggles. Pivots
 ## match tools/craft.py so climbing, tools and previews share one rig.
 const F:=preload("res://sim/farmers.gd")
+const Mount:=preload("res://render_3d/goggle_mount.gd")
 const GOLD:="edb954"
 const DARK:="352a24"
-const PARTS:Array[String]=["Head","Coat","Leg0","Leg1","Arm0","Arm1"]
+const PARTS:Array[String]=["Head","Coat","Leg0","Leg1","Arm0","Arm1","FieldGoggles"]
 var look:PackedInt32Array
 var piece:=0
 
@@ -14,14 +15,24 @@ static func sew(pattern:PackedInt32Array)->Dictionary[String,Mesh]:
         var tailor:=new()
         tailor.look=pattern
         tailor.piece=i
-        result[PARTS[i]]=tailor.bake()
+        var mesh:=tailor.bake()
+        if PARTS[i]=="FieldGoggles":
+            mesh.set_meta("neck",F.around_neck(pattern))
+            mesh.set_meta("rest",tailor.bridge())
+        result[PARTS[i]]=mesh
     return result
 
 static func wear(rig:Node3D,clothes:Dictionary[String,Mesh])->void:
     if not rig or clothes.is_empty():return
     for key:String in clothes:
         var part:=rig.find_child(key,true,false) as MeshInstance3D
-        if part:part.mesh=clothes[key]
+        if key=="FieldGoggles":
+            var mount:=part as Mount
+            if not mount:
+                mount=Mount.new()
+                mount.name=key
+            mount.fit(rig,clothes[key])
+        elif part:part.mesh=clothes[key]
 
 func dye(k:int)->String:return F.dye(look,k)
 
@@ -96,24 +107,38 @@ func face()->void:
         oval(Vector3(0,.031,-.104),Vector3(.066 if beard==4 else .146,.108 if full else .048,.084),hair,14)
     var nose:Vector3=[Vector3(.036,.03,.037),Vector3(.052,.035,.04),Vector3(.026,.034,.029),Vector3(.032,.042,.052)][look[F.NOSE]]
     oval(Vector3(0,.155,-.198),nose,skin)
-    hairdo(hair)
+    hairdo(hair,width,tall)
 
-func hairdo(hair:String)->void:
+func hairdo(hair:String,width:float,tall:float)->void:
     var style:=look[F.STYLE]
     var hat:=look[F.HAT]
     var felt:=dye(F.HAT_DYE)
     if style!=6:
-        oval(Vector3(0,.25,.065),Vector3(.231,.222,.193),hair,16)
-        oval(Vector3(0,.343,.005),Vector3(.217,.123,.205),hair,16)
+        hair_cap(hair,width,tall,style)
         for i:int in 11:
             var a:=PI*i/10.
-            var p:=Vector3(.199*cos(a),.217,.022+.163*sin(a))
-            if style in [0,2,3]:
+            var p:=Vector3((width-.012)*cos(a),.217,.022+.166*sin(a))
+            if style in [2,3]:
                 var r:=.19 if style==2 else .093
                 oval(p-Vector3.UP*(r-.09),Vector3(.061,r,.073),hair)
             if style==3:
                 oval(p+Vector3.UP*(.085+.019*sin(4.*a)),Vector3(.08,.08,.08),hair)
                 if i<7:oval(Vector3(.186*cos(i*PI/6.),.34,-.145*sin(i*PI/6.)),Vector3(.077,.072,.075),hair)
+        # Fill the top as well as the fringe. The shell under the curls
+        # closes the scalp even where individual locks diverge.
+        if style==3 and hat in [4,5]:
+            for j:int in 30:
+                var azimuth:=j*2.399963
+                var latitude:=.06+1.13*sqrt(j/29.)
+                var radial:=Vector3(cos(azimuth)*sin(latitude),cos(latitude),sin(azimuth)*sin(latitude))
+                var p:=Vector3.UP*.21+radial*Vector3(width+.009,tall+.012,.215)
+                var r:=.063+.01*sin(j*7.5)
+                oval(p,Vector3(r,r*.92,r),tint(hair,.044*(1.+sin(j*1.8))),10)
+        if style==0:
+            for j:int in 12:
+                var a:=PI*j/11.
+                var centre:=Vector3((width-.012)*cos(a),.188+.033*cos(a*5.),.184*sin(a))
+                oval(centre,Vector3(.041,.084+.018*sin(a*7.),.043),hair,10)
         if style==4:
             for s:float in [-1.,1.]:
                 for i:int in 6:
@@ -129,12 +154,6 @@ func hairdo(hair:String)->void:
             cone(Vector3.UP*.33,Vector3.UP*.399,.255,.23,dye(F.TRIM),24)
             if straw:
                 for k:int in 3:rod(Vector3.UP*(.422+.025*k),Vector3.UP*(.427+.025*k),.226-k*.009,tint(felt,.14),24)
-            else:
-                for s:float in [-1.,1.]:
-                    var p:=Vector3(.09*s,.403,-.211)
-                    rod(p,p+Vector3.FORWARD*.046,.087,GOLD,18)
-                    rod(p,p+Vector3.FORWARD*.052,.068,"204448",18)
-                    oval(p+Vector3(.019,.023,-.053),Vector3(.019,.015,.004),"c3e3c7",8)
         1:
             oval(Vector3(0,.326,-.136),Vector3(.214,.018,.179),tint(felt,.23))
             oval(Vector3(0,.389,-.016),Vector3(.256,.111,.253),felt,18)
@@ -146,6 +165,9 @@ func hairdo(hair:String)->void:
         4:rod(Vector3.UP*.299,Vector3.UP*.349,.243,felt,24)
 
 func build()->void:
+    if piece==6:
+        field_goggles()
+        return
     if piece==0:
         face()
         return
@@ -215,3 +237,85 @@ func build()->void:
         rod(Vector3(-.204,1.21,.261),Vector3(.204,1.21,.261),.061,dye(F.SCARF),12)
         for side:float in [-1.,1.]:
             rod(Vector3(.11*side,1.21,.261),Vector3(.14*side,1.21,.261),.066,trim,12)
+
+# A single continuous shell follows the selected face. In particular its
+# pole sits ABOVE the true crown even with a long face. Fringes add detail
+# on top. Their gaps can never expose a ring of skin on the back or crown.
+func hair_cap(hair:String,width:float,tall:float,style:int)->void:
+    var prev:=PackedVector3Array()
+    var n:=48
+    var centre:=Vector3.UP*.21
+    var volume:float=[.025,.013,.032,.034,.022,.021][style]
+    for band:int in 14:
+        var f:=maxf(0.,float(band-1)/12.)
+        var row:=PackedVector3Array()
+        for j:int in n+1:
+            var a:=TAU*(j%n)/n
+            var front:=-sin(a)
+            var hairline:=-.91+.88*smoothstep(-1.,.04,front)+.57*smoothstep(.06,.81,front)
+            hairline+=.051*sin(5.*a+.5)+.034*sin(11.*a)
+            if style==1:hairline+=.095
+            if style in [4,5]:hairline+=.058*front
+            var phi:=lerpf(hairline,PI*.5,f)
+            var tuft:=(1.-f)*(.0034*sin(13.*a+2.*f)+.0027*cos(8.*a-3.*f))
+            var thick:=volume+tuft if band>0 else -.012
+            var normal:=Vector3(cos(a)*cos(phi),sin(phi),sin(a)*cos(phi))
+            var point:=centre+normal*(Vector3(width,tall,.203)+Vector3.ONE*thick)
+            if band==13:point=centre+Vector3.UP*(tall+volume)
+            row.append(point)
+            if band>0 and j>0:
+                var shade:=tint(hair,.047*(1.+sin(2.4*j))*(1.-f))
+                tri(prev[j-1],prev[j],row[j],shade)
+                tri(prev[j-1],row[j],row[j-1],shade)
+        prev=row
+    # Short temple locks ease the transition between sideburn and ear.
+    for side:float in [-1.,1.]:
+        oval(Vector3((width-.015)*side,.265,-.073),Vector3(.033,.079,.034),hair,10)
+
+# The bridge is local to the head for raised goggles, and local to the
+# jacket when carried. Hat-specific offsets keep barrels clear of brims.
+func bridge()->Vector3:
+    if F.around_neck(look):
+        return Vector3(0,1.062,-.252-(.037 if look[F.CUT]==3 else 0.)-(.032 if look[F.BUILD]==3 else 0.))
+    var hat:=look[F.HAT]
+    var h:float=[.411,.407,.371,.418,.367,.368][hat]
+    var depth:float=[.24,.251,.254,.24,.231,.191][hat]
+    if hat==5:
+        if look[F.STYLE]==6:depth=.155
+        if look[F.STYLE]==3:depth=.245
+    return Vector3(0,h,-depth)
+
+func field_goggles()->void:
+    var metal:=dye(F.METAL)
+    var leather:=dye(F.TRIM)
+    var neck:=F.around_neck(look)
+    var base:=bridge()
+    var barrel:=.073 if neck else .082
+    var x:=barrel+.009
+    rod(Vector3(-x,.014,.003),Vector3(x,.014,.003),.014,metal,9)
+    for side:float in [-1.,1.]:
+        var p:=Vector3(side*x,0,0)
+        rod(p+Vector3.BACK*.043,p,barrel,leather,20)
+        rod(p,p+Vector3.FORWARD*.036,barrel,metal,24)
+        rod(p,p+Vector3.FORWARD*.038,barrel*.84,tint(metal,.54),24)
+        rod(p,p+Vector3.FORWARD*.041,barrel*.745,"17434a",24)
+        oval(p+Vector3(.019,.023,-.043),Vector3(.017,.012,.003),"b6e3d8",8)
+        oval(p+Vector3(-.006,.033,-.043),Vector3(.006,.006,.003),"e6f8ce",6)
+        var lug:=Vector3(side*(x+barrel),.009,.017)
+        box(lug,Vector3(.03,.042,.031),metal)
+        if neck:
+            var upper:=Vector3(side*.15,1.232,-.131)-base
+            rod(lug,upper,.015,leather)
+            rod(upper,Vector3(.115*side,1.237,.12)-base,.015,leather)
+            rod(lug.lerp(upper,.43),lug.lerp(upper,.56),.018,metal)
+        else:
+            # Follow the contour of the hat with a leather half loop.
+            var r:=.258 if look[F.HAT] in [1,2,4] else .238
+            if look[F.HAT]==5:r=.216 if look[F.STYLE]!=6 else .182
+            var prev:=lug
+            for i:int in 17:
+                var a:=lerpf(-.76,PI*.5,i/16.)
+                var point:=Vector3(side*r*cos(a),0.,r*sin(a)-base.z)
+                rod(prev,point,.018,leather,8)
+                if i==6:box(point,Vector3(.019,.053,.042),metal)
+                prev=point

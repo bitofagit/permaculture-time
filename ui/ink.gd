@@ -127,15 +127,18 @@ func mood(p:Vector2,wet:bool,night:bool) -> void:
 
 # Concentric bands share the optical centre through the put-on animation.
 # Highlight arcs, knurling and screws stay in screen space on every zoom.
-func brass_ring(p:Vector2,r:float)->void:
+func brass_ring(p:Vector2,r:float,metal:Color=Color.TRANSPARENT)->void:
+    var custom:=metal.a>0.
+    var band:=metal.darkened(.31) if custom else BRONZE
+    var gleam:=metal.lightened(.32) if custom else AMBER
     draw_arc(p,r,0.,TAU,180,Color("1c140e"),48.,true)
-    draw_arc(p,r+2.,0.,TAU,180,BRONZE,34.,true)
-    draw_arc(p,r+13.,0.,TAU,180,GILT,9.,true)
-    draw_arc(p,r+18.,0.,TAU,180,AMBER,2.,true)
+    draw_arc(p,r+2.,0.,TAU,180,band,34.,true)
+    draw_arc(p,r+13.,0.,TAU,180,metal if custom else GILT,9.,true)
+    draw_arc(p,r+18.,0.,TAU,180,gleam,2.,true)
     draw_arc(p,r+14.,-2.97,.43,104,Color("efc67d"),4.,true)
     draw_arc(p,r,0.,TAU,180,ETCH,15.,true)
-    draw_arc(p,r-11.,0.,TAU,180,AMBER,4.,true)
-    draw_arc(p,r-15.,0.,TAU,180,BRONZE,3.,true)
+    draw_arc(p,r-11.,0.,TAU,180,gleam,4.,true)
+    draw_arc(p,r-15.,0.,TAU,180,band,3.,true)
     draw_arc(p,r-24.,0.,TAU,180,Color("ffe4a766"),1.,true)
     for i:int in 180:
         var v:=Vector2.from_angle(i*TAU/180.)

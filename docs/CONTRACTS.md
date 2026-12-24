@@ -1,4 +1,4 @@
-# Mossbeck 0.2.37 simulation notes
+# Mossbeck 0.2.38 simulation notes
 
 ## Shelter, leaves and wind
 
@@ -12,7 +12,11 @@ All parts of a crop bend around one world-space root. The vertex shader undoes e
 
 sim/farmers.gd writes farmers.json beside farm files using a temporary file and a rename. Appearance slots are independent of .moss saves, time hops, story progress and controller bindings. The active index follows the player across games. Field order and palette indices are append-only. A missing field inherits the default. Unsupported files remain untouched. The draft and undo history are transient. Save only when the user confirms a look or deletion.
 
-render_3d/tailor.gd builds six meshes with the same part names and pivots as the walking rig. Rebuild when the pattern changes, share one set between the live rigs, and leave the helper alone. The private fitting viewport goes away when the menu closes. First person borrows those meshes and offsets the shoulders within the footprint. The head casts a shadow. The camera, movement capsule and tool targets remain authoritative. Magnification and climbing use their existing specialist views.
+A continuous hair surface uses the face radii, including the crown height. Loose locks and curls add volume over the surface. Only the deliberately bare style omits the hair shell.
+
+Goggles are an extra shared mesh. The mount on each rig follows the head or coat and hands the view off to the HUD for magnification. Strap sway uses the walking cycle. Auto uses the collar for a flat cap or straw brim. The finish and resting position occupy two new slots at the end of the existing array. Older appearances default to brass and automatic carry. Spectacles are optional and unrelated. The skin selector uses only the original ordered swatches.
+
+render_3d/tailor.gd builds six body meshes with the same part names and pivots as the walking rig. Rebuild when the pattern changes, share one set between the live rigs, and leave the helper alone. The private fitting viewport goes away when the menu closes. First person borrows those meshes and offsets the shoulders within the footprint. The head casts a shadow. The camera, movement capsule and tool targets remain authoritative. Magnification and climbing use their existing specialist views.
 
 Run tests/outfitter.gd with -- --capture and OUTFIT_TEST pointing at a disposable directory. It exercises the D-pad navigation graph, name entry, saving, switching, copying, deleting, Inspector, the walking rig, all style indices, exposure and restore. It must never point at the owner's save folder.
 

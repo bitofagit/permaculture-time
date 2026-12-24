@@ -1,4 +1,6 @@
-# P4S · Mossbeck 0.2.37
+# P4S · Mossbeck 0.2.38
+
+**Farmers → Kit** lets you choose the metal finish and where your field goggles rest. Auto hangs them around the neck for a flat cap or straw brim. You can choose On head or Around neck for any outfit. Press **G** to use them.
 
 Open **Farmers** on the title screen, in **Other modes** or in the pause menu. Save up to eight named looks. **Save & use** takes your farmer into the next game, an existing save or an Inspector visit. Press **V** on the farm and look down to see your own gloves and boots.
 
