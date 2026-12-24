@@ -1,4 +1,4 @@
-# Mossbeck 0.2.33 • Designing a living farm
+# Mossbeck 0.2.34 • Designing a living farm
 
 ## Twelve letters to Professor Lint
 
@@ -7,6 +7,14 @@ Choose any garden from **Other modes → Inspector Gardener → Choose a lesson*
 **1** selects Survey. **2** traces water, **5** inspects root conditions, **7** compares light or wind exposure, and **8** looks at living things. Cycle with X or the shoulders. A specialist lens highlights relevant glints and shows its tally. Looking again through that lens brings back the reading. Hold E to collect an observation. The casebook and sketch map pause the timer.
 
 When you have an idea, follow R or D-pad up to Professor Lint and talk to him at the lectern. A useful theory explains what differs between two places. A useful next step is small enough to check afterwards. On Independent, show Lint the two observations you would use. His question about a weaker clue is an invitation to look again.
+
+### Read a trail
+
+In Guided, look for the red **Start here** label during the descent. Follow the gold tracks and centre the diamond. After every scan, read what you found and ask yourself which explanation would change your mind. Blue marks in the goggles sketch a particular process, such as water flowing into a hollow. You can walk in the opposite direction to the flow.
+
+Use **Q → Trace the links**. The numbers on that page match the map. An arrow down the page means “what I investigated next”. It does not establish that one clue caused the next. The fourth observation is a chance to test another explanation. Use **Guide me** to leave the suggested route. In Independent you supply the argument first. You can try the experiment after a successful interview by choosing **Walk again**.
+
+A stock is an amount at an instant. Think of the water in a bed this morning. Over an interval, water arrives and water leaves. Add the arrivals to the starting stock and subtract the departures to find what remains. The counters are invented examples. Try the change and undo it. What moved? What stayed put? What would you measure on a return visit? A smaller loss can still leave less than you started with.
 
 ### Six walks to take in pairs
 

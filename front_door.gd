@@ -65,6 +65,9 @@ func front_return() -> void:
         return
     if hud.visit:
         var v:=hud.visit
+        if v.diagram:
+            v.diagram=false
+            return
         match v.screen:
             v.FIELD,v.NOTES,v.CHART:v.notes()
             v.TIME:v.find_owl()
@@ -240,6 +243,11 @@ func inspector_action(id:String)->void:
         "notes":v.notes()
         "map":v.map_toggle()
         "entries":v.change(v.NOTES)
+        "diagram":
+            if not v.trial and v.screen in [v.NOTES,v.TIME,v.CHART]:
+                v.diagram=not v.diagram
+        "experiment":
+            if v.diagram and v.can_model():v.experiment=not v.experiment
         "present":v.present()
         "revise":v.revise()
         "resume":v.change(v.FIELD)
@@ -267,7 +275,9 @@ func inspector_action(id:String)->void:
             elif id.begins_with("fix") and n<3 and v.screen==v.PLAN:
                 v.remedy=n
                 v.change(v.VERDICT)
-                if v.solved():c.record_visit(v.assignment,v.total(),v.independent)
+                if v.solved():
+                    v.course_solved=true
+                    c.record_visit(v.assignment,v.total(),v.independent)
 
 func network_action(id:String) -> void:
     var h:=state.home

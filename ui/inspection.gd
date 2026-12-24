@@ -40,7 +40,7 @@ func inspection_view()->void:
     if not v.airborne and v.glass>0.:glass(v.glass)
     var place:=v.lesson.place
     var clue_count:=v.total()
-    plate(Rect2(24,23,430,100))
+    plate(Rect2(24,23,412,100))
     var badge:="INSPECTOR GARDENER    /    %02d"%(v.assignment+1)
     if v.independent:badge="INDEPENDENT    /    CASE %02d"%(v.assignment+1)
     if v.trial:badge="RETURN    /    "+v.trial.after.to_upper()
@@ -61,7 +61,9 @@ func inspection_view()->void:
         draw_arc(dial_pos,29.,i*TAU/goal-1.49,(i+1)*TAU/goal-1.65,26,MINT if v.done(site) else GILT,4,true)
     centre(dial_pos+Vector2(0,6),"%d/%d"%[clue_count,goal],17,SNOW)
     var bar:=Vector2(mid.x,size.y-64)
+    var lead:=v.guidance()
     if v.airborne:
+        if not v.independent and not v.trial:scene_mark(mid,v.thread_card.order[0],true)
         plate(Rect2(bar-Vector2(286,60),Vector2(572,95)))
         centre(bar+Vector2(0,-25),"Coming in to land" if v.altitude>1. else "Feet down…",27,SNOW,display)
         centre(bar+Vector2(0,7),("Left stick to steer   ·   Right stick to look" if pad_active else "WASD to steer   ·   Mouse to look")+("   ·   No timer" if v.relaxed else "   ·   60 s on foot"),17,BRASS)
@@ -69,7 +71,9 @@ func inspection_view()->void:
     if v.worn and v.glass>.93:
         clue_lights(mid)
         if v.optic!=1:field_instrument()
-    if v.hint>=0 and not (v.hint==v.TUTOR and v.contact):bearing(mid,v.hint)
+    if lead>=0 and not (lead==v.TUTOR and v.contact) and (v.worn or v.hint>=0):
+        bearing(mid,lead)
+        if v.worn and v.glass>.93:scene_mark(mid,lead,false)
     var scan_key:=field_key(KEY_E,JOY_BUTTON_A)
     var book_key:=field_key(KEY_Q,JOY_BUTTON_BACK)
     var report_key:=field_key(KEY_R,JOY_BUTTON_Y)
@@ -108,11 +112,14 @@ func inspection_view()->void:
     var reread:=v.focus>=0 and v.optic==v.required(v.focus) and v.done(v.focus)
     if (v.flash>0. or reread) and not v.contact:
         var n:=v.last if v.flash>0. else v.focus
-        var entry:=Vector2(mid.x-261,145)
-        plate(Rect2(entry,Vector2(522,103)))
+        var entry:=Vector2(mid.x-257,138)
+        plate(Rect2(entry,Vector2(514,109)))
         var mark:="+1    /    " if v.flash>0. else "NOTES    /    "
-        txt(entry+Vector2(19,28),mark+v.name_of(n).to_upper()+"    ·    FILED",15,BRASS,caps)
-        note(entry+Vector2(19,56),v.clue(n),482,SNOW,18)
+        if not v.trial and not v.independent:
+            var role:=v.thread_card.order.find(n)
+            mark=["DAMAGE","COMPARISON","INTERACTION","SIDE LEAD"][role]+"   /   "
+        txt(entry+Vector2(19,28),mark+v.name_of(n).to_upper(),14,BRASS,caps)
+        note(entry+Vector2(19,57),v.clue(n),476,SNOW,18)
     plate(Rect2(bar-Vector2(417,47),Vector2(834,86)))
     var lens_name:=v.optic_title(v.optic)+"   ·   %.1f×"%v.magnify if v.worn else "Goggles off"
     txt(bar+Vector2(-393,-11),lens_name,20 if lens_name.length()>22 else 23,SNOW,display)
@@ -126,7 +133,20 @@ func inspection_view()->void:
     elif v.focus>=0:
         if v.done(v.focus):action_hint="Filed. Follow another glint or read the casebook."
         else:action_hint="Hold the reticle steady to record a clue."
+    if v.worn and lead>=0 and not v.contact and not v.time_over:
+        if lead==v.TUTOR:
+            action_hint=book_key+"  Trace the links or follow gold to Professor Lint."
+            if v.trial:action_hint="Follow gold to Lint. Compare the two flags."
+        elif v.optic!=1 and v.required(lead)!=v.optic:
+            action_hint="Next lens   ·   "+v.optic_title(v.required(lead))+" or Survey"
+        elif v.focus==lead:action_hint="Hold "+scan_key+" on the marked spot until the ring closes."
+        elif v.trail.near:action_hint="Turn towards the diamond. Look up or down to aim."
+        elif not v.independent and v.total()==0:action_hint="Follow the gold tracks. Look for the diamond."
+        elif v.trail.traces.visible:action_hint="Gold   ·   Your route        Blue   ·   "+v.thread_card.motion()
+        else:action_hint="Follow the gold tracks or open the map."
     if not v.worn:action_hint=optic_key+"  Put your goggles back on to study clues."
+    if v.worn and v.trail.traces.visible and lead==v.TUTOR and v.focus>=0 and v.done(v.focus):
+        action_hint="Blue   ·   "+v.thread_card.motion()+"       "+book_key+"   Trace the links"
     txt(bar+Vector2(-138,-12),action_hint,18,PALE,bold)
     var lens_key:=field_key(KEY_X,JOY_BUTTON_RIGHT_SHOULDER)
     var help:=(cap(JOY_BUTTON_LEFT_SHOULDER)+" / "+lens_key+"  Lens     Triggers  Zoom" if pad_active else lens_key+"  Lens      Scroll  Zoom")
@@ -136,6 +156,9 @@ func inspection_view()->void:
 func clue_lights(mid:Vector2)->void:
     var v:=visit
     for i:int in 4:
+        # Survey starts with a single question. Specialists can still
+        # uncover matching side leads beyond the suggested trail.
+        if not v.independent and (i==v.guidance() or (v.total()==0 and v.optic==1)):continue
         if not v.cues[i] or v.done(i) or v.focus==i or v.distant==i:continue
         var world:=v.global_position+v.sites[i]
         if v.eye.is_position_behind(world):continue
@@ -154,16 +177,68 @@ func clue_lights(mid:Vector2)->void:
             draw_colored_polygon(PackedVector2Array([p+d.orthogonal()*2.5,p+d*r,p-d.orthogonal()*2.5]),tone)
         draw_circle(p,2.6,SNOW,true,-1,true)
 
+# The marker is projected from the actual target. A hidden specimen
+# never shines through an obstruction or raises the scan meter.
+func scene_mark(mid:Vector2,i:int,arriving:bool)->void:
+    var v:=visit
+    var pos:=v.owl_point if i==v.TUTOR else v.sites[i]
+    var world:=v.global_position+pos
+    if v.eye.is_position_behind(world):return
+    var pt:=v.eye.unproject_position(world)
+    if arriving:
+        if v.altitude<1. or pt.x<128 or pt.x>size.x-128 or pt.y<209 or pt.y>size.y-147:return
+        # The hanging farmer should never disappear behind a label.
+        var side:=1. if pt.x>mid.x else -1.
+        var anchor:=pt+Vector2(68.*side,-58.)
+        var label:=anchor+Vector2(73.*side,0)
+        if label.x<83 or label.x>size.x-83:return
+        draw_line(pt,anchor,INK,5.,true)
+        draw_line(pt,anchor,BRASS,2.,true)
+        panel(Rect2(label-Vector2(80,20),Vector2(160,40)),WINE,7,BRASS)
+        centre(label+Vector2(0,6),"Start here",18,SNOW)
+    else:
+        if v.focus==i or pt.distance_to(mid)<42.:return
+        if pt.distance_to(mid)>minf(size.x*.415,size.y*.535)-42. or pt.y<146. or pt.y>size.y-131:return
+        if not v.clear_line(v.eye.position,pos):return
+    var r:=16.+sin(v.elapsed*3.7)*2.
+    var stamp:=PackedVector2Array([pt+Vector2.UP*r,pt+Vector2.RIGHT*r,pt+Vector2.DOWN*r,pt+Vector2.LEFT*r,pt+Vector2.UP*r])
+    draw_colored_polygon(stamp.slice(0,4),Color("382820B9"))
+    draw_polyline(stamp,INK,6.,true)
+    draw_polyline(stamp,AMBER,3.,true)
+    draw_circle(pt,4.,SNOW,true,-1.,true)
+
 func bearing(mid:Vector2,i:int)->void:
     var v:=visit
     var s:=v.owl_point if i==v.TUTOR else v.sites[i]
     var dir:=(Vector2(s.x,s.z)-v.feet).rotated(v.yaw)
-    var p:=Vector2(mid.x-123,71)
-    panel(Rect2(p-Vector2(27,24),Vector2(302,48)),NIGHT,14,GILT)
     var d:=dir.normalized()
-    var side:=d.orthogonal()*7.
-    draw_colored_polygon(PackedVector2Array([p+d*13.,p-d*10.+side,p-d*6.,p-d*10.-side]),BRASS)
-    txt(p+Vector2(24,6),("Professor Lint" if i==v.TUTOR else v.name_of(i))+"   ·   %.1f m"%dir.length(),18,SNOW,bold)
+    var distance:=(s-v.eye.position).length()
+    if v.trail.goal==i and v.trail.tracks.visible and not v.trail.near and v.trail.path.size()>=2:
+        d=v.trail.direction.rotated(v.yaw)
+    # A vertical cue helps when a low patch is just below the lens.
+    if v.trail.goal==i and v.trail.near and d.y<-.95:
+        var elev:=atan2(s.y-v.eye.position.y,maxf(.01,dir.length()))
+        if absf(elev-v.pitch)>.14:d=Vector2.UP if elev>v.pitch else Vector2.DOWN
+    var p:=Vector2(mid.x-257,23)
+    plate(Rect2(p,Vector2(514,100)),12)
+    var hub:=p+Vector2(39,49)
+    draw_circle(hub,24.,INK,true,-1,true)
+    draw_arc(hub,23.,0.,TAU,40,GILT,1.8,true)
+    var side:=d.orthogonal()*9.
+    draw_colored_polygon(PackedVector2Array([hub+d*17.,hub-d*11.+side,hub-d*6.,hub-d*11.-side]),BRASS)
+    var target:="Professor Lint" if i==v.TUTOR else v.name_of(i)
+    var title:="YOUR PIN"
+    if v.time_over:title="TIME’S UP"
+    elif i==v.TUTOR:title="THE INTERVIEW"
+    elif v.trial:title="RETURN VISIT"
+    elif not v.independent and v.hint<0:
+        title=["01   /   FIND THE DAMAGE","02   /   CHECK A HUNCH","03   /   MAKE THE LINK"][v.next_step()]
+    txt(p+Vector2(76,25),title,13,BRASS,caps)
+    txt(p+Vector2(76,55),target+"   ·   %.1f m"%distance,23,SNOW,display)
+    var prompt_text:=v.question()
+    if v.time_over:prompt_text="Open the casebook for more time or go to Lint."
+    var px:=17 if ui.get_string_size(prompt_text,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x<=426. else 16
+    txt(p+Vector2(76,82),prompt_text,px,PALE,ui)
 
 func casebook()->void:
     if not grain:bind_book()
@@ -175,6 +250,9 @@ func casebook()->void:
     draw_texture_rect(grain,Rect2(o+Vector2(29,31),Vector2(1120,639)),false)
     var a:=o+Vector2(80,0)
     var b:=o+Vector2(635,0)
+    if v.diagram:
+        evidence_map(a,b)
+        return
     if v.screen==v.CHART:
         field_map(a,b)
         return
@@ -203,7 +281,14 @@ func casebook()->void:
     if v.time_over:msg="The walk to Lint is untimed. To look for more clues, switch to free exploration. All your notes stay with you."
     elif v.independent:msg="You choose two observations to show Lint. Look for a useful comparison, or a trail linking cause and effect."
     elif v.strong():msg="Take your evidence to the owl. He’ll ask what happened and what you would change first."
-    note(b+Vector2(0,274),msg,434,PEN,20)
+    if not v.airborne:
+        if v.time_over:msg="Take more time or bring your notes to the owl."
+        elif v.independent and not v.course_solved:msg="Choose two observations to show Lint. How does one explain the other?"
+        elif v.can_model():msg="Trace the links to try one change on paper before you talk to Lint."
+        else:msg=v.question()
+    note(b+Vector2(0,245),msg,434,PEN,19)
+    if not v.airborne:
+        choice("case_diagram",b+Vector2(0,315),"Trace the links   ·   Stocks & flows",431,v.can_model())
     if v.screen==v.NOTES:
         choice("case_resume",b+Vector2(0,373),"Resume descent" if v.airborne else "Back to garden",431 if v.airborne else 211,true)
         if not v.airborne:choice("case_map",b+Vector2(221,373),"Sketch map",210)

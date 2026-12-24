@@ -94,7 +94,7 @@ func pad_menu()->bool:
 
 func panel_key()->String:
     if hud.linking:return "paired gardens"
-    if hud.visit:return "case/"+str(hud.visit.screen)
+    if hud.visit:return "case/"+str(hud.visit.screen)+"/"+str(hud.visit.diagram)
     if hud.menu=="Bindings":return "bindings"+str(hud.bindings.tab)+"/"+str(hud.bindings.page)
     if hud.menu=="Almanac":return "leaf"+str(hud.leaf)
     if hud.menu=="Valley":return "bestiary" if hud.ramble.journal else "valley"
@@ -132,6 +132,9 @@ func pad_page()->void:
         return
     if hud.linking:
         pad_focus("case_partner")
+        return
+    if hud.visit and hud.visit.diagram:
+        pad_focus("case_experiment" if hud.hits.has("case_experiment") else "case_diagram")
         return
     if hud.visit and hud.visit.screen==hud.visit.EVIDENCE:
         for i:int in 4:

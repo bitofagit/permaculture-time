@@ -71,14 +71,22 @@ func field_map(a:Vector2,b:Vector2)->void:
         var points:=PackedVector2Array()
         for pos:Vector2 in v.track:points.append(centre_point+pos*PAPER_SCALE)
         draw_polyline(points,Color(FOX,.54),2.,true)
+    var lead:=v.guidance()
+    if lead>=0 and v.trail.goal==lead and v.trail.path.size()>1:
+        # Dots show the walk around obstacles. Arrows on the facing
+        # systems page have a different meaning and never use this path.
+        var gold:=PackedVector2Array()
+        for pos:Vector2 in v.trail.path:gold.append(centre_point+pos*PAPER_SCALE)
+        draw_polyline(gold,Color("805B2F"),4.5,true)
+        draw_polyline(gold,Color("FEC858"),2.5,true)
     var tutor:=centre_point+v.lesson.perch*PAPER_SCALE
     draw_circle(tutor,14.,FERN,true,-1.,true)
     for s:float in [-1.,1.]:
         var q:=tutor+Vector2(5.1*s,0.)
         draw_circle(q,4.8,BRASS,true,-1.,true)
         draw_circle(q,2.3,PEN,true,-1.,true)
-    if v.hint>=0:
-        var dest:=v.owl_point if v.hint==v.TUTOR else v.sites[v.hint]
+    if lead>=0:
+        var dest:=v.owl_point if lead==v.TUTOR else v.sites[lead]
         draw_arc(centre_point+Vector2(dest.x,dest.z)*PAPER_SCALE,18.,0,TAU,42,FOX,2.8,true)
     var row:=0
     txt(b+Vector2(0,79),"MY OBSERVATIONS",15,FOX,caps)
@@ -88,7 +96,7 @@ func field_map(a:Vector2,b:Vector2)->void:
         var row_pos:=b+Vector2(0.,191.+row*51.)
         row+=1
         var done:=v.done(i)
-        var known:=done or v.hint==i
+        var known:=done or lead==i
         var tone:=CHART_BLUE if done else FOX
         if known:
             var point:=centre_point+Vector2(v.sites[i].x,v.sites[i].z)*PAPER_SCALE
@@ -112,7 +120,83 @@ func field_map(a:Vector2,b:Vector2)->void:
     txt(scale_start+Vector2(83,6),"5 m",16,PEN,bold)
     txt(scale_start+Vector2(180,6),"Red arrow   ·   You and your trail",17,FOX,bold)
     if v.trial:note(b+Vector2(0,325),v.trial.change,435,PEN,19)
+    elif lead>=0:note(b+Vector2(0,377),v.question(),435,FOX,17)
+    if not v.trial:choice("case_diagram",b+Vector2(0,319),"Trace the links   ·   Stocks & flows",435)
     txt(b+Vector2(0,425),"The green goggles mark Lint’s perch.",19,FERN,bold)
     choice("case_report",b+Vector2(0,460),"Talk to Lint" if v.contact else "Guide me to the owl",435)
     choice("case_entries",b+Vector2(0,553),"Casebook",206)
     choice("case_resume",b+Vector2(216,553),"Back to garden",219,true)
+
+# A two-page notebook, with evidence on the left and a pencil experiment
+# on the right. Counter values are examples. Never send them to Walk.
+func evidence_map(a:Vector2,b:Vector2)->void:
+    var v:=visit
+    var card:=v.thread_card
+    txt(a+Vector2(0,75),"FIELD NOTES    /    "+v.lesson.place.to_upper(),14,FOX,caps)
+    txt(a+Vector2(0,124),"Follow the clues",36,PEN,display)
+    var labels:=["DAMAGE","CROSS-CHECK","CONNECTION","ANOTHER LEAD"]
+    for n:int in 4:
+        # In Independent the recording order must not identify the
+        # winning pair. Keep the same numbering as the sketch map.
+        var free:=v.independent and not v.course_solved
+        var i:=n if free else card.order[n]
+        var actual:=v.done(i)
+        var next:=i==v.guidance()
+        var origin:=a+Vector2(15,178+n*109)
+        var colour:=CHART_BLUE if actual else (FOX if next else Color("797664"))
+        if n<2 and not free:
+            map_line(origin+Vector2(0,17),origin+Vector2(0,88),colour,2.)
+            map_line(origin+Vector2(-5,82),origin+Vector2(0,90),colour)
+            map_line(origin+Vector2(5,82),origin+Vector2(0,90),colour)
+        if actual:Pencil.dot(self,origin,colour,14.)
+        else:draw_arc(origin,14.,0,TAU,24,colour,1.8,true)
+        centre(origin+Vector2(0,6),str(i+1),16,SNOW if actual else colour)
+        var item:=v.name_of(i) if actual or next else "Unseen"
+        var prefix:="CLUE" if free else str(labels[n])
+        txt(origin+Vector2(27,5),prefix+"   /   "+item.to_upper(),13,colour,caps)
+        if actual:note(origin+Vector2(27,32),v.clue(i),407,PEN,17)
+        elif not free and next:note(origin+Vector2(27,32),card.questions[n],402,FOX,17)
+        else:txt(origin+Vector2(27,33),"Look through the goggles to record this.",16,colour)
+    if v.done(card.order[3]) and v.can_model():note(a+Vector2(0,605),card.caution,448,FERN,17)
+    else:txt(a+Vector2(0,606),"Numbers match your sketch map.",17,FERN,bold)
+    txt(b+Vector2(0,75),"PROFESSOR LINT    /    ON PAPER",14,FOX,caps)
+    txt(b+Vector2(0,124),"Stocks & flows",36,FERN,display)
+    if v.can_model():
+        balance_page(b)
+    else:
+        var discover:=v.done(card.order[0]) and not v.independent
+        txt(b+Vector2(0,182),"STOCK    /    WHAT’S HERE?",14,CHART_BLUE,caps)
+        note(b+Vector2(0,219),card.stock if discover else "A stock is something you can count or measure in one place.",436,PEN,22)
+        txt(b+Vector2(0,300),"FLOW    /    WHAT CHANGES IT?",14,FOX,caps)
+        note(b+Vector2(0,337),"What adds to it? What takes it away? Look for a second place where one of those rates differs.",431,PEN,20)
+        var line:="Present your own evidence to Lint, then walk again to test an idea." if v.independent else v.question()
+        note(b+Vector2(0,461),line,426,FERN,20)
+    choice("case_diagram",b+Vector2(0,577),"Back to notes" if v.screen!=v.CHART else "Back to map",206)
+    if not v.time_over:choice("case_resume",b+Vector2(218,577),"Walk the garden",217,true)
+    else:choice("case_casual",b+Vector2(218,577),"Take more time",217,true)
+
+func balance_page(b:Vector2)->void:
+    var v:=visit
+    var card:=v.thread_card
+    var tally:=card.balance(v.experiment)
+    var end:=card.after(v.experiment)
+    note(b+Vector2(0,166),card.link,437,PEN,18)
+    txt(b+Vector2(0,247),"ONE INTERVAL    /    EXAMPLE COUNTERS",13,FOX,caps)
+    # Side labels are flows over that interval. End is the new stock,
+    # never an extra inflow. Each token represents one imaginary unit.
+    txt(b+Vector2(0,287),card.stock,22,FERN,bold)
+    var entries:Array[String]=["Start",card.inflow,card.outflow,"End"]
+    var amounts:Array[int]=[tally.x,tally.y,tally.z,end]
+    for i:int in 4:
+        var pos:=b+Vector2(0,319+i*30)
+        var tone:=CHART_BLUE if i==1 else (FOX if i==2 else PEN)
+        if i==3:map_line(pos-Vector2(0,20),pos+Vector2(424,-20),FERN,1.2)
+        txt(pos,entries[i],17,tone,bold)
+        var sign_text:="+" if i==1 else ("−" if i==2 else "")
+        txt(pos+Vector2(198,0),sign_text+str(amounts[i]),18,tone,bold)
+        for k:int in amounts[i]:
+            Pencil.dot(self,pos+Vector2(249.+k*21,-6),tone,6.2)
+    var outcome:="End %d instead of %d"%[end,card.after(false)]
+    var suggestion:=card.prediction if v.experiment else "Try one change. Which flow would shift? Would the stock rise, fall or stay the same?"
+    note(b+Vector2(0,442),suggestion,438,FERN,17)
+    choice("case_experiment",b+Vector2(0,516),("Undo experiment   ·   "+outcome) if v.experiment else card.lever,435,v.experiment)

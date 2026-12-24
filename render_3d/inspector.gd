@@ -8,6 +8,11 @@ const FOCUS:Array[int]=[1,2,5,7,8]
 const OPTICS:=["","Survey","Hydration","","","Root zone","","Sun & shade","Wildlife"]
 enum { FIELD, NOTES, TIME, CAUSE, PLAN, VERDICT, COACH, CHART, EVIDENCE, QUERY }
 const TRAIL_LIMIT:=96
+const ThreadCard:=preload("res://sim/field_thread.gd")
+var thread_card:ThreadCard
+var trail:=preload("res://render_3d/field_path.gd").new()
+var diagram:=false
+var experiment:=false
 var track:=PackedVector2Array()
 var saved_view:Transform3D
 var saved_fov:=68.
@@ -57,6 +62,9 @@ func open(which:int,full:bool,easy:bool,follow_up:bool=false,choose_evidence:boo
     if follow_up:trial=ReturnVisit.new(Lesson.new(which).key)
     position=Vector3(2400.,0.,0.)
     build_site(which,full)
+    thread_card=ThreadCard.new(lesson.key)
+    trail.animation_id=thread_card.order[0]
+    trail.setup(self)
     add_child(eye)
     eye.near=.045
     eye.far=177.
@@ -249,6 +257,47 @@ func locate()->void:
         if contact and host.normalized().dot(axis)>.98:focus=-1
         else:contact=false
 
+# The footprint trail and the evidence are deliberately independent.
+# The next question depends only on sightings. Scanning out of order
+# cannot deadlock a case. Pins and Lint's bearing always take priority.
+func next_step()->int:
+    for n:int in 3:
+        var site:=thread_card.order[n]
+        if active(site) and not done(site):return n
+    return -1
+
+func guidance()->int:
+    if hint>=0:return hint
+    if time_over:return TUTOR
+    if independent:return -1
+    var step:=next_step()
+    return thread_card.order[step] if step>=0 else TUTOR
+
+func question()->String:
+    var i:=guidance()
+    if i==TUTOR:return "What connects the clues? Bring your theory to Lint."
+    if i<0:return "Find another clue and choose your own evidence."
+    if trial:return "What changed at the two marked sites?"
+    if independent or done(i):return "Follow your pin to "+name_of(i)+"."
+    return thread_card.questions[thread_card.order.find(i)]
+
+func can_model()->bool:
+    return not trial and strong() and (not independent or course_solved)
+
+var course_solved:=false
+
+func trace_tick()->void:
+    var ready:=worn and glass>.93 and not airborne and screen==FIELD
+    var show:=ready and (not time_over or hint==TUTOR)
+    var evidence:=done(trail.animation_id) and (not independent or course_solved)
+    var compatible:=optic==1 or optic==required(trail.animation_id)
+    if lesson.key=="hoof":evidence=evidence and done(0)
+    if lesson.key in ["return","heap"]:evidence=evidence and done(1)
+    if lesson.key=="turn":evidence=evidence and (done(0) or done(1))
+    # A return can only show a process that is still present. The
+    # repaired waterway is visible here, other trials use fresh readings.
+    trail.update(self,feet,guidance(),elapsed,show,ready and evidence and compatible and (not trial or lesson.key=="turn"))
+
 func scan(dt:float)->bool:
     if time_over or not held or focus<0 or done(focus) or (optic!=1 and required(focus)!=optic):
         filling=-1
@@ -261,8 +310,8 @@ func scan(dt:float)->bool:
     if progress<EXPOSURE:return false
     last=focus
     found|=1<<last
-    if hint==focus:hint=-1
-    if hint==-1 and (total()==4 if independent else strong()):hint=TUTOR
+    if hint==focus or hint==TUTOR:hint=-1
+    if hint==-1 and independent and total()==4:hint=TUTOR
     flash=4.55
     stop_scan()
     return true
@@ -272,6 +321,10 @@ func talking()->bool:return screen in INTERVIEW
 
 func change(to:int)->void:
     stop_scan()
+    diagram=false
+    if to!=FIELD:
+        trail.tracks.hide()
+        trail.traces.hide()
     if talking() and to not in INTERVIEW:
         eye.transform=saved_view
         eye.fov=saved_fov
@@ -371,6 +424,7 @@ func tick(dt:float,move:Vector2,run:bool)->bool:
     vegetation.focus(eye.position,lerpf(1.,magnify,glass))
     locate()
     var result:=scan(dt)
+    trace_tick()
     if not relaxed and not time_over:
         remaining=maxf(0.,remaining-dt)
         if remaining==0.:

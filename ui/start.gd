@@ -16,7 +16,7 @@ const EVERY:Array[String]=[
     "Place mature plants, test rain and try designs without a time limit. Landscape and campaign editors are planned.",
     "Design a game around your own pace, weather penalties, market and community.",
     "Inspect water, root zones and contours with all goggles available and unlimited time trials.",
-    "Fly into twelve gardens. Compare clues in your goggles and talk through a solution with Professor Lint."
+    "Parachute into a failing garden. Follow a trail through your goggles, test an idea on paper and take your theory to Professor Lint."
 ]
 var mode_index:=2
 
@@ -587,7 +587,7 @@ func course_page()->void:
     else:txt(b+Vector2(0,231),"Choose two clues to earn an independent seal." if self_directed else "Return to the owl with a diagnosis and a plan.",18,MINT,bold)
     choice("case_pace",b+Vector2(0,264),"Free exploration" if easy_visit else "60 s to scout",215)
     choice("case_fly",b+Vector2(232,264),"Fly to this plot   →",233,true)
-    var footer:="Guided pairs your clues. Switch to Independent to make your own case."
+    var footer:="Guided    ·    Follow gold on foot. Blue shows movement in the garden. Trace the links in your casebook."
     if c.grades.size()==12:footer="Field course complete   ·   Revisit any garden to compare all four observations."
     if c.returns.size()==12:footer="All twelve gardens revisited. Your field record is complete."
     if self_directed:footer="Independent    ·    %d / 12 seals earned    ·    Pick two clues and defend your reasoning."%c.independent.size()

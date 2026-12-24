@@ -1,4 +1,4 @@
-# Mossbeck 0.2.33 simulation notes
+# Mossbeck 0.2.34 simulation notes
 
 ## Inspector Gardener
 
@@ -11,6 +11,14 @@ The field school is a collection of authored 3D investigations. The farm simulat
 * `sim/field_course.gd` pairs two keys for the comparison spread. The catalogue is currently laid out as four regions of three letters. The region tabs, counters, diagrams and tests assume twelve entries. Update them together if adding another garden. Each completed study has an illustration in `ui/field_studies.gd`. Pencil paths are cached by key. Only the visited side of a comparison reveals the study and conclusion.
 * `front_door.gd` owns the visit lifetime. Its camera is 2,400 metres from the farm. It restores the title camera and light before play resumes. The visit branch in `main.gd` returns before clock advancement, jobs and autosaves. The scene is freed on exit. Returning to the lesson list discards the walk. Guided or Independent and the chosen pace last for the session.
 * `field-course.cfg` is separate from the farm slots. Version 1 carries best observation counts from two to four and independent and return marks by stable key. Flags without an earned lesson are ignored on load. The writer creates a sibling temporary file then renames it. A failed write leaves the session marks available and puts a warning on the screen. An unreadable file or unknown version disables writes for the session. The reader skips invalid individual marks in an otherwise readable record. Include this file when backing up progress.
+
+### Clue trails and flow sketches
+
+Each `sim/field_thread.gd` entry references the same four site indices as its letter. The first three make a suggested route from symptom through comparison to connection. The existing proof pair must occur within those three. The fourth is a side observation. The four-bit evidence mask determines which question comes next, so an early discovery never needs to be scanned twice. Guide pins override the suggested route. The owl shortcut remains available. Ordinary Guided visits unlock the counter example with the proof pair. Independent visits require a successful interview on this walk. Return visits only point to the two active flags and use the original paired readings.
+
+`render_3d/field_path.gd` builds a 57 × 49 half-metre grid from the current garden’s solids. A* seeks a visible standing spot outside the crop. Only diagonals with clear neighbours are allowed. A shortcut between waypoints must also clear obstacles expanded by the walker's 27 cm margin. Use the continuous foot position at the start to avoid oscillating at a snapped corner. The route refreshes when the target changes or displacement exceeds 40 cm. Looking around alone never runs another search. One instanced mesh shows up to 18 feather marks with the depth buffer enabled. A second draws at most 22 moving flecks. These are local diagrams of a process, independent of the walk direction. The player still needs a clear survey ray and a full exposure. `render_3d/field_signs.gd` bakes physical details into the garden’s existing mesh with a separate random seed.
+
+The sketch map draws one current walking route in gold and the recent track in red. The casebook orders findings on the left page and draws a stock balance on the right. `after` computes start + total in − total out over one imagined interval. Test and undo only toggle a visit flag. The counters, animations and three stages are teaching examples. They never run a forecast, unlock a grade or enter a save file. In particular, the salt example holds the remaining salt steady when the incoming and outgoing amounts match. It does not imply that the ground has recovered.
 
 ### Field of view and movement
 
@@ -33,11 +41,14 @@ Run the following from an imported project. The first group can use a headless r
 ```sh
 godot --headless --script res://tests/inspector.gd
 godot --headless --script res://tests/field_course.gd
+godot --headless --script res://tests/field_trail.gd -- --capture
+godot --headless --fixed-fps 30 --script res://tests/trail_controls.gd -- --capture
 godot --headless --fixed-fps 30 --script res://tests/field_controls.gd -- --capture
 godot --headless --script res://tests/field_practical.gd -- --capture
 godot --headless --script res://tests/inspector_endurance.gd -- --capture
 ```
 
+* The trail test steers from three landings in all twelve cases. It follows the actual waypoint output and only aims when in range. The trail controls test covers the extra notebook page, undo, handover to the mouse and the Independent interview gate.
 * The course test searches a half-metre grid for reachable lines of sight and walks the reconstructed paths. It checks all six unordered pairs per garden, rejected remedies, both kinds of progress, format handling and the original farm snapshot.
 * The input test traverses D-pad focus on the live button rectangles. It switches from a synthetic Pro Controller to keyboard and mouse, then returns to the controller. It creates a disposable profile. Run in a test account if there are user overrides in the editor.
 * The practical and endurance tests move the walker with synthetic sticks. For normal-speed runs set `MOSSBECK_REALTIME=1`. Set `MOSSBECK_LAPS=3` for all three endurance controller profiles. A scripted route knows where to look and cannot establish the appropriate difficulty for a player.

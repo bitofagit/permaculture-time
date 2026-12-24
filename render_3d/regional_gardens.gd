@@ -26,6 +26,7 @@ func build_site(index:int,full:bool)->void:
         layout()
         for i:int in 4:specimen(i)
     Landmark.yard(detail,lesson.region,assignment)
+    preload("res://render_3d/field_signs.gd").new().make(detail,lesson,trial!=null)
     if trial:apply_trial()
     vegetation.build(self,full)
     var p:=Vector3(lesson.perch.x,0,lesson.perch.y)

@@ -1,4 +1,4 @@
-# P4S · Mossbeck 0.2.33
+# P4S · Mossbeck 0.2.34
 
 Use **Mute** in the bottom left of the title screen, pause menu or Inspector’s casebook. **Unmute** brings back the same mix. The shortcut is **M** by default. This preference stays on this device between sessions.
 
@@ -6,12 +6,12 @@ Use **Mute** in the bottom left of the title screen, pause menu or Inspector’s
 
 Choose **Other modes → Inspector Gardener → Choose a lesson**. Pick any of the twelve gardens. Try **The Last Basin** in Morocco for a puzzle about water. Flight takes about seven seconds. Steer with WASD or the left stick and look around with the mouse or right stick. The scouting minute starts at touchdown. You can also choose **Free exploration** in advance or keep exploring after the minute runs out.
 
-1. Walk towards a glint. Aim and hold **E**, the left mouse button, the controller’s confirm button or R3 until the ring closes. Scroll or use the triggers to zoom. **G** lowers the goggles. Survey reads every clue. Cycle with X or the shoulders to highlight particular kinds of evidence.
-2. Open **Q** or **Select** for the casebook. **B on the keyboard** or **D-pad down** shows your sketch map. Both pause the clock. Choose **Guide me** for direction and distance. You must still observe the sample yourself.
+1. In Guided, spot the damage from the parachute. Follow gold chevrons towards the diamond. Blue motion marks a garden process. You can pursue a different lead at any time. Aim and hold **E**, the left mouse button, the controller’s confirm button or R3 until the ring closes. Scroll or use the triggers to zoom. **G** lowers the goggles. Survey reads every clue. Cycle with X or the shoulders to highlight particular kinds of evidence.
+2. Open **Q** or **Select** for the casebook. **B on the keyboard** or **D-pad down** shows your sketch map. Both pause the clock. Try **Trace the links** to follow the evidence on paper. Once you have a useful pair, you can change one flow and compare the stock that remains. Choose **Guide me** for direction and distance. You must still observe the sample yourself.
 3. **R** or **D-pad up** points towards the owl. Walk to the lectern, look at Professor Lint and press **E** or confirm. On the Nintendo layout use the right face button marked A. The lower B backs out. Ask early for a lead. With evidence, tell Lint what you suspect and what you would try first.
 4. **See what changed** takes you back after a fictional interval. Check both flags and read the two columns of observations. Tell Lint how far your evidence takes you. **Compare gardens** links a second problem from a different region.
 
-**Guided** helps you match two observations. Switch the button at the top of the lesson list to **Independent** to choose your own pair. Lint can ask you to replace a clue. A little I on a solved card records the independent seal. All lessons are open from the beginning.
+**Guided** gives you a starting point, a comparison and a connection. The fourth observation can test another idea. You can go to Lint early with enough evidence. Switch the button at the top of the lesson list to **Independent** to choose your own pair. Lint can ask you to replace a clue. A little I on a solved card records the independent seal. All lessons are open from the beginning.
 
 A solved lesson keeps your best clue count, independent seal and follow-up mark in `field-course.cfg` beside your farm saves. You can reread Lint’s notes from the lesson list. Leaving an unfinished visit discards that walk and its notes. No farm time passes. The [field notes](docs/FIELD_NOTES.md) explain the worked examples and the [simulation notes](docs/CONTRACTS.md) cover testing and editing.
 
