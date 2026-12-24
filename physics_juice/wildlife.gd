@@ -1,6 +1,7 @@
 class_name FellWildlife
 extends Node3D
 ## Grazing, flight and smoke are independent of player input and the farm ledger.
+const Garden:=preload("res://sim/garden.gd")
 const Motion:=preload("res://render_3d/farm_motion.gd")
 const V:=preload("res://sim/valley.gd")
 const Grove:=preload("res://render_3d/orchard.gd")
@@ -65,12 +66,23 @@ func bird(t:float,beat:float,i:int) -> void:
         triangle(p+v*.23,p-v*.22+along*.087,p-v*.14,dark)
         triangle(p,p-v*.4+along*.15,p-v*.24,dark)
 
-func butterflies(t:float,beat:float,eye:Vector3) -> void:
-    for i:int in 14:
+func butterflies(t:float,beat:float,eye:Vector3,g:Garden) -> void:
+    # A small number of representatives, independent of frame rate and
+    # the ledger. Let the first few insects seek actual flowering beds.
+    var flowers:=PackedInt32Array()
+    var month:=g.Season.month(g.web.today[0]*1440)
+    for i:int in g.sites.size():
+        if g.Web.flowers(g.card(i).id,g.stage(i),month):flowers.append(i)
+    var count:=clampi(ceili(g.web.today[g.Web.POLLEN]*.16),0,14)
+    for i:int in count:
         var a:=t+i*2.46
         var pivot:=V.TREE if i<7 else Vector2(-4,17)
         var q:=pivot+Vector2(2.8*cos(.7*a)+cos(i*3.),2.2*sin(1.32*a))
         var p:=V.point(q,1.13+.28*sin(a*3.2))
+        if i<flowers.size():
+            var index:=flowers[i]
+            var height:=clampf(g.card(index).height*.68,.32,2.2)
+            p=V.point(g.sites[index]+Vector2(.42*cos(a),.35*sin(a*1.65)),height+.15*sin(a*3.2))
         if p.distance_squared_to(eye)<.36:continue
         var up:=Vector3.UP*cos(24.*(beat+i*2.46))
         for s:float in [-1.,1.]:
@@ -107,7 +119,7 @@ func graze(t:float,i:int) -> void:
         var sign_leg:=1. if leg==0 or leg==3 else -1.
         hooves[i*4+leg].rotation.x=sign_leg*walking*.34*cos(phase)
 
-func sync(motion:Motion,rain:float,lift:float,eye:Vector3) -> void:
+func sync(motion:Motion,rain:float,lift:float,eye:Vector3,g:Garden,sun:float) -> void:
     for i:int in grazing.size():graze(motion.activity,i)
     var t:=motion.weather
     var chimney:=V.point(V.BARN,8.)+Vector3(-2.7,0.,-1.5)
@@ -119,6 +131,6 @@ func sync(motion:Motion,rain:float,lift:float,eye:Vector3) -> void:
     if not wings.visible:return
     shapes.clear_surfaces()
     shapes.surface_begin(Mesh.PRIMITIVE_TRIANGLES,plumage)
-    for i:int in 4:bird(motion.activity,motion.flaps,i)
-    if rain<.33:butterflies(motion.activity,motion.flaps,eye)
+    for i:int in (1+floori(g.web.today[g.Web.BIRD]/16.)):bird(motion.activity,motion.flaps,i)
+    if sun>0. and rain<.33:butterflies(motion.activity,motion.flaps,eye,g)
     shapes.surface_end()

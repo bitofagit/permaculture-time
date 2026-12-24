@@ -13,6 +13,10 @@ const DAYS:=Season.DAYS
 const START:=7*60+40
 const STORM:=9*60
 const USES:=3
+const Home:=preload("res://sim/homestead.gd")
+var home:=Home.new()
+const Notes:=preload("res://sim/field_notes.gd")
+var diary:=Notes.new()
 var water:=Field.new()
 var trade:=preload("res://sim/trade.gd").new()
 var garden:=preload("res://sim/garden.gd").new()
@@ -62,6 +66,8 @@ var observer:=0
 var notes:=0
 
 func _init() -> void:
+    garden.census(water,minute)
+    trade.rules=garden.rules
     water.farm()
     survey.resize(V.COUNT)
     valid.resize(V.COUNT)
@@ -124,7 +130,7 @@ func points() -> int:
     var bonus:=mini(12,floori(seen/180.)+floori(studied/24.))
     for i:int in range(1,6):
         if experience[i]>=USES:bonus+=2
-    return 6+garden.discoveries()+bonus+observer+int(home_read)*2+int((stamps&1)!=0)+int((stamps&2)!=0)+int((stamps&4)!=0)
+    return 6+int(diary.calm(minute))+garden.discoveries()+bonus+observer+int(home_read)*2+int((stamps&1)!=0)+int((stamps&2)!=0)+int((stamps&4)!=0)
 
 func mark(q:Vector2) -> void:
     flag=V.cell(q)
@@ -159,7 +165,9 @@ func apply(i:int,t:int,by_hand:bool,tip:Vector2=Vector2.INF,previous:Vector2=Vec
     if t>=6 and not by_hand:return grow(garden.species(t),V.position_of(i),garden.initial_stage(t),false)
     if t<1 or t>5 or not practicable(i):return false
     if by_hand and (not can_use(t) or not practicable(i)):return false
+    if t==4 and mode==Mode.FARM and home.charge<Home.PASS:return false
     if not water.work(i,t):return false
+    if t==4 and mode==Mode.FARM:home.charge-=Home.PASS
     if not tip.is_finite():tip=V.position_of(i)
     if not by_hand:
         if last_job_tool==t and last_job_tip.distance_to(tip)<1.45:previous=last_job_tip
@@ -299,6 +307,7 @@ func advance(working:bool=false) -> void:
     if not working:crew()
     tick_rain=shower_at(minute)
     var liquid:=water.liquid(tick_rain,air().temp,1)
+    home.advance(minute,1,water.climate,water.weather_seed)
     water.advance(liquid,air().drying)
     garden.advance(water,minute)
     if flag>=0:
@@ -327,18 +336,42 @@ func values(obj:Object) -> Dictionary:
     return result
 
 func snapshot() -> PackedByteArray:
-    return var_to_bytes({"garden":garden.pack(),"trade":values(trade),"walk":values(self),"field":values(water),"traces":water.tracks.pack()})
+    var data:={"garden":garden.pack(),"trade":values(trade),"walk":values(self),"field":values(water),"traces":water.tracks.pack()}
+    # Optional sections preserve the original garden array layout.
+    data["web"]=garden.web.history
+    if garden.rules.active:data["scenario"]=garden.rules.values
+    data["home"]=home.pack()
+    data["diary"]=diary.pack()
+    return var_to_bytes(data)
 
 func restore(raw:PackedByteArray) -> void:
     var all:Dictionary=bytes_to_var(raw)
+    var config:PackedInt32Array=all.get("scenario",PackedInt32Array())
+    garden.rules.choose(config)
+    if all.has("diary"):
+        var record:Array=all.diary
+        diary.restore(record)
+    else:diary=Notes.new()
+    # Version 0.2.23 had no home ledger. Always reset when loading it,
+    # even after playing a solar-free challenge in this same process.
+    if all.has("home"):
+        var ledger:Array=all.home
+        home.restore(ledger)
+    else:home=Home.new()
     var crops:Array=all["garden"]
     garden.restore(crops)
+    garden.web=garden.Web.new()
+    if all.has("web"):
+        var records:PackedInt32Array=all.web
+        garden.web.restore(records)
     var goods:Dictionary=all["trade"]
     for key:String in goods:trade.set(key,goods[key])
+    trade.update_help()
     var a:Dictionary=all["walk"]
     var b:Dictionary=all["field"]
     for key:String in a:set(key,a[key])
     for key:String in b:water.set(key,b[key])
+    if not all.has("web"):garden.census(water,minute)
     var traces:PackedByteArray=all["traces"]
     water.tracks.restore(traces)
 

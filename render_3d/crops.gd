@@ -16,17 +16,28 @@ const SeedPreview:=preload("res://render_3d/seed_preview.gd")
 var preview:=SeedPreview.new()
 var seeds:Array[MeshInstance3D]=[]
 
-static func model(kind:int) -> Node3D:
+# Only real field trees follow the calendar. The plant book shows the
+# identifying features in leaf so a player can study them in any season.
+var nursery:=ShaderMaterial.new()
+
+static func model(kind:int,field:ShaderMaterial=null) -> Node3D:
     var entry:=G.cards[kind]
     var packed:=load("res://art/crops/"+entry.id+".glb") as PackedScene
     var node:=packed.instantiate() as Node3D
+    var surface:=preload("res://render_3d/botanical.tres")
+    if entry.is_tree:
+        node.set_meta("crown",-1)
+        surface=field if field else preload("res://render_3d/tree_study.tres")
     for part:Node in node.get_children():
         if part is MeshInstance3D:
-            (part as MeshInstance3D).material_override=preload("res://render_3d/botanical.tres")
+            (part as MeshInstance3D).material_override=surface
+    if entry.is_tree:Form.parts(node,5.)
     node.set_meta("kind",kind)
     return node
 
 func _ready() -> void:
+    nursery.shader=preload("res://render_3d/canopy.gdshader")
+    nursery.set_shader_parameter("nursery",true)
     ink.vertex_color_use_as_albedo=true
     ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
     ink.cull_mode=BaseMaterial3D.CULL_DISABLED
@@ -50,7 +61,7 @@ func tend(w:W) -> void:
         var plant:=models[i-1]
         if not plant or plant.get_meta("kind")!=k:
             if plant:plant.queue_free()
-            plant=model(k)
+            plant=model(k,nursery)
             models[i-1]=plant
             add_child(plant)
         plant.position=V.point(p,w.water.offset(p)-.008)

@@ -22,6 +22,7 @@ const OPTICS:Array[String]=["Distance","Close","Water","Root zone","Contours"]
 var optic:=Optic.DISTANCE
 var macro:bool:
     get:return optic==Optic.CLOSE
+var pad_sprint:=false
 var free_pointer:=false # Latched by Tab or the tool list.
 var hud_hold:=false # Momentary Control, independent of the latched pointer.
 var glancing:=false
@@ -183,7 +184,7 @@ func jump(w:Walk,g:Grove) -> void:
     else:feet.jump()
 
 func step(w:Walk,g:Grove,dt:float) -> void:
-    var sprint:=Input.is_key_pressed(KEY_SHIFT)
+    var sprint:=pad_sprint or Input.is_key_pressed(KEY_SHIFT)
     var d:=movement.rotated(-yaw)
     if overhead():
         w.pace=Vector2.ZERO

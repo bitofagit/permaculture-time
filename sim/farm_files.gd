@@ -60,6 +60,9 @@ func valid_world(raw:PackedByteArray) -> bool:
     var decoded:Variant=bytes_to_var(raw)
     if not decoded is Dictionary:return false
     var data:Dictionary=decoded
+    if data.has("diary") and not W.Notes.valid(data.diary):return false
+    if data.has("home") and not W.Home.valid(data.home):return false
+    if data.has("scenario") and not preload("res://sim/scenario.gd").valid(data.scenario):return false
     for section:String in ["walk","field","trade"]:
         var expected_section:Dictionary=schema[section]
         if not same_shape(data.get(section),expected_section):return false
@@ -67,6 +70,8 @@ func valid_world(raw:PackedByteArray) -> bool:
     var field:Dictionary=data.field
     var trade:Dictionary=data.trade
     if walk.minute<0 or walk.mode not in [0,1,2] or walk.held not in range(6):return false
+    var saved_minute:int=walk.minute
+    if data.has("web") and not G.Web.valid(data.web,floori(saved_minute/1440.)):return false
     if walk.flag< -1 or walk.flag>=V.COUNT or len(walk.experience)!=6:return false
     if len(walk.survey)!=V.COUNT or walk.valid!=schema.walk.valid:return false
     if walk.tree_species!=schema.walk.tree_species or walk.tree_years_at_start!=schema.walk.tree_years_at_start:return false

@@ -67,8 +67,10 @@ func step(w:Walk,minutes:int,age:int) -> void:
     var left:=minutes
     while left>0 and not w.orders.is_empty():
         w.crew()
+        w.home.advance(w.minute+minutes-left,1,w.water.climate,w.water.weather_seed)
         left-=1
     if left>0:
+        w.home.advance(w.minute+minutes-left,left,w.water.climate,w.water.weather_seed)
         w.pace_helper=Vector2.ZERO
         w.stamina=mini(100,w.stamina+left)
     w.minute+=minutes

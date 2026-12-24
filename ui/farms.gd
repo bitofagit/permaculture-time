@@ -81,8 +81,8 @@ func farms_view() -> void:
         if i>=3 and not welcome:
             button("write_"+key,Rect2(p+Vector2(702,10),Vector2(135,43)),"Save here",row.is_empty())
     if welcome:
-        choice("new_farm",o+Vector2(36,650),"New farm",207)
-        choice("quit",o+Vector2(848,650),"Quit game",180)
+        choice("back_file",o+Vector2(36,650),"Back   ·   Esc",207)
+        choice("new_farm",o+Vector2(848,650),"New farm",180)
     else:
         choice("back_file",o+Vector2(36,650),"Back   ·   Esc",207)
         choice("resume_now",o+Vector2(848,650),"Resume",180)

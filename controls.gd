@@ -1,4 +1,4 @@
-extends "res://farm_session.gd"
+extends "res://front_door.gd"
 func select_lens(index:int) -> void:
     if cam.kind!=Cam.Kind.LENS:return
     var count:=Cam.OPTICS.size() if state.mode==Walk.Mode.DEV else 2
@@ -9,6 +9,26 @@ func select_lens(index:int) -> void:
 
 func finish(_code:int=0) -> void:pass
 func action(key:Key) -> void:
+    if hud.menu=="Start":
+        if key==KEY_ESCAPE:command("front_back")
+        elif key==KEY_ENTER:
+            if hud.front=="home":command("continue_farm" if files.latest else "quick")
+            elif hud.front=="confirm":command("front_yes")
+            elif hud.front=="modes":command("enter_mode")
+        elif key==KEY_F11:command("screen")
+        return
+    if hud.menu=="Almanac":
+        if key in [KEY_ESCAPE,KEY_Q,KEY_F1]:command("close")
+        elif key in [KEY_LEFT,KEY_RIGHT]:command("leaf"+str(posmod(hud.leaf+(1 if key==KEY_RIGHT else -1),3)))
+        return
+    if hud.menu=="Laptop":
+        if key in [KEY_ESCAPE,KEY_J]:network_action("front_back")
+        return
+    if key==KEY_J and hud.menu=="" and hud.context=="house" and not clock.testing and not cam.overhead():
+        hud.menu="Laptop"
+        hud.news=""
+        hud.hits.clear()
+        return
     if hud.menu=="Exit failed":
         if key==KEY_ESCAPE:command("stay")
         elif key==KEY_ENTER:command("retry_exit")
@@ -16,7 +36,7 @@ func action(key:Key) -> void:
     if hud.menu=="Farms":
         if key==KEY_ESCAPE:
             if hud.file_action!="":command("cancel_file")
-            elif not hud.welcome:command("back_file")
+            else:command("back_file")
         if key==KEY_ENTER:
             if hud.file_action!="":command("file_ok")
             elif hud.welcome and files.latest!="":command("continue_farm")
@@ -49,10 +69,12 @@ func action(key:Key) -> void:
     if key==KEY_L:command("quality")
     if key==KEY_F11:command("screen")
     if hud.menu!="":
-        if key==KEY_Q:finish()
+        if key in [KEY_Q,KEY_F1]:command("almanac")
         return
     if key>=KEY_0 and key<=KEY_5:command("tool"+str(key-KEY_0))
     match key:
+        KEY_Q,KEY_F1:command("almanac")
+        KEY_F4:ramble_open()
         KEY_F2:village_open("Neighbours")
         KEY_K:plants_open()
         KEY_H:hud.clean=!hud.clean
@@ -151,6 +173,9 @@ func work() -> void:
         previous_tip=Vector2.INF
         return
     var tip:=cam.target(state)
+    if tool==4 and state.mode==Walk.Mode.FARM and state.home.charge<state.home.PASS:
+        hud.toast("Rotavator battery empty   ·   Check the laptop at home")
+        return
     var continuous:=dragging=="work" and tool==4
     var start:=previous_tip if continuous else Vector2.INF
     var practice:=hold<=0.
@@ -267,6 +292,31 @@ func scrub(x:float,fine:bool) -> void:
 
 func command(id:String) -> void:
     if id=="block" or id=="":return
+    if id=="pad_swap":
+        hud.swap_pad=not hud.swap_pad
+        return
+    if hud.menu=="Almanac":
+        hud.book_command(id)
+        return
+    if id=="almanac" and not clock.confirm:
+        hud.menu="Almanac"
+        hud.hits.clear()
+        dragging=""
+        return
+    if hud.menu=="Laptop":
+        network_action(id)
+        return
+    if hud.menu=="Start" and id not in ["quality","gain","sound","invert","digital","rain_mix","screen","zoom_gain","quit"]:
+        front_action(id)
+        return
+    if id=="walk_out":
+        ramble_open()
+        return
+    if id=="title" and not clock.testing and not hud.resting:
+        if safe_to_finish():
+            Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+            get_tree().reload_current_scene()
+        return
     if hud.menu=="Exit failed":
         if id=="stay":
             hud.menu=hud.return_menu

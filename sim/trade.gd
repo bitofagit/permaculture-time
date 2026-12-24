@@ -8,6 +8,7 @@ const NEED:Array[String]=["winter_cabbage","apple"]
 const JOBS:Array[String]=["A chair for everyone","Three for the road"]
 const REWARD:Array[int]=[40,12]
 enum { OFFER, ACCEPTED, THANKED }
+var rules:=preload("res://sim/scenario.gd").new()
 var requests:=PackedInt32Array([OFFER,OFFER])
 var barn:=PackedInt32Array()
 var cart:=PackedInt32Array()
@@ -46,12 +47,19 @@ static func need(person:int) -> int:
     # One complete head is the whole base yield of a cabbage in the plant book.
     return Garden.cards[crop(0)].units if person==0 else 3
 
+func update_help() -> void:
+    # Mutual aid is earned, never a permanent increase to the base rate.
+    # Derive the benefit from the recorded favours after every rewind.
+    rules.help_count=requests.count(THANKED) if rules.mutual() else 0
+
 func accept(person:int) -> bool:
+    if not rules.neighbours():return false
     if person<0 or person>=requests.size() or requests[person]!=OFFER:return false
     requests[person]=ACCEPTED
     return true
 
 func deliver(person:int,g:Garden) -> bool:
+    if not rules.neighbours():return false
     if person<0 or person>=requests.size() or requests[person]!=ACCEPTED:return false
     var k:=crop(person)
     var n:=need(person)
@@ -60,6 +68,7 @@ func deliver(person:int,g:Garden) -> bool:
     g.basket[k]-=hand
     barn[k]-=n-hand
     requests[person]=THANKED
+    update_help()
     pennies+=REWARD[person]
     return true
 
@@ -92,9 +101,10 @@ func price(k:int) -> int:
     var base:=2
     if id in ["winter_cabbage","carrot","broad_bean","potato"]:base=3
     if id in ["damson","alpine_strawberry","gooseberry","blackcurrant"]:base=4
-    return base+int(supper)
+    return maxi(1,base+rules.values[rules.PRICES]-1)+int(supper)
 
 func sell(k:int,n:int) -> int:
+    if not rules.market():return 0
     if k<0 or k>=cart.size() or n<1 or n>cart[k]:return 0
     var paid:=n*price(k)
     cart[k]-=n

@@ -1,5 +1,4 @@
-extends "res://ui/gestures.gd"
-var climbing_rig:=preload("res://render_3d/climbing.gd").new()
+extends "res://ui/controller.gd"
 var last_tick:=-1
 var frame_elapsed:=0.
 var motion:=preload("res://render_3d/farm_motion.gd").new()
@@ -51,7 +50,7 @@ func _ready() -> void:
     farmer.setup(false)
     add_child(climbing_rig)
     climbing_rig.setup(farmer,grove)
-    weather.surfaces.assign([lane.cloth,land.ground,land.fells,grove.powder,grove.meadow_mat,climbing_rig.apple_mat,climbing_rig.foliage,preload("res://render_3d/botanical.tres")])
+    weather.surfaces.assign([crops.nursery,lane.cloth,land.ground,land.fells,grove.powder,grove.meadow_mat,climbing_rig.apple_mat,climbing_rig.foliage,preload("res://render_3d/botanical.tres")])
     mate.setup(true)
     sound.setup(assets(["rain.wav","rain.ogg"]))
     var canvas:=CanvasLayer.new()
@@ -60,17 +59,21 @@ func _ready() -> void:
     hud.book=equipment.rack.book
     if DisplayServer.get_name()!="headless" and not "--capture" in OS.get_cmdline_user_args() and not "--verify" in OS.get_cmdline_user_args():
         state.water.weather_seed=randi() & 0x7fffffff
+        state.garden.web=state.garden.Web.new()
+        state.garden.census(state.water,state.minute)
         hud.book.load_preferences(hud.book.FILE)
     hud.clock=clock
     hud.cam=cam
     setup_time(canvas)
     canvas.add_child(hud)
+    setup_pad()
     present(0.)
     print("READY | Mossbeck | ",OS.get_name()," | ",DisplayServer.get_name())
     captured=OS.has_feature("editor") and "--capture" in OS.get_cmdline_user_args() and OS.get_environment("SHOT")!=""
     checking="--verify" in OS.get_cmdline_user_args()
     if not checking and not captured and DisplayServer.get_name()!="headless" and not "--capture" in OS.get_cmdline_user_args():
         start_files(Files.location())
+        front_open()
     var trial_id:=OS.get_environment("MOSSBECK_SAVE_TEST").to_int()
     if checking and trial_id>0:verify_files(trial_id,"--read-saves" in OS.get_cmdline_user_args())
     elif checking:verify_release()
@@ -107,6 +110,7 @@ func _notification(what:int) -> void:
     if not is_node_ready():return
     if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
         last_play_usec=0
+        pad_reset()
         leave_window()
     elif what==NOTIFICATION_WM_WINDOW_FOCUS_IN or (what==NOTIFICATION_APPLICATION_FOCUS_IN and get_window().has_focus()):
         return_to_window()
@@ -139,6 +143,16 @@ func finish(result:int=0) -> void:
 func _process(delta:float) -> void:
     var dt:=minf(delta,.10)
     sync_pointer()
+    pad_frame(dt)
+    if hud.welcome and not away:front_tick(dt)
+    if not away:hud.update_drill(dt)
+    if hud.menu=="Valley":
+        last_play_usec=0
+        if not away:
+            hud.ramble.update(dt,(Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move).limit_length())
+            if not hud.ramble.journal:autosave(delta)
+        hud.queue_redraw()
+        return
     if fresh_load:
         # Refresh all visible caches before accepting live movement. Time
         # spent in a dialog or with the app closed is never farm time.
@@ -161,7 +175,7 @@ func _process(delta:float) -> void:
     if not freeze:
         hud.tip_left-=dt
         hold-=dt
-        cam.movement=Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S)).limit_length()
+        cam.movement=(Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move).limit_length()
         if captured or checking:cam.movement=test_move
         if not cam.hud_hold or cam.overhead():
             cam.drag(Vector2(axis(KEY_LEFT,KEY_RIGHT),axis(KEY_UP,KEY_DOWN))*dt*415.,true,false)
@@ -260,6 +274,7 @@ func present(dt:float) -> void:
     equipment.sync(state,cam,farmer,mate,dt,hud.layer,motion.activity)
     climbing_rig.sync(farmer,cam,grove,state.garden.stage(0)==5,planning and (hud.layer==2 or hud.brush>=6))
     lane.idle(dt,state)
+    for person:Node3D in lane.people:person.visible=state.garden.rules.neighbours()
     picking.update_pick(dt,farmer,cam)
     # Draw the selected sky even after mouse-up. Rain and soil can take
     # several frames to replay, but the sun must never jump backwards.
@@ -286,7 +301,7 @@ func present(dt:float) -> void:
     grove.lanterns.sync(weather.dusk)
     weather.drops.visible=weather.drops.emitting and not cam.indoors and cam.view<.8
     weather.drops.speed_scale=motion.rain_speed
-    wildlife.sync(motion,sky_rain,cam.view,cam.position)
+    wildlife.sync(motion,sky_rain,cam.view,cam.position,state.garden,state.sun_direction().y)
     grove.meadow_mat.set_shader_parameter("farm_time",motion.weather)
     land.ground.set_shader_parameter("farm_time",motion.weather)
     land.water.set_shader_parameter("farm_time",motion.weather)
@@ -295,6 +310,8 @@ func present(dt:float) -> void:
     grove.meadow_mat.set_shader_parameter("aerial",maxf(cam.view,intensity))
     grove.meadow_mat.set_shader_parameter("storm",cloud)
     grove.reveal(cut,cam.focus)
+    grove.panels.visible=state.home.panels
+    grove.wand.visible=state.home.lightning
     mate.visible=true
     if cut:
         if state.helper.distance_to(cam.focus)<10.:

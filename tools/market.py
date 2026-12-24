@@ -3,6 +3,7 @@ Build only these GLBs. Reuse the farm palette and vertex paint helpers.
 The wagon origin is its wheel axle, with travel towards local +X.
 """
 from pathlib import Path
+exec(Path(__file__).with_name("dale.py").read_text())
 exec(Path(__file__).with_name("craft.py").read_text().split("# Tree part")[0])
 oak,light,ink,brass,cream='75482e','c8874d','33282c','eda43f','ffe1a3'
 red,green='a33e2e','226461'
@@ -93,8 +94,8 @@ neighbour(True)
 
 # Open loading bay, shiplap, roof seams, sliding doors and spare wheels.
 def store(garage):
-    paint=green if garage else red
-    trim='efd6a6'
+    paint='474d43' if garage else '64604e'
+    trim='9b8b73'
     w=2.84
     box((0,-.62,0),(5.74,1.62,4.64),'766863')
     box((0,.22,0),(5.78,.14,4.66),oak)
@@ -128,11 +129,7 @@ def store(garage):
     box((0,3.741,-2.419),(2.379,.544,.062),green)
     if not garage:
         for x in [-.9,0,.9]:crate(x,.29,-1.31)
-        box((0,4.85,0),(.98,.98,1.13),red)
-        for y in [4.98,5.13,5.28]:box((0,y,-.574),(.66,.065,.08),ink)
-        loft((0,5.34,0),[(0,1.04,1.08),(.59,.046,.046)],'32484c',4,ang=pi/4)
-        bar((0,5.9,0),(0,6.59,0),.035,.029,brass)
-        oval((0,6.61,0),(.075,.075,.075),brass)
+    barn_skin()
     save('cart_house' if garage else 'produce_barn')
 store(True)
 store(False)

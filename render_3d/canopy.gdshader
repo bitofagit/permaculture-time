@@ -10,14 +10,24 @@ uniform vec3 boots;
 uniform vec3 observer;
 uniform float opening;
 uniform bool orchard = false;
+uniform bool nursery = false;
+instance uniform float exposure=1.;
+instance uniform float damage=0.;
+varying float translucent;
+varying vec3 timber;
+varying float woody;
 uniform bool harvested = false;
 uniform bool trace_roots = false;
 varying vec3 world;
 varying vec3 shade;
 
 void vertex() {
-    // tools/craft.py labels the parts explicitly, including fruit stems.
+    // tools/crowns.py attaches each blade to a twig in the same space.
+    // Keep UVs for the attachment, never infer it from vertex colour.
     int part=int(round(UV.x));
+    timber=VERTEX;
+    woody=part==0 ? 1. : 0.;
+    translucent=(part==1 || part==2 || part==6) ? 1. : 0.;
     shade=COLOR.rgb;
     if(part==6){
         // Fir sprays keep their needles through leaf fall. Lighter new tips
@@ -35,7 +45,9 @@ void vertex() {
             amount=smoothstep(onset,onset+.47,growth.x);
             vec3 ochre=mix(vec3(.50,.108,.025),vec3(.91,.49,.062),phase);
             if(part==2) ochre=mix(vec3(.54,.047,.012),vec3(.93,.32,.034),phase);
-            shade=mix(shade,ochre,season.x*.91);
+            // Keep the tonal variation of interior and sunlit sprays.
+            float light=clamp(.25+1.78*shade.g,.39,1.23);
+            shade=mix(shade,ochre*light,season.x*.86);
             shade+=season.z*vec3(.055,.125,.012);
         }else if(part==3){
             amount=growth.y;
@@ -49,12 +61,11 @@ void vertex() {
     float upward=smoothstep(.13,.83,NORMAL.y);
     if(part==6) upward*=smoothstep(.36,.85,NORMAL.y);
     shade=mix(shade,vec3(.78,.87,.95),upward*(.83*season.w+.12*rime));
-    // Lift the low branches while keeping the trunk base and perch fixed.
-    if (orchard) {
-        VERTEX.y += 1.05*smoothstep(.16,1.48,VERTEX.y)*(1.-smoothstep(1.52,4.66,VERTEX.y));
-    }
+    // Root flares and handholds stay fixed. Wind along a stem is
+    // continuous, including on the one-metre normalised nursery meshes.
+    if (nursery) shade=mix(shade,vec3(.27,.117,.034),damage*.36*translucent);
     world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
-    float crown=smoothstep(1.2,6.,VERTEX.y);
+    float crown=nursery ? .40*exposure*smoothstep(.06,1.,VERTEX.y) : smoothstep(1.2,6.,VERTEX.y);
     vec2 sway=breeze*crown*(.105+.073*sin(air_time*1.8-dot(world.xz,breeze)+world.y*.68));
     VERTEX.xz+=vec2(dot(normalize(MODEL_MATRIX[0].xyz).xz,sway),dot(normalize(MODEL_MATRIX[2].xyz).xz,sway));
 }
@@ -69,6 +80,11 @@ void fragment() {
         gap.y *= 0.70;
         if (length(gap) < opening * (1.05 + 0.45*t)) discard;
     }
-    ALBEDO=shade;
+    // Fine, vertical bark furrows fade into the trunk at a distance.
+    vec3 wood=timber*(nursery ? 4. : 1.);
+    float vein=sin(wood.x*51.+sin(wood.z*13.)+wood.y*1.7)+sin(wood.z*75.+sin(wood.y*6.)*.32);
+    float depth=(1.-smoothstep(.009,.076,fwidth(wood.x)+fwidth(wood.z)))*woody;
+    ALBEDO=shade*(1.+.14*vein*depth);
+    BACKLIGHT=shade*translucent*.42;
     ROUGHNESS = 0.88;
 }

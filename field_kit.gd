@@ -1,4 +1,5 @@
 extends Node3D
+var climbing_rig:=preload("res://render_3d/climbing.gd").new()
 const V:=preload("res://sim/valley.gd")
 const Walk:=preload("res://sim/walk.gd")
 const Cam:=preload("res://render_3d/field_camera.gd")

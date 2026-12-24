@@ -1,15 +1,31 @@
 class_name FieldHUD
-extends "res://ui/farms.gd"
-const BAND:=Color("102a28f4")
+extends "res://ui/almanac.gd"
+const BAND:=Color("1a2c26fa")
 const FAINT:=Color("46615a")
 var fixed_light:=false
 var fine_step:=0.
 var last_fine_pointer:=Vector2.INF
 
-func _draw() -> void:
+func _draw()->void:
+    draw_content()
+    pad_overlay()
+
+func draw_content() -> void:
     hits.clear()
     blocks.clear()
     track=Rect2()
+    if menu=="Almanac" or (menu=="Valley" and ramble.journal):
+        spread()
+        return
+    if menu=="Valley":
+        fell_hud()
+        return
+    if menu=="Start":
+        front_view()
+        return
+    if menu=="Laptop":
+        network_view()
+        return
     if menu in ["Farms","Exit failed"]:
         farms_view()
         return
@@ -46,7 +62,7 @@ func _draw() -> void:
     if state.mode==W.Mode.DEV:debug_box()
     if readout:ledger()
     if tip_left>0.:
-        var width:=minf(840.,bold.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+48)
+        var width:=minf(880.,bold.get_string_size(prompt(tip),HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+48)
         panel(Rect2((size.x-width)*.5,93,width,46),NIGHT,20)
         txt(Vector2((size.x-width)*.5,123),tip,19,BRASS,bold,HORIZONTAL_ALIGNMENT_CENTER,width)
     if not cam.overhead() and cam.kind!=Camera.Kind.LENS and cam.climb_shot()<.15:
@@ -56,7 +72,7 @@ func _draw() -> void:
             shelf_prompt()
         elif context!="" or climb_hint!="":
             var t:=climb_hint
-            if context=="house" and t=="":t="E    Field atlas       R    Rest until dawn"
+            if context=="house" and t=="":t="E   Field atlas     J   Laptop     R   Rest until dawn"
             elif context=="water" and t=="":t="E    Inspect water stores"
             panel(Rect2(size.x*.5-191,size.y-(344 if clock.testing else 206),382,47),NIGHT,22)
             centre(Vector2(size.x*.5,size.y-(313 if clock.testing else 175)),t,19,BRASS)
@@ -65,8 +81,7 @@ func _draw() -> void:
 
 func header() -> void:
     plate(Rect2(24,20,611,62),31)
-    drop(Vector2(58,55),13,MINT)
-    txt(Vector2(87,61),"Mossbeck",29,SNOW,display)
+    button("almanac",Rect2(41,31,193,40),"Almanac    Q",false,false,20)
     button("menu",Rect2(250,31,113,40),"Menu   ▾")
     button("water",Rect2(372,31,126,40),"Water   ▾",readout)
     button("plants",Rect2(507,31,110,40),"Plants   K",packet>=0 or (brush>=6 and cam.kind==Camera.Kind.PLAN))
@@ -91,9 +106,11 @@ func header() -> void:
     hits["north"]=Rect2(c-Vector2(40,40),Vector2(80,80))
     var north:=Vector2.UP.rotated(cam.yaw+cam.look_offset-V.NORTH)
     var right:=north.orthogonal()
-    draw_colored_polygon(PackedVector2Array([c+north*17,c+right*6,c-right*6]),BRASS)
-    draw_colored_polygon(PackedVector2Array([c-north*18,c+right*6,c-right*6]),MINT)
-    centre(c+north*24+Vector2(0,5),"N",14,SNOW)
+    draw_colored_polygon(PackedVector2Array([c+north*16,c+right*6,c-right*6]),WINE)
+    draw_colored_polygon(PackedVector2Array([c-north*19,c+right*6,c-right*6]),INK)
+    pinhead(c,2.6)
+    draw_circle(c+north*23,7.,LINEN)
+    centre(c+north*23+Vector2(0,5),"N",14,WINE)
     if clock.testing:
         var p:=Vector2(size.x*.5+71.,51.)
         hits["time_badge"]=Rect2(p-Vector2(140,24),Vector2(280,48))
@@ -106,7 +123,7 @@ func header() -> void:
         var tag:="TIME PIN" if clock.at_pin() else "POSSIBLE FUTURE"
         if hits["time_badge"].has_point(pointer):tag="DRAG FOR SUN"
         centre(p+Vector2(13,6),tag,17,colour,caps)
-    elif state.mode==W.Mode.FARM:
+    elif state.mode==W.Mode.FARM and state.garden.rules.neighbours():
         button("neighbours",Rect2(652,30,218,42),"Neighbours   ·   %d p"%state.trade.pennies)
     elif state.mode!=W.Mode.FARM:
         button("storm",Rect2(size.x*.5-66,30,234,42),W.MODES[state.mode]+"   ·   Test shower",false,clock.testing)
@@ -131,11 +148,13 @@ func weather_board() -> void:
     var readings:=PackedFloat32Array()
     var showers:=PackedInt32Array()
     var cold:=-1
+    var thunder:=-1
     var lo:=-5.
     var high:=5.
     for h:int in 25:
         var t:=base+h*60
         var air:=climate.at(t,f.weather_seed)
+        if W.Home.storm(t,f.weather_seed,air) and thunder<0:thunder=t
         readings.append(air.temp)
         lo=minf(lo,floorf(air.temp)-2.)
         high=maxf(high,ceilf(air.temp)+2.)
@@ -184,6 +203,7 @@ func weather_board() -> void:
     var why:="Temperature, wind and root moisture affect growth. Compare exposed and sheltered plots."
     if cold>=0:why="Growth stops at freezing. Tender leaves can suffer frost damage and need warm hours to recover."
     txt(o+Vector2(36,519),why,18,PALE)
+    if thunder>=0:txt(o+Vector2(475,485),"Lightning possible   ·   "+W.stamp(thunder,false),18,BRASS,bold)
     var reservoir:="Water held as snow    ·    %.1f mm"%(f.snow*.001)
     txt(o+Vector2(36,565),reservoir,18,SNOW,bold)
     txt(o+Vector2(36,592),"Thaw feeds the roof tank, soil and stream. Cold slows the melt.",16,PALE)
@@ -193,6 +213,15 @@ func bottom() -> void:
     var x:=size.x*.5
     panel(Rect2(0,y,size.x,126),BAND,0,Color("937546"))
     blocks.append(Rect2(0,y,size.x,126))
+    draw_rect(Rect2(0,y+2,size.x,3),GILT)
+    draw_line(Vector2(0,y+6),Vector2(size.x,y+6),AMBER,1.)
+    draw_line(Vector2(0,y+119),Vector2(size.x,y+119),GILT,1.)
+    for pos:float in [12.,size.x-12.]:
+        for height:float in [16.,108.]:pinhead(Vector2(pos,y+height),3.4)
+    for pos:float in [x-232.,x+291.]:
+        draw_line(Vector2(pos,y+21),Vector2(pos,y+102),GILT,1.)
+        draw_line(Vector2(pos+3,y+30),Vector2(pos+3,y+93),GILT,1.)
+        pinhead(Vector2(pos+1,y+61),4.)
     var title:="E    Place a gauge" if state.flag<0 else "Follow the rain"
     var sub:="WASD   Walk     Mouse   Look     Hold Ctrl   Pointer"
     if state.flag>=0:
@@ -255,15 +284,15 @@ func bottom() -> void:
     var t:=clock.display_time()
     if analogue:
         var c:=Vector2(x-169,y+62)
-        roundel(c,42)
-        for k:int in 12:
-            var v:=Vector2.UP.rotated(k*TAU/12)
-            draw_line(c+v*28,c+v*33,BRASS,1.8,true)
-        draw_line(c,c+Vector2.UP.rotated(t*TAU/720.)*18,SNOW,4,true)
-        draw_line(c,c+Vector2.UP.rotated(t*TAU/60.)*29,BRASS,2,true)
+        roundel(c,47)
+        for k:int in 4:
+            var v:=Vector2.from_angle(k*TAU/4-PI*.5)
+            centre(c+v*27.+Vector2(0,4),str(12 if k==0 else k*3),11,ETCH,bold)
+        draw_line(c,c+Vector2.UP.rotated(t*TAU/720.)*18,INK,4,true)
+        draw_line(c,c+Vector2.UP.rotated(t*TAU/60.)*29,INK,2,true)
         var hand:=Vector2.UP.rotated(fposmod(t,1.)*TAU)
-        draw_line(c-hand*7,c+hand*32,MINT,1.5,true)
-        draw_circle(c,3.,MINT)
+        draw_line(c-hand*7,c+hand*32,WINE,1.5,true)
+        pinhead(c,3.5)
         hits["clock"]=Rect2(c-Vector2(46,46),Vector2(92,92))
     var width:=222. if analogue else 298.
     var left:=x-109 if analogue else x-185
@@ -487,7 +516,7 @@ func tools() -> void:
 func glass() -> void:
     var a:=smoothstep(0.,1.,cam.lens)
     var o:=Vector2(size.x*.5,size.y*(a-.5))
-    var r:=size.x*.5-25.
+    var r:=minf(size.x*.415,size.y*.535)
     if a<.98:
         var amount:=1.-smoothstep(.52,.98,a)
         var c:=size*.5+Vector2(0.,size.y*(.5-a)*1.29)
@@ -499,12 +528,8 @@ func glass() -> void:
             draw_arc(glass_c,radius,0,TAU,80,Color(BRONZE,amount),21,true)
             draw_arc(glass_c,radius-6.,0,TAU,80,Color(BRASS,amount),4,true)
             draw_arc(glass_c,radius*.79,3.45,4.66,36,Color(SNOW,.63*amount),5,true)
-    draw_arc(o,r,0.,TAU,150,Color(INK,.52),48,true)
-    draw_arc(o,r,0.,TAU,150,BRONZE,16,true)
-    draw_arc(o,r-6,0.,TAU,150,BRASS,3,true)
-    for i:int in 120:
-        var v:=Vector2.from_angle(i*TAU/120.)
-        draw_line(o+v*(r-10),o+v*(r-(32 if i%5==0 else 19)),BRASS,2.,true)
+    draw_arc(o,r+size.x*.51,0.,TAU,196,Color("120e0bdc"),size.x*1.02,true)
+    brass_ring(o,r)
     for k:int in 4:
         var v:=Vector2.from_angle(k*PI*.5)
         draw_line(o+v*17,o+v*38,SNOW,2,true)

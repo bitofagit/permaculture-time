@@ -1,5 +1,6 @@
 """Blender authoring script for Mossbeck's buildings, kit and herb specimens."""
 from pathlib import Path
+exec(Path(__file__).with_name("dale.py").read_text())
 exec(Path(__file__).with_name("craft.py").read_text().split("def tree(")[0])
 R.seed(3138)
 oak='805033'; light='b57a4c'; dark='533b30'; iron='39494e'; brass='d69e4b'; sage='347b70'
@@ -30,6 +31,7 @@ def hut():
         box((s*.34,2.67,1.94),(.22,.19,.06),'f3cf88',-s*.52)
     bar((2.42,2.86,-1.73),(2.42,2.86,1.7),.085,.085,iron)
     bar((2.42,2.86,1.10),(2.53,1.16,1.10),.076,.076,iron)
+    byre_skin()
     save('shed')
 hut()
 def house():
@@ -37,13 +39,13 @@ def house():
     for i in range(24):
         box((0,.03,-2.86+i*.25),(7.65,.073,.234),color('a17149',r(.78,1.1)))
     for s in [-1,1]:
-        box((s*3.9,1.95,0),(.24,4.5,6),'d7c9a2')
+        box((s*3.9,1.95,0),(.24,4.5,6),'796d5d')
         z=s*2.93
-        box((0,3.32,z),(8.,1.84,.27),'d1bd93')
-        face([(-4,4.2,z),(4,4.2,z),(0,6.6,z)],'d1bd93',(0,3,0))
+        box((0,3.32,z),(8.,1.84,.27),'746958')
+        face([(-4,4.2,z),(4,4.2,z),(0,6.6,z)],'746958',(0,3,0))
         for j in [-1,1]:
             for x,w in [(1.46,.78),(3.57,.89)]:
-                box((x*j,1.,z),(w,2.86,.28),'ceb78d')
+                box((x*j,1.,z),(w,2.86,.28),'746958')
             box((2.48*j,.28,z),(1.35,1.3,.28),'bea97d')
             box((2.48*j,.92,z),(1.55,.12,.59),dark)
             box((2.48*j,1.66,z),(.09,1.44,.12),dark)
@@ -85,6 +87,7 @@ def house():
         box((3.66,1.21+k*.53,.29),(.42,.058,1.27),dark)
         for j in range(6):
             box((3.59,1.42+k*.53,-.22+j*.18),(.29,r(.23,.42),.154),R.choice([sage,brass,'a44439']))
+    farmhouse_skin()
     save('home')
 house()
 loft((0,0,0),[(-.26,.39,.39),(.08,.42,.42),(.65,.49,.49),(1.12,.43,.43)],'91613b',18)

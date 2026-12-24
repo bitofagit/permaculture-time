@@ -18,6 +18,12 @@ static func seasons(minute:int) -> float:
     var date:=floori(float(minute)/Season.DAY)+Season.START_DAY
     return floorf(date/365.)+smoothstep(75.,265.,posmod(date,365))-1.
 
+static func breadth(kind:String,start_years:int,elapsed:float) -> float:
+    # Keep the narrow habit of upright species. Forest age is an estimate.
+    var age_ratio:=(start_years+maxf(0.,elapsed))/BASE_YEARS[kind]
+    var young:=.91 if kind in ["fir","poplar"] else .78
+    return lerpf(young,1.11,smoothstep(.48,1.63,age_ratio))
+
 static func growth(kind:String,start_years:int,elapsed:float) -> Vector3:
     var t:=maxf(0.,elapsed)
     # f(t) = pace*t/(1 + k*t). Older trees begin more slowly and

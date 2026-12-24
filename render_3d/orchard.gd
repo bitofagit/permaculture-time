@@ -16,6 +16,8 @@ var solids: Array[Vector3] = []
 var flocks: Array[Node3D] = []
 var tree_source := "built-in"
 var oak: Node3D
+var panels:Node3D
+var wand:Node3D
 var props:Array[Node3D]=[]
 var stones_group:MultiMeshInstance3D
 var cutaway:=false
@@ -32,8 +34,17 @@ static func obj(asset:String) -> Node3D:
     var scene := load("res://art/"+asset+".glb") as PackedScene
     return scene.instantiate() as Node3D
 
+static func crown_asset(asset:String,p:Vector2) -> String:
+    var choice:=0
+    if asset in ["ash","poplar","rowan"]:
+        choice=posmod(roundi(p.x*731.+p.y*179.-p.x*p.y*11.7),4 if asset=="ash" else 2)
+    elif asset=="fir" and p==V.FIRS[1]:choice=1
+    return asset if choice==0 else asset+"_"+str(choice)
+
 func place(asset:String,p:Vector2,size:float=1.,angle:float=0.) -> Node3D:
-    var n := obj(asset)
+    # Choose a crown without drawing from the valley RNG. The same tree
+    # must still cast the same simulated shelter and validate old saves.
+    var n := obj(crown_asset(asset,p))
     if asset in OUTDOORS:
         for piece:Node in n.get_children():
             var mesh:=piece as MeshInstance3D
@@ -111,7 +122,10 @@ func age_trees(w:Walk,minute:int) -> void:
     last_season=elapsed
     for p:Vector2 in trees:
         var gain:=Age.growth(w.tree_species[p],w.tree_years_at_start[p],elapsed)
-        trees[p].scale=base_scale[p]*gain
+        # A young crown gains spread relative to its leader as it fills
+        # out. This is absolute from the original age, including on rewind.
+        var shape:=Age.breadth(w.tree_species[p],w.tree_years_at_start[p],elapsed)
+        trees[p].scale=base_scale[p]*gain*Vector3(shape,1.,shape)
 
 func setup(custom:String,w:Walk) -> void:
     rnd.seed=31216
@@ -122,7 +136,18 @@ func setup(custom:String,w:Walk) -> void:
     print("Orchard asset: ",tree_source)
     register_tree(w,V.TREE,"apple",oak,.7)
     var gate:=place("gate",Vector2(0,V.GATE),1.,0)
+    # Span the existing stores with an open cart passage. The stone is
+    # part of the wall, inside the existing collision envelope.
+    var link:=place("ginnel",Vector2(.1,32.5))
+    link.position.y=V.height(-5.9,31.35)
+    place("watcher",Vector2(-8.6,V.GATE+.255))
     var house:=place("home",V.BARN)
+    panels=obj("solar")
+    wand=obj("storm_wand")
+    house.add_child(panels)
+    house.add_child(wand)
+    house.add_child(obj("workstation"))
+    wand.hide()
     var shed:=place("shed",V.SHED)
     lanterns.setup(gate,house,shed)
     place("well",V.WELL)
@@ -298,7 +323,9 @@ func sow() -> void:
             var z:=rnd.randf_range(-39,39)
             var p:=Vector2(x,z)
             var grain:=sin(x*1.42+z*.77)+sin(z*1.8+x*.42)
-            if absf(z-V.lane(x))<1.64 or V.loading_bay(p):continue
+            var strip:=absf(z-V.lane(x))
+            if (strip<1.52 and (strip>.29 or absf(x)<9.)) or V.loading_bay(p):continue
+            if z>29. and z<35.8 and absf(x)<9.:continue
             if V.shed(p) or p.distance_to(V.MINT)<.64 or p.distance_to(V.NETTLE)<.64:continue
             if V.clay(x,z)>rnd.randf_range(.36,.9) or p.distance_to(V.BARN)<5: continue
             if kind and grain<.38:continue

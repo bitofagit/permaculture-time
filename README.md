@@ -1,6 +1,10 @@
-# P4S · Mossbeck 0.2.23
+# P4S · Mossbeck 0.2.25
 
 A field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Time stops when you leave.
+
+## The valley and the orchard
+
+**Q** opens the almanac, **K → Forest garden** shows planting examples and **F4** opens the valley from level ground in the present. In the valley use G to watch, E to interact, B for the bestiary and F4 to return. At home, J opens the laptop. The guide under Esc adapts to gamepad input. Start menu Settings shows the connected controller and swaps confirm and back. See [the field notes](docs/FIELD_NOTES.md) for plant selection, physics limits, research and developer guidance.
 
 ## Saving the farm
 
@@ -131,7 +135,7 @@ The rack layout is a local preference. It survives closing the game. Farm progre
 
 ## Mouse look
 
-The camera follows the mouse as soon as the game starts. Both walking views work this way with empty hands, tools or goggles. V switches perspective. Press Tab to use the clock and other buttons. Press Tab again or click the landscape to resume looking. Escape opens the menu and releases the mouse. Click the landscape behind the opening pause menu or press Escape again to resume. If you switch windows while looking around or after pressing Escape, clicking back restores mouse look. The return click leaves tools and lenses alone. Maps, the Tab cursor, settings, the catalogue and confirmations stay open when you switch away.
+The camera follows the mouse after you enter your farm. Both walking views work this way with empty hands, tools or goggles. V switches perspective. Press Tab to use the clock and other buttons. Press Tab again or click the landscape to resume looking. Escape opens the menu and releases the mouse. Click the landscape behind the opening pause menu or press Escape again to resume. If you switch windows while looking around or after pressing Escape, clicking back restores mouse look. The return click leaves tools and lenses alone. Maps, the Tab cursor, settings, the catalogue and confirmations stay open when you switch away.
 
 ## Turning a row
 
@@ -185,7 +189,7 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 | Weather | F3, or Ctrl and click the weather. Escape closes the outlook |
 | Time | T or drag the clock to start. T asks to hop off. Backspace rewinds to the pin. Click the clock or C for digital or analogue |
 | Playback | O, Play button or Space on the map, F cycles 1×, 4×, 16×, 48×, 240×, 960×, 2880×. Shift + F cycles backwards. Y switches direction in a trial |
-| Pause menu | Escape or J. Rules opens Farm, Creative and Dev. Save & load or F5 opens saved farms. Q saves and quits from the guide |
+| Pause menu | Escape or J. Rules opens Farm, Creative and Dev. Save & load or F5 opens saved farms. Q opens the almanac. Use Save & quit to exit |
 | Other controls | Home to gate, H interface, M sound, L graphics, F11 full screen. Dev F6 shed, F7 farmhouse, F8 hollow |
 
 ## Run and check

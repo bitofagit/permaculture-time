@@ -6,8 +6,8 @@ func destination() -> String:
     if clock.testing or cam.kind!=Cam.Kind.WALK or not cam.on_field() or cam.view>.02:return ""
     var p:=state.player
     if p.y<23.4:return ""
-    if p.distance_to(V.MABEL)<2.24 and (V.MABEL-p).dot(cam.forward())>0.:return "Mabel"
-    if p.distance_to(V.KIT)<2.24 and (V.KIT-p).dot(cam.forward())>0.:return "Kit"
+    if state.garden.rules.neighbours() and p.distance_to(V.MABEL)<2.24 and (V.MABEL-p).dot(cam.forward())>0.:return "Mabel"
+    if state.garden.rules.neighbours() and p.distance_to(V.KIT)<2.24 and (V.KIT-p).dot(cam.forward())>0.:return "Kit"
     if p.distance_to(V.POST)<1.7:return "Sign"
     if p.y>29.52 and p.y<=31.17 and absf(p.x-V.STORE.x)<2.98:return "Barn"
     if p.y>29.52 and p.y<=31.17 and absf(p.x-V.GARAGE.x)<2.98:return "Garage"
@@ -16,6 +16,12 @@ func destination() -> String:
     return ""
 
 func village_open(place:String) -> void:
+    if place in ["Mabel","Kit","Neighbours"] and not state.garden.rules.neighbours():
+        hud.toast("Solo scenario   ·   Neighbour requests are off")
+        return
+    if place in ["Garage","Sign","Market","Ride"] and not state.garden.rules.market():
+        hud.toast("The market is closed in this scenario")
+        return
     if place.is_empty() or clock.testing or clock.confirm or hud.resting:return
     hud.place=place
     hud.menu="Village"

@@ -23,11 +23,16 @@ var multiplier:=1.
 var origin:=0
 var season_end:=0
 
+var wind_factor:=1.
+
 func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,index:int=-1) -> void:
     annual=not card.perennial
     origin=now
     season_end=now+365*DAY
     initial_age=card.levels[stage]
+    if garden:
+        multiplier=garden.rules.speed(card.is_tree,card.perennial)*(1.+.1*garden.rules.help_count)
+        wind_factor=garden.rules.wind()
     var health:=1.
     if garden and index>=0:
         initial_age=garden.ages[index]
@@ -35,6 +40,12 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
         multiplier=garden.rate(index)*.1
         season_end=garden.planted_at[index]+365*DAY
     first=card.stage_at(initial_age)
+    if garden:multiplier*=1.+.01*garden.rules.values[garden.rules.WILDLIFE]*garden.web.effect(card.id,first,card.is_tree)
+    if garden:
+        # The forecast freezes current neighbours for this quick preview.
+        # A time trial, by contrast, lets canopies actually close.
+        var effect:=garden.structure[index] if index>=0 else garden.profile(card,G.V.position_of(i),-1,false).change
+        multiplier*=1.+.01*effect
     phase_start=card.phase(initial_age)
     var site:=water.patch
     var drain:=water.drainage[i]
@@ -95,7 +106,7 @@ func project(water:G.Field,i:int,card:G.Card,potential:float,scenario:int) -> Pa
         var wet:=water.patch.moisture(soil,pool,card)
         if d>=WINDOW-14:steady+=wet/14.
         var temp:=Climate.normal(t)+scenario*3.
-        speed=rate*Climate.growth(card.season,temp,water.patch.wind[i]*(23.-scenario*7.),.4-scenario*.25)
+        speed=rate*Climate.growth(card.season,temp,water.patch.wind[i]*(23.-scenario*7.)*wind_factor,.4-scenario*.25)
         var ticks:=floori(S.gain(card.season,t,DAY,10)*speed*wet)
         while k<6 and age+ticks>=card.levels[k]:
             result[k]=S.target(card.season,t,ceili((card.levels[k]-age)/(speed*wet)))

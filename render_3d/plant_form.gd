@@ -3,7 +3,7 @@ extends RefCounted
 const G:=preload("res://sim/garden.gd")
 const BEAN_HEIGHT:Array[float]=[0.,.21,.51,.84,.96,1.]
 const HEIGHT:Array[float]=[0.,.085,.32,.65,.90,1.]
-const WOOD:Array[float]=[0.,.021,.18,.52,.91,1.]
+const WOOD:Array[float]=[0.,.021,.18,.52,1.,1.]
 
 static func scale_at(card:G.Card,phase:float) -> float:
     var curve:=BEAN_HEIGHT if card.id=="broad_bean" else (WOOD if card.labels==G.TREE else HEIGHT)
@@ -11,6 +11,19 @@ static func scale_at(card:G.Card,phase:float) -> float:
     return maxf(.001,lerpf(curve[i],curve[i+1],phase-i))
 
 static func parts(plant:Node3D,phase:float) -> void:
+    if plant.has_meta("crown"):
+        # Only one woody framework casts shadows. The reproductive spray
+        # shares branch positions with the established frame. Harvest removes
+        # the crop, without cutting the tree back to a juvenile shape.
+        var step:=clampi(floori(phase),1,5)
+        if plant.get_meta("crown")==step:return
+        plant.set_meta("crown",step)
+        var frame:String=["Shoot","Sapling","Young","Established","Established"][step-1]
+        for n:Node in plant.get_children():
+            var m:=n as MeshInstance3D
+            if not m:continue
+            m.visible=str(m.name).begins_with(frame) or (step==5 and (str(m.name).begins_with("Display") or str(m.name).begins_with("CrownTips")))
+        return
     for child:Node in plant.get_children():
         var piece:=child as Node3D
         if not piece:continue

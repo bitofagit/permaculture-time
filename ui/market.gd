@@ -6,7 +6,7 @@ var slip:=""
 var item:=-1
 
 func behind_name(pt:Vector2) -> bool:
-    if state.player.y<13.:return false
+    if not state.garden.rules.neighbours() or state.player.y<13.:return false
     for p:Vector2 in [V.MABEL,V.KIT]:
         if state.player.distance_to(p)>11.:continue
         var top:=V.point(p,2.11)
@@ -16,7 +16,7 @@ func behind_name(pt:Vector2) -> bool:
     return false
 
 func neighbours_in_sight() -> void:
-    if cam.view>.1 or context!="" or state.player.y<13.:return
+    if not state.garden.rules.neighbours() or cam.view>.1 or context!="" or state.player.y<13.:return
     for i:int in 2:
         var p:=V.MABEL if i==0 else V.KIT
         if state.player.distance_to(p)>11.:continue

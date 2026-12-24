@@ -64,6 +64,7 @@ var seed_stage:=5
 var study:=false
 var study_age:=5
 var log_open:=false
+var forest_open:=false
 var entry:=0
 var crop_focus:=-1
 var can_sow:=false
@@ -83,8 +84,9 @@ func tabs(o:Vector2) -> void:
     blocks.append(Rect2(Vector2.ZERO,size))
     plate(Rect2(o,Vector2(1070,658)),24)
     txt(o+Vector2(34,56),"The plant book",38,SNOW,display)
-    button("pages",Rect2(o+Vector2(393,23),Vector2(185,44)),"Plants   ·   33",not log_open)
-    button("journal",Rect2(o+Vector2(589,23),Vector2(238,44)),"Field journal   %d / 12"%known_notes(),log_open)
+    button("pages",Rect2(o+Vector2(343,23),Vector2(126,44)),"Plants   ·   33",not log_open and not forest_open)
+    button("forest",Rect2(o+Vector2(479,23),Vector2(171,44)),"Forest garden",forest_open)
+    button("journal",Rect2(o+Vector2(660,23),Vector2(216,44)),"Field journal   %d / 12"%known_notes(),log_open)
     button("shut",Rect2(o+Vector2(889,23),Vector2(146,44)),"Close   Esc")
     draw_line(o+Vector2(33,85),o+Vector2(1036,85),EDGE,1.5)
 
@@ -94,6 +96,9 @@ func book_view() -> void:
         return
     var o:=size*.5-Vector2(535,329)
     tabs(o)
+    if forest_open:
+        forest_guide(o)
+        return
     if log_open:
         notebook(o)
         return
@@ -124,7 +129,7 @@ func book_view() -> void:
     panel(Rect2(pic+Vector2(94,7),Vector2(132,31)),INK,14)
     centre(pic+Vector2(160,29),"Inspect in 3D",16,BRASS)
     hits["study"]=Rect2(pic,Vector2(320,398))
-    centre(pic+Vector2(160,348),card.layer.capitalize()+"   ·   "+("Perennial" if card.perennial else "Annual"),17,INK)
+    centre(pic+Vector2(160,348),G.STRATA[card.band]+"   ·   "+("Perennial" if card.perennial else "Annual"),17,INK)
     centre(pic+Vector2(160,377),"Root radius   %.2f m"%card.radius,16,Color("625636"))
     var a:=o+Vector2(664,139)
     txt(a,card.title,30,SNOW,display)
@@ -241,6 +246,7 @@ func planting_overlay() -> void:
     if ghost_kind<0 or cam.is_position_behind(gem):return
     var pt:=cam.unproject_position(gem)
     if can_sow:
+        plant_section()
         var pulse:=sin(Time.get_ticks_msec()*.004)*.5+.5
         var shine:=pt+Vector2(9,-11) if not cam.overhead() else pt+Vector2(6,-7)
         for i:int in range(6,0,-1):
@@ -364,3 +370,80 @@ func field_study() -> void:
     draw_multiline_string(ui,right+Vector2(0,549),hint,HORIZONTAL_ALIGNMENT_LEFT,390,18,-1,PALE)
     draw_line(right+Vector2(0,597),right+Vector2(390,597),EDGE,1.5)
     draw_multiline_string(ui,right+Vector2(0,630),card.observe,HORIZONTAL_ALIGNMENT_LEFT,390,19,-1,MINT)
+
+# A deliberately short route into the full catalogue. Heights and radii
+# belong to the same cards that create the 3D plants and root circles.
+const DESIGNS:Array[Array]=[
+    ["Orchard edge","apple","blackcurrant","alpine_strawberry","Start by the old apple. Try the currant at the edge of its crown and strawberries in the gap. Compare with open ground."],
+    ["A spring woodland","damson","gooseberry","wild_garlic","Try low spring growth under a deciduous crown. Leave space to reach the berries. Garlic is a seasonal cover."],
+    ["Hedgerow flowers","hawthorn","hazel","white_clover","Give the hazel room to spread. Put clover on the bright side of the hedge and watch pollinator activity in the almanac."],
+    ["The sunny side","apple","broad_bean","daikon","Try the original Orchard Trinity. Keep the bean outside deep shade while its root circle still meets the apple. A root crop leaves bare ground after harvest."]
+]
+var design:=0
+const LEAVES:Array[Color]=[Color("44644a"),Color("8a9a54"),Color("a86436")]
+
+func section_tree(p:Vector2,h:float,w:float,index:int)->void:
+    var wood:=Color("735233")
+    draw_line(p,p+Vector2(0,-h*.73),wood,clampf(w*.14,2.,11.),true)
+    for i:int in 7:
+        var t:=float(i-3)/3.
+        var spread:=w*Vector2(t*.75,0.)-Vector2(0,h*(.72-.31*absf(t)))
+        var q:=p+spread
+        draw_line(p+Vector2(0,-h*.26),q,wood,maxf(1.,w*.038),true)
+        var colour:=LEAVES[index].lightened(float((i*5)%7)*.028)
+        var radius:=minf(h*.28,w*(.36-.065*absf(t)))
+        draw_circle(q,radius,colour,true,-1.,true)
+        draw_arc(q,radius,2.2,5.3,24,Color("34483699"),1.,true)
+        if index<2:draw_circle(q+Vector2(-3,3),clampf(radius*.13,1.,4.),FOX_RED,true,-1.,true)
+
+const FOX_RED:=Color("aa4329")
+func forest_guide(o:Vector2)->void:
+    var mix:=DESIGNS[design]
+    var page:=o+Vector2(32,108)
+    panel(Rect2(page,Vector2(486,415)),LINEN,12,GILT)
+    txt(page+Vector2(24,40),"MATURE HEIGHT    /    METRES",14,ETCH,caps)
+    for tick:int in 6:
+        var p:=page+Vector2(39,352-tick*55)
+        draw_line(p,p+Vector2(421,0),Color("79634255"),1.,true)
+        txt(p+Vector2(-22,5),str(tick),14,ETCH,bold)
+    draw_line(page+Vector2(39,352),page+Vector2(460,352),ETCH,2.,true)
+    var info:=o+Vector2(550,108)
+    txt(info+Vector2(0,27),str(mix[0]),32,SNOW,display)
+    for i:int in 3:
+        var id:String=mix[i+1]
+        var card:=G.cards[G.ids[id]]
+        var at:=page+Vector2(157+i*125,351)
+        section_tree(at,card.height*55.,card.radius*51.,i)
+        draw_circle(at,4.,ETCH,true,-1.,true)
+        centre(at+Vector2(0,34),str(i+1),19,ETCH,bold)
+        var r:=info+Vector2(0,52+i*80)
+        button("mix_pick"+str(i),Rect2(r,Vector2(483,69)),"")
+        txt(r+Vector2(16,27),str(i+1)+"    "+G.STRATA[i].to_upper(),14,BRASS,caps)
+        txt(r+Vector2(15,53),card.title,20,SNOW,bold)
+        txt(r+Vector2(337,43),"%.2f m    →"%card.height,19,MINT,bold)
+    draw_multiline_string(ui,info+Vector2(0,320),str(mix[4]),HORIZONTAL_ALIGNMENT_LEFT,475.,18,5,PALE)
+    button("mix_prev",Rect2(o+Vector2(32,555),Vector2(111,46)),"Previous")
+    centre(o+Vector2(202,584),"%d / %d"%[design+1,DESIGNS.size()],18,BRASS)
+    button("mix_next",Rect2(o+Vector2(256,555),Vector2(111,46)),"Next")
+    draw_multiline_string(ui,o+Vector2(418,569),"Choose a plant to open its card. Aim on the farm to see the three layers at that spot. Try one change at a time.",HORIZONTAL_ALIGNMENT_LEFT,610.,19,3,MINT)
+
+func plant_section()->void:
+    if growing or cam.kind==Camera.Kind.LENS:return
+    var g:=state.garden
+    var card:=G.cards[ghost_kind]
+    var plan:=g.profile(card,aim_point)
+    var pos:=Vector2(30,166)
+    if cam.overhead():pos=Vector2(290,173)
+    var r:=Rect2(pos,Vector2(293,208))
+    # A passive preview must never swallow the click that plants the seed.
+    panel(r,NIGHT,12,GILT)
+    txt(pos+Vector2(15,28),"AT MATURITY",14,BRASS,caps)
+    txt(pos+Vector2(203,29),"%+d%%"%plan.change if plan.change else "even",18,MINT if plan.change>=0 else BRASS,bold)
+    for i:int in 3:
+        var p:=pos+Vector2(21,56+29*i)
+        var present:=bool(plan.mask&(1<<i))
+        draw_circle(p,6.,BRASS if i==card.band else (MINT if present else DIM),present,-1. if present else 1.3,true)
+        txt(p+Vector2(17,6),G.STRATA[i],17,SNOW,bold)
+        txt(p+Vector2(163,6),"Proposed" if i==card.band else ("In reach" if present else "Open"),16,BRASS if i==card.band else MINT,ui)
+    draw_line(pos+Vector2(17,135),pos+Vector2(274,135),EDGE)
+    draw_multiline_string(ui,pos+Vector2(16,161),plan.verdict(),HORIZONTAL_ALIGNMENT_LEFT,260.,17,2,SNOW)

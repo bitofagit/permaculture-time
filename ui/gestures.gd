@@ -11,6 +11,7 @@ var activation_frame:=-1
 func leave_window() -> void:
     if away or closing:return
     end_growth()
+    hud.slider=-1
     # Losing focus can swallow the key-up, especially on macOS.
     cam.hud_hold=false
     release_pointer()
@@ -30,6 +31,7 @@ func return_to_window() -> void:
     sync_pointer()
 
 func looking() -> bool:
+    if hud.menu=="Valley":return not away and not hud.ramble.journal and not closing and not checking
     return not away and not cam.hud_hold and not cam.overhead() and not cam.free_pointer and hud.menu=="" and not clock.confirm and not closing and not checking
 
 func release_pointer() -> void:
@@ -62,6 +64,10 @@ func scroll(amount:float) -> void:
 
 func _unhandled_input(event:InputEvent) -> void:
     if closing or away:return
+    if hud.menu=="Valley":
+        rambler_input(event)
+        sync_pointer()
+        return
     var key:=event as InputEventKey
     if key and (key.keycode==KEY_SHIFT or key.physical_keycode==KEY_SHIFT) and dragging=="scrub":
         if not key.echo:scrub_precision(key.pressed)
@@ -121,6 +127,11 @@ func _unhandled_input(event:InputEvent) -> void:
             else:action(key.keycode)
             sync_pointer()
         return
+    if hud.menu=="Start" and hud.slider>=0:
+        if event is InputEventMouseButton and not (event as InputEventMouseButton).pressed:hud.slider=-1
+        elif event is InputEventMouseMotion and hud.front=="custom":
+            hud.adjust_slider(hud.slider,(event as InputEventMouseMotion).position.x)
+            return
     if hud.menu=="Plants" and hud.study:
         study_input(event)
         return

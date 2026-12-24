@@ -14,6 +14,12 @@ const FRUIT:Array[String]=["Seed","Shoot","Leaves","Flowers","Fruit set","Harves
 const BEAN:Array[String]=["Seed","Shoot","Leaves","Flowers","Pods","Harvest"]
 const TREE:Array[String]=["Planted","Shoot","Sapling","Young tree","Established","Mature"]
 const ROOT:Array[String]=["Seed","Shoot","Leaves","Swelling","Filling out","Harvest"]
+# Structural layers are separate from the original five challenges.
+# A low rosette can fill the bottom band without being a spreading mulch.
+const STRATA:Array[String]=["Canopy","Understorey","Ground"]
+const OPEN_SUN:=["tomato","squash","rosemary","sweetcorn","climbing_bean","broad_bean"]
+const EDGE_CROPS:=["blackcurrant","gooseberry","yorkshire_rhubarb","wild_garlic","alpine_strawberry"]
+const COVER:=["white_clover","alpine_strawberry","wild_garlic","grass","squash"]
 const PLANT:=6
 const DRY:=1
 const WET:=2
@@ -23,6 +29,7 @@ class Card:
     var id:String
     var title:String
     var layer:String
+    var band:=1
     var observe:String
     var height:float
     var radius:float
@@ -38,6 +45,10 @@ class Card:
         id=row["id"]
         title=row["title"]
         layer=row["layer"]
+        # Keep persistent species IDs and the source catalogue stable.
+        if id in ["tomato","himalayan_balsam","nettle","reed","comfrey_b14"]:layer="understory"
+        if layer=="ground":band=2
+        elif layer=="canopy":band=0
         observe=row["observe"]
         height=row["height"]
         radius=row["spread"]
@@ -69,6 +80,9 @@ class Card:
 static var cards:Array[Card]=[]
 static var ids:Dictionary[String,int]={}
 # Indices in the parallel arrays refer to individual plants, basket to species.
+const Web:=preload("res://sim/food_web.gd")
+var web:=Web.new()
+var rules:=preload("res://sim/scenario.gd").new()
 var kinds:=PackedInt32Array()
 var sites:=PackedVector2Array()
 var ages:=PackedInt32Array()
@@ -82,6 +96,71 @@ var vigour:=PackedFloat64Array()
 var guild:=PackedInt32Array()
 var basket:=PackedInt32Array()
 var journal:=0
+# A disposable cache. Rebuild on emergence, canopy closure, harvest and
+# restore. O(n²) on those changes, O(1) per plant in each growing minute.
+var structure:=PackedInt32Array()
+class Profile:
+    var mask:=0
+    var shaded:=false
+    var crowded:=false
+    var covered:=false
+    var change:=0
+    var partner:=""
+    var anchor:=-1
+    func verdict()->String:
+        if crowded:return "Crowded roots. Try a wider gap."
+        if change<0:return "Needs sun. Try the canopy edge."
+        if change>0:return "Sheltered crop with low cover."
+        if mask==7 and not covered:return "Three heights. Try spreading cover."
+        if mask==7:return "Three layers within reach."
+        if not mask&1:return "Open sky. Try an orchard tree."
+        if not mask&2:return "Room for a fruit bush."
+        return "Room for low cover."
+
+func profile(c:Card,p:Vector2,skip:int=-1,future:bool=true)->Profile:
+    var plan:=Profile.new()
+    plan.mask=1<<c.band
+    plan.covered=c.id in COVER
+    var distance:=INF
+    if c.band==0:plan.anchor=skip
+    for i:int in sites.size():
+        if i==skip or (not future and stage(i)==0):continue
+        var other:=card(i)
+        var reach:=other.radius+c.radius
+        var d:=p.distance_squared_to(sites[i])
+        if d>reach*reach:continue
+        if other.band==c.band and d<.25*reach*reach:
+            plan.crowded=true
+            plan.partner=other.title
+        if other.band==0 and (future or stage(i)>=4) and d<distance and c.band!=0:
+            plan.anchor=i
+            distance=d
+            plan.shaded=d<other.radius*other.radius
+    # Every layer must reach the same tree. A chain of remote companions
+    # cannot confer a benefit on the opposite end of the field.
+    var centre:=p
+    var rad:=c.radius
+    if plan.anchor>=0:
+        centre=sites[plan.anchor]
+        rad=card(plan.anchor).radius
+    for i:int in sites.size():
+        if i==skip or (not future and stage(i)==0):continue
+        var other:=card(i)
+        if not future and other.band==0 and stage(i)<4:continue
+        var reach:=rad+other.radius
+        if centre.distance_squared_to(sites[i])<=reach*reach:
+            plan.mask|=1<<other.band
+            if other.id in COVER:plan.covered=true
+    if plan.crowded:plan.change=-12
+    elif plan.shaded and c.id in OPEN_SUN:plan.change=-10
+    elif plan.mask==7 and plan.covered and c.id in EDGE_CROPS:plan.change=5
+    return plan
+
+func refresh_structure()->void:
+    structure.resize(sites.size())
+    for i:int in sites.size():
+        structure[i]=profile(card(i),sites[i],i,false).change if stage(i)>0 else 0
+
 
 func _init(with_tree:bool=true) -> void:
     if cards.is_empty():
@@ -137,6 +216,7 @@ func has_partner(core:int,kind:int) -> bool:
     return false
 
 func refresh() -> void:
+    refresh_structure()
     for i:int in sites.size():
         guild[i]=-1
         var g:=recipe(kinds[i])
@@ -165,7 +245,10 @@ func plant(kind:int,p:Vector2,initial:int,minute:int=0) -> bool:
     refresh()
     return true
 
-func rate(i:int) -> int:return MULT[guild[i]] if guild[i]>=0 else 10
+func rate(i:int) -> int:
+    var base:=MULT[guild[i]] if guild[i]>=0 else 10
+    if not rules.active:return base
+    return (base+rules.help_count)*rules.speed(card(i).is_tree,card(i).perennial)
 func yield_count(i:int) -> int:
     return card(i).units+(int(BONUS[guild[i]]) if guild[i]>=0 else 0)
 
@@ -176,7 +259,10 @@ func harvest(i:int) -> int:
     basket[kinds[i]]+=amount
     journal|=1<<6
     if card(i).perennial:
-        ages[i]=maxi(card(i).levels[3],card(i).span()-155*Season.UNIT)
+        # Fruit comes off the established framework. A shorter fruit
+        # cycle must not make an adult damson a juvenile again.
+        var threshold:=4 if card(i).is_tree else 3
+        ages[i]=maxi(card(i).levels[threshold],card(i).span()-155*Season.UNIT)
     else:
         kinds.remove_at(i)
         sites.remove_at(i)
@@ -214,9 +300,32 @@ func response(i:int,water:Field,minute:int) -> float:
     var roots:=site.moisture(water.absorbed[cell],water.surface[cell],card(i))
     var air:=water.climate.at(minute,water.weather_seed)
     var local_temp:=air.temp+(site.sun[cell]-.75)*1.8-site.wind[cell]*.7
-    var climate:=water.climate.growth(card(i).season,minf(air.temp,local_temp),air.gust*site.wind[cell],air.cloud)
+    var climate:=water.climate.growth(card(i).season,minf(air.temp,local_temp),air.gust*site.wind[cell]*rules.wind(),air.cloud)
     var recovery:=1.-.42*frost[i]/1440.
-    return minf(1.,base*roots*climate*recovery*site.realised(water.weather_seed,cell,minute))
+    var growth:=minf(1.,base*roots*climate*recovery*site.realised(water.weather_seed,cell,minute))
+    return growth*(1.+.01*wildlife(i))*(1.+.01*structure[i])
+
+func wildlife(i:int)->int:
+    var c:=card(i)
+    return rules.values[rules.WILDLIFE]*web.effect(c.id,stage(i),c.is_tree)
+
+func census(water:Field,minute:int)->void:
+    var day:=floori(minute/1440.)
+    if day==web.today[Web.DAY]:return
+    var month:=Season.month(minute)
+    var bloom:=0
+    var hosts:=0
+    var cover:=0
+    var tips:=0
+    for i:int in sites.size():
+        var c:=card(i)
+        var phase:=stage(i)
+        if Web.flowers(c.id,phase,month):bloom+=1
+        if c.id in Web.TENDER and phase>0:hosts+=1
+        if (c.is_tree or c.id in ["bramble","blackcurrant","gooseberry"]) and phase>=3:cover+=1
+        if c.is_tree and phase in [1,2,3]:tips+=1
+    var air:=water.climate.at(day*1440+7*60,water.weather_seed)
+    web.survey(day,air.temp,air.gust,bloom,hosts,cover,tips)
 
 func develop(i:int,water:Field,start:int,minutes:int) -> void:
     var c:=card(i)
@@ -225,7 +334,7 @@ func develop(i:int,water:Field,start:int,minutes:int) -> void:
         var step:=mini(minutes,60-posmod(start,60))
         var air:=water.climate.at(start,water.weather_seed)
         if ages[i]>=c.levels[1] and air.temp<water.climate.threshold(c.season):
-            frost[i]=mini(1440,frost[i]+step)
+            frost[i]=mini(1440,frost[i]+step*rules.values[rules.FROST])
         elif air.temp>5. and frost[i]>0:
             # Recover by minute so a long jump gives the same growth as
             # stepping through an hour with injured leaves.
@@ -244,6 +353,17 @@ func develop(i:int,water:Field,start:int,minutes:int) -> void:
         start+=step
 
 func advance(water:Field,start:int,minutes:int=1) -> void:
+    # A coarse forecast may start at 23:47. Close the old day with its
+    # original food web before sampling the next one, even for long leaps.
+    while minutes>0:
+        census(water,start)
+        var step:=mini(minutes,1440-posmod(start,1440))
+        advance_today(water,start,step)
+        minutes-=step
+        start+=step
+    census(water,start)
+
+func advance_today(water:Field,start:int,minutes:int)->void:
     var update:=false
     for i:int in sites.size():
         var was:=stage(i)
@@ -258,7 +378,7 @@ func advance(water:Field,start:int,minutes:int=1) -> void:
         develop(i,water,start,minutes)
         if stage(i)!=was:
             journal|=1<<10
-            if was==0:update=true
+            if was==0 or (was<4 and stage(i)>=4 and card(i).band==0):update=true
     if update:refresh()
 
 func pack() -> Array:return [kinds,sites,ages,strain,guild,basket,journal,remainder,vigour,planted_at,frost]
@@ -274,3 +394,4 @@ func restore(a:Array) -> void:
     vigour=a[8]
     planted_at=a[9]
     frost=a[10]
+    refresh_structure()

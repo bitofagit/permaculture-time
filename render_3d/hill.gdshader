@@ -56,11 +56,26 @@ void fragment(){
   vec3 dirt=mix(vec3(.24,.102,.048),vec3(.58,.334,.155),rough*.31+.65*broad);
   vec3 col=mix(base,dirt,soil);
   // Same centre as Valley.lane. Cart wheels polish two narrow tracks.
-  float lane=abs(p.y-28.62-.95*sin(max(abs(p.x)-9.,0.)*.19)+.09*(fleck-.5));
-  float path=1.-smoothstep(1.38,1.87,lane+.38*(rough-.5));
-  float ruts=1.-smoothstep(.046,.24,abs(lane-.775));
-  vec3 gravel=mix(vec3(.25,.15,.087),vec3(.74,.56,.36),fleck);
-  col=mix(col,gravel*(1.-.38*ruts),path);
+  // The lane and the cart share the same centre line. A tufted crown
+  // survives between worn wheel tracks outside the stone loading yard.
+  float bend=.13*sin(p.x*1.35)+.13*(rough-.5);
+  float lane=abs(p.y-28.62-.95*sin(max(abs(p.x)-9.,0.)*.19)+bend);
+  float path=1.-smoothstep(.97,1.67,lane+.47*(rough-.5)+.23*(grit-.5));
+  float ruts=1.-smoothstep(.077,.29,abs(lane-.755)+.105*(fleck-.5));
+  float crown=(1.-smoothstep(.12,.58,lane))*(.32+.65*smoothstep(6.,12.,abs(p.x)));
+  vec3 gravel=mix(vec3(.143,.085,.045),vec3(.454,.303,.157),fleck);
+  vec3 track=mix(gravel,base,crown*(.64+.35*rough));
+  track=mix(track,vec3(.164,.096,.049)*(.58+.8*grit),ruts*(.58+.37*rough));
+  col=mix(col,track,path);
+  float court=1.-smoothstep(.91,1.04,max(abs(p.x)/9.12,abs(p.y-32.86)/4.39)+.12*(rough-.5));
+  vec2 setts=p*vec2(1.7,2.9);
+  setts.x+=step(.5,fract(setts.y*.5))*.49;
+  vec2 edge_gap=abs(fract(setts)-.5);
+  float joint=smoothstep(.416,.498,max(edge_gap.x,edge_gap.y));
+  float block=noise(floor(setts)*2.7);
+  vec3 flags=mix(vec3(.183,.15,.113),vec3(.41,.353,.253),block)*(.91+.14*grit-.31*joint);
+  col=mix(col,flags,court*(.6+.37*rough));
+  path=max(path,court);
   // Distance to a moving implement, with a crumbling verge and curved ribs.
   vec2 pass_data=texture(tracks,grid).rg;
   float radius=mix(.78,1.44,smoothstep(.65,.77,pass_data.y));

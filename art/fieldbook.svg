@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720">
+<defs>
+ <linearGradient id="p"><stop stop-color="#cba464"/><stop offset=".02" stop-color="#efdbac"/><stop offset=".095" stop-color="#faebc4"/><stop offset=".35" stop-color="#f9e9c0"/><stop offset=".468" stop-color="#ebd7a8"/><stop offset=".492" stop-color="#cbb07f"/><stop offset=".5" stop-color="#89704b"/><stop offset=".505" stop-color="#d2b586"/><stop offset=".53" stop-color="#f5e4b9"/><stop offset=".78" stop-color="#fff0c7"/><stop offset=".968" stop-color="#f4dfae"/><stop offset="1" stop-color="#dbb97e"/></linearGradient>
+ <linearGradient id="b" x2="0%" y2="100%"><stop stop-color="#48231d"/><stop offset=".12" stop-color="#883b27"/><stop offset=".85" stop-color="#6c3222"/><stop offset="1" stop-color="#3c1f15"/></linearGradient>
+</defs>
+<rect x="1" y="12" width="1178" height="704" fill="url(#b)" stroke="#311c12" stroke-width="3" rx="16"/>
+<rect x="9" y="20" width="1162" height="686" fill="none" stroke="#d19850" stroke-width="2" stroke-dasharray="7,5" rx="11"/>
+<path d="M21 43L566 23 590 50 630 23 1159 43 1159 691 652 695 590 703 498 692 22 692Z" fill="#9d733e"/>
+<path d="M24 66L540 17 590 58 625 17 1154 64 1154 685Q992 677 763 687T590 699Q404 670 25 687Z" stroke="#c39755" stroke-width="5" fill="#f5e2b5"/>
+<path d="M28 27Q132 15 335 15T590 35Q670 7 875 14T1151 28L1151 677Q708 650 590 689Q441 653 28 677Z" fill="url(#p)" stroke="#c4a169"/>
+<path d="M590 37V687" stroke="#6c4c2a" opacity=".56"/>
+<path d="M58 60V640H548M1119 60V640H630" stroke="#ad6147" stroke-width="1.5" opacity=".35" fill="none"/>
+<g fill="none" stroke="#4e794e" stroke-width="2.7" stroke-linecap="round">
+ <path d="M465 118Q483 92 540 76M489 95Q462 91 456 69Q477 72 489 95M494 95Q535 91 544 102Q521 114 494 95M506 90Q492 64 514 49Q519 69 506 90M526 81Q529 64 552 64Q548 75 526 81" fill="#a0a25d"/>
+ <path d="M474 116L540 60M498 97Q525 98 534 104M501 86L512 58M484 91L463 74" stroke-width="1.2"/>
+</g>
+<path d="M1033 13L1082 15V110L1058 93 1033 108Z" fill="#9c4026"/>
+<path d="M1039 15V95L1058 83 1076 97V17" stroke="#e6b773" stroke-width="1.5" fill="none"/>
+<g stroke="#f3d590" fill="none" stroke-width="2"><circle cx="1057" cy="53" r="15"/><path d="M1057 33V73M1037 53H1077M1057 38L1062 53 1057 68 1052 53Z" fill="#dfb256"/></g>
+</svg>

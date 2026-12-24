@@ -56,20 +56,20 @@ func clicked(p:Vector2) -> String:
     return ""
 
 func plate(r:Rect2,rad:int=13) -> void:
-    panel(r,DEEP,rad,Color("81794f"))
+    casing(r,mini(rad,12))
     blocks.append(r)
 
 func button(id:String,r:Rect2,s:String,hot:bool=false,locked:bool=false,px:int=18) -> void:
     hits[id]=r
     var hover:=r.has_point(pointer) and not locked
-    panel(r,BRASS if hot else (Color("366459") if hover else (INK if locked else TILE)),8,MINT if hover else Color.TRANSPARENT)
+    enamel(r,hot,hover,locked)
     txt(r.position+Vector2(0,r.size.y*.5+px*.35),s,px,INK if hot else (MUTED if locked else SNOW),bold,HORIZONTAL_ALIGNMENT_CENTER,r.size.x)
 
 func choice(key:String,p:Vector2,s:String,w:float=190.,active:bool=false) -> void:
     button(key,Rect2(p,Vector2(w,42)),s,active)
 
 func para(p:Vector2,s:String,width:float=595.,tone:Color=PALE) -> void:
-    draw_multiline_string(ui,p,s,HORIZONTAL_ALIGNMENT_LEFT,width,21,-1,tone)
+    draw_multiline_string(ui,p,prompt(s),HORIZONTAL_ALIGNMENT_LEFT,width,21,-1,tone)
 
 func modal() -> void:
     hits.clear()
@@ -99,16 +99,25 @@ func modal() -> void:
     plate(Rect2(o,Vector2(952,604)),22)
     txt(o+Vector2(32,59),"Mossbeck",39,SNOW,display)
     txt(o+Vector2(273,53),"FIELD GUIDE    /    "+W.MODES[state.mode].to_upper(),16,BRASS,caps)
+    choice("almanac",o+Vector2(514,25),"Almanac   Q",164)
     var dev:=state.mode==W.Mode.DEV
     button("dev",Rect2(o+Vector2(702,24),Vector2(216,45)),"Trial in progress" if clock.testing else ("Dev mode   ·   On" if dev else "Dev mode   ·   Off"),dev and not clock.testing,clock.testing)
     for i:int in PAGES.size():
         choice("page"+str(i),o+Vector2(30,99+i*57),PAGES[i],196.,menu==PAGES[i])
-    choice("close",o+Vector2(30,530),"Resume   Esc",196,true)
+    if not clock.testing and not resting:choice("walk_out",o+Vector2(30,487),"Valley   ·   F4",196)
+    choice("close",o+Vector2(30,537),"Resume   Esc",196,true)
     button("farms",Rect2(o+Vector2(282,530),Vector2(302,42)),"Return to present to save" if clock.testing else ("Wake to save" if resting else "Save & load   ·   F5"),false,clock.testing or resting)
-    choice("quit",o+Vector2(675,530),"Save pin & quit" if clock.testing else "Save & quit",243)
+    if clock.testing or resting:
+        choice("quit",o+Vector2(675,530),"Save pin & quit" if clock.testing else "Save & quit",243)
+    else:
+        choice("title",o+Vector2(601,530),"Save & title",149)
+        choice("quit",o+Vector2(761,530),"Save & quit",157)
     draw_line(o+Vector2(248,92),o+Vector2(248,576),EDGE,1.)
     var a:=o+Vector2(282,131)
     var b:=a+Vector2(0,54)
+    if pad_active and menu in ["Walk","Survey","Equipment","Time"]:
+        pad_instructions(a,b)
+        return
     match menu:
         "Walk":
             txt(a,"Read the hillside",33,SNOW,display)
@@ -164,7 +173,7 @@ func modal() -> void:
             choice("invert",b+Vector2(316,65),"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),292.)
             choice("zoom_gain",b+Vector2(316,130),"Zoom speed   ·   "+FEEL[zoom_gain],292.)
             choice("rain_mix",b+Vector2(316,195),"Rain   ·   "+RAIN_LEVELS[rain_level],292.)
-            txt(b+Vector2(0,306),"H hides the interface. Home returns to the gate.",20,BRASS)
+            pad_settings(b+Vector2(0,259),605.)
 
 func grade_slope(p:Vector2) -> float:
     var g:=state.water.grade
@@ -206,7 +215,70 @@ func inspect() -> void:
     var x:=size.x-264
     var n:=Camera.OPTICS.size() if state.mode==W.Mode.DEV else 2
     plate(Rect2(x,156,220,112+n*45),17)
-    txt(Vector2(x+18,193),"GOGGLE LENSES",15,BRASS,caps)
+    txt(Vector2(x+18,193),"OPTICAL WORKS",15,BRASS,caps)
     for i:int in n:
         button("optic"+str(i),Rect2(x+14,211+i*45,192,37),Camera.OPTICS[i],cam.optic==i,false,18)
     txt(Vector2(x+19,243+n*45),"Tab   Resume aiming" if cam.free_pointer else ("Release Ctrl to aim" if cam.hud_hold else "Hold Ctrl   Pointer"),17,MINT,bold)
+
+func pad_settings(o:Vector2,w:float)->void:
+    if pad_name=="" and not pad_active:
+        txt(o+Vector2(0,37),"Connect a controller to try both sticks here.",18,PALE)
+        return
+    txt(o+Vector2(0,20),pad_name if pad_name else "Gamepad",17,BRASS,bold)
+    var sample:="Move either stick" if pad_last=="" else "Last button   "+pad_last
+    txt(o+Vector2(0,50),sample,16,PALE)
+    for i:int in 2:
+        var centre_at:=o+Vector2(w-315+63*i,31)
+        draw_circle(centre_at,24.,INK)
+        draw_arc(centre_at,24.,0.,TAU,44,GILT,2.,true)
+        draw_circle(centre_at+(pad_left if i==0 else pad_right)*17.,6.,BRASS,true,-1.,true)
+    choice("pad_swap",o+Vector2(w-212,10),"Swap "+accept_label()+" / "+back_label(),212.,swap_pad)
+
+func pad_instructions(a:Vector2,b:Vector2)->void:
+    var lines:Array[String]=[]
+    var title:="Controller"
+    match menu:
+        "Walk":
+            title="On foot"
+            lines=["Left stick walks, right stick looks. Press the left stick to run, the right stick to switch views. "+back_label()+" jumps or climbs.",
+                accept_label()+" uses what you’re facing. Hold the right trigger to work. Press ← for tools, ↓ to stow and ↑ for the almanac.",
+                minus()+" frees a pointer for the HUD. Press → in the house for the laptop. Take a valley walk here in the menu."]
+        "Survey":
+            title="Survey the hillside"
+            lines=[west()+" raises the goggles. Turn with the right stick. Zoom with the triggers and press → for the next lens.",
+                "L opens Ponder. The left stick pans, the right moves the pointer. Hold the right stick down while moving it to tilt or turn.",
+                "In the valley, "+west()+" raises binoculars, "+accept_label()+" records a sighting and "+north_key()+" opens the bestiary. "+back_label()+" backs out or returns home."]
+        "Equipment":
+            title="Hands and tools"
+            lines=["Face a shed tool and press "+accept_label()+" to pick it up. Use ← for the tool list. Select a star to pick a favourite.",
+                north_key()+" opens Plants. Choose a crop, then choose Carry. On foot, hold the left trigger for local growth or the right for ideal conditions.",
+                "Practise a tool three times. In Ponder, select its brush, hold "+accept_label()+" to paint jobs, then press "+minus()+" to play or pause."]
+        "Time":
+            title="Try another season"
+            lines=["R pins a moment. Choose seeds or a tool. Aim at the ground with the right stick and press "+accept_label()+" to give Nell a job.",
+                "Press "+minus()+" to play or pause. Use → for faster growth. Hold "+accept_label()+" to drag the time pin. Press the right stick while dragging for finer control.",
+                "R asks whether to keep the result. Choose To pin first if you want to go back. Fading gold marks a forecast."]
+    txt(a,title,33,SNOW,display)
+    for i:int in 3:
+        draw_multiline_string(ui,b+Vector2(0,121*i),lines[i],HORIZONTAL_ALIGNMENT_LEFT,609,20,4,BRASS if i==2 else PALE)
+
+func pad_overlay()->void:
+    if not pad_active or (clean and menu==""):return
+    if menu=="Start" or (menu!="" and menu!="Valley") or clock.confirm:
+        var msg:="D-pad  Move     "+accept_label()+"  Select     "+back_label()+"  Back"
+        if menu=="Plants" or menu=="Almanac":msg+="     L / R  Page"
+        var wide:=bold.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+37
+        var pos:=Vector2(size.x*.5,size.y-27)
+        panel(Rect2(pos-Vector2(wide*.5,24),Vector2(wide,41)),NIGHT,9,GILT)
+        centre(pos+Vector2(3,3),msg,17,BRASS,bold)
+    if not pad_pointer:return
+    var hit:=clicked(pointer)
+    if hits.has(hit):
+        var r:=hits[hit].grow(3.)
+        panel(r.grow(1.),Color.TRANSPARENT,7,ETCH)
+        panel(r,Color.TRANSPARENT,7,AMBER)
+        panel(r.grow(-1.),Color.TRANSPARENT,7,BRASS)
+    if hits.has(hit) and hit not in ["line","specimen","time_badge"] and not hit.begins_with("slider"):return
+    draw_circle(pointer,10.,Color("1b201caa"),true,-1,true)
+    draw_arc(pointer,9.,0.,TAU,32,AMBER,2.,true)
+    draw_circle(pointer,2.6,LINEN,true,-1,true)

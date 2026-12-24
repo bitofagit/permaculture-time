@@ -158,7 +158,8 @@ func farm_command(id:String) -> void:
         hud.menu=""
         return
     if id=="back_file":
-        hud.menu="Walk"
+        hud.menu="Start" if hud.welcome else "Walk"
+        hud.front="home"
         return
     if id=="continue_farm":id="load_"+files.latest
     if id=="file_ok":
@@ -168,6 +169,8 @@ func farm_command(id:String) -> void:
         hud.file_action=id
         return
     if id=="new_farm":
+        cam.make_current()
+        fresh_load=true
         hud.menu=""
         hud.welcome=false
         return

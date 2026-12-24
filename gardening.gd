@@ -8,6 +8,7 @@ func plants_open() -> void:
     if clock.waiting or clock.confirm:return
     if hud.crop_focus>=0 and hud.crop_focus<state.garden.sites.size():
         hud.selected=state.garden.kinds[hud.crop_focus]
+    hud.forest_open=false
     hud.menu="Plants"
     hud.log_open=false
     hud.hits.clear()
@@ -18,6 +19,11 @@ func plants_open() -> void:
     hud.specimen_view.show_plant(hud.selected)
 
 func plant_key(key:Key) -> void:
+    if hud.forest_open:
+        match key:
+            KEY_ESCAPE,KEY_K:plant_command("pages")
+            KEY_LEFT,KEY_RIGHT:plant_command("mix_prev" if key==KEY_LEFT else "mix_next")
+        return
     if hud.study:
         match key:
             KEY_K,KEY_ESCAPE:plant_command("book_back")
@@ -40,6 +46,20 @@ func plant_key(key:Key) -> void:
             else:plant_command("crop_"+str(hud.ORDER[posmod(hud.ORDER.find(hud.selected)+step,33)]))
 
 func plant_command(id:String) -> void:
+    if id=="forest" or id.begins_with("mix_"):
+        hud.log_open=false
+        hud.forest_open=true
+        if id=="mix_next":hud.design=posmod(hud.design+1,hud.DESIGNS.size())
+        elif id=="mix_prev":hud.design=posmod(hud.design-1,hud.DESIGNS.size())
+        elif id.begins_with("mix_pick"):
+            var layer:=clampi(id.trim_prefix("mix_pick").to_int(),0,2)
+            var code:String=hud.DESIGNS[hud.design][layer+1]
+            hud.selected=Garden.ids[code]
+            hud.forest_open=false
+            hud.specimen_view.show_plant(hud.selected)
+        hud.hits.clear()
+        return
+    if id in ["pages","journal","shut"]:hud.forest_open=false
     if id=="study" or hud.study:
         hud.study_command(id)
         return
@@ -60,6 +80,7 @@ func plant_command(id:String) -> void:
                 if state.held:choose(0)
                 cam.free_pointer=false
                 hud.kit=false
+                if state.mode==Walk.Mode.FARM and hud.packet!=hud.selected:hud.start_stage=0
                 hud.packet=hud.selected
                 hud.brush=0
                 hud.toast(Garden.cards[hud.packet].title+"   ·   Hold Z here or X for ideal growth   ·   Click or E to plant")
@@ -132,7 +153,7 @@ func preview_hold(key:Key) -> void:
         hud.prospect=hud.Prospect.new(state.water,V.cell(site),g.card(i),state.minute,0,g,i)
     else:
         var stage:=Garden.initial_stage(hud.brush) if cam.overhead() else hud.start_stage
-        hud.prospect=hud.Prospect.new(state.water,V.cell(hud.aim_point),Garden.cards[kind],state.minute,stage)
+        hud.prospect=hud.Prospect.new(state.water,V.cell(hud.aim_point),Garden.cards[kind],state.minute,stage,state.garden)
     var height:=Garden.cards[kind].height
     hud.inset=planted or cam.overhead() or height>1.38 or height<.52 or not cam.first
     if hud.inset:hud.specimen_view.show_plant(kind)
@@ -189,6 +210,7 @@ func tend_by_hand() -> void:
         hud.toast(hud.seed_hint if hud.seed_hint!="" else "Leave room for the next seed")
         return
     clock.remember(["plant",hud.packet,p,hud.start_stage])
+    if state.mode==Walk.Mode.FARM:hud.start_stage=0
     sound.play("stake")
     changed=true
     hud.toast(Garden.cards[hud.packet].title+" planted   ·   T to watch it grow")
