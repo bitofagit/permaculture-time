@@ -99,6 +99,9 @@ func panel_key()->String:
     if hud.menu=="Almanac":return "leaf"+str(hud.leaf)
     if hud.menu=="Valley":return "bestiary" if hud.ramble.journal else "valley"
     if clock.confirm:return "confirm"
+    if hud.menu=="Start" and hud.front=="legacy":
+        var g:=hud.inheritance
+        return "legacy/"+str(g.editing)+str(g.watch)+str(g.completed)+g.ask+str(g.chapter)
     if hud.menu=="Start" and hud.front=="course":return "course/"+str(hud.reviewing)
     if hud.menu=="Start":return "start/"+hud.front+"/"+hud.career.page+"/"+str(hud.drill.stage)
     if hud.menu!="":return hud.menu+str(hud.forest_open)+str(hud.study)+str(hud.file_action)+str(hud.place)
@@ -145,6 +148,11 @@ func pad_page()->void:
     if hud.menu=="Start" and hud.front=="course" and hud.reviewing:
         pad_focus("case_compare" if hud.hits.has("case_compare") else "case_review")
         return
+    if hud.menu=="Start" and hud.front=="legacy":
+        for target:String in ["plot_no","plot_lane1","plot_next" if not hud.inheritance.editing else "plot_play","plot_plot"+str(hud.inheritance.selected)]:
+            if hud.hits.has(target):
+                pad_focus(target)
+                return
     if hud.menu=="Start" and hud.front=="confirm":
         pad_focus("front_back")
         return

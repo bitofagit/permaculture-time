@@ -1,6 +1,17 @@
-# P4S · Mossbeck 0.2.34
+# P4S · Mossbeck 0.2.35
 
 Use **Mute** in the bottom left of the title screen, pause menu or Inspector’s casebook. **Unmute** brings back the same mix. The shortcut is **M** by default. This preference stays on this device between sessions.
+
+## A garden for a ghost
+
+Choose **Other modes → Worm Food → Enter the orchard**. Ada would like to be an apple tree. Pick a bed, choose **Return urn** and watch the water balance at the foot of the board. The turn ends when you say so. There are three stories. **Letter** repeats the request. **Night watch** is optional.
+
+* **Biome → region → Tend this garden** opens a growing challenge for Yorkshire, Morocco, Australia or Brazil. The old works stay closed to food production.
+* **Other modes → Creative or Custom scenario → Landscape & campaign studio** lets you design three linked gardens. You can also start Creative or a custom Yorkshire farm as before.
+* **Other modes → Survival → Play the village garden** adds a hearth, shared kiln, trial beds and harvests. The wildfire exercise remains separate.
+* **On the farm → F9 → Rota** assigns a helper one ready chore each morning. Set up animals under Livestock and recruit under People.
+
+See [today’s playtest list](docs/IDEAS.md) for the rest. The new garden studies are small 3D tabletop games. Each saves in its own file beside your farm. Re-enter the same activity to resume it. **Continue** always opens your farm.
 
 ## Inspector Gardener • Professor Lint’s field school
 

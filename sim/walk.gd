@@ -398,6 +398,7 @@ func snapshot() -> PackedByteArray:
     var data:={"garden":garden.pack(),"trade":values(trade),"walk":values(self),"field":values(water),"traces":water.tracks.pack()}
     # Optional sections preserve the original garden array layout.
     data["holding"]=holding.pack()
+    if holding.tasks or holding.rounds or holding.last_task:data["rota"]=holding.rota()
     if not holding.scans.is_empty():data["scans"]=holding.scans
     data["fold"]=1
     if garden.compost_used:data["compost"]=PackedInt32Array([garden.compost_year,garden.compost_used])
@@ -455,6 +456,12 @@ func restore(raw:PackedByteArray) -> void:
         var ledger:PackedInt64Array=all.holding
         holding.restore(ledger)
     if all.has("scans"):holding.scans=all.scans
+    if all.has("rota"):
+        var jobs:PackedInt64Array=all.rota
+        holding.tasks=jobs[0]
+        holding.next_task=jobs[1]
+        holding.last_task=jobs[2]
+        holding.rounds=jobs[3]
     water.patch.holding=holding
     var config:PackedInt32Array=all.get("scenario",PackedInt32Array())
     garden.rules.choose(config)
@@ -498,12 +505,16 @@ func unqueue() -> void:
     if orders.is_empty():end_work()
 
 func chores(t:int,minutes:int)->void:
-    trade.pennies=holding.work_time(t,minutes,trade.pennies)
+    var from_time:=t
     var day_id:=floori(t/1440.)
     var dawn:=day_id*1440+420
     if dawn<=t:dawn+=1440
     while dawn<=t+minutes:
+        # Settle exactly the wages and batches due before this shift.
+        trade.pennies=holding.work_time(from_time,dawn-from_time,trade.pennies)
+        from_time=dawn
         var d:=floori(dawn/1440.)
+        morning_round(dawn)
         var h:=holding
         h.slugs=mini(100,h.slugs+7)
         if h.duck_auto:h.let_out(d)
@@ -516,6 +527,7 @@ func chores(t:int,minutes:int)->void:
             h.litter+=2
             animal_soil(h.PADDOCKS[h.pigs],true,h.pig_days)
         dawn+=1440
+    trade.pennies=holding.work_time(from_time,t+minutes-from_time,trade.pennies)
 
 func animal_soil(p:Vector2,pig:bool,days:int)->void:
     # A daily strip rather than a per-hoof soil simulation. Repeated
@@ -549,3 +561,49 @@ func place_cover(at:Vector2,kind:int)->bool:
     holding.centre=V.cell(p)
     holding.cover=kind
     return true
+
+# Move a shelter only if the same pitch that manual placement would use
+# is free. Running in the morning before scratching prevents a sixth pass
+# through one strip. Saturated soil can still be damaged by a fresh move.
+func move_pen(at:int,hen:bool)->bool:
+    var h:=holding
+    var spot:=(1+(h.hens if hen else h.pigs))%3
+    var p:=h.RUNS[spot] if hen else h.PADDOCKS[spot]
+    if garden.nearest(p,3.)>=0:return false
+    if hen:h.hens=spot
+    else:h.pigs=spot
+    h.improve(at,hen)
+    return true
+
+func morning_round(at:int)->void:
+    var h:=holding
+    if not h.tasks:return
+    if not h.worker:
+        h.last_task=8
+        return
+    if h.spirit<38:
+        h.last_task=6
+        return
+    # One helper can do one ready job. Start after yesterday's job so
+    # endless bedding never starves the compost heap or the pens.
+    h.last_task=5
+    for step:int in 4:
+        var job:=(h.next_task+step)%4
+        if (h.tasks&(1<<job))==0:continue
+        match job:
+            0:
+                if not h.take_bedding():continue
+            1:
+                if h.heap>=0 or h.green<1 or h.brown<1:continue
+                h.mix(at)
+            2,3:
+                var hen:=job==2
+                if (h.hens if hen else h.pigs)<0 or (h.hen_days if hen else h.pig_days)<4:continue
+                if not move_pen(at,hen):
+                    h.last_task=7
+                    continue
+        h.next_task=(job+1)%4
+        h.last_task=job+1
+        h.rounds+=1
+        h.spirit-=1
+        return

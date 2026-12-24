@@ -85,6 +85,7 @@ func valid_world(raw:PackedByteArray) -> bool:
         for stamp:Variant in data.scans:
             if not stamp is int or stamp<0 or stamp>=9*V.COUNT:return false
             if not data.scans[stamp] is String or len(data.scans[stamp])>300:return false
+    if data.has("rota") and not W.Holding.valid_rota(data.rota):return false
     if data.has("holding") and not W.Holding.valid(data.holding):return false
     if data.has("compost"):
         if not data.compost is PackedInt32Array:return false

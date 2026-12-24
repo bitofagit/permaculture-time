@@ -1,4 +1,18 @@
-# Mossbeck 0.2.34 simulation notes
+# Mossbeck 0.2.35 simulation notes
+
+## Garden campaigns
+
+`sim/legacy_garden.gd` owns 12 plots per active chapter. IDs 0 to 3 open the regional challenges, 4 opens Worm Food, 5 opens the studio and 6 opens the co-op. `front_door.gd` hands the mode a separate garden-N.cfg path. The game writes a temporary file then renames it in the same folder. It validates the version, lengths and counter ranges before replacing in-memory state. A rejected record is left untouched and the session displays a warning. The studio stores one three-chapter campaign, its original layouts and the current run. Opening a different activity cannot clear that run.
+
+Each counter represents a fictional quantity. A turn reads one snapshot of growth, shade and runoff for all plots before applying changes. The four cardinal neighbours fit within a bounded twelve-by-twelve comparison. The second pass prevents a trickle travelling the entire board in a turn. Each plot can shed one unit after rain, with run-on only to a lower plot directly ahead. Drying uses region and scenario pressure, reduced by cover, trial char and shade, with a floor of zero. Storage clips at six. Excess leaves this exercise. The tank gains a shared turn and twice the rain, up to nine. Growth checks root conditions at the start of a turn. Age three is an established specimen. The game does not model later mortality or local planting calendars.
+
+`render_3d/legacy_stage.gd` owns a separate viewport. It bakes each study once per visit and shares that mesh across all its copies. Plot selection and letters leave geometry untouched. Most daytime views stop rendering between turns. Animation is sampled at up to 24 updates a second. The 3D board has its own turn button, independent of the camera, the main clock and the Ponder timeline. `ui/legacy.gd` provides mouse targets and the same direction graph as the other menus. The optional night watch uses three target lanes. Equipment changes the visual model. A bell is always available. No ordinary farm animals or valley visitors are targets.
+
+## Recurring help
+
+The optional rota entry in a farm snapshot holds a four-bit job mask, a rotating priority, a result and a count. The helper reads the mask once at 07:00. A ready job costs one point of crew morale. Wages and finished batches settle before this shift. The next dawn starts after the last successful job, so a steady supply of bedding cannot permanently exclude compost. A move checks the same crop exclusion radius as a manual move. On a blocked move the helper may pick another ready job. The shift runs before livestock disturb the ground. Both the minute path and the forecast enter WalkState.chores. When an interval spans more than one morning, split accounting at each dawn to avoid crediting future labour early.
+
+For automated checks use a fresh empty absolute GARDEN_TEST directory for each of tests/legacy.gd, tests/garden_controls.gd and tests/rota.gd. The first deliberately invalidates its own test record. Keep these tests away from player profiles. Supply -- --capture for input and farm tests. Optionally point ROTA_PREVIOUS at a disposable 0.2.34 fixture with a manual slot. Run tools/garden_workshop.gd with -- --make-gardens only in a workshop copy. A second pass without the flag verifies seven scenes and six bookmarks per scene.
 
 ## Inspector Gardener
 

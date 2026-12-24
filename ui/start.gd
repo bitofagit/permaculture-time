@@ -1,4 +1,4 @@
-extends "res://ui/consultant.gd"
+extends "res://ui/legacy.gd"
 const Rules:=preload("res://sim/scenario.gd")
 const LINKS:Array[String]=["https://www.permaculture.org.uk/land","https://www.opensourceecology.org/gvcs/","https://www.fao.org/agroecology/overview/the-10-elements-of-agroecology/en"]
 var front:="home"
@@ -13,7 +13,7 @@ const EVERY:Array[String]=[
     "Follow referrals from a market garden to an orchard and a school. Take short courses, investigate the land and earn your first fees.",
     "Play a community emergency exercise. Share tools, manage energy and read the fire forecast before a dry storm reaches the village.",
     "Some people leave a house. Others leave a haunted compost heap. Meet the ghosts of the croft and tend a memorial orchard.",
-    "Place mature plants, test rain and try designs without a time limit. Landscape and campaign editors are planned.",
+    "Place mature plants, test rain and try designs without a time limit. Or design three connected gardens, set their challenges and play them in order.",
     "Design a game around your own pace, weather penalties, market and community.",
     "Inspect water, root zones and contours with all goggles available and unlimited time trials.",
     "Parachute into a failing garden. Follow a trail through your goggles, test an idea on paper and take your theory to Professor Lint."
@@ -22,6 +22,9 @@ var mode_index:=2
 
 func front_view() -> void:
     blocks.append(Rect2(Vector2.ZERO,size))
+    if front=="legacy":
+        legacy_view()
+        return
     if front=="home":
         home_view()
         return
@@ -112,7 +115,7 @@ func home_view() -> void:
     hits["biomes"]=badge
     casing(badge)
     txt(badge.position+Vector2(22,29),"BIOME    /    CHANGE",13,BRASS,caps)
-    txt(badge.position+Vector2(21,61),"Yorkshire uplands",24,SNOW,display)
+    txt(badge.position+Vector2(21,61),"Regional gardens",24,SNOW,display)
     txt(badge.position+Vector2(295,52),"→",24,BRASS)
 
 func modes_view() -> void:
@@ -120,7 +123,7 @@ func modes_view() -> void:
     for i:int in INDEX.size():
         button("pick"+str(i),Rect2(o+Vector2(42,162+54*i),Vector2(334,48)),INDEX[i],mode_index==i)
     var p:=o+Vector2(425,215)
-    var status:String=["FARM","VILLAGE REQUESTS","CAREER    /    3 CLIENTS","COMMUNITY    /    PILOT","IN DEVELOPMENT","SANDBOX","SCENARIO BUILDER","FIELD TOOLS","A FIELD MYSTERY"][mode_index]
+    var status:String=["FARM","VILLAGE REQUESTS","CAREER    /    3 CLIENTS","COMMUNITY    /    PILOT","A GHOST STORY    /    3 CHAPTERS","SANDBOX","SCENARIO BUILDER","FIELD TOOLS","A FIELD MYSTERY"][mode_index]
     txt(p,status,15,BRASS,caps)
     txt(p+Vector2(0,70),INDEX[mode_index],38,SNOW,display)
     note(p+Vector2(0,123),EVERY[mode_index],543,PALE,23)
@@ -129,11 +132,12 @@ func modes_view() -> void:
         choice("case_atlas",p+Vector2(0,205),"Choose a lesson    ·    %d / 12 solved"%course.grades.size(),367)
         choice("case_pace",p+Vector2(0,262),"Time   ·   Free exploration" if easy_visit else "Time   ·   60 seconds after landing",367)
     if mode_index==4:
-        note(p+Vector2(0,300),"The ghost story and human composting campaign are planned for a later build.",536,BRASS)
-    else:
-        var label:String=["Start farm","Start challenge","Open practice","Community survival","","Start creative","Choose rules","Start developer","Fly to the garden"][mode_index]
-        if mode_index==8:label="Fly to "+course.cards[course.selected].place
-        choice("enter_mode",p+Vector2(0,344),label+"   →",367,true)
+        note(p+Vector2(0,241),"A gentle fantasy about human composting, with optional night watch. Saves separately.",512,MINT,19)
+    if mode_index in [5,6]:choice("make_garden",p+Vector2(0,263),"Landscape & campaign studio",367)
+    if mode_index==3:choice("coop_garden",p+Vector2(0,263),"Play the village garden",367)
+    var label:String=["Start farm","Start challenge","Open practice","Wildfire exercise","Enter the orchard","Start creative","Choose rules","Start developer","Fly to the garden"][mode_index]
+    if mode_index==8:label="Fly to "+course.cards[course.selected].place
+    choice("enter_mode",p+Vector2(0,344),label+"   →",367,true)
 
 func settings_view() -> void:
     var o:=sheet("Settings","MOSSBECK    /    DISPLAY AND CONTROLS")
@@ -198,6 +202,7 @@ const Board:=preload("res://render_3d/valley_drill.gd")
 var board:Board
 
 func update_drill(dt:float) -> void:
+    legacy_tick(dt)
     museum_tick(dt)
     if menu!="Start" or front!="survival":
         if board:
@@ -416,13 +421,13 @@ func ramble_book()->void:
 var yard_tab:=0
 var yard_note:=""
 var yard_at:=Vector2.ZERO
-const TABS_YARD:Array[String]=["People","Livestock","Soil & cover","Power & heat","Habitats"]
+const TABS_YARD:Array[String]=["People","Livestock","Soil & cover","Power & heat","Habitats","Rota"]
 func yard_view()->void:
     draw_rect(Rect2(Vector2.ZERO,size),Color("031a1a80"))
     var h:=state.holding
     var f:=state.water
     var o:=sheet("Farm & crew","MOSSBECK   /   %d p    •    %d TIME POINTS    •    %d TRUST"%[state.trade.pennies,state.points(),h.trust],"Close")
-    for j:int in 5:choice("yardtab"+str(j),o+Vector2(42+j*196,163),TABS_YARD[j],187,j==yard_tab)
+    for j:int in TABS_YARD.size():choice("yardtab"+str(j),o+Vector2(42+j*163,163),TABS_YARD[j],155,j==yard_tab)
     var rows:Array[Array]=[]
     var body:=""
     match yard_tab:
@@ -469,6 +474,12 @@ func yard_view()->void:
                 ["pond","Pond   ·   dug" if h.pond else "Dig a wildlife pond","Hollow (4, −4). Frogs take small slugs on milder nights."],
                 ["manual","Read the Almanac","Compare scent, mixed cover and flowers. See who eats whom."],
                 ["today","This month","Advice for this Yorkshire season."]]
+        5:
+            body="%s   ·   Morale %d   ·   %s   ·   %d jobs done"%[str(["No helper","Volunteer","Paid worker"][h.worker]),h.spirit,str(h.RESULTS[h.last_task]),h.rounds]
+            var tasks:=["Collect two units of used bedding for greens and browns.","Mix one batch when the heap is free and both ingredients are in.","Rotate after four days if the next pitch is free of crops.","Move the hurdles after four days. Wet soil is still at risk."]
+            for k:int in 4:
+                rows.append(["duty"+str(k),str(h.JOBS[k])+("   ·   On" if h.tasks&(1<<k) else "   ·   Off"),tasks[k]])
+            rows.append(["rota_off","Clear rota","One job at 07:00. A tired helper pauses below 38 morale."])
     txt(o+Vector2(47,250),body,21,BRASS,bold,HORIZONTAL_ALIGNMENT_LEFT,970.)
     for j:int in rows.size():
         var p:=o+Vector2(44,263+(51 if rows.size()>5 else 59)*j)
@@ -520,6 +531,7 @@ func region_page()->void:
         note(a+Vector2(0,66),"Visit complete    /    %d of 2 choices helped the site."%r.score,510,SNOW,22)
         choice("atlas_retry",a+Vector2(0,143),"Try a different approach",420,true)
     note(a+Vector2(0,286),r.last if r.last!="" else "These visits leave your Yorkshire farm untouched.",537,MINT,19)
+    if r.site<4 and not wildlife_card:choice("regional_garden",a+Vector2(0,334),"Tend this garden    →",311,true)
     if r.site in [1,2,3]:
         choice("atlas_wild",o+Vector2(508,92),"Wildlife   /   "+("Hide" if wildlife_card else "Read"),251,wildlife_card)
         if wildlife_card:

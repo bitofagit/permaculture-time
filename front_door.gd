@@ -60,6 +60,11 @@ func front_tick(dt:float) -> void:
 
 func front_return() -> void:
     hud.hits.clear()
+    if hud.front=="legacy":
+        if hud.inheritance.ask!="":hud.inheritance.action("no")
+        elif hud.inheritance.watch:hud.inheritance.action("leave")
+        else:hud.front=hud.origin_page
+        return
     if hud.linking:
         hud.linking=false
         return
@@ -125,9 +130,20 @@ func front_start(route:String,confirmed:bool=false) -> void:
         hud.toast("Custom scenario   ·   J inside the house for the network")
     until_save=INTERVAL
 
+func enter_garden(index:int)->void:
+    hud.origin_page=hud.front
+    hud.inheritance=hud.Legacy.new()
+    hud.inheritance.open(index,"" if captured or checking else files.folder)
+    hud.front="legacy"
+
 func front_action(id:String) -> void:
     hud.hits.clear()
     if id=="front_back":front_return()
+    elif hud.front=="legacy":
+        if id.begins_with("plot_"):hud.inheritance.action(id.trim_prefix("plot_"))
+    elif id=="make_garden":enter_garden(5)
+    elif id=="coop_garden":enter_garden(6)
+    elif id=="regional_garden" and hud.regions.site<4:enter_garden(hud.regions.site)
     elif id=="front_yes" and hud.front=="confirm":front_start(hud.pending,true)
     elif id=="choose_file":farm_menu(true)
     elif id=="continue_farm" and files.latest!="":
@@ -164,7 +180,7 @@ func front_action(id:String) -> void:
                 hud.front="survival"
                 hud.drill.reset()
             "custom scenario":hud.front="custom"
-            "worm food":return
+            "worm food":enter_garden(4)
             _:front_start(route)
     elif id.begins_with("career_"):hud.career.action(id.trim_prefix("career_"))
     elif id.begins_with("drill_"):hud.drill.action(id.trim_prefix("drill_"))
@@ -480,8 +496,8 @@ func household(id:String)->void:
         changed=true
         return
     if id.begins_with("yardtab"):
-        hud.yard_tab=clampi(id.trim_prefix("yardtab").to_int(),0,4)
-        hud.yard_note=str(["Each helper speeds planned jobs. Low morale means they leave.","Rotate runs before the ground turns bare. The first shelters use salvaged timber.","Mulch helps soil life. Roots need room, air and moisture too.","A full battery cannot store more. Rotavating uses 3 Wh per pass.","Habitat encourages visitors. It never guarantees a pest-free crop."][hud.yard_tab])
+        hud.yard_tab=clampi(id.trim_prefix("yardtab").to_int(),0,5)
+        hud.yard_note=str(["Each helper speeds planned jobs. Low morale means they leave.","Rotate runs before the ground turns bare. The first shelters use salvaged timber.","Mulch helps soil life. Roots need room, air and moisture too.","A full battery cannot store more. Rotavating uses 3 Wh per pass.","Habitat encourages visitors. It never guarantees a pest-free crop.","Recruit in People. The helper rotates through ready jobs each morning. Today’s bedding is available tomorrow."][hud.yard_tab])
         return
     if not id.begins_with("farm_") or clock.testing:return
     var msg:=""
@@ -543,13 +559,9 @@ func household(id:String)->void:
                 msg="Bracken circles the eastern flock." if h.herd else "Bracken returns to heel."
         "hens","pigs":
             var hen:=id=="farm_hens"
-            var spot:=(1+(h.hens if hen else h.pigs))%3
-            var p:=h.RUNS[spot] if hen else h.PADDOCKS[spot]
-            if g.nearest(p,3.)>=0:msg="A crop occupies the next pitch. Harvest it before moving."
+            if not state.move_pen(state.minute,hen):msg="A crop occupies the next pitch. Harvest it before moving."
             else:
-                if hen:h.hens=spot
-                else:h.pigs=spot
-                h.improve(state.minute,hen)
+                var spot:=h.hens if hen else h.pigs
                 msg="Pitch %d ready in the east field. Check again after 07:00."%(spot+1)
         "ducks":
             if not h.ducks:
@@ -566,12 +578,17 @@ func household(id:String)->void:
                 msg="Daily release enabled." if h.duck_auto else "You control the gate."
         "blend":msg=h.mix(state.minute)
         "litter":
-            if h.litter<2:msg="The run needs two units of bedding before you can collect."
-            else:
-                h.litter-=2
-                h.green+=1
-                h.brown+=1
-                msg="Straw and droppings are ready to compost. Mix a batch."
+            msg="Straw and droppings are ready to compost. Mix a batch." if h.take_bedding() else "The run needs two units of bedding before you can collect."
+        "duty0","duty1","duty2","duty3":
+            var job:=id.right(1).to_int()
+            h.tasks^=1<<job
+            msg="Changes start at the next 07:00 round." if h.worker else "Recruit a helper under People. Until then the rota waits."
+            if not h.tasks:h.last_task=0
+        "rota_off":
+            h.tasks=0
+            h.last_task=0
+            h.next_task=0
+            msg="No recurring jobs. Your helper can still help with planned work."
         "net","tunnel":
             if state.place_cover(hud.yard_at,1 if id=="farm_net" else 2):msg="Frame in place. Check the bed with the sun and root lenses."
             else:msg="Find a clear patch away from paths, buildings or trees and reopen Farm & crew."

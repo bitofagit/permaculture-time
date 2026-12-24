@@ -1,4 +1,16 @@
-# Mossbeck 0.2.34 • Designing a living farm
+# Mossbeck 0.2.35 • Designing a living farm
+
+## Whose garden is it?
+
+In **Worm Food**, Ada, Arthur and Rose have each asked the village for a place in the orchard after they die. Their urns carry magical compost. Give each a tree. Look at what the next ghost wants before you fill all the neighbouring beds. This is a fairy tale about a community remembering people it loves.
+
+**Try a prediction.** Before you press End season, choose a bed with an arrow going out. Note its six blue dots and read the balance. Will the bed below gain a counter? Select the lower bed and check for run-on. Now advance and compare. A full bed may spill. A tree shades its neighbours after one good season. The extra water it helps them keep can be welcome in a dry period and troublesome in a wet one.
+
+**Try a different country.** In the dale, look at the lowest row after rain. In the oasis, compare the two ends of the irrigation turn. In the wheatbelt, leave a hollow for saltbush. In Bahia, try cacao next to an inga seedling, then check again after the inga has begun to shade the ground. The examples use the regional studies and sources further down this guide. Every planted bed takes three successful turns in this game. Real plants have different growth rates.
+
+**Try a comparison.** Open the village garden. Light the shared hearth, choose Carry ember and give one plot the co-op’s trial char. Leave another with the same height, cover, water and neighbours alone. Check the two balances. The game assumes the trial plot dries more slowly. Watch what happens when the soil is already wet. This is a fictional resource puzzle. The wildfire exercise is a separate board under Survival.
+
+**Try a rota.** On the working farm press F9. Set up hens and pigs, then hire someone under People. Switch on Bedding and Compost. If you already have ingredients, the helper can start a heap straight away. If the enclosure was empty yesterday, today’s new bedding is ready for collection tomorrow. Enable Move hens and Move pigs and inspect the eastern pitches after a few days. Pay, warmth, workload and tea breaks matter. A helper can give you one job each morning. Work pauses below 38 morale. If the helper leaves, the list waits for the next person.
 
 ## Twelve letters to Professor Lint
 

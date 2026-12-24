@@ -216,3 +216,23 @@ func basking(t:int,temp:float)->bool:
     return wall and temp>=10. and posmod(t,DAY)>=480 and posmod(t,DAY)<1080
 func hunting(t:int,temp:float)->bool:
     return pond and temp>5. and (posmod(t,DAY)<360 or posmod(t,DAY)>=1140)
+
+# The rota is an opt-in extension. Older ledgers need no padding and
+# empty assignments add nothing to farm snapshots or timeline checkpoints.
+const JOBS:=["Bedding","Compost","Move hens","Move pigs"]
+const RESULTS:=["Waiting for dawn","Bedding collected","Heap started","Hens moved","Pigs moved","No job ready","Taking a break","Pitch blocked","No helper"]
+var tasks:=0
+var next_task:=0
+var last_task:=0
+var rounds:=0
+func rota()->PackedInt64Array:return PackedInt64Array([tasks,next_task,last_task,rounds])
+static func valid_rota(raw:Variant)->bool:
+    if not raw is PackedInt64Array:return false
+    var data:PackedInt64Array=raw
+    return data.size()==4 and data[0] in range(16) and data[1] in range(4) and data[2] in range(RESULTS.size()) and data[3]>=0 and data[3]<9000000000000
+func take_bedding()->bool:
+    if litter<2:return false
+    litter-=2
+    green+=1
+    brown+=1
+    return true
