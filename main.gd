@@ -61,6 +61,7 @@ func _ready() -> void:
         state.water.weather_seed=randi() & 0x7fffffff
         state.garden.web=state.garden.Web.new()
         state.garden.census(state.water,state.minute)
+        hud.bindings.load_profile("user://controls.cfg")
         hud.book.load_preferences(hud.book.FILE)
     hud.clock=clock
     hud.cam=cam
@@ -119,7 +120,7 @@ func _exit_tree() -> void:
     release_pointer()
 
 func axis(left:Key,right:Key) -> float:
-    return float(Input.is_physical_key_pressed(right))-float(Input.is_physical_key_pressed(left))
+    return float(hud.bindings.pressed(right))-float(hud.bindings.pressed(left))
 
 func finish(result:int=0) -> void:
     if closing:return
@@ -149,7 +150,9 @@ func _process(delta:float) -> void:
     if hud.menu=="Valley":
         last_play_usec=0
         if not away:
-            hud.ramble.update(dt,(Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move).limit_length())
+            var motion_input:=(Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move).limit_length()
+            hud.ramble.update(dt,motion_input,cam.pad_sprint or hud.bindings.pressed(KEY_SHIFT))
+            if hud.ramble.edge_contact:cam.pad_sprint=false
             if not hud.ramble.journal:autosave(delta)
         hud.queue_redraw()
         return
@@ -179,6 +182,7 @@ func _process(delta:float) -> void:
         if captured or checking:cam.movement=test_move
         if not cam.hud_hold or cam.overhead():
             cam.drag(Vector2(axis(KEY_LEFT,KEY_RIGHT),axis(KEY_UP,KEY_DOWN))*dt*415.,true,false)
+        cam.keyboard_sprint=hud.bindings.pressed(KEY_SHIFT)
         walk_frame(dt)
         if dragging=="work":work()
         var last_stamps:=state.stamps

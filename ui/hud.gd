@@ -20,6 +20,9 @@ func draw_content() -> void:
     if menu=="Valley":
         fell_hud()
         return
+    if menu=="Bindings":
+        binding_view()
+        return
     if menu=="Start":
         front_view()
         return

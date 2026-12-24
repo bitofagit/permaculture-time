@@ -164,7 +164,7 @@ func modal() -> void:
             txt(b+Vector2(0,266),"Hop off the timeline before switching." if clock.testing else "All modes keep a finite water supply.",18,BRASS)
             if state.mode!=W.Mode.FARM:choice("storm",b+Vector2(0,292),"Test shower")
         "Settings":
-            txt(a,"Display and sound",33,SNOW,display)
+            txt(a,"Settings",33,SNOW,display)
             choice("clock",b,"Clock    ·    "+("Analogue" if analogue else "Digital"),300.)
             choice("quality",b+Vector2(0,65),"Graphics    ·    "+("Full" if high else "Light"),300.)
             choice("sound",b+Vector2(0,130),"Sound    ·    "+("Muted" if muted else "On"),300.)
@@ -221,53 +221,71 @@ func inspect() -> void:
     txt(Vector2(x+19,243+n*45),"Tab   Resume aiming" if cam.free_pointer else ("Release Ctrl to aim" if cam.hud_hold else "Hold Ctrl   Pointer"),17,MINT,bold)
 
 func pad_settings(o:Vector2,w:float)->void:
+    choice("remap",o+Vector2(w-212,10),"Remap controls",212.)
     if pad_name=="" and not pad_active:
         txt(o+Vector2(0,37),"Connect a controller to try both sticks here.",18,PALE)
         return
-    txt(o+Vector2(0,20),pad_name if pad_name else "Gamepad",17,BRASS,bold)
-    var sample:=accept_label()+" selects     "+back_label()+" backs out"
-    if pad_last!="":sample+="     Last "+pad_last
-    txt(o+Vector2(0,50),sample,16,PALE)
+    var device:=pad_name if pad_name else bindings.family
+    if bold.get_string_size(device,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x>w-353.:device=bindings.family+" controller"
+    txt(o+Vector2(0,20),device,17,BRASS,bold,HORIZONTAL_ALIGNMENT_LEFT,w-353.)
+    var sample:=accept_label()+" selects   "+back_label()+" back"
+    if pad_last!="":sample+="   Last "+pad_last
+    if ui.get_string_size(sample,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x>w-353.:sample="Last button   "+pad_last
+    txt(o+Vector2(0,50),sample,16,PALE,ui,HORIZONTAL_ALIGNMENT_LEFT,w-353.)
     for i:int in 2:
         var centre_at:=o+Vector2(w-315+63*i,31)
         draw_circle(centre_at,24.,INK)
         draw_arc(centre_at,24.,0.,TAU,44,GILT,2.,true)
         draw_circle(centre_at+(pad_left if i==0 else pad_right)*17.,6.,BRASS,true,-1.,true)
-    choice("pad_swap",o+Vector2(w-212,10),"Swap "+accept_label()+" / "+back_label(),212.,swap_pad)
+
+func in_valley()->bool:return menu=="Valley"
+
+func hint_scope()->int:
+    return Bindings.MAP if menu!="" or (cam and (cam.overhead() or cam.free_pointer or cam.hud_hold)) or (clock and clock.confirm) else Bindings.WALK
 
 func pad_instructions(a:Vector2,b:Vector2)->void:
     var lines:Array[String]=[]
     var title:="Controller"
+    var walk:=Bindings.WALK
+    var book:=bindings.cap(walk,JOY_BUTTON_BACK)
+    var play:=cap(JOY_BUTTON_LEFT_STICK)
+    var right:=cap(JOY_BUTTON_RIGHT_SHOULDER)
+    var tools:=bindings.cap(walk,JOY_BUTTON_DPAD_LEFT)
+    var goggles:=bindings.cap(walk,JOY_BUTTON_X)
+    var lens:=bindings.cap(walk,JOY_BUTTON_DPAD_RIGHT)
     match menu:
         "Walk":
             title="On foot"
-            lines=["Left stick walks, right stick looks. Press the left stick to run, the right stick to switch views. "+back_label()+" jumps or climbs.",
-                accept_label()+" uses what you’re facing. Hold the right trigger to work. ← for tools, ↓ to stow. Tap "+minus()+" or ↑ for the almanac.",
-                "Hold "+minus()+" for the HUD pointer. Press → in the house for the laptop. Take a valley walk here in the menu."]
+            lines=["Left stick walks, right stick looks. Tap "+bindings.cap(walk,JOY_BUTTON_LEFT_STICK)+" to sprint until you stop or hit something. "+jump_label()+" jumps or climbs.",
+                use_label()+" uses what you’re facing. Hold "+bindings.cap(walk,Bindings.RT)+" to work. "+tools+" for tools, "+bindings.cap(walk,JOY_BUTTON_DPAD_DOWN)+" to stow. Tap "+book+" for the almanac.",
+                "Hold "+book+" for the pointer. Press "+lens+" at home for the laptop. "+bindings.cap(walk,JOY_BUTTON_RIGHT_STICK)+" changes view. Choose Settings to remap controls."]
         "Survey":
             title="Survey the hillside"
-            lines=[west()+" raises the goggles. Turn with the right stick. Zoom with the triggers and press → for the next lens.",
-                "L opens Ponder. The left stick pans, the right moves the pointer. Hold the right stick down while moving it to tilt or turn.",
+            lines=[goggles+" raises the goggles. Turn with the right stick. Zoom with "+bindings.cap(walk,Bindings.LT)+" and "+bindings.cap(walk,Bindings.RT)+". Press "+lens+" for the next lens.",
+                bindings.cap(walk,JOY_BUTTON_LEFT_SHOULDER)+" opens Ponder. The left stick pans, the right moves the pointer. Hold "+cap(JOY_BUTTON_RIGHT_STICK)+" while moving it to tilt or turn.",
                 "In the valley, "+west()+" raises binoculars, "+accept_label()+" records a sighting and "+north_key()+" opens the bestiary. "+back_label()+" backs out or returns home."]
         "Equipment":
             title="Hands and tools"
-            lines=["Face a shed tool and press "+accept_label()+" to pick it up. Use ← for the tool list. Select a star to pick a favourite.",
-                north_key()+" opens Plants. Choose a crop, then choose Carry. On foot, hold the left trigger for local growth or the right for ideal conditions.",
-                "Practise a tool three times. In Ponder, select its brush, hold "+accept_label()+" to paint jobs, then click L3 to play or pause."]
+            lines=["Face a shed tool and press "+use_label()+" to pick it up. Use "+tools+" for the tool list. Select a star to pick a favourite.",
+                bindings.cap(walk,JOY_BUTTON_Y)+" opens Plants. Choose a crop, then choose Carry. On foot, hold "+bindings.cap(walk,Bindings.LT)+" for local growth or "+bindings.cap(walk,Bindings.RT)+" for ideal conditions.",
+                "Practise a tool three times. In Ponder, select its brush, hold "+accept_label()+" to paint jobs, then press "+play+" to play or pause."]
         "Time":
             title="Try another season"
-            lines=["R pins a moment. Choose seeds or a tool. Aim at the ground with the right stick and press "+accept_label()+" to give Nell a job.",
-                "Click L3 to play or pause. Use → for faster growth. Hold "+accept_label()+" to drag the time pin. Press the right stick while dragging for finer control.",
-                "R asks whether to keep the result. Choose To pin first if you want to go back. Fading gold marks a forecast."]
+            lines=[bindings.cap(walk,JOY_BUTTON_RIGHT_SHOULDER)+" pins a moment. Choose seeds or a tool. Aim at the ground with the right stick and press "+accept_label()+" to give Nell a job.",
+                "Press "+play+" to play or pause. Use "+cap(JOY_BUTTON_DPAD_RIGHT)+" for faster growth. Hold "+accept_label()+" to drag the pin. Press "+cap(JOY_BUTTON_RIGHT_STICK)+" while dragging for finer control.",
+                right+" asks whether to keep the result. Choose To pin first if you want to go back. Fading gold marks a forecast."]
     txt(a,title,33,SNOW,display)
     for i:int in 3:
         draw_multiline_string(ui,b+Vector2(0,121*i),lines[i],HORIZONTAL_ALIGNMENT_LEFT,609,20,4,BRASS if i==2 else PALE)
 
 func pad_overlay()->void:
-    if not pad_active or (clean and menu==""):return
+    if not pad_active or (clean and menu=="") or bindings.pending>=0:return
     if menu=="Start" or (menu!="" and menu!="Valley") or clock.confirm:
-        var msg:="D-pad  Move     "+accept_label()+"  Select     "+back_label()+"  Back"
-        if menu=="Plants" or menu=="Almanac":msg+="     L / R  Page"
+        var move_hint:="D-pad"
+        for slot:int in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
+            if bindings.primary(Bindings.MAP,slot)!=slot:move_hint="Stick"
+        var msg:=move_hint+"  Move     "+accept_label()+"  Select     "+back_label()+"  Back"
+        if menu=="Plants" or menu=="Almanac":msg+="     "+cap(JOY_BUTTON_LEFT_SHOULDER)+" / "+cap(JOY_BUTTON_RIGHT_SHOULDER)+"  Page"
         var wide:=bold.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+37
         var pos:=Vector2(size.x*.5,size.y-27)
         panel(Rect2(pos-Vector2(wide*.5,24),Vector2(wide,41)),NIGHT,9,GILT)

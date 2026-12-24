@@ -204,7 +204,9 @@ func interact()->void:
         walker.show()
         tell("Sit quietly for a moment")
 
-func update(dt:float,motion:Vector2)->void:
+var edge_contact:=false
+func update(dt:float,motion:Vector2,sprint:bool=false)->void:
+    edge_contact=false
     if journal:return
     elapsed+=dt
     duration-=dt
@@ -214,8 +216,10 @@ func update(dt:float,motion:Vector2)->void:
             world.diary.rest(world.minute)
             tell("Peace of mind   ·   +1 time point for a day")
     else:
-        pos+=(motion.rotated(-yaw)*dt*(1.9 if binoculars else 5.1))
-        pos=pos.clamp(Vector2(-83,-83),Vector2(83,83))
+        var speed:=1.9 if binoculars else (7.4 if sprint else 5.1)
+        var next:=pos+motion.rotated(-yaw)*dt*speed
+        pos=next.clamp(Vector2(-83,-83),Vector2(83,83))
+        edge_contact=pos!=next
     eye.position=point(pos,1.61)
     eye.rotation=Vector3(pitch,yaw,0.)
     eye.fov=zoom if binoculars else 69.

@@ -1,16 +1,28 @@
-# P4S · Mossbeck 0.2.27
+# P4S · Mossbeck 0.2.28
 
 A field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Time stops when you leave.
 
-## Pro Controller and journal
+## Controller, keyboard and journal
 
-On the Nintendo layout, **A** on the right chooses and interacts. **B** at the bottom backs out and jumps on foot. Xbox-style layouts keep A at the bottom. You can reverse the pair in Settings. The prompts follow the active controller.
+**Settings → Remap controls** is available from the title screen and in the farm guide. Move a stick or press a button to see the controller prompts. Mossbeck picks a layout using the name the driver reports. If the labels look wrong, click **Auto** to cycle through layouts and back to detection.
+
+| Layout | Jump or climb on foot · select in menus | Interact on foot · back in menus |
+| --- | --- | --- |
+| Nintendo | A on the right | B at the bottom |
+| Xbox | A at the bottom | B on the right |
+| PlayStation | Cross at the bottom | Circle on the right |
+
+Press **L3** once while moving to sprint. Let the stick rest or run into something to walk again. In the valley the left stick click starts a run too. On the map it plays or pauses the plan.
+
+* Choose **Keyboard**, **On foot** or **Menus, map & valley**. Select a binding and press the replacement. Two occupied primary controls swap. Escape cancels capture. Shift still gives fine time control. System keys and a few shortcuts stay reserved.
+* Choose **Add** to give an action a second button. To clear it, select the extra and press it again. Try PL, PR, L4 or R4. A paddle that the driver presents as a copy of A will always act like A. Mossbeck can assign only inputs it receives separately.
+* **Reset this tab** asks for a second press. Settings persist across farms on this machine. Each controller family has its own set. The keyboard is shared.
 
 Tap **Select / −** on the farm or map to open the almanac, and tap again to close it. **↑** still opens it. On a valley walk, Select opens the bestiary. In the plant book it toggles the field journal. Hold **Select / −** for the HUD pointer on foot, or for play and pause on the map. Clicking the left stick also plays and pauses on the map. The shoulder buttons turn almanac pages. Choose **Print notes** if you prefer typeset text.
 
 ## The valley and the orchard
 
-**Q** opens the almanac, **K → Forest garden** shows planting examples and **F4** opens the valley from level ground in the present. In the valley use G to watch, E to interact, B for the bestiary and F4 to return. At home, J opens the laptop. The guide under Esc adapts to gamepad input. Start menu Settings shows the connected controller and swaps confirm and back. See [the field notes](docs/FIELD_NOTES.md) for plant selection, physics limits, research and developer guidance.
+**Q** opens the almanac, **K → Forest garden** shows planting examples and **F4** opens the valley from level ground in the present. In the valley use G to watch, E to interact, B for the bestiary and F4 to return. At home, J opens the laptop. The guide under Esc adapts to gamepad input. Settings shows the connected controller, stick motion and the last button. See [the field notes](docs/FIELD_NOTES.md) for plant selection, physics limits, research and developer guidance.
 
 ## Saving the farm
 

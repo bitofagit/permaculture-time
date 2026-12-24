@@ -23,6 +23,7 @@ var optic:=Optic.DISTANCE
 var macro:bool:
     get:return optic==Optic.CLOSE
 var pad_sprint:=false
+var keyboard_sprint:=false
 var free_pointer:=false # Latched by Tab or the tool list.
 var hud_hold:=false # Momentary Control, independent of the latched pointer.
 var glancing:=false
@@ -184,13 +185,14 @@ func jump(w:Walk,g:Grove) -> void:
     else:feet.jump()
 
 func step(w:Walk,g:Grove,dt:float) -> void:
-    var sprint:=pad_sprint or Input.is_key_pressed(KEY_SHIFT)
+    var sprint:=pad_sprint or keyboard_sprint
     var d:=movement.rotated(-yaw)
     if overhead():
         w.pace=Vector2.ZERO
         focus=(focus+d*clampf(altitude*.39,4.,32.)*dt).clamp(Vector2(-38,-38),Vector2(38,38))
         return
     if climbing or clamber>0.:
+        pad_sprint=false
         clamber=move_toward(clamber,1. if climbing else 0.,dt/3.95)
         w.pace=Vector2.ZERO
         # Approach the near side. Do not translate through the leader at
@@ -209,7 +211,11 @@ func step(w:Walk,g:Grove,dt:float) -> void:
     if kind==Kind.LENS:pace=3.42 if sprint else 1.45
     var vel:=d*pace*slow
     w.pace=w.pace.move_toward(vel,dt*18.)
+    # Traversal cancels the blocked component on contact. Check before
+    # the next acceleration step so a glancing collision also ends a run.
+    var requested:=w.pace
     feet.advance(w,g,heading(),dt)
+    if w.pace!=requested or feet.pull>0.:pad_sprint=false
     stride+=w.player.distance_to(start)*3.5
 
 func follow_fork(w:Walk,g:Grove) -> void:

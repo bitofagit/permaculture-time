@@ -270,3 +270,79 @@ func fell_hud()->void:
     panel(Rect2(c.x-407,size.y-117,814,93),NIGHT,19)
     centre(Vector2(c.x,size.y-78),trail.notice if trail.duration>0 else trail.prompt,21,BRASS)
     centre(Vector2(c.x,size.y-46),"WASD  Walk     G  Binoculars     Scroll  Zoom     E  Interact",17,PALE)
+
+# The same sheet opens from the title and the paused farm. Leave both
+# parent screens intact, including their selected scenarios and saves.
+const PER_PAGE:=16
+func binding_command(id:String)->void:
+    var b:=bindings
+    if id=="remap" and menu in ["Start","Settings"]:
+        b.parent_menu=menu
+        b.tab=Bindings.WALK if pad_active or pad_name else Bindings.KEYBOARD
+        b.page=0
+        menu="Bindings"
+    elif id=="front_back":
+        menu=b.parent_menu
+        b.parent_menu=""
+    elif id=="layout":
+        b.cycle_layout()
+        b.reset_armed=false
+        return
+    elif id=="bind_reset":
+        b.reset_tab()
+        return
+    elif id.begins_with("bind_tab"):
+        b.tab=id.trim_prefix("bind_tab").to_int()
+        b.page=0
+    elif id=="bind_next" or id=="bind_prev":
+        var count:=ceili(float(Bindings.KEYS.size())/PER_PAGE)
+        b.page=posmod(b.page+(1 if id=="bind_next" else -1),count)
+    elif id.begins_with("bind_main") or id.begins_with("bind_plus"):
+        b.begin(id.substr(9).to_int(),id.begins_with("bind_plus"))
+        return
+    else:return
+    b.notice=""
+    b.reset_armed=false
+    hits.clear()
+
+func binding_view()->void:
+    var b:=bindings
+    var keys:=b.tab==Bindings.KEYBOARD
+    draw_rect(Rect2(Vector2.ZERO,size),Color("06181997"))
+    var o:=sheet("Remap controls","MOSSBECK    /    SETTINGS")
+    var mode:="Auto  ·  "+b.family if b.override_family=="" else "Layout  ·  "+b.family
+    choice("layout",o+Vector2(558,39),mode,267.)
+    txt(o+Vector2(560,113),pad_name if pad_name else "No controller connected",17,BRASS,bold,HORIZONTAL_ALIGNMENT_LEFT,446.)
+    var titles:=["Keyboard","On foot","Menus, map & valley"]
+    for i:int in 3:choice("bind_tab"+str(i),o+Vector2(42+i*238,163),str(titles[i]),228,b.tab==i)
+    choice("bind_reset",o+Vector2(778,163),"Confirm reset" if b.reset_armed else "Reset this tab",234,b.reset_armed)
+    var ids:Array=Bindings.KEYS.keys() if keys else Bindings.BUTTONS
+    for i:int in PER_PAGE:
+        var index:=b.page*PER_PAGE+i
+        if index>=ids.size():break
+        var slot:int=ids[index]
+        var p:=o+Vector2(43+498*floori(i/8.),225+46*(i%8))
+        if i%2==0:panel(Rect2(p,Vector2(471,41)),Color("263b35"),6)
+        txt(p+Vector2(10,27),b.title(b.tab,slot),18,PALE,ui,HORIZONTAL_ALIGNMENT_LEFT,237.)
+        var code:=b.primary(b.tab,slot)
+        var main:=b.key_name(code) if keys else b.label(code)
+        button("bind_main"+str(slot),Rect2(p+Vector2(250,2),Vector2(219 if keys else 106,37)),main,code!=b.defaults(b.tab,slot),false,17)
+        if not keys:
+            var alt:int=b.slots[b.tab][slot][1]
+            button("bind_plus"+str(slot),Rect2(p+Vector2(364,2),Vector2(105,37)),"Add" if alt<0 else b.label(alt),alt>=0,false,17)
+    draw_line(o+Vector2(43,602),o+Vector2(1011,602),EDGE,1.)
+    var hint:="Select a key, then press its replacement. Used keys swap."
+    if keys:
+        choice("bind_prev",o+Vector2(753,618),"←",76.)
+        choice("bind_next",o+Vector2(936,618),"→",76.)
+        centre(o+Vector2(883,646),"%d / %d"%[b.page+1,ceili(float(ids.size())/PER_PAGE)],17,BRASS)
+    else:hint="Select a button to change it. Add sets a second button. Press that extra again while remapping to clear it."
+    txt(o+Vector2(44,645),b.notice if b.notice else hint,17,BRASS if b.notice else MINT,ui,HORIZONTAL_ALIGNMENT_LEFT,696 if keys else 965)
+    if b.pending<0:return
+    draw_rect(Rect2(Vector2.ZERO,size),Color("061819c9"))
+    var p:=size*.5-Vector2(365,131)
+    plate(Rect2(p,Vector2(730,262)))
+    centre(p+Vector2(365,54),"EXTRA BUTTON" if b.extra else ("KEYBOARD" if keys else "CONTROLLER"),16,BRASS,caps)
+    centre(p+Vector2(365,114),b.title(b.tab,b.pending),34,SNOW,display)
+    centre(p+Vector2(365,164),"Press a key" if keys else "Press a button, paddle or trigger",22,MINT)
+    centre(p+Vector2(365,216),"Esc or click to cancel    ·    %d s"%ceili(b.timeout),17,BRASS)

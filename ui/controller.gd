@@ -18,6 +18,9 @@ var pad_preview:=KEY_NONE
 var last_panel:=""
 var pad_cursor:=Vector2.ZERO
 var pad_selection:=""
+const Bindings:=preload("res://ui/bindings.gd")
+var held_codes:Dictionary[int,int]={}
+var sprint_grace:=0.
 var top_button:=JOY_BUTTON_Y
 var side_button:=JOY_BUTTON_X
 
@@ -32,22 +35,19 @@ func pad_connected(device:int,connected:bool)->void:
         if pad_id>=0 and device!=pad_id:return
         pad_id=device
         hud.pad_name=Input.get_joy_name(device)
-        hud.nintendo=nintendo_layout(hud.pad_name)
-        print("Gamepad connected  ",hud.pad_name,"  mapped ",Input.is_joy_known(device))
+        hud.bindings.connect_pad(hud.pad_name)
+        hud.pad_last=""
+        print("Gamepad connected  ",hud.pad_name,"  mapped ",Input.is_joy_known(device),"  layout ",hud.bindings.family)
     elif device==pad_id:
         pad_reset()
         hud.pad_name=""
-        hud.nintendo=false
-        hud.swap_pad=false
+        hud.pad_last=""
+        hud.bindings.connect_pad("")
         pad_id=-1
         for other:int in Input.get_connected_joypads():
             if other!=device:
                 pad_connected(other,true)
                 break
-
-static func nintendo_layout(label:String)->bool:
-    var name_lower:=label.to_lower()
-    return "nintendo" in name_lower or "pro controller" in name_lower or "8bitdo pro 3" in name_lower
 
 func pad_release()->void:
     select_elapsed=-1.
@@ -63,10 +63,13 @@ func pad_release()->void:
     pad_down=false
     pad_turn=false
     cam.pad_sprint=false
+    sprint_grace=0.
     pad_move=Vector2.ZERO
 
 func pad_reset()->void:
     pad_release()
+    held_codes.clear()
+    if hud.bindings.pending>=0:hud.bindings.cancel()
     pad_axes.fill(0.)
     hud.pad_active=false
     hud.pad_pointer=false
@@ -84,6 +87,7 @@ func pad_menu()->bool:
     return hud.menu!="" or clock.confirm or cam.free_pointer or cam.hud_hold
 
 func panel_key()->String:
+    if hud.menu=="Bindings":return "bindings"+str(hud.bindings.tab)+"/"+str(hud.bindings.page)
     if hud.menu=="Almanac":return "leaf"+str(hud.leaf)
     if hud.menu=="Valley":return "bestiary" if hud.ramble.journal else "valley"
     if clock.confirm:return "confirm"
@@ -108,6 +112,12 @@ func pad_page()->void:
     if not hud.pad_pointer:return
     hud.pointer=pad_cursor
     if not pad_menu():return
+    if hud.menu=="Bindings":
+        for id:String in hud.hits:
+            if id.begins_with("bind_main"):
+                pad_focus(id)
+                break
+        return
     if hud.menu=="Almanac":
         pad_focus("leaf"+str(hud.leaf))
         return
@@ -170,6 +180,10 @@ func pad_motion(v:Vector2,dt:float)->void:
 
 func pad_frame(dt:float)->void:
     pad_move=Vector2.ZERO
+    if hud.bindings.pending>=0:
+        hud.bindings.timeout-=dt
+        if hud.bindings.timeout<=0.:hud.bindings.cancel()
+        return
     if not hud.pad_active or away or closing or checking:return
     if select_elapsed>=0.:
         select_elapsed+=dt
@@ -183,7 +197,14 @@ func pad_frame(dt:float)->void:
     var right:=stick(pad_axes[2],pad_axes[3])
     hud.pad_left=left
     hud.pad_right=right
-    var z:=maxf(0.,pad_axes[4]-.14)-maxf(0.,pad_axes[5]-.14)
+    # Accept a stick click just before the first movement sample. Once
+    # running, a return to the radial dead zone stops sprint immediately.
+    if cam.pad_sprint:
+        sprint_grace=0. if not left.is_zero_approx() else maxf(0.,sprint_grace-dt)
+        var interrupted:=hud.ramble.seated if hud.menu=="Valley" else cam.overhead() or cam.climbing
+        if pad_menu() or interrupted or hud.growing or (left.is_zero_approx() and sprint_grace==0.):
+            cam.pad_sprint=false
+    var z:=maxf(0.,trigger_pressure(Bindings.LT)-.14)-maxf(0.,trigger_pressure(Bindings.RT)-.14)
     if pad_menu():
         if hud.menu=="Plants" and hud.study:
             hud.specimen_view.turn(right*dt*530.)
@@ -228,22 +249,24 @@ func pad_trigger(axis_id:int,down:bool)->void:
         previous_tip=Vector2.INF
         work()
 
+func start_sprint()->void:
+    cam.pad_sprint=true
+    sprint_grace=.25 if stick(pad_axes[0],pad_axes[1]).is_zero_approx() else 0.
+
 func pad_button(button:int,down:bool)->void:
-    var ok:=hud.confirm_button()
-    var back:=hud.cancel_button()
+    var ok:=JOY_BUTTON_A
+    var back:=JOY_BUTTON_B
     if not down:
         if button==JOY_BUTTON_BACK and select_elapsed>=0.:
             pad_release()
             if hud.menu=="" and not clock.confirm and not hud.growing:action(KEY_Q)
-        # The user can swap confirm and cancel with the very click being
-        # released. Always finish the virtual click in that case.
+        # Finish the virtual click even if it opened another menu.
         if button in [ok,back] and pad_down:
             if hud.pad_pointer:pad_click(false)
             pad_down=false
         if button==JOY_BUTTON_RIGHT_STICK:
             pad_turn=false
             if dragging=="scrub":scrub_precision(false)
-        if button==JOY_BUTTON_LEFT_STICK:cam.pad_sprint=false
         return
     if hud.growing:
         if button==back:pad_release()
@@ -291,6 +314,7 @@ func pad_button(button:int,down:bool)->void:
         return
     if hud.menu=="Valley":
         if button==ok:hud.ramble.interact()
+        elif button==JOY_BUTTON_LEFT_STICK and not hud.ramble.seated:start_sprint()
         elif button==side_button and not hud.ramble.seated:hud.ramble.binoculars=not hud.ramble.binoculars
         elif button in [JOY_BUTTON_START,top_button,JOY_BUTTON_DPAD_UP]:hud.ramble.journal=true
         elif button==back:
@@ -307,17 +331,17 @@ func pad_button(button:int,down:bool)->void:
     elif button==side_button:action(KEY_B if cam.overhead() else KEY_G)
     elif button==ok:
         if cam.overhead():pad_click(true)
-        else:action(KEY_E)
+        else:action(KEY_SPACE)
     elif button==back:
         if cam.overhead():
             if hud.brush:choose(0)
             elif clock.testing:action(KEY_T)
             else:cam.change(Cam.Kind.WALK,state)
         elif cam.kind==Cam.Kind.LENS:action(KEY_G)
-        else:action(KEY_SPACE)
+        else:action(KEY_E)
     elif button==JOY_BUTTON_LEFT_STICK:
         if cam.overhead():action(KEY_O)
-        else:cam.pad_sprint=true
+        else:start_sprint()
     elif button==JOY_BUTTON_RIGHT_STICK:
         if cam.overhead():
             pad_turn=true
@@ -332,10 +356,86 @@ func pad_button(button:int,down:bool)->void:
         elif clock.testing:action(KEY_U)
         else:action(KEY_F)
 
+func pad_scope()->int:
+    return Bindings.MAP if pad_menu() or cam.overhead() or hud.menu=="Valley" else Bindings.WALK
+
+func trigger_pressure(slot:int)->float:
+    var value:=0.
+    for code:int in hud.bindings.slots[pad_scope()][slot]:
+        if code==Bindings.LT or code==Bindings.RT:value=maxf(value,pad_axes[4+code-Bindings.LT])
+        elif code>=0 and held_codes.get(code,-1)==slot:return 1.
+    return value
+
+func dispatch_code(code:int,down:bool)->void:
+    # Remember the context on press. Releasing a button that opened a
+    # menu must finish the old gesture, even across a layout change.
+    var slot:int
+    if down:
+        if held_codes.has(code):return
+        slot=hud.bindings.resolve(pad_scope(),code)
+        if slot<0:return
+        var duplicate:=slot in held_codes.values()
+        held_codes[code]=slot
+        if duplicate:return
+    else:
+        if not held_codes.has(code):return
+        slot=held_codes[code]
+        held_codes.erase(code)
+        if slot in held_codes.values():return
+    if slot in [Bindings.LT,Bindings.RT]:pad_trigger(4+slot-Bindings.LT,down)
+    else:pad_button(slot,down)
+
+func listen_for_binding(event:InputEvent)->void:
+    var b:=hud.bindings
+    if event is InputEventKey:
+        var k:=event as InputEventKey
+        if k.pressed and not k.echo:
+            if k.keycode==KEY_ESCAPE:b.cancel()
+            elif b.tab==Bindings.KEYBOARD:b.assign(k.keycode)
+    elif event is InputEventMouseButton:
+        if (event as InputEventMouseButton).pressed:b.cancel()
+    elif event is InputEventJoypadButton or event is InputEventJoypadMotion:
+        if pad_id>=0 and event.device!=pad_id:return
+        var code:=-1
+        if event is InputEventJoypadButton:
+            var key:=event as InputEventJoypadButton
+            if key.pressed:code=key.button_index
+        else:
+            var axis_event:=event as InputEventJoypadMotion
+            var a:=axis_event.axis
+            if a<0 or a>=pad_axes.size():return
+            if a>=4 and axis_event.axis_value>.45 and pad_axes[a]<=.45:code=Bindings.LT+a-4
+            pad_axes[a]=axis_event.axis_value
+        if code>=0:
+            if b.tab!=Bindings.KEYBOARD:
+                hud.pad_last=b.label(code)
+                b.assign(code)
+            elif b.resolve(Bindings.MAP,code)==JOY_BUTTON_B:b.cancel()
+    hud.queue_redraw()
+
 func _unhandled_input(event:InputEvent)->void:
     if closing or away:return
+    if hud.bindings.pending>=0:
+        listen_for_binding(event)
+        return
+    if event is InputEventKey:
+        var original:=event as InputEventKey
+        var code:=original.keycode
+        var slot:=hud.bindings.resolve(Bindings.KEYBOARD,code)
+        if slot<0 and Bindings.KEYS.has(code) and code!=KEY_SHIFT:return
+        if slot>=0 and code!=slot:
+            var mapped:=original.duplicate() as InputEventKey
+            mapped.keycode=slot as Key
+            mapped.physical_keycode=slot as Key
+            event=mapped
     if event is InputEventJoypadButton or event is InputEventJoypadMotion:
-        if checking or (pad_id>=0 and event.device!=pad_id):return
+        if checking:return
+        if pad_id>=0 and event.device!=pad_id:
+            if not event is InputEventJoypadButton or not (event as InputEventJoypadButton).pressed:return
+            if event.device not in Input.get_connected_joypads():return
+            pad_reset()
+            pad_id=-1
+            pad_connected(event.device,true)
         var axis_id:=-1
         var edge:=false
         var push:=false
@@ -355,11 +455,19 @@ func _unhandled_input(event:InputEvent)->void:
             if dragging!="":release_pointer()
             hud.pad_active=true
             last_panel=""
-        if edge:pad_trigger(axis_id,push)
+        if edge:
+            var trigger:=Bindings.LT+axis_id-4
+            if push:hud.pad_last=hud.bindings.label(trigger)
+            dispatch_code(trigger,push)
         if event is InputEventJoypadButton:
             var b:=event as InputEventJoypadButton
-            if b.pressed:hud.pad_last=str(b.button_index)
-            pad_button(b.button_index,b.pressed)
+            if b.pressed:hud.pad_last=hud.bindings.label(b.button_index)
+            dispatch_code(b.button_index,b.pressed)
+        if hud.bindings.pending>=0:
+            # Consume the opening press, including its release. Never let
+            # it become the binding or leave a virtual click held.
+            held_codes.clear()
+            pad_release()
         sync_pointer()
         hud.queue_redraw()
         return

@@ -160,83 +160,97 @@ var pad_name:=""
 var pad_last:=""
 var pad_left:=Vector2.ZERO
 var pad_right:=Vector2.ZERO
-var nintendo:=false
-var swap_pad:=false
-# Godot names the south position JOY_BUTTON_A and the east position
-# JOY_BUTTON_B. A Pro Controller prints the opposite letters on the caps.
-# Both the prompts and dispatch use this one layout, including Swap A/B.
-func confirm_button()->JoyButton:return JOY_BUTTON_B if nintendo!=swap_pad else JOY_BUTTON_A
-func cancel_button()->JoyButton:return JOY_BUTTON_A if confirm_button()==JOY_BUTTON_B else JOY_BUTTON_B
-func accept_label()->String:return "B" if swap_pad else "A"
-func back_label()->String:return "A" if swap_pad else "B"
-func west()->String:return "Y" if nintendo else "X"
-func north_key()->String:return "X" if nintendo else "Y"
-func plus()->String:return "+" if nintendo else "Start"
-func minus()->String:return "−" if nintendo else "View"
+const Bindings:=preload("res://ui/bindings.gd")
+var bindings:=Bindings.new()
+func hint_scope()->int:return Bindings.WALK
+func in_valley()->bool:return false
+func cap(slot:int)->String:return bindings.cap(hint_scope(),slot)
+func accept_label()->String:return bindings.cap(Bindings.MAP,JOY_BUTTON_A)
+func back_label()->String:return bindings.cap(Bindings.MAP,JOY_BUTTON_B)
+func jump_label()->String:return bindings.cap(Bindings.WALK,JOY_BUTTON_A)
+func use_label()->String:return bindings.cap(Bindings.WALK,JOY_BUTTON_B)
+func west()->String:return cap(JOY_BUTTON_X)
+func north_key()->String:return cap(JOY_BUTTON_Y)
+func plus()->String:return cap(JOY_BUTTON_START)
+func minus()->String:return cap(JOY_BUTTON_BACK)
 func prompt(msg:String)->String:
-    if not pad_active:return msg
+    if bindings.parent_menu!="" and not msg.ends_with("   ·   Esc"):return msg
+    if not pad_active:return bindings.keyboard_hint(msg)
     var ok:=accept_label()
     var back:=back_label()
+    var use:=use_label()
+    var jump:=jump_label()
+    var lt:=cap(Bindings.LT)
+    var rt:=cap(Bindings.RT)
+    var zoom_pair:=lt+" / "+rt
+    var left:=cap(JOY_BUTTON_LEFT_SHOULDER)
+    var right:=cap(JOY_BUTTON_RIGHT_SHOULDER)
+    var play:=cap(JOY_BUTTON_LEFT_STICK)
+    var fine:=cap(JOY_BUTTON_RIGHT_STICK)
+    var tools:=cap(JOY_BUTTON_DPAD_LEFT)
+    var stow:=cap(JOY_BUTTON_DPAD_DOWN)
+    var cycle:=cap(JOY_BUTTON_DPAD_RIGHT)
     match msg:
-        "E":return ok
+        "E":return use
+        "WASD   Walk     Space   Jump     G   Survey":return "LS   Walk     "+jump+"   Jump     "+west()+"   Survey"
         "Menu   ▾":return "Menu   "+plus()
         "Almanac    Q","Almanac   Q":return "Almanac   "+minus()
         "Plants   K":return "Plants   "+north_key()
         "G   Goggles":return west()+"   Goggles"
         "B   Bird’s-eye":return "Bird’s-eye"
-        "P   Ponder / Plan","P   Survey layers":return "L   "+msg.substr(4)
-        "Pin time   T","Hop off   T":return msg.replace("   T","   R")
-        "Tools   ▴","I   Tool list":return "←   Tools"
+        "P   Ponder / Plan","P   Survey layers":return left+"   "+msg.substr(4)
+        "Pin time   T","Hop off   T":return msg.replace("   T","   "+right)
+        "Tools   ▴","I   Tool list":return tools+"   Tools"
         "Valley   ·   F4":return "Walk the valley"
         "Close    Q / Esc":return "Close   "+back
         "Save & load   ·   F5":return "Save & load"
-        "WASD   Walk     Mouse   Look     Hold Ctrl   Pointer":return "LS  Walk    RS  Look    "+back+"  Jump    Hold "+minus()+"  Pointer"
+        "WASD   Walk     Mouse   Look     Hold Ctrl   Pointer":return "LS  Walk    RS  Look    "+jump+"  Jump    Hold "+minus()+"  Pointer"
         "Tab   Return to mouse look","Tab   Resume aiming","Release Ctrl to aim","Click the HUD    ·    Release Ctrl to look":return minus()+"   Return to aiming"
         "Hold Ctrl   Pointer":return "Hold "+minus()+"   Pointer"
-        "Mouse   Look     X   Lens     Hold Ctrl   HUD":return "RS  Look     →  Lens     Triggers  Zoom"
-        "Hold click   Work     Option   Glance     Hold Ctrl   HUD":return "RT  Work     RS  Look     ↓  Stow     Hold "+minus()+"  Pointer"
-        "Tab   Resume aiming     0   Stow tool":return minus()+"   Aim     ↓   Stow"
-        "Drag   Pan     Shift + drag   Tilt     Scroll   Zoom":return "LS  Pan    RS  Aim    R3  Tilt    Triggers  Zoom"
-        "Click   Queue     Z   Here     X   Ideal     0   Pan":return ok+"  Queue     ↓  Pan     L3  Play / pause"
-        "E   Pick up      I   Tool list      0   Stow":return ok+"   Pick up      ←   Tool list      ↓   Stow"
-        "E   Field atlas     J   Laptop     R   Rest until dawn":return ok+"   Field atlas     →   Laptop"
-        "Aim at a tool to pick it up, or press I for the list":return "Aim and press "+ok+" to take a tool.  ←   List"
+        "Mouse   Look     X   Lens     Hold Ctrl   HUD":return "RS  Look     "+cycle+"  Lens     "+zoom_pair+"  Zoom"
+        "Hold click   Work     Option   Glance     Hold Ctrl   HUD":return rt+"  Work     RS  Look     "+stow+"  Stow     Hold "+minus()+"  Pointer"
+        "Tab   Resume aiming     0   Stow tool":return minus()+"   Aim     "+stow+"   Stow"
+        "Drag   Pan     Shift + drag   Tilt     Scroll   Zoom":return "LS  Pan    RS  Aim    "+fine+"  Tilt    "+zoom_pair+"  Zoom"
+        "Click   Queue     Z   Here     X   Ideal     0   Pan":return ok+"  Queue     "+stow+"  Pan     "+play+"  Play / pause"
+        "E   Pick up      I   Tool list      0   Stow":return use+"   Pick up      "+tools+"   Tool list      "+stow+"   Stow"
+        "E   Field atlas     J   Laptop     R   Rest until dawn":return use+"   Field atlas     "+cycle+"   Laptop"
+        "Aim at a tool to pick it up, or press I for the list":return "Aim and press "+use+" to take a tool.  "+tools+"   List"
         "Up / down   Browse       F   Favourite       E   Equip       Esc   Close":return "D-pad   Browse       "+ok+"   Select       "+back+"   Close"
         "F2   Neighbours     Hold Ctrl   Pointer":return "Hold "+minus()+"   Pointer for Neighbours"
-        "E   Inspect water stores":return ok+"   Inspect water stores"
+        "E   Inspect water stores":return use+"   Inspect water stores"
         "B  Bestiary       F4  Return to farm":return north_key()+"   Bestiary       "+back+"   Back"
         "Keep walking   ·   B":return "Keep walking   ·   "+back
         "Return to Mossbeck   ·   F4","Return to farm   ·   F4":return "Return to farm"
         "F4 to walk. G for a closer look, E to record.":return "Menu to walk. "+west()+" to watch, "+ok+" to record."
-        "WASD  Walk     G  Binoculars     Scroll  Zoom     E  Interact":return "LS  Walk     RS  Look     "+west()+"  Binoculars     Triggers  Zoom     "+ok+"  Use"
-        "Hold Z for this patch   ·   X for ideal":return "LT  Here   ·   RT  Ideal"
-        "Click / E   Plant    Z   Here    X   Ideal    0   Stow":return ok+"   Plant    LT   Here    RT   Ideal    ↓   Stow"
-        "Z    ESTIMATE":return "LT    ESTIMATE"
-        "X    IDEAL SITE":return "RT    IDEAL SITE"
-        "Z   Compare here","X   Compare ideal":return "Release trigger to return"
-        "Drag to turn   ·   Scroll to zoom":return "RS   Turn   ·   Triggers   Zoom"
-        "Drag to choose a date   ·   Hold Shift and drag to move the sun":return "Hold "+ok+" on the line and move RS. Press R3 while dragging for hours."
-        "Drag for date   ·   Shift for time":return ok+"  Drag   ·   R3  Fine"
+        "WASD  Walk     G  Binoculars     Scroll  Zoom     E  Interact":return "LS  Walk     RS  Look     "+west()+"  Binoculars     "+zoom_pair+"  Zoom     "+ok+"  Use"
+        "Hold Z for this patch   ·   X for ideal":return lt+"  Here   ·   "+rt+"  Ideal"
+        "Click / E   Plant    Z   Here    X   Ideal    0   Stow":return use+"   Plant    "+lt+"   Here    "+rt+"   Ideal    "+stow+"   Stow"
+        "Z    ESTIMATE":return lt+"    ESTIMATE"
+        "X    IDEAL SITE":return rt+"    IDEAL SITE"
+        "Z   Compare here","X   Compare ideal":return "Release to return"
+        "Drag to turn   ·   Scroll to zoom":return "RS   Turn   ·   "+zoom_pair+"   Zoom"
+        "Drag to choose a date   ·   Hold Shift and drag to move the sun":return "Hold "+ok+" on the line and move RS. Press "+fine+" while dragging for hours."
+        "Drag for date   ·   Shift for time":return ok+"  Drag   ·   "+fine+"  Fine"
         "Skip   ·   Space":return "Skip"
-        "Walk on or jump from the top":return "Walk on or press "+back+" to jump"
+        "Walk on or jump from the top":return "Walk on or press "+jump+" to jump"
     if msg.begins_with("Seeds take months") or msg.begins_with("Check each plant"):
-        return msg.replace("with Z","with LT").replace("with E","with "+ok).replace("with T,","with R,").replace(", E to pick",", "+ok+" to pick")
-    if msg.begins_with("Mabel’s pots"):return msg.get_slice("   ·   ",0)+"   ·   LT to check the soil   ·   "+ok+" to plant"
-    if msg.begins_with("Last pot planted"):return "Last pot planted   ·   R to watch them grow"
-    if msg.begins_with("Point at open soil"):return "Aim at open soil   ·   ↓ to pan"
+        return msg.replace("with Z","with "+lt).replace("with E","with "+use).replace("with T,","with "+right+",").replace(", E to pick",", "+use+" to pick")
+    if msg.begins_with("Mabel’s pots"):return msg.get_slice("   ·   ",0)+"   ·   "+lt+" to check the soil   ·   "+use+" to plant"
+    if msg.begins_with("Last pot planted"):return "Last pot planted   ·   "+right+" to watch them grow"
+    if msg.begins_with("Point at open soil"):return "Aim at open soil   ·   "+stow+" to pan"
     if msg.begins_with("Use G to survey"):return "Use "+west()+" to survey this spot first"
     if msg.begins_with("Already planted"):return "Already planted"
-    if msg.begins_with("E   "):return ok+msg.substr(1)
-    if msg.begins_with("G   "):return west()+msg.substr(1).replace("Space",back)
-    if msg.begins_with("Space"):return back+msg.substr(5)
-    if msg.begins_with("Paint  ·"):return "Hold "+ok+" to paint     LS  Pan     L3  Play"
-    if msg.begins_with("U   "):return "→   "+msg.substr(4)
-    if msg.begins_with("T    "):return "R"+msg.substr(1)
+    if msg.begins_with("E   "):return (ok if in_valley() else use)+msg.substr(1)
+    if msg.begins_with("G   "):return west()+msg.substr(1).replace("Space",jump)
+    if msg.begins_with("Space"):return jump+msg.substr(5)
+    if msg.begins_with("Paint  ·"):return "Hold "+ok+" to paint     LS  Pan     "+play+"  Play"
+    if msg.begins_with("U   "):return cycle+"   "+msg.substr(4)
+    if msg.begins_with("T    "):return right+msg.substr(1)
     if msg.ends_with("×   F"):return msg.trim_suffix("   F")
     if msg.ends_with("   Esc") or msg.ends_with("   ·   Esc"):return msg.trim_suffix("Esc")+back
-    if msg.ends_with("     E"):return msg.trim_suffix("E")+ok
-    if msg.contains("Hold Z here"):return "LT   Preview here    RT   Ideal    "+ok+"   Plant"
+    if msg.ends_with("     E"):return msg.trim_suffix("E")+use
+    if msg.contains("Hold Z here"):return lt+"   Preview here    "+rt+"   Ideal    "+use+"   Plant"
     if msg.contains("click nearby") or msg.begins_with("Click nearby"):return "Move RS to aim and press "+ok+" to queue"
-    if msg.contains("F2 for requests"):return "Village challenge   ·   → at home to buy solar"
+    if msg.contains("F2 for requests"):return "Village challenge   ·   "+cycle+" at home to buy solar"
     if msg.contains("F3  ▾"):return msg.replace("F3  ▾","▾")
-    return msg.replace("press E","press "+ok).replace("Press E","Press "+ok).replace("Press 0","Press ↓").replace("hold Z","hold LT").replace("Press T","Press R").replace(" T again"," R again").replace(" J inside"," → inside").replace("   K for notes","   "+north_key()+" for notes").replace("   Z   Outlook","   LT   Outlook").replace("Change plant   K","Change plant   "+north_key()).replace("Undo last job   Z","Undo last job").replace("O to pause","L3 to pause")
+    return msg.replace("with E.","with "+use+".").replace("press E","press "+use).replace("Press E","Press "+use).replace("Press 0","Press "+stow).replace("hold Z","hold "+lt).replace("Press T","Press "+right).replace(" T again"," "+right+" again").replace(" J inside"," "+cycle+" inside").replace("   K for notes","   "+north_key()+" for notes").replace("   Z   Outlook","   "+lt+"   Outlook").replace("Change plant   K","Change plant   "+north_key()).replace("Undo last job   Z","Undo last job").replace("O to pause",play+" to pause")

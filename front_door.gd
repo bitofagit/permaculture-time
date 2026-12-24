@@ -174,6 +174,7 @@ func ramble_open() -> void:
     if hud.ramble:return
     dragging=""
     hud.hits.clear()
+    cam.pad_sprint=false
     hud.menu="Valley"
     hud.ramble=hud.Ramble.new()
     add_child(hud.ramble)
@@ -182,6 +183,7 @@ func ramble_open() -> void:
     sound.sync(0.,0.,0.,0.,1,true,false,0.)
 
 func ramble_close() -> void:
+    cam.pad_sprint=false
     hud.ramble.queue_free()
     hud.ramble=null
     hud.hits.clear()

@@ -9,6 +9,9 @@ func select_lens(index:int) -> void:
 
 func finish(_code:int=0) -> void:pass
 func action(key:Key) -> void:
+    if hud.menu=="Bindings":
+        if key==KEY_ESCAPE:command("front_back")
+        return
     if hud.menu=="Start":
         if key==KEY_ESCAPE:command("front_back")
         elif key==KEY_ENTER:
@@ -292,8 +295,8 @@ func scrub(x:float,fine:bool) -> void:
 
 func command(id:String) -> void:
     if id=="block" or id=="":return
-    if id=="pad_swap":
-        hud.swap_pad=not hud.swap_pad
+    if id=="remap" or hud.menu=="Bindings":
+        hud.binding_command(id)
         return
     if hud.menu=="Almanac":
         hud.book_command(id)

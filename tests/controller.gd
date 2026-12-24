@@ -1,7 +1,16 @@
 extends SceneTree
 ## Synthetic joy events pass through the same dispatch as the live pad.
 ## Optional MOSSBECK_SHOTS gives the renderer a folder for visual checks.
+const Bindings:=preload("res://ui/bindings.gd")
 const Game:=preload("res://main.gd")
+# The render test can run while a real mouse and live controller are
+# connected. Only this test window filters those unscripted samples.
+# Explicit mouse/keyboard handover is still exercised below.
+class TestInput extends Node:
+    func _input(event:InputEvent)->void:
+        if not event.has_meta("pad_test"):
+            get_viewport().set_input_as_handled()
+
 var game:Game
 var failed:=false
 var checks:=0
@@ -20,6 +29,7 @@ func push(button:JoyButton,down:bool)->void:
     e.device=maxi(game.pad_id,0)
     e.button_index=button
     e.pressed=down
+    e.set_meta("pad_test",true)
     root.push_input(e,true)
 func tap(button:JoyButton)->void:
     push(button,true)
@@ -29,10 +39,12 @@ func axis(id:JoyAxis,amount:float)->void:
     e.device=maxi(game.pad_id,0)
     e.axis=id
     e.axis_value=amount
+    e.set_meta("pad_test",true)
     root.push_input(e,true)
 func run()->void:
     game=Game.new()
     root.add_child(game)
+    root.add_child(TestInput.new())
     game.captured=false
     game.away=false
     game.start_files(ProjectSettings.globalize_path("user://pad-test-"+str(Time.get_ticks_usec())))
@@ -40,13 +52,20 @@ func run()->void:
     var h:=game.hud
     var c:=game.cam
     # Exercise the exact positions even on a headless runner without hardware.
-    h.nintendo=false
-    check(h.confirm_button()==JOY_BUTTON_A and h.cancel_button()==JOY_BUTTON_B,"south confirms on Xbox layout")
-    check(Game.nintendo_layout("Pro Controller") and Game.nintendo_layout("Nintendo Switch Pro Controller") and Game.nintendo_layout("8BitDo Pro 3"),"recognise Pro controller names")
-    h.nintendo=true
+    var b:=h.bindings
+    var filename:="user://controls-test-"+str(Time.get_ticks_usec())+".cfg"
+    b.load_profile(filename)
+    b.connect_pad("Xbox Wireless Controller")
+    check(b.primary(b.MAP,JOY_BUTTON_A)==JOY_BUTTON_A and h.accept_label()=="A" and h.back_label()=="B","Xbox south A selects")
+    b.connect_pad("DualSense Wireless Controller")
+    check(b.primary(b.WALK,JOY_BUTTON_A)==JOY_BUTTON_A and h.accept_label()=="Cross" and h.back_label()=="Circle","PlayStation Cross jumps and selects")
+    check(Bindings.detect("Sony DualShock 4")=="PlayStation" and Bindings.detect("Wireless Controller")=="PlayStation","PlayStation name variants")
+    check(Bindings.detect("Pro Controller")=="Nintendo" and Bindings.detect("Nintendo Switch Pro Controller")=="Nintendo" and Bindings.detect("8BitDo Pro 3")=="Nintendo","recognise Pro controller names")
+    b.connect_pad("Nintendo Switch Pro Controller")
+    h.pad_name=b.device_name
     var ok:=JOY_BUTTON_B # right cap A
     var back:=JOY_BUTTON_A # bottom cap B
-    check(h.confirm_button()==ok and h.accept_label()=="A" and h.cancel_button()==back and h.back_label()=="B","Pro layout and printed prompts")
+    check(b.primary(b.MAP,JOY_BUTTON_A)==ok and h.accept_label()=="A" and b.primary(b.MAP,JOY_BUTTON_B)==back and h.back_label()=="B","Pro layout and printed prompts")
     # macOS may report a transient focus loss while opening the window.
     # Test the actual event path only after focus has settled.
     if DisplayServer.get_name()!="headless":
@@ -59,19 +78,108 @@ func run()->void:
     check(not h.pad_active,"idle drift ignored")
     axis(JOY_AXIS_LEFT_X,.73)
     await see("pad_title")
-    check(h.pad_active and h.prompt("E")==h.accept_label(),"analogue input changes prompts")
+    check(h.pad_active and h.prompt("Plants   K")=="Plants   X","analogue input changes prompts")
     axis(JOY_AXIS_LEFT_X,0.)
     game.pad_focus("settings")
     tap(ok)
     await see()
     check(h.front=="settings","right cap opens settings")
-    game.pad_focus("pad_swap")
+    game.pad_focus("remap")
+    tap(ok)
+    await see("bindings")
+    check(h.menu=="Bindings" and b.tab==b.WALK and h.hits.has("bind_plus0"),"open walking and extra controls from title")
+    game.pad_focus("bind_plus0")
+    tap(ok)
+    await see("listen")
+    check(b.pending==0 and b.extra and not game.pad_down,"capture waits for fresh button")
+    tap(JOY_BUTTON_PADDLE1)
+    await see("extra_button")
+    check(b.resolve(b.WALK,JOY_BUTTON_PADDLE1)==JOY_BUTTON_A and b.resolve(b.WALK,ok)==JOY_BUTTON_A,"extra paddle keeps primary jump")
+    check(b.resolve(b.MAP,JOY_BUTTON_PADDLE1)==-1,"extra jump does not select")
+    game.pad_focus("bind_main7")
+    tap(ok)
+    tap(JOY_BUTTON_PADDLE2)
+    check(b.resolve(b.WALK,JOY_BUTTON_PADDLE2)==JOY_BUTTON_LEFT_STICK and b.resolve(b.WALK,JOY_BUTTON_LEFT_STICK)==-1,"remap primary sprint")
+    game.pad_focus("bind_main7")
+    tap(ok)
+    tap(JOY_BUTTON_LEFT_STICK)
+    game.pad_focus("bind_plus1")
+    tap(ok)
+    tap(JOY_BUTTON_PADDLE1)
+    check(b.resolve(b.WALK,JOY_BUTTON_PADDLE1)==JOY_BUTTON_A and "already" in b.notice,"duplicate extras stay on the assigned action")
+    game.pad_focus("bind_plus1")
+    tap(ok)
+    tap(JOY_BUTTON_PADDLE4)
+    tap(ok)
+    tap(JOY_BUTTON_PADDLE4)
+    check(b.resolve(b.WALK,JOY_BUTTON_PADDLE4)==-1,"remove a second button")
+    game.pad_focus("bind_main2")
+    tap(ok)
+    axis(JOY_AXIS_TRIGGER_RIGHT,1.)
+    axis(JOY_AXIS_TRIGGER_RIGHT,0.)
+    check(b.resolve(b.WALK,b.RT)==JOY_BUTTON_X and b.resolve(b.WALK,JOY_BUTTON_X)==b.RT,"trigger conflict swaps actions")
+    tap(ok)
+    tap(JOY_BUTTON_X)
+    check(b.resolve(b.WALK,b.RT)==b.RT,"restore normal trigger")
+    game.pad_focus("bind_tab2")
+    tap(ok)
+    await see("menu_bindings")
+    game.pad_focus("bind_main0")
+    tap(ok)
+    tap(back)
+    check(h.accept_label()=="B" and h.back_label()=="A" and h.jump_label()=="A","menu swap leaves jump alone")
+    game.pad_focus("bind_main0")
+    tap(back)
+    tap(ok)
+    check(h.accept_label()=="A" and not game.pad_down,"swap back with bottom cap")
+    game.pad_focus("bind_tab0")
+    tap(ok)
+    await see("keyboard")
+    var k:=InputEventKey.new()
+    k.pressed=true
+    k.keycode=KEY_ESCAPE
+    game.pad_focus("bind_main"+str(KEY_Q))
+    tap(ok)
+    game._unhandled_input(k)
+    check(b.pending==-1 and h.menu=="Bindings","escape cancels capture")
+    tap(ok)
+    k.keycode=KEY_9
+    game._unhandled_input(k)
+    check(b.resolve(b.KEYBOARD,KEY_9)==KEY_Q and b.resolve(b.KEYBOARD,KEY_Q)==-1 and b.keyboard_hint("Almanac    Q")=="Almanac    9","custom journal key and prompt")
+    game.pad_focus("bind_next")
     tap(ok)
     await see()
-    check(not game.pad_down and h.confirm_button()==back and h.accept_label()=="B","swap ends original press cleanly")
+    check(b.page==1 and h.hits.has("bind_main"+str(KEY_T)),"keyboard paging")
+    b.begin(KEY_0,false)
+    b.assign(KEY_8)
+    check(b.keyboard_hint("Press 0 for empty hands.    0   Stow")=="Press 8 for empty hands.    8   Stow" and b.keyboard_hint("0 litres")=="0 litres","stow hints leave quantities alone")
+    b.begin(KEY_T,false)
+    b.assign(KEY_F)
+    check(b.keyboard_hint("F changes speed. Press T.")=="T changes speed. Press F.","key swap substitutes both hints once")
+    b.begin(KEY_W,false)
+    b.assign(KEY_UP)
+    check(b.resolve(b.KEYBOARD,KEY_UP)==KEY_W and b.primary(b.KEYBOARD,KEY_UP)==KEY_W,"movement keys swap without duplication")
+    b.begin(KEY_Q,false)
+    game.pad_frame(11.)
+    check(b.pending<0 and b.resolve(b.KEYBOARD,KEY_9)==KEY_Q,"capture timeout leaves the mapping intact")
+    var reloaded:=Bindings.new()
+    reloaded.load_profile(filename)
+    reloaded.connect_pad(b.device_name)
+    check(reloaded.resolve(b.KEYBOARD,KEY_9)==KEY_Q and reloaded.resolve(b.WALK,JOY_BUTTON_PADDLE1)==JOY_BUTTON_A,"controls survive reload")
+    reloaded.connect_pad("Xbox Wireless Controller")
+    check(reloaded.resolve(b.WALK,JOY_BUTTON_PADDLE1)==-1 and reloaded.resolve(b.KEYBOARD,KEY_9)==KEY_Q,"per-family profiles share keyboard")
+    reloaded.cycle_layout()
+    reloaded.cycle_layout()
+    check(reloaded.family=="Nintendo","manual layout overrides reported name")
+    reloaded.cycle_layout()
+    reloaded.cycle_layout()
+    check(reloaded.family=="Xbox" and reloaded.override_family=="","return to automatic layout")
+    reloaded.config.set_value(reloaded.section(b.MAP),"slots",{0:[1,-1],1:[1,-1]})
+    reloaded.restore(b.MAP)
+    check(reloaded.resolve(b.MAP,0)==0 and reloaded.resolve(b.MAP,1)==1,"conflicting preferences fall back to working defaults")
     tap(back)
     await see()
-    check(h.confirm_button()==ok and h.back_label()=="B","swap back with bottom cap")
+    check(h.menu=="Start" and h.front=="settings","return to title settings")
     tap(back)
     await see()
     check(h.front=="home","bottom cap backs out")
@@ -79,6 +187,18 @@ func run()->void:
     tap(ok)
     await see()
     check(h.menu=="" and not h.welcome,"open Quick start")
+    check(h.prompt("E")=="B" and h.prompt("Space   Jump")=="A   Jump","walk prompt matches jump and interact")
+    k.keycode=KEY_Q
+    game._unhandled_input(k)
+    check(h.menu=="","old key no longer triggers")
+    k.keycode=KEY_9
+    game._unhandled_input(k)
+    check(h.menu=="Almanac","remapped keyboard key opens journal")
+    game._unhandled_input(k)
+    b.tab=b.KEYBOARD
+    b.reset_tab()
+    b.reset_tab()
+    check(b.resolve(b.KEYBOARD,KEY_Q)==KEY_Q and b.resolve(b.WALK,JOY_BUTTON_PADDLE1)==JOY_BUTTON_A,"reset only one tab")
     tap(JOY_BUTTON_BACK)
     await see()
     check(h.menu=="Almanac" and not c.free_pointer,"Select opens journal")
@@ -102,7 +222,53 @@ func run()->void:
     check(game.state.player.distance_to(origin)>.01,"walking moves farmer")
     game.pad_frame(.016)
     check(game.pad_move.y<-.5,"walk vector")
+    tap(JOY_BUTTON_LEFT_STICK)
+    await see()
+    check(c.pad_sprint and game.state.pace.length()>3.42,"click then release keeps sprint")
     axis(JOY_AXIS_LEFT_Y,0.)
+    await see()
+    check(not c.pad_sprint,"neutral stick ends sprint")
+    tap(JOY_BUTTON_LEFT_STICK)
+    axis(JOY_AXIS_LEFT_Y,-1.)
+    game.pad_frame(.016)
+    check(c.pad_sprint,"click before moving can start a run")
+    tap(JOY_BUTTON_START)
+    check(not c.pad_sprint,"opening the menu cancels sprint")
+    axis(JOY_AXIS_LEFT_Y,0.)
+    tap(back)
+    game.state.player=Vector2(37.49,1)
+    game.state.pace=Vector2.ZERO
+    c.yaw=0.
+    axis(JOY_AXIS_LEFT_X,1.)
+    tap(JOY_BUTTON_LEFT_STICK)
+    await see()
+    check(not c.pad_sprint and game.state.player.x<=37.5,"contact stops sprint with stick still held")
+    # Use the gate spawn facing the field, outside any conversation.
+    axis(JOY_AXIS_LEFT_X,0.)
+    game.travel(origin)
+    await see()
+    tap(back)
+    check(game.state.flag>=0 and not c.feet.airborne,"bottom B interacts on foot")
+    tap(ok)
+    check(c.feet.airborne or c.climbing,"Nintendo right cap jumps")
+    for i:int in 28:await process_frame
+    tap(JOY_BUTTON_PADDLE1)
+    check(c.feet.airborne or c.climbing,"paddle also jumps")
+    for i:int in 28:await process_frame
+    for label:String in ["Xbox Wireless Controller","DualSense Wireless Controller"]:
+        b.connect_pad(label)
+        tap(JOY_BUTTON_A)
+        check(c.feet.airborne or c.climbing,label+" south button jumps")
+        for i:int in 28:await process_frame
+        tap(JOY_BUTTON_START)
+        await see()
+        game.pad_focus("page6")
+        tap(JOY_BUTTON_A)
+        await see()
+        check(h.menu=="Settings",label+" south button selects")
+        tap(JOY_BUTTON_B)
+        check(h.menu=="",label+" east button returns")
+    b.connect_pad("Nintendo Switch Pro Controller")
     tap(JOY_BUTTON_X)
     for i:int in 29:await process_frame
     await see("pad_lens")
@@ -117,6 +283,16 @@ func run()->void:
     check(h.menu=="Walk","guide")
     tap(JOY_BUTTON_DPAD_UP)
     check(h.clicked(game.pad_cursor)!="close","D-pad movement")
+    game.pad_focus("page6")
+    tap(ok)
+    await see("farm_settings")
+    game.pad_focus("remap")
+    tap(ok)
+    await see()
+    check(h.menu=="Bindings" and b.parent_menu=="Settings","remap from paused farm")
+    tap(back)
+    await see()
+    check(h.menu=="Settings","back to paused settings")
     tap(back)
     tap(JOY_BUTTON_DPAD_UP)
     await see("pad_paper")
@@ -177,6 +353,13 @@ func run()->void:
     game.ramble_open()
     await see()
     if h.ramble:
+        axis(JOY_AXIS_LEFT_Y,-1.)
+        tap(JOY_BUTTON_LEFT_STICK)
+        await see()
+        check(c.pad_sprint,"valley click to sprint")
+        axis(JOY_AXIS_LEFT_Y,0.)
+        await see()
+        check(not c.pad_sprint,"valley stop clears sprint")
         tap(JOY_BUTTON_X)
         check(h.ramble.binoculars,"binoculars")
         tap(JOY_BUTTON_Y)
@@ -189,7 +372,6 @@ func run()->void:
         tap(back)
         game.ramble_close()
     else:check(false,"open valley")
-    var k:=InputEventKey.new()
     k.keycode=KEY_Q
     k.pressed=true
     game._unhandled_input(k)
@@ -201,6 +383,7 @@ func run()->void:
     check(drawing[0]==points[0] and drawing.has(points[1]) and drawing[-1]==points[-1],"observations survive stroke texture")
     game.pad_reset()
     check(not c.pad_sprint and game.pad_axes.count(0.)==6,"disconnect reset")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(filename))
     print(checks," pad checks ", "failed" if failed else "passed")
     game.captured=true
     game.finish(2 if failed else 0)

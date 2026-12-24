@@ -262,7 +262,7 @@ func shelves() -> void:
     centre(right+Vector2(168,351),"%d of %d"%[list.find(item)+1,list.size()],19,SNOW)
     panel(Rect2(mid.x-315,size.y-83,630,50),NIGHT,19,EDGE)
     var tip:="Choose a bin   ·   Arrows change crop"
-    if pad_active:tip="Choose a bin   ·   L and R change crop"
+    if pad_active:tip="Choose a bin   ·   "+cap(JOY_BUTTON_LEFT_SHOULDER)+" and "+cap(JOY_BUTTON_RIGHT_SHOULDER)+" change crop"
     centre(Vector2(mid.x,size.y-51),slip if slip else tip,20,BRASS if slip else SNOW)
 
 func loading() -> void:
