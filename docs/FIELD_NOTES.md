@@ -1,4 +1,10 @@
-# Mossbeck 0.2.39 • Designing a living farm
+# Mossbeck 0.2.40 • Designing a living farm
+
+## Where can I change clothes?
+
+Come in through the farmhouse door and turn right. The wardrobe has a green door with a brass hanger, next to the foot of the bed. Walk up, face the cabinet and press **E** or your controller’s **Interact** button. Follow the on-screen prompt if you changed your bindings.
+
+The wardrobe opens on **Clothes** for your current farmer. Choose **Outfits** to try a whole look or select individual pieces. Choose **Save & use** to wear the outfit across modes. Back out and confirm **Discard** to leave everything as it was. Changing clothes pauses the farm while the wardrobe is open. You stay in the room. Turn away to use the field atlas again.
 
 ## Dressing for a sunny day
 

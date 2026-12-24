@@ -147,6 +147,7 @@ func setup(custom:String,w:Walk) -> void:
     house.add_child(panels)
     house.add_child(wand)
     house.add_child(obj("workstation"))
+    house.add_child(preload("res://render_3d/wardrobe.gd").new().cabinet())
     wand.hide()
     var shed:=place("shed",V.SHED)
     lanterns.setup(gate,house,shed)

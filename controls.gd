@@ -165,6 +165,9 @@ func interact() -> void:
         elif hud.site_valid:paint(hud.aim_point)
         return
     if cam.overhead() or not cam.on_field():return
+    if hud.at_wardrobe():
+        hud.wardrobe_open(true)
+        return
     if not clock.testing and state.held==0 and hud.packet<0:
         if state.player.distance_to(state.holding.BIN)<2.45:
             yard_open(2)

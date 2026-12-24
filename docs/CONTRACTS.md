@@ -1,4 +1,10 @@
-# Mossbeck 0.2.39 simulation notes
+# Mossbeck 0.2.40 simulation notes
+
+## Farmhouse wardrobe
+
+The location in sim/valley.gd is the front of the cabinet, in world metres. The original farmhouse is still V.BARN in the saved map. render_3d/wardrobe.gd builds one vertex-coloured mesh in local house coordinates. The wall clearance applies to jumps and normal walking. Traversal nudges a player loaded inside the cabinet to its front, with an elevation guard for the roof.
+
+ui/hud.gd shares at_wardrobe() between the hint and controls.gd. Check horizontal aim against the width of the doors so the player can stand close. Keep the house context for laptop and rest. When the wardrobe takes Interact, return before opening the atlas or charging study time. The ordinary outfitter handles drafts, input, pauses and the return to play. Saving publishes the same farmer profile to every rig. No wardrobe furniture is stored in farm snapshots.
 
 ## Shelter, leaves and wind
 

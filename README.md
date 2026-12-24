@@ -1,4 +1,6 @@
-# P4S · Mossbeck 0.2.39
+# P4S · Mossbeck 0.2.40
+
+**Change clothes at home.** Go into the farmhouse and turn right. Walk up to the wardrobe beside the bed, face the brass hanger and press **E** or the indicated Interact button. Choose an outfit or individual pieces and select **Save & use** to return to the room.
 
 **Farmers → Outfits** offers twelve starting looks. Try High summer for a linen shirt, shorts, sandals and sun hat, or Oasis grower for a loose tunic, cotton trousers and checked keffiyeh. Select a garment name for the whole list. Clothes, Layers and Shoes let you adjust the pieces before choosing **Save & use**. Clothing has no effect on temperature or stamina.
 

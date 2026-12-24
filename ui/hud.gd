@@ -109,12 +109,24 @@ func draw_content() -> void:
             shelf_prompt()
         elif context!="" or climb_hint!="":
             var t:=climb_hint
-            if context=="house" and t=="":t="E   Field atlas     J   Laptop     R   Rest until dawn"
+            if at_wardrobe():t="E   Wardrobe   ·   Change clothes"
+            elif context=="house" and t=="":t="E   Field atlas     J   Laptop     R   Rest until dawn"
             elif context=="water" and t=="":t="E    Inspect water stores"
-            panel(Rect2(size.x*.5-191,size.y-(344 if clock.testing else 206),382,47),NIGHT,22)
+            var span:=maxf(382.,bold.get_string_size(prompt(t),HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+46.)
+            panel(Rect2((size.x-span)*.5,size.y-(344 if clock.testing else 206),span,47),NIGHT,22)
             centre(Vector2(size.x*.5,size.y-(313 if clock.testing else 175)),t,19,BRASS)
     if resting:
         button("wake",Rect2(size.x*.5-156,159,312,45),"Resting until dawn   ·   Stop",true)
+
+# The prompt and Interact use the same test in both walking views.
+# Aim across the whole door width so the handle is easy to use up close.
+func at_wardrobe()->bool:
+    if context!="house" or clock.testing or resting or cam.kind!=Camera.Kind.WALK or not cam.on_field():return false
+    var d:=V.WARDROBE-state.player
+    if d.x<=0. or d.length_squared()>2.75*2.75 or absf(cam.pitch)>1.31:return false
+    d.y-=clampf(d.y,-.53,.53)
+    var facing:=Vector2.UP.rotated(-cam.yaw-cam.look_offset)
+    return facing.dot(d.normalized())>.72
 
 func header() -> void:
     plate(Rect2(24,20,611,62),31)
@@ -301,6 +313,12 @@ func bottom() -> void:
     elif cam.feet.support:
         title=cam.feet.Steps.NAMES[cam.feet.support].capitalize()
         sub="WASD   Walk     Space   Jump     G   Survey"
+    if context=="house" and cam.kind==Camera.Kind.WALK:
+        title="Farmhouse"
+        sub="Wardrobe beside the bed"
+        if at_wardrobe():
+            title="Wardrobe   ·   "+farmers.names[farmers.active]
+            sub="Choose an outfit or change one piece"
     if context=="shed" and cam.kind==Camera.Kind.WALK:
         title="Tool shed" if state.held==0 else W.TOOLS[state.held]+"   ·   Equipped"
         sub="E   Pick up      I   Tool list      0   Stow" if not cam.free_pointer else "Tab   Return to mouse look"
@@ -564,6 +582,14 @@ func tools() -> void:
         txt(Vector2(x+17,494),"left below the gate.",17,PALE)
 
 func places() -> void:
+    if context=="house" and cam.kind==Camera.Kind.WALK and not clock.testing and not at_wardrobe():
+        var door:=V.WARDROBE
+        var mark:=Vector3(door.x-.16,V.height(V.BARN.x,V.BARN.y)+1.91,door.y)
+        if not cam.is_position_behind(mark) and state.player.x<door.x-.15:
+            var screen:=cam.unproject_position(mark)
+            if Rect2(98,128,size.x-196,size.y-374).has_point(screen):
+                panel(Rect2(screen-Vector2(65,22),Vector2(130,34)),NIGHT,15)
+                centre(screen+Vector2(0,1),"Wardrobe",17,BRASS)
     if context!="" or cam.view>.1:return
     for p:Vector2 in [V.SHED,V.BARN]:
         var marker:=V.point(p,4.4 if p==V.SHED else 7.4)

@@ -31,13 +31,13 @@ func tailor_tick(dt:float)->void:
         add_child(portrait)
     portrait.tick(dt,outfit_draft)
 
-func wardrobe_open()->void:
+func wardrobe_open(in_house:bool=false)->void:
     farmer_return=menu
     menu="Farmers"
     fitting_dialog=""
     load_farmer(farmers.active)
     tailor_tick(0.)
-    select_rack(0)
+    select_rack(2 if in_house else 0)
     portrait.close=false
 
 func load_farmer(index:int)->void:
@@ -209,7 +209,7 @@ func fitting_view()->void:
     draw_rect(Rect2(Vector2.ZERO,size),Color("061b1ade"))
     plate(Rect2(o,Vector2(1304,782)))
     txt(o+Vector2(37,43),"MOSSBECK     /     OUTFITTER",14,BRASS,caps)
-    txt(o+Vector2(35,94),"Your farmers",43,SNOW,display)
+    txt(o+Vector2(35,94),"Wardrobe" if farmer_return=="" else "Your farmers",43,SNOW,display)
     txt(o+Vector2(342,56),"One wardrobe for every mode",23,SNOW,display)
     txt(o+Vector2(342,87),"Choose an outfit or select a garment name to browse.",18,DIM)
     choice("fit_presets",o+Vector2(941,40),"Outfits",157,true)

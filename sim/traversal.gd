@@ -106,6 +106,10 @@ func advance(w:Walk,g:Grove,dir:Vector2,dt:float) -> void:
             w.pace=Vector2.ZERO
             mantle(w,dt)
             return
+    # Saves from before the cabinet was fitted can start in its footprint.
+    # Move those boots just clear of the doors, never a walker on the roof.
+    if up<2.65 and V.inside(w.player) and V.wardrobe_blocks(w.player):
+        w.player.x=V.WARDROBE.x-V.WARDROBE_CLEARANCE-.01
     # Substep horizontal contacts and integrate gravity in world space. A change
     # of terrain below a jump must not change the height of its arc.
     var count:=maxi(1,ceili(dt*90.))

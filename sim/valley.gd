@@ -97,6 +97,13 @@ const BUTT:=Vector2(-3.5,17.7)
 const MINT:=Vector2(3.3,19.5)
 const NETTLE:=Vector2(4.45,17.6)
 const DOOR:=BARN+Vector2(0,3.3)
+# Front of the built-in wardrobe, facing the rug at the foot of the bed.
+const WARDROBE:=BARN+Vector2(3.14,.29)
+const WARDROBE_CLEARANCE:=.34
+
+static func wardrobe_blocks(p:Vector2)->bool:
+    var d:=p-WARDROBE
+    return d.x> -WARDROBE_CLEARANCE and d.x<.86 and absf(d.y)<.83
 
 static func inside(p:Vector2) -> bool:
     var q:=(p-BARN).abs()
@@ -118,7 +125,9 @@ static func blocked(p:Vector2,furniture:bool=true) -> bool:
         if absf(q.x)>3.62 or q.y< -2.62:return true
         if q.y>2.62 and absf(q.x)>.90:return true
         if furniture and absf(q.x)>2.18 and q.y<1.:return true
-        if q.x>3.15 and q.y>-.39 and q.y<1.:return true
+        # This fitted cabinet reaches the ceiling. A jump cannot pass
+        # through it even when low furniture is being tested separately.
+        if wardrobe_blocks(p):return true
     var s:=p-SHED
     if absf(s.x)<2.48 and absf(s.y)<1.96 and (absf(s.x)>1.91 or s.x>1.61 or s.y< -.42):return true
     return p.distance_to(WELL)<.66 or p.distance_to(BUTT)<.56

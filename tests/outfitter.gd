@@ -142,6 +142,7 @@ func run()->void:
     await see()
     await choose("fit_confirm")
     check(h.menu=="Walk" and h.farmers.active==1 and h.farmers.looks[1]==read.looks[1],"discard from pause")
+    await visit_wardrobe()
     wardrobe_cases()
     for i:int in 24:
         var pattern:=PackedInt32Array(People.START)
@@ -206,3 +207,50 @@ func wardrobe_cases()->void:
         shape[People.SHOE]=shoe
         var leg:=Tailor.sew(shape).Leg0 as Mesh
         check(absf(leg.get_aabb().position.y+.665)<.012,"sole meets ground "+str(shoe))
+
+func visit_wardrobe()->void:
+    var h:=game.hud
+    var w:=game.state
+    var c:=game.cam
+    game.action(KEY_ESCAPE)
+    game.clock.paused=true
+    var rug:=h.V.BARN+Vector2(.82,.4)
+    game.travel(rug)
+    c.yaw=PI*.5
+    c.pitch=-.1
+    await see()
+    check(h.context=="house" and not h.at_wardrobe(),"look away to keep house controls")
+    game.action(KEY_J)
+    check(h.menu=="Laptop","laptop still available")
+    game.action(KEY_J)
+    c.yaw=-PI*.5
+    await see()
+    check(h.at_wardrobe() and game.grove.find_child("Wardrobe",true,false)!=null,"face the fitted wardrobe")
+    var prior:=h.farmers.looks[h.farmers.active].duplicate()
+    var studied:=w.home_read
+    var minute:=w.minute
+    game.action(KEY_E)
+    await see()
+    check(h.menu=="Farmers" and h.closet_tab==2 and h.outfit_draft==prior,"keyboard opens current clothing")
+    game.command("more14")
+    game.action(KEY_ESCAPE)
+    game.command("fit_confirm")
+    await see()
+    check(h.menu=="" and h.farmers.looks[h.farmers.active]==prior,"discard in house")
+    tap(BACK)
+    await see()
+    check(h.menu=="Farmers" and h.farmer_return=="","Nintendo interact opens in room")
+    await choose("fit_presets")
+    await choose("wear_0")
+    await choose("fit_save")
+    check(h.menu=="" and h.farmers.looks[h.farmers.active]==People.outfit(prior,0),"dress and return on controller")
+    check(w.player==rug and c.first and is_equal_approx(c.yaw,-PI*.5) and w.minute==minute and w.home_read==studied,"stay on rug without studying or spending time")
+    check(game.boots_view.coat.mesh==h.outfit.Coat,"wardrobe refreshes first person")
+    var read:=People.new()
+    read.setup(h.farmers.file.get_base_dir())
+    check(read.looks[read.active]==People.outfit(prior,0),"house outfit survives reload")
+    c.yaw=PI*.5
+    await see()
+    game.action(KEY_E)
+    check(h.menu=="Water" and w.home_read,"turn back to use atlas")
+    game.command("close")
