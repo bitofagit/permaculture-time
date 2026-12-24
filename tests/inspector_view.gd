@@ -54,7 +54,12 @@ func run()->void:
     await frames(45)
     v.notes()
     await see("book")
-    v.begin_report()
+    v.notes()
+    v.feet=Vector2(2.3,-2.17)
+    v.yaw=0.
+    v.pitch=.03
+    await frames()
+    v.interact(true)
     await see("cause")
     game.command("case_reason0")
     game.command("case_fix1")
@@ -81,7 +86,7 @@ func run()->void:
     v.flash=0.
     await see("kit")
     v.interact(true)
-    check(v.screen==v.CAUSE,"meeting with Kit")
+    check(v.screen==v.CAUSE,"meeting with Lint at Kit’s croft")
     game.command("case_reason1")
     game.command("case_fix2")
     check(v.solved(),"report for Kit")

@@ -70,11 +70,13 @@ func inspector_input(event:InputEvent)->void:
             match key.keycode:
                 KEY_ESCAPE,KEY_F11:action(key.keycode)
                 KEY_Q:
-                    if v.screen in [v.FIELD,v.NOTES]:inspector_action("notes")
+                    if v.screen in [v.FIELD,v.NOTES,v.CHART]:inspector_action("notes")
+                KEY_B:
+                    if v.screen in [v.FIELD,v.NOTES,v.CHART]:inspector_action("map")
                 KEY_R:
-                    if v.screen in [v.FIELD,v.NOTES,v.TIME]:inspector_action("report")
+                    if v.screen in [v.FIELD,v.NOTES,v.TIME,v.CHART]:inspector_action("report")
                 KEY_ENTER:
-                    if v.screen==v.NOTES:inspector_action("resume")
+                    if v.screen in [v.NOTES,v.CHART]:inspector_action("resume")
                     elif v.screen==v.TIME:inspector_action("report")
                 _:
                     if not hud.surveying():return

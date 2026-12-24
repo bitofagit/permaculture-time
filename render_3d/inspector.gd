@@ -1,4 +1,4 @@
-extends "res://render_3d/inspection_garden.gd"
+extends "res://render_3d/regional_gardens.gd"
 ## The visit never advances the farm clock. The same camera flies with the
 ## harness, comes to rest at eye level and supplies the survey ray.
 const Walker:=preload("res://render_3d/walker.gd")
@@ -6,7 +6,12 @@ const FLIGHT:=7.5
 const EXPOSURE:=1.30
 const FOCUS:Array[int]=[1,2,5,7,8]
 const OPTICS:=["","Survey","Hydration","","","Root zone","","Sun & shade","Wildlife"]
-enum { FIELD, NOTES, TIME, CAUSE, PLAN, VERDICT }
+enum { FIELD, NOTES, TIME, CAUSE, PLAN, VERDICT, COACH, CHART, EVIDENCE, QUERY }
+const TRAIL_LIMIT:=96
+var track:=PackedVector2Array()
+var saved_view:Transform3D
+var saved_fov:=68.
+var speaking_time:=0.
 var screen:=FIELD
 var eye:=Camera3D.new()
 var pilot:=Walker.new()
@@ -28,6 +33,9 @@ var glass:=0.
 var magnify:=1.
 var optic:=1
 var held:=false
+var independent:=false
+var proof:Array[int]=[]
+var challenge:=-1
 var focus:=-1
 var distant:=-1
 var filling:=-1
@@ -43,8 +51,10 @@ var gait:=0.
 var time_over:=false
 var cues:Array[bool]=[false,false,false,false]
 
-func open(which:int,full:bool,easy:bool)->void:
-    relaxed=easy
+func open(which:int,full:bool,easy:bool,follow_up:bool=false,choose_evidence:bool=false)->void:
+    independent=choose_evidence and not follow_up
+    relaxed=easy or follow_up
+    if follow_up:trial=ReturnVisit.new(Lesson.new(which).key)
     position=Vector3(2400.,0.,0.)
     build_site(which,full)
     add_child(eye)
@@ -126,8 +136,10 @@ func fly(dt:float,steer:Vector2)->void:
     var forward:=(anchor+Vector3.UP*2.58-chase).normalized()
     eye.look_at(global_position+eye.position+forward.lerp(sight,1.-follow))
     eye.fov=lerpf(68.,57.,follow)
+    vegetation.focus(eye.position,1.)
     if left<=0.:
         airborne=false
+        track.append(feet)
         speed=Vector2.ZERO
         glass=0.
         pilot.hide()
@@ -163,17 +175,46 @@ func toggle()->void:
     magnify=1.
     stop_scan()
 
-func required(i:int)->int:return LENSES[assignment*4+i]
-func name_of(i:int)->String:return str(SITE_NAMES[assignment][i])
-func clue(i:int)->String:return str(FOUND[assignment][i])
-func owner_name()->String:return str(OWNER[assignment])
+func optic_title(n:int)->String:
+    if n==7 and lesson.key=="gust":return "Wind & shelter"
+    return str(OPTICS[n])
+
+func required(i:int)->int:return lesson.lenses[i]
+func name_of(i:int)->String:return lesson.names[i]
+func clue(i:int)->String:return lesson.notes[i]
+func owner_name()->String:return lesson.owner
 func done(i:int)->bool:return (found&(1<<i))!=0
 func total()->int:
     var n:=0
     for i:int in 4:n+=int(done(i))
     return n
-func strong()->bool:return done(0) and done(3)
-func solved()->bool:return strong() and diagnosis==assignment and remedy==assignment+1
+func active(i:int)->bool:return not trial or i==lesson.pair.x or i==lesson.pair.y
+func target_count()->int:return 2 if trial else 4
+func strong()->bool:return done(lesson.pair.x) and done(lesson.pair.y)
+func presentable()->bool:return total()>=2 if independent else strong()
+func solved()->bool:
+    if independent and (proof.size()!=2 or challenge>=0 or lesson.pair.x not in proof or lesson.pair.y not in proof):return false
+    return strong() and diagnosis==lesson.diagnosis and (trial!=null or remedy==lesson.remedy)
+
+func offer(i:int)->void:
+    if screen!=EVIDENCE or i<0 or i>=4 or not done(i):return
+    if i in proof:proof.erase(i)
+    elif proof.size()<2:proof.append(i)
+
+func present()->void:
+    if screen!=EVIDENCE or proof.size()!=2:return
+    challenge=-1
+    for i:int in proof:
+        if lesson.question_for(i)!="":
+            challenge=i
+            break
+    change(CAUSE if challenge<0 else QUERY)
+
+func revise()->void:
+    if screen!=QUERY:return
+    proof.erase(challenge)
+    challenge=-1
+    change(EVIDENCE)
 
 func locate()->void:
     # Use a small aspect-independent aiming cone around each real
@@ -181,12 +222,13 @@ func locate()->void:
     var origin:=eye.position
     var axis:=-eye.basis.z
     var best:=INF
-    var host:=resident.position+Vector3.UP*1.18-origin
-    contact=host.length()<3.4 and host.normalized().dot(axis)>.82 and clear_line(origin,origin+host*.63)
+    var host:=owl_point-origin
+    contact=host.length()<3.4 and host.normalized().dot(axis)>.82 and clear_line(origin,owl_point)
     distant=-1
     focus=-1
     var far_best:=INF
     for i:int in sites.size():
+        if not active(i):continue
         var ray:=sites[i]-origin
         var d:=ray.length()
         var radius:=.75 if i==0 else (.63 if i==1 else .90)
@@ -203,10 +245,12 @@ func locate()->void:
         if off_axis/d<best:
             focus=i
             best=off_axis/d
-    if focus>=0:contact=false
+    if focus>=0:
+        if contact and host.normalized().dot(axis)>.98:focus=-1
+        else:contact=false
 
 func scan(dt:float)->bool:
-    if not held or focus<0 or done(focus) or (optic!=1 and required(focus)!=optic):
+    if time_over or not held or focus<0 or done(focus) or (optic!=1 and required(focus)!=optic):
         filling=-1
         progress=0.
         return false
@@ -218,24 +262,79 @@ func scan(dt:float)->bool:
     last=focus
     found|=1<<last
     if hint==focus:hint=-1
+    if hint==-1 and (total()==4 if independent else strong()):hint=TUTOR
     flash=4.55
     stop_scan()
     return true
 
+const INTERVIEW:=[CAUSE,PLAN,VERDICT,COACH,EVIDENCE,QUERY]
+func talking()->bool:return screen in INTERVIEW
+
 func change(to:int)->void:
     stop_scan()
+    if talking() and to not in INTERVIEW:
+        eye.transform=saved_view
+        eye.fov=saved_fov
+        resident.rotation.x=0.
+        resident.rotation.z=0.
+        resident.position.y=1.075
+        speaking_time=0.
     screen=to
     speed=Vector2.ZERO
 
 func notes()->void:
     if screen==FIELD:change(NOTES)
-    elif screen==NOTES:change(FIELD)
+    elif screen in [NOTES,CHART]:change(FIELD)
+
+func map_toggle()->void:
+    if airborne:return
+    if screen in [FIELD,NOTES]:change(CHART)
+    elif screen==CHART:change(FIELD)
+
+func find_owl()->void:
+    if airborne:return
+    if contact and screen!=TIME:
+        begin_report()
+        return
+    hint=TUTOR
+    change(FIELD)
+
+func missing()->int:
+    if independent:
+        for i:int in 4:
+            if not done(i):return i
+    return lesson.pair.y if done(lesson.pair.x) else lesson.pair.x
 
 func begin_report()->void:
-    if airborne:return
+    # Walking up is part of the lesson. The shortcut is only a bearing
+    # until the player can actually see Lint from conversational distance.
+    if airborne or not contact or talking():return
+    saved_view=eye.transform
+    saved_fov=eye.fov
+    var approach:=Vector3(eye.position.x-owl_point.x,0,eye.position.z-owl_point.z)
+    var d:=clampf(approach.length(),1.32,2.32)
+    var facing:=approach.normalized()
+    eye.position=owl_point+facing*d+Vector3.UP*.065
+    # A close wall behind the visitor must never obscure the owl.
+    if not clear_line(eye.position,owl_point):
+        eye.position=saved_view.origin
+        d=approach.length()
+    eye.fov=clampf(rad_to_deg(2.*atan(1./maxf(.4,d))),46.,95.)
+    eye.look_at(global_position+owl_point)
+    eye.rotate_y(-atan(.46*eye.get_viewport().get_visible_rect().size.aspect()*tan(deg_to_rad(eye.fov*.5))))
     diagnosis=-1
     remedy=-1
-    change(CAUSE)
+    proof.clear()
+    challenge=-1
+    if not presentable():change(COACH)
+    else:change(EVIDENCE if independent else CAUSE)
+
+func tutor_tick(dt:float)->void:
+    speaking_time+=dt
+    eyelids.visible=fposmod(speaking_time+1.,3.79)<.118
+    resident.rotation.x=.07*sin(speaking_time*4.5)+.06
+    resident.rotation.z=.064*sin(speaking_time*1.7)
+    resident.position.y=1.075+.012*cos(speaking_time*3.)
 
 func interact(down:bool)->void:
     if not down:
@@ -260,13 +359,19 @@ func tick(dt:float,move:Vector2,run:bool)->bool:
     if held:stride*=.39
     speed=speed.lerp(move.rotated(-yaw)*stride,1.-exp(-dt*18.))
     feet=walk_step(feet,speed*dt)
+    # Sample by actual displacement. Waiting for a hint or leaving the
+    # book open does not fill this short, per-visit tail of pencilled steps.
+    if track.is_empty() or track[-1].distance_squared_to(feet)>.49:
+        if track.size()>=TRAIL_LIMIT:track.remove_at(0)
+        track.append(feet)
     gait+=speed.length()*dt*2.85
     eye.position=Vector3(feet.x,1.61+sin(gait)*minf(.026,speed.length()*.007),feet.y)
     eye.rotation=Vector3(pitch,yaw,0.)
     eye.fov=rad_to_deg(2.*atan(tan(deg_to_rad(34.))/lerpf(1.,magnify,glass)))
+    vegetation.focus(eye.position,lerpf(1.,magnify,glass))
     locate()
     var result:=scan(dt)
-    if not relaxed:
+    if not relaxed and not time_over:
         remaining=maxf(0.,remaining-dt)
         if remaining==0.:
             time_over=true

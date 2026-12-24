@@ -17,12 +17,25 @@ func _draw()->void:
         txt(centre+Vector2(20,29),turn_text.get_slice("   •   ",0)+"    /    Professor Lint",21,BRASS,bold)
         note(centre+Vector2(20,57),turn_text.get_slice("   •   ",1),544,SNOW,18)
     if dial>=0:wheel_view()
-    elif not surveying():pad_overlay()
+    elif not surveying():
+        pad_overlay()
+        if pad_active and pad_pointer and (visit or (menu=="Start" and front=="course")):
+            var item:=clicked(pointer)
+            if hits.has(item):
+                var r:=hits[item]
+                var tip:=Vector2(r.position.x-4.,r.get_center().y)
+                var base:=tip-Vector2(13,0)
+                draw_circle(base,13.,INK,true,-1.,true)
+                draw_circle(base,10.5,BRASS,true,-1.,true)
+                draw_colored_polygon(PackedVector2Array([tip-Vector2(6,0),base+Vector2(-4,-7),base+Vector2(-4,7)]),INK)
 
 func draw_content() -> void:
     hits.clear()
     blocks.clear()
     track=Rect2()
+    if linking:
+        field_pair()
+        return
     if visit:
         inspection_view()
         return

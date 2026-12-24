@@ -1,12 +1,17 @@
-# P4S · Mossbeck 0.2.31
+# P4S · Mossbeck 0.2.32
 
-## Inspector Gardener in 3D
+## Inspector Gardener • Professor Lint’s field school
 
-From **Other modes → Inspector Gardener**, choose a minute of scouting or free exploration, then **Fly to the garden**. Steer with WASD or the left stick. Look around with the mouse or right stick. Touchdown is automatic, and the countdown starts on the ground.
+Choose **Other modes → Inspector Gardener → Choose a lesson**. Pick any of the twelve gardens. Try **The Last Basin** in Morocco for a puzzle about water. Flight takes about seven seconds. Steer with WASD or the left stick and look around with the mouse or right stick. The scouting minute starts at touchdown. You can also choose **Free exploration** in advance or keep exploring after the minute runs out.
 
-Walk towards a golden glint. Centre it in your goggles and hold **E**, left click, the controller’s confirm button or R3 until the ring closes. Survey reads every clue. Cycle lenses with X or the shoulder buttons. Scroll or use the triggers to zoom. G lowers the goggles.
+1. Walk towards a glint. Aim and hold **E**, the left mouse button, the controller’s confirm button or R3 until the ring closes. Scroll or use the triggers to zoom. **G** lowers the goggles. Survey reads every clue. Cycle with X or the shoulders to highlight particular kinds of evidence.
+2. Open **Q** or **Select** for the casebook. **B on the keyboard** or **D-pad down** shows your sketch map. Both pause the clock. Choose **Guide me** for direction and distance. You must still observe the sample yourself.
+3. **R** or **D-pad up** points towards the owl. Walk to the lectern, look at Professor Lint and press **E** or confirm. On the Nintendo layout use the right face button marked A. The lower B backs out. Ask early for a lead. With evidence, tell Lint what you suspect and what you would try first.
+4. **See what changed** takes you back after a fictional interval. Check both flags and read the two columns of observations. Tell Lint how far your evidence takes you. **Compare gardens** links a second problem from a different region.
 
-Open **Q** or **Select** for a paused casebook. Choose **Guide me** for a direction and distance. Speak to the grower up close with E or use R to give a report from anywhere on the plot. Support a diagnosis and a remedy with two relevant observations. The other clues help rule out alternatives. You can finish looking without a timer even after the minute runs out.
+**Guided** helps you match two observations. Switch the button at the top of the lesson list to **Independent** to choose your own pair. Lint can ask you to replace a clue. A little I on a solved card records the independent seal. All lessons are open from the beginning.
+
+A solved lesson keeps your best clue count, independent seal and follow-up mark in `field-course.cfg` beside your farm saves. You can reread Lint’s notes from the lesson list. Leaving an unfinished visit discards that walk and its notes. No farm time passes. The [field notes](docs/FIELD_NOTES.md) explain the worked examples and the [simulation notes](docs/CONTRACTS.md) cover testing and editing.
 
 ## A first walk through the farm
 
@@ -14,7 +19,7 @@ Open **Q** or **Select** for a paused casebook. Choose **Guide me** for a direct
 * **F9 → Habitats** adds a pond and a dry stone wall at fixed sites. **Livestock** opens Bracken’s commands and the poultry and pig runs. **People → Stay a while** returns to real time with an uncluttered view and a quieter score. H brings the HUD back.
 * Hold the D-pad for a wheel. Up selects a lens, left a tool, right favourite seeds and down a destination or action. Point with the right stick and release the D-pad. Centre the stick first to cancel. Hold R3 in goggles to scan.
 * **F4 → R** opens six walks. At the entrance use 1, 2 or 3 for target practice and 0 to stow. Visit the town for trading, sharing and a community day. The valley is a separate excursion outside the farm water model.
-* From the title, **Biome** opens five miniature studies. The two walkable Inspector Gardener cases have their own field notes. Neither activity changes your saved farm.
+* From the title, **Biome** opens five miniature studies. The twelve walkable Inspector Gardener cases live under Other modes. Neither activity changes your saved farm.
 * For seasonal sound and optional local MIDI, see [the listening guide](docs/SOUND.md). For system limits, see [the simulation notes](docs/CONTRACTS.md).
 
 A field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Time stops when you leave.

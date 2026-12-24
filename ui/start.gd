@@ -16,7 +16,7 @@ const EVERY:Array[String]=[
     "Place mature plants, test rain and try designs without a time limit. Landscape and campaign editors are planned.",
     "Design a game around your own pace, weather penalties, market and community.",
     "Inspect water, root zones and contours with all goggles available and unlimited time trials.",
-    "Steer your parachute into a garden. Walk the rows in your goggles, find clues and give the grower your verdict."
+    "Fly into twelve gardens. Compare clues in your goggles and talk through a solution with Professor Lint."
 ]
 var mode_index:=2
 
@@ -41,6 +41,7 @@ func front_view() -> void:
             choice("front_back",p+Vector2(40,211),"Cancel   ·   Esc",274)
             choice("front_yes",p+Vector2(333,211),"Start farm",366,true)
         "biomes":region_page()
+        "course":course_page()
         "mods","community":
             var o:=sheet(("Community" if front=="community" else "Mods"),"MOSSBECK    /    FIELD NOTES")
             if front=="community":
@@ -123,11 +124,14 @@ func modes_view() -> void:
     txt(p+Vector2(0,70),INDEX[mode_index],38,SNOW,display)
     note(p+Vector2(0,123),EVERY[mode_index],543,PALE,23)
     if mode_index==8:
+        if self_directed:txt(p+Vector2(383,230),"Independent",16,MINT,bold)
+        choice("case_atlas",p+Vector2(0,205),"Choose a lesson    ·    %d / 12 solved"%course.grades.size(),367)
         choice("case_pace",p+Vector2(0,262),"Time   ·   Free exploration" if easy_visit else "Time   ·   60 seconds after landing",367)
     if mode_index==4:
         note(p+Vector2(0,300),"The ghost story and human composting campaign are planned for a later build.",536,BRASS)
     else:
         var label:String=["Start farm","Start challenge","Open practice","Community survival","","Start creative","Choose rules","Start developer","Fly to the garden"][mode_index]
+        if mode_index==8:label="Fly to "+course.cards[course.selected].place
         choice("enter_mode",p+Vector2(0,344),label+"   →",367,true)
 
 func settings_view() -> void:
@@ -479,7 +483,13 @@ var wildlife_card:=false
 var case_parent:="home"
 const Visit:=preload("res://render_3d/inspector.gd")
 var visit:Visit
-var last_case:=-1
+const Course:=preload("res://sim/field_course.gd")
+var course:=Course.new()
+var reviewing:=false
+var after_review:=false
+var linking:=false
+var self_directed:=false
+const Comparison:=preload("res://sim/field_return.gd")
 var easy_visit:=false
 
 func surveying()->bool:return visit!=null and visit.screen==Visit.FIELD
@@ -525,3 +535,60 @@ func region_page()->void:
         if r.specimen>=0:title=id.capitalize()
         choice("atlas_plant",o+Vector2(51,530),title+"   →",329)
         note(o+Vector2(53,599),str(r.PURPOSE.get(id,"Browse the 3D collection.")),356,PALE,16)
+
+func course_page()->void:
+    var c:=course
+    var item:=c.cards[c.selected]
+    var o:=sheet("Inspector Gardener","FIELD SCHOOL    /    %d OF 12 SOLVED      ·      %d RETURNS"%[c.grades.size(),c.returns.size()])
+    choice("case_level",o+Vector2(588,39),"Mode    ·    Independent" if self_directed else "Mode    ·    Guided",234,self_directed)
+    for i:int in 4:
+        choice("case_region"+str(i),o+Vector2(43+245*i,169),item.REGIONS[i],230,i==item.region)
+    for row:int in 3:
+        var n:=item.region*3+row
+        var card:=c.cards[n]
+        var pos:=o+Vector2(43,248+112*row)
+        var rect:=Rect2(pos,Vector2(425,98))
+        var hot:=n==c.selected
+        var ink:=INK if hot else SNOW
+        hits["case_pick"+str(n)]=rect
+        enamel(rect,hot,rect.has_point(pointer),false)
+        txt(pos+Vector2(19,38),"%02d    "%(n+1)+card.place,23,ink,display)
+        txt(pos+Vector2(19,70),card.owner+"’s garden" if self_directed and not reviewing else card.topic,17,ink,ui)
+        if c.grades.has(card.key):
+            var count:=c.grades[card.key]
+            txt(pos+Vector2(321,68),"✓  %d / 4"%count,17,Color("295440") if hot else MINT,bold)
+            if c.returns.has(card.key):txt(pos+Vector2(331,34),"RETURN",12,ink,caps)
+            if c.independent.has(card.key):
+                draw_circle(pos+Vector2(302,61),10,Color("9B5A36") if hot else BRASS,true,-1,true)
+                centre(pos+Vector2(302,66),"I",13,SNOW if hot else INK,bold)
+    var b:=o+Vector2(508,267)
+    if reviewing and c.grades.has(item.key):
+        var returned:=c.returns.has(item.key)
+        var report:=Comparison.new(item.key) if returned and after_review else null
+        txt(b,"RETURN NOTES     /     "+report.after.to_upper() if report else "LINT’S FIELD NOTES     /     %d OF 4 CLUES"%c.grades[item.key],15,BRASS,caps)
+        note(b+Vector2(0,45),report.takeaway if report else item.lesson,467,SNOW,20)
+        txt(b+Vector2(0,151),"WHAT TO WATCH NEXT" if report else "A FOLLOW-UP TO TRY",14,MINT,caps)
+        note(b+Vector2(0,190),report.next_check if report else item.test,470,PALE,19)
+        choice("case_review",b+Vector2(0,270),"Back to letter",216)
+        if returned:choice("case_compare",b+Vector2(230,270),"First visit" if report else "Return notes",236,true)
+        else:choice("case_trial",b+Vector2(230,270),"See what changed",236,true)
+        txt(o+Vector2(46,632),item.topic+"    ·    "+item.place,17,BRASS,ui)
+        choice("case_link",o+Vector2(508,597),"Compare gardens    ·    "+item.theme(),465)
+        return
+    txt(b,"FIELD LETTER    /    "+item.owner.to_upper(),15,BRASS,caps)
+    note(b+Vector2(0,47),"“"+item.question+"”",474,SNOW,24)
+    var mission:=item.brief
+    if self_directed:mission="Start with the grower’s question. Gather evidence in the garden, then make your case to Professor Lint."
+    note(b+Vector2(0,122),mission,473,PALE,20)
+    if c.grades.has(item.key):
+        choice("case_review",b+Vector2(0,206),"Lint’s notes",215)
+        choice("case_trial",b+Vector2(232,206),"See what changed",233)
+    else:txt(b+Vector2(0,231),"Choose two clues to earn an independent seal." if self_directed else "Return to the owl with a diagnosis and a plan.",18,MINT,bold)
+    choice("case_pace",b+Vector2(0,264),"Free exploration" if easy_visit else "60 s to scout",215)
+    choice("case_fly",b+Vector2(232,264),"Fly to this plot   →",233,true)
+    var footer:="Guided pairs your clues. Switch to Independent to make your own case."
+    if c.grades.size()==12:footer="Field course complete   ·   Revisit any garden to compare all four observations."
+    if c.returns.size()==12:footer="All twelve gardens revisited. Your field record is complete."
+    if self_directed:footer="Independent    ·    %d / 12 seals earned    ·    Pick two clues and defend your reasoning."%c.independent.size()
+    if c.warning:footer=c.warning
+    txt(o+Vector2(46,632),footer,17,BRASS,ui)

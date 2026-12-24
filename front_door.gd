@@ -15,13 +15,39 @@ func front_open() -> void:
     hud.menu="Start"
     hud.front="home"
     hud.career.setup(files.folder)
+    if not captured and not checking:hud.course.setup(files.folder)
     hud.hits.clear()
-    weather.sync(0.,.18,Vector3.ZERO,.91)
-    weather.daylight(Vector3(.53,.64,.39).normalized())
-    weather.environment.fog_density=.00265
+    field_light(-1)
     weather.drops.hide()
     weather.flakes.hide()
     front_tick(0.)
+
+# An authored visit holds its light steady, including the return visit.
+# Keep the same light for both halves of each comparison. The sun is a
+# visual reference. Recorded hours in a letter belong to that grower.
+func field_light(index:int)->void:
+    var sun:=Vector3(.53,.64,.39)
+    var haze:=.00265
+    var cloud:=.18
+    if index==2:
+        cloud=.48
+        haze=.0042
+    elif index in [3,4,5]:
+        cloud=.055
+        sun=Vector3(.54,.86,.023) if index==5 else Vector3(.39,.87,.29)
+        haze=.0036
+    elif index in [6,7,8]:
+        cloud=.096
+        sun=Vector3(-.84,.51,-.23)
+        haze=.0029
+    elif index in [9,10,11]:
+        cloud=.32
+        haze=.0048
+        sun=Vector3(.41,.81,-.62)
+        if index==9:sun=Vector3(-.27,.8,-.64)
+    weather.sync(0.,cloud,Vector3.ZERO,.91)
+    weather.daylight(sun.normalized())
+    weather.environment.fog_density=haze
 
 func front_tick(dt:float) -> void:
     vista_time+=dt
@@ -34,22 +60,30 @@ func front_tick(dt:float) -> void:
 
 func front_return() -> void:
     hud.hits.clear()
+    if hud.linking:
+        hud.linking=false
+        return
     if hud.visit:
         var v:=hud.visit
         match v.screen:
-            v.FIELD,v.NOTES:v.notes()
-            v.TIME:v.begin_report()
-            v.CAUSE,v.VERDICT:v.change(v.TIME if v.time_over else v.NOTES)
+            v.FIELD,v.NOTES,v.CHART:v.notes()
+            v.TIME:v.find_owl()
+            v.CAUSE:v.change(v.EVIDENCE if v.independent else v.FIELD)
+            v.QUERY:v.revise()
+            v.VERDICT,v.COACH,v.EVIDENCE:v.change(v.FIELD)
             v.PLAN:v.change(v.CAUSE)
         return
-    if hud.front=="career":
+    if hud.front=="course" and hud.reviewing:
+        hud.reviewing=false
+        hud.after_review=false
+    elif hud.front=="career":
         if hud.career.page in ["course","proposal"]:hud.career.action("visit")
         elif hud.career.page!="office":hud.career.action("office")
         else:hud.front="modes"
     elif hud.front=="confirm":
         hud.front="home" if hud.pending=="quick" else ("custom" if hud.pending=="custom" else "modes")
     elif hud.front=="biomes":hud.front=hud.case_parent
-    elif hud.front in ["custom","survival","detective"]:hud.front="modes"
+    elif hud.front in ["custom","survival","detective","course"]:hud.front="modes"
     else:hud.front="home"
 
 func front_start(route:String,confirmed:bool=false) -> void:
@@ -119,7 +153,7 @@ func front_action(id:String) -> void:
         var route:=hud.INDEX[hud.mode_index].to_lower()
         match route:
             "inspector gardener":
-                inspector_action("start")
+                inspector_action("fly")
             "consultant":
                 hud.front="career"
                 hud.career.action("office")
@@ -151,43 +185,89 @@ func inspector_action(id:String)->void:
     var v:=hud.visit
     hud.hits.clear()
     hud.pointer=Vector2(-300,-300)
-    if id in ["leave","start","again"]:
+    var c:=hud.course
+    if id=="link":
+        if c.grades.has(c.cards[c.selected].key) and (hud.reviewing or (v and v.solved())):hud.linking=true
+        return
+    if id=="link_back":
+        hud.linking=false
+        return
+    if id=="partner" and hud.linking:
+        var peer:=c.partner()
+        hud.linking=false
+        inspector_action("atlas")
+        c.selected=peer
+        return
+    if id=="level" and not v:
+        hud.self_directed=not hud.self_directed
+        return
+    if id=="compare" and hud.reviewing:
+        hud.after_review=not hud.after_review
+        return
+    hud.after_review=false
+    if id=="review":
+        hud.reviewing=not hud.reviewing
+        return
+    hud.reviewing=false
+    if id.begins_with("pick") or id.begins_with("region"):
+        var row:=id.trim_prefix("pick").trim_prefix("region").to_int()
+        c.selected=clampi(row*3 if id.begins_with("region") else row,0,c.cards.size()-1)
+        return
+    if id in ["leave","start","again","atlas","fly","trial"]:
+        var revisit:=id=="trial" or (id=="again" and v!=null and v.trial!=null)
+        if revisit and not c.grades.has(c.cards[c.selected].key):return
         cam.pad_sprint=false
         if v:
+            var current:=v.assignment
+            c.selected=c.next(current+1) if id=="start" or (v.solved() and id=="leave") else current
             vista.make_current()
             v.hide()
             v.queue_free()
             hud.visit=null
-        if id=="leave":
-            hud.front="modes"
+        if id in ["leave","atlas"]:
+            if v:field_light(-1)
+            hud.front="modes" if id=="leave" else "course"
             return
-        if id=="start":hud.last_case=(hud.last_case+1)%2
+        field_light(c.selected)
         hud.front="detective"
         hud.visit=hud.Visit.new()
         add_child(hud.visit)
-        hud.visit.open(hud.last_case,hud.high,hud.easy_visit)
+        hud.visit.open(c.selected,hud.high,hud.easy_visit,revisit,hud.self_directed)
         return
     if not v:return
     match id:
         "back":front_return()
         "notes":v.notes()
+        "map":v.map_toggle()
+        "entries":v.change(v.NOTES)
+        "present":v.present()
+        "revise":v.revise()
         "resume":v.change(v.FIELD)
-        "casual":
-            v.relaxed=true
-            v.time_over=false
+        "casual","lead":
+            if id=="lead":v.hint=v.missing()
+            if v.time_over or id=="casual":
+                v.relaxed=true
+                v.time_over=false
             v.change(v.FIELD)
-        "report":v.begin_report()
+        "report":v.find_owl()
+        "rethink":
+            if v.talking():v.change(v.CAUSE)
         _:
             var n:=id.right(1).to_int()
-            if id.begins_with("pin") and n<4:
+            if id.begins_with("offer"):v.offer(n)
+            elif id.begins_with("pin") and n<4 and v.active(n):
                 v.hint=-1 if v.hint==n else n
                 v.change(v.FIELD)
-            elif id.begins_with("reason") and n<3:
+            elif id.begins_with("reason") and n<3 and v.screen==v.CAUSE:
                 v.diagnosis=n
-                v.change(v.PLAN)
-            elif id.begins_with("fix") and n<3:
+                if v.trial:
+                    v.change(v.VERDICT)
+                    if v.solved():c.record_return(v.assignment)
+                else:v.change(v.PLAN)
+            elif id.begins_with("fix") and n<3 and v.screen==v.PLAN:
                 v.remedy=n
                 v.change(v.VERDICT)
+                if v.solved():c.record_visit(v.assignment,v.total(),v.independent)
 
 func network_action(id:String) -> void:
     var h:=state.home

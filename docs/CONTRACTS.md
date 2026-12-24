@@ -1,18 +1,53 @@
-# Mossbeck 0.2.31 simulation notes
+# Mossbeck 0.2.32 simulation notes
 
 ## Inspector Gardener
 
-`front_door.gd` owns the visit lifetime. The title stays active, but a new camera 2,400 metres from the farm takes over. Exit restores the vista before freeing the temporary plot. The main loop returns before farm time, movement, jobs and autosaves. The visit has no save file. Each restart discards the four notes, bearing and report. The pace option lasts for this session. There is no change to the farm save format.
+The field school is a collection of authored 3D investigations. The farm simulation stays frozen throughout each visit. Dates, counts, weather readings and changes on the return trip are part of the case data. A grower trying an intervention in a letter does not call the farm's job queue or time controls.
 
-`render_3d/inspection_garden.gd` places each owner, comparison row, trough and two telling specimens. The mirrored arrangement gives each plot a different approach. It builds the ground, tufts and small details in batches once per visit. Light quality cuts the decoration count. The plot is flat. Collision uses expanded boxes and an axis slide. Bound the horizontal approach to the clear landing lawn. When changing the beds, test that rectangle as well as the walking route.
+### What a garden owns
+
+* `sim/field_lesson.gd` holds the grower's question, four scan points, forms, lens numbers, readings, the evidence pair, diagnosis, intervention and proposed experiment. Keep each key permanent. Give each supplementary observation a specific question in `question_for`. The independent interview checks both the pair and the conclusion. Observations may be useful controls even if they do not supply the requested comparison.
+* `sim/field_return.gd` changes a fresh lesson object. Preserve the baseline readings and the IDs and positions of the two revisited samples. Only the two comparison sites are active. A new projection or live simulation would require its own validation and uncertainty model.
+* `sim/field_course.gd` pairs two keys for the comparison spread. The catalogue is currently laid out as four regions of three letters. The region tabs, counters, diagrams and tests assume twelve entries. Update them together if adding another garden. Each completed study has an illustration in `ui/field_studies.gd`. Pencil paths are cached by key. Only the visited side of a comparison reveals the study and conclusion.
+* `front_door.gd` owns the visit lifetime. Its camera is 2,400 metres from the farm. It restores the title camera and light before play resumes. The visit branch in `main.gd` returns before clock advancement, jobs and autosaves. The scene is freed on exit. Returning to the lesson list discards the walk. Guided or Independent and the chosen pace last for the session.
+* `field-course.cfg` is separate from the farm slots. Version 1 carries best observation counts from two to four and independent and return marks by stable key. Flags without an earned lesson are ignored on load. The writer creates a sibling temporary file then renames it. A failed write leaves the session marks available and puts a warning on the screen. An unreadable file or unknown version disables writes for the session. The reader skips invalid individual marks in an otherwise readable record. Include this file when backing up progress.
+
+### Field of view and movement
 
 `render_3d/inspector.gd` eases the horizontal response by 1 − exp(−k Δt). The vertical approach joins a linear descent to 0.72 times the square of the seconds left, with both height and speed continuous at two seconds. The chase camera blends into the same eye that scans. No camera pose is copied back into a farm save.
 
 The eye casts a short aiming cone towards four specimen centres. Dot products reject points behind the camera. The cross product length is the perpendicular distance from the centre ray. The nearest angular fit wins if no solid blocks that segment. A specimen may be inside its own bed. The bounded cost is four rays times the small fixed set of blockers. The HUD projects the same centres into the viewport. It cannot award clues. Changing specimen, releasing the control, losing focus or lowering the goggles clears the partial exposure. A bit per specimen prevents duplicate evidence. The optional bearing reveals direction without granting a scan.
 
-The two scenarios use authored evidence. Sites 0 and 3 support the diagnosis. The other two are comparisons. The report requires a matching cause and intervention as well as evidence. Only active walking time counts, and choosing free exploration preserves the notes. The standard survey lens is sufficient. The four specialist lenses restrict which clues can be examined.
+The standard Survey lens can read every sample. The specialist lenses colour the matching glints, count recorded samples and recall filed observations when aimed again. Exposure requires 1.3 continuous seconds. The timer counts time on foot, including observation. Neither the notebook nor Lint's interview consumes time. Running out of time stops new scans. Free exploration keeps the existing notes. The owl shortcut gives a bearing until the walker faces the lectern within 3.4 metres and has line of sight.
 
-Run `godot --headless --path . --script res://tests/inspector.gd` for traversal, field of view, timing, control changes, both outcomes and a before/after farm snapshot. Run `tests/inspector_view.gd` with a renderer at 30 fixed frames per second and the user argument `--capture` to check button hit regions, labels, both growers and the camera transition. Set `MOSSBECK_SHOTS` to an existing folder to collect frames.
+The map projects x and z into page coordinates at 14.7 canvas units per metre. Paths, solid footprints, mapped trees and the lectern come from the current scene. Only a recorded observation or explicit guidance shows a site on the map. At most 96 recent foot positions are kept, sampled after 0.7 m of displacement. A trail is a short visual aid and has no role in collision or replay.
+
+### Drawing and testing a garden
+
+`render_3d/inspection_garden.gd` supplies the level floor, sky boundary, original Yorkshire beds and simplified blockers. `regional_gardens.gd` builds one layout at a time. The landing lawn and the path to each sample must stay clear. `inspection_landmarks.gd` combines timber, tiles and distant canopies in an existing surface. Ribbons and their tips have separate pivots. Sheep crop in place. The light is staged to make comparisons readable, with the same setting on each return. Hours in a field log come from the lesson.
+
+`inspection_crops.gd` groups repeated models by crop, stress and 4.5 m patch. A MultiMesh holds the transforms for one anatomical part. Distance checks use the square of the distance to each patch centre. Extend the switch distance by the patch radius, scale the base threshold with magnification, then add 1.25 m when a patch is already detailed. This hysteresis avoids switching back and forth at a boundary. Skip reclassification for tiny movements. A coarse mesh draws distant crops. Light reduces the threshold. Actual savings depend on the camera, shadows and device.
+
+Run the following from an imported project. The first group can use a headless renderer. Test fixtures use temporary folders or capture mode.
+
+```sh
+godot --headless --script res://tests/inspector.gd
+godot --headless --script res://tests/field_course.gd
+godot --headless --fixed-fps 30 --script res://tests/field_controls.gd -- --capture
+godot --headless --script res://tests/field_practical.gd -- --capture
+godot --headless --script res://tests/inspector_endurance.gd -- --capture
+```
+
+* The course test searches a half-metre grid for reachable lines of sight and walks the reconstructed paths. It checks all six unordered pairs per garden, rejected remedies, both kinds of progress, format handling and the original farm snapshot.
+* The input test traverses D-pad focus on the live button rectangles. It switches from a synthetic Pro Controller to keyboard and mouse, then returns to the controller. It creates a disposable profile. Run in a test account if there are user overrides in the editor.
+* The practical and endurance tests move the walker with synthetic sticks. For normal-speed runs set `MOSSBECK_REALTIME=1`. Set `MOSSBECK_LAPS=3` for all three endurance controller profiles. A scripted route knows where to look and cannot establish the appropriate difficulty for a player.
+* For visual checks set `MOSSBECK_SHOTS` to an existing directory. Use a renderer with `godot --fixed-fps 30 --script res://tests/field_school_view.gd -- --capture`. Check text wrapping, occlusion, close-ups, camera restoration and glints. `tests/inspector_view.gd` checks the original route through the Yorkshire beds.
+
+### Godot workshop
+
+Use a separate working copy for the editor gallery. Run `godot --script res://tools/field_workshop.gd -- --make-field-scenes` with a real renderer to bake the crop transforms. It refuses to replace existing scenes. Run the script without the user argument to reload and inspect all six camera bookmarks for each scene. These snapshots belong under `workshop/Field School` in the workshop copy. Keep the generated folder out of release exports.
+
+Open a garden and press F6 to orbit edited geometry. Zero recalls the overhead view, 1 to 4 move to the study points, and 5 looks at Lint. Marker nodes are references. Moving one in the preview leaves the authored coordinates in the game unchanged. F5 runs the full game. Edit the scripts and rerun the tests to change play.
 
 ## What the valley costs
 

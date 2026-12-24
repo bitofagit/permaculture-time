@@ -1,14 +1,39 @@
-# Mossbeck 0.2.31 • Designing a living farm
+# Mossbeck 0.2.32 • Designing a living farm
 
-## A visit to a neighbour
+## Twelve letters to Professor Lint
 
-Before you touch the ground, follow the paths with your eyes. Where would you walk on the way to the beans? Once you land, look down as well as across the beds. The brass glints belong to things in the world. Follow one with the reticle. If you lose it, open Q and choose **Guide me**. The casebook pauses the clock.
+Choose any garden from **Other modes → Inspector Gardener → Choose a lesson**. Try free exploration for a quiet first visit. Before you land, trace the paths with your eyes. What caught your attention from the air? When you get down to the plants, look underfoot as well.
 
-At Harebell Fold, compare the ground at the entrance to the base of the pale beans. At Foxglove Croft, look very closely at the tips and visit the flowers. In each garden a healthy row is there for comparison. What else would you expect to see if your first theory were right?
+**1** selects Survey. **2** traces water, **5** inspects root conditions, **7** compares light or wind exposure, and **8** looks at living things. Cycle with X or the shoulders. A specialist lens highlights relevant glints and shows its tally. Looking again through that lens brings back the reading. Hold E to collect an observation. The casebook and sketch map pause the timer.
 
-**1** selects Survey. **2** looks for water, **5** for root conditions, **7** for light and **8** for wildlife. The numbers refer to the default keyboard layout. Use X or the shoulder buttons to cycle. Each site can add one entry, whichever lens you use.
+When you have an idea, follow R or D-pad up to Professor Lint and talk to him at the lectern. A useful theory explains what differs between two places. A useful next step is small enough to check afterwards. On Independent, show Lint the two observations you would use. His question about a weaker clue is an invitation to look again.
 
-These are two authored mysteries with fixed evidence. The observations support a first change to try in that garden. Revisit the beds and watch how they respond before drawing wider conclusions in real life.
+### Six walks to take in pairs
+
+Play either side first. After the interview, **Compare gardens** opens Lint’s illustrated spread. An invitation on the facing page turns into the other garden’s study once you have solved both.
+
+| Field study | First walk | Second walk | Question to keep |
+| --- | --- | --- | --- |
+| Under the surface | Harebell Fold, Yorkshire | White Ribbon, Western Australia | Which traces can you read by eye, and which need a measurement? |
+| Who marked this leaf? | Foxglove Croft, Yorkshire | Whistling Gap, Western Australia | Does the pattern change when you step back from a single tip? |
+| Straw in two places | Fell End, Yorkshire | Fig Court, Morocco | When should stems break down quickly, and when is it useful for them to last? |
+| Follow one drop | The Last Basin, Morocco | Red Earth Bend, Bahia | Where did the missing material go? |
+| A place in the light | The Palm Arcade, Morocco | Banana Crescent, Bahia | Would the same light suit a grain crop and a young tree? |
+| What comes back? | Two Gates, Western Australia | The Basket Grove, Bahia | What can a plot replace between harvests? |
+
+### Reading the second visit
+
+Use **See what changed** after a successful diagnosis. Each return is untimed. Find the two flags, then open Q and compare the original and new observations. Did the owner change two things at once? Was the second storm just as strong? Did recovery reach the edge of the plot? Read Lint’s notes later by opening the solved card and choosing **Return notes**.
+
+These are fictional plots. Their dates, counts, readings, owners and outcomes are written teaching examples. They do not predict a real crop, simulate a regional water table or advance your saved farm. The owl looks for one particularly informative comparison and one reasonable first experiment. Other explanations may still be worth investigating in a real garden.
+
+### Background to the field studies
+
+The heap and the nursery put the same material to different uses. The RHS discusses green and woody ingredients, air and water in compost. Minnesota Extension describes how ground cover can protect topsoil and contribute organic matter. [RHS guide to composting](https://www.rhs.org.uk/soil-composts-mulches/composting) · [University of Minnesota Extension on garden soil](https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/living-soil-healthy-garden).
+
+The Drâa courtyards borrow the idea of stacked planting from oasis agriculture. The Bahia exercise draws on a documented banana and cacao system in the Recôncavo Baiano. The field letters use these settings to ask who benefits from shade at a particular stage. [FAO on oasis farming](https://www.fao.org/fileadmin/user_upload/faowater/docs/WASAG/FAO.PDF#page=30) · [Embrapa on banana and cacao in Bahia, in Portuguese](https://ainfo.cnptia.embrapa.br/digital/bitstream/item/46711/1/SID-DOCUMENTOS-21-SISTEMA-DE-PRODUCAO-BANANA-CACAU-PARA-O-RECONCAVO-BAIANO.pdf#page=8).
+
+White Ribbon separates a visible sign from a monitoring result. For the wider problem, see the [Western Australian report on saline groundwater in the Wheatbelt](https://www.wa.gov.au/government/publications/introduction-acidic-saline-groundwater-the-wa-wheatbelt-characteristics-distribution-risks-and-management). Whistling Gap asks where a shelter is effective. [Agriculture Victoria on shelterbelts and wind erosion](https://agriculture.vic.gov.au/farm-management/soil/erosion/shelterbelts-for-control-of-wind-erosion). Two Gates invites you to compare ground cover before moving animals. [Western Australian guidance on protecting ground cover during feeding](https://www.agric.wa.gov.au/sites/gateway/files/Confinement%20feeding%20factsheet.pdf#page=1).
 
 ## A garden with company
 

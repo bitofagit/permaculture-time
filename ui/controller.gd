@@ -93,11 +93,13 @@ func pad_menu()->bool:
     return hud.menu!="" or clock.confirm or cam.free_pointer or cam.hud_hold
 
 func panel_key()->String:
+    if hud.linking:return "paired gardens"
     if hud.visit:return "case/"+str(hud.visit.screen)
     if hud.menu=="Bindings":return "bindings"+str(hud.bindings.tab)+"/"+str(hud.bindings.page)
     if hud.menu=="Almanac":return "leaf"+str(hud.leaf)
     if hud.menu=="Valley":return "bestiary" if hud.ramble.journal else "valley"
     if clock.confirm:return "confirm"
+    if hud.menu=="Start" and hud.front=="course":return "course/"+str(hud.reviewing)
     if hud.menu=="Start":return "start/"+hud.front+"/"+hud.career.page+"/"+str(hud.drill.stage)
     if hud.menu!="":return hud.menu+str(hud.forest_open)+str(hud.study)+str(hud.file_action)+str(hud.place)
     return "pointer" if cam.free_pointer else ("plot" if cam.overhead() else "farm")
@@ -128,6 +130,18 @@ func pad_page()->void:
     if hud.menu=="Almanac":
         pad_focus("page_next" if hud.manual else "leaf"+str(hud.leaf))
         return
+    if hud.linking:
+        pad_focus("case_partner")
+        return
+    if hud.visit and hud.visit.screen==hud.visit.EVIDENCE:
+        for i:int in 4:
+            var item:="case_offer"+str(i)
+            if hud.hits.has(item):
+                pad_focus(item)
+                return
+    if hud.menu=="Start" and hud.front=="course" and hud.reviewing:
+        pad_focus("case_compare" if hud.hits.has("case_compare") else "case_review")
+        return
     if hud.menu=="Start" and hud.front=="confirm":
         pad_focus("front_back")
         return
@@ -135,7 +149,7 @@ func pad_page()->void:
         pad_focus("mix_pick0")
         return
     # Give destructive confirmation dialogs a safe default on entry.
-    for id:String in ["case_resume","case_report","case_start","no","cancel","stay","continue_farm","quick","enter_mode","custom_start","walk_more","carry","leaf0","close","front_back"]:
+    for id:String in ["case_resume","case_report","case_revise","case_fly","case_trial","case_start","case_lead","case_rethink","no","cancel","stay","continue_farm","quick","enter_mode","custom_start","walk_more","carry","leaf0","close","front_back"]:
         if hud.hits.has(id) and not (id=="front_back" and hud.hits.size()>1):
             pad_focus(id)
             return
@@ -276,12 +290,13 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
             if button in [JOY_BUTTON_B,JOY_BUTTON_START,JOY_BUTTON_BACK]:inspector_action("notes")
             elif button==JOY_BUTTON_LEFT_STICK:start_sprint()
             elif button==side_button:v.toggle()
+            elif button==JOY_BUTTON_DPAD_DOWN:inspector_action("map")
             elif button in [top_button,JOY_BUTTON_DPAD_UP]:inspector_action("report")
             elif button in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_DPAD_LEFT]:v.cycle(-1)
             elif button in [JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_DPAD_RIGHT]:v.cycle(1)
         return
     if hud.visit and down and button==JOY_BUTTON_BACK:
-        if hud.visit.screen==hud.visit.NOTES:inspector_action("resume")
+        if hud.visit.screen in [hud.visit.NOTES,hud.visit.CHART]:inspector_action("resume")
         return
     if not tapped and pending_wheel>=0:
         if button==pending_wheel and not down:release_wheel()

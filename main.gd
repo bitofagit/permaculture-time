@@ -162,6 +162,7 @@ func _process(delta:float) -> void:
     if hud.visit:
         last_play_usec=0
         var v:=hud.visit
+        if not away and v.talking():v.tutor_tick(dt)
         if not away and hud.surveying():
             var walk:=(Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move).limit_length()
             v.turn(Vector2(axis(KEY_LEFT,KEY_RIGHT),axis(KEY_UP,KEY_DOWN))*dt*585.)
