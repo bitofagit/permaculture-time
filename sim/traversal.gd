@@ -132,7 +132,7 @@ func move(w:Walk,g:Grove,dt:float) -> void:
             id=Steps.NONE
             lip=-INF
         var gap:=not id and p.distance_squared_to(V.WELL)<.40*.40
-        if not g.open_air(p) or (gap and not airborne and support!=Steps.BEAM):
+        if w.holding.fields.solid(p) or not g.open_air(p) or (gap and not airborne and support!=Steps.BEAM):
             w.pace[axis]=0.
         elif under and V.blocked(p,false):
             w.pace[axis]=0.

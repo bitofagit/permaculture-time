@@ -1,4 +1,30 @@
-# Mossbeck 0.2.40 • Designing a living farm
+# Mossbeck 0.2.41 • Designing a living farm
+
+## A garden experiment
+
+Sow sweetcorn first. Let leaves open, then put a climbing bean one metre away and squash on the other side. **G → 4** labels the roles. In Mossbeck, a bean using a stalk gets **+10% growth**. Squash foliage means **15% less drying** under its cover. Mature corn gets **three extra units** if both services are still working. A group can appear in the journal before those benefits arrive. The named challenge earns one trial hour.
+
+**G → 3** shows nitrogen, phosphorus and potassium indices out of 100. Point at planted roots or empty soil. Hold the scan control to file a reading. A depleted bed limits the next crop. A fresh no-dig bed adds 2 N, 6 P and 8 K now and leaves 8 N to release over time. Picking broad or climbing beans leaves another 10 N in residues up to the bed limit. Warm, moist mornings can release one point at a time. Lens 3 shows what is waiting.
+
+Try a before-and-after experiment with time pinned. Leave beans in one plot, harvest the other, and compare the available and pending N. Keep the season and water supply similar. The game uses deliberately small, easy-to-read numbers. They are fictional indices and cannot prescribe fertiliser.
+
+**F9 → Habitats** lets you put an ivy cutting at the centre of bird’s-eye view or where you’re looking on foot. Try the dry stone walls west of the beck and compare a patch on open ground. Up to 16 cuttings can grow at once. Find ivy cycles through them. This first version recognises the farm’s original stone field walls.
+
+The Three Sisters experiment draws on Haudenosaunee agriculture. [Cornell’s garden guide](https://ecommons.cornell.edu/bitstream/1813/3621/2/Three%2BSisters%2B-%2BExploring%2Ban%2BIroquois%2BGarden.pdf) describes the planting sequence. The soil model borrows the idea of delayed nutrient release from the [University of Minnesota’s account of legumes](https://extension.umn.edu/agriculture/crop-production/forages/legume-life-cycles-and-characteristics) and its [notes on compost and soil tests](https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/soil-testing-for-lawns-and-gardens). The ivy habit follows [RHS guidance on attachment](https://www.rhs.org.uk/prevention-protection/ivy-on-buildings) and [ground cover](https://www.rhs.org.uk/plants/ivy/growing-guide).
+
+## A home for each group
+
+Open **Farm & crew → Build**. Pick a group and choose a site. The little map is north up. In sky view the arrow marks the gate side. Turn the enclosure before accepting the footprint. The red flash marks plants within 50 cm of the actual foundation. Back keeps them. A planted tree from the sapling stage gives one log, and a removable landscape tree gives three. The old orchard apple always stays.
+
+Plain roofs are included. Gutters cost 6 p and panels 12 p in Farm. A combination costs 18 p. Creative and Dev waive the costs. Work takes one to five farm hours. Watching speeds up the entire farm. Stop watching to do other jobs. The animals arrive once the roof is on.
+
+Each species gets one group. At 07:00 look at cover, water, visits to flowers, goods and escape history. Refill a mark with two litres of stored water, sell goods, or rest the ground. Call an escapee home or wait for the next morning. A taller fence helps goats. For peafowl, compare open mesh with an enclosed run. Bees fly freely in suitable weather. The older mobile chicken tractor, duck lane and pig hurdles remain separate activities.
+
+These are simplified enclosures. The footprints, stocking levels and escape rates are for play. Background reading includes [Penn State on goats](https://extension.psu.edu/meat-goat-production), [Minnesota on wet pasture](https://extension.umn.edu/agriculture/animals-and-livestock/beef/managing-grazing-livestock-during-wet-weather) and [crop pollination](https://extension.umn.edu/agriculture/specialty-crops/pollination/requirements).
+
+## One wardrobe for every farmer
+
+Look under Farm & work, Everyday, Business and Formal. The 40 looks are mixable starting points. Clothing does not lock a farmer to a place, gender or role. The cut and cloth details are stylised interpretations. The garment names and shapes draw on museum collections including [noragi](https://art.seattleartmuseum.org/objects/18305/farmers-jacket-noragi), [barong](https://rizal.nationalmuseum.gov.ph/ethnographer/barong/), [agbádá](https://www.metmuseum.org/art/collection/search/650308), [guayabera](https://americanhistory.si.edu/collections/object/nmah_765021), [djellaba](https://www.metmuseum.org/art/collection/search/85615) and [puletasi](https://collections.tepapa.govt.nz/object/1284092). Further references include [kebaya](https://ich.unesco.org/en/RL/kebaya-knowledge-skills-traditions-and-practices-02090), [Indonesian batik](https://ich.unesco.org/en/RL/indonesianbatik-00170) and [áo dài](https://vietnam.travel/things-to-do/ao-dai-vietnam/).
 
 ## Where can I change clothes?
 
@@ -11,7 +37,7 @@ The wardrobe opens on **Clothes** for your current farmer. Choose **Outfits** to
 **Farmers → Outfits** has six warm-weather starting points. High summer pairs a linen shirt with shorts and sandals. Oasis grower includes a draped keffiyeh. Orchard shade adds a sun cap with a neck flap. Try Tropical market for espadrilles, Coastal walk for canvas shoes or Dry season for a folded keffiyeh. Outfits keep your face, hair, build and goggle settings. Undo reverses the whole change.
 
 * **Hair → Headwear** has the draped keffiyeh. Choose **Layers → Neckwear** for a folded one with a hat of your choice. Their colours come from Hat colour and Scarf colour respectively.
-* **Clothes** has 24 garment cuts and 10 bottoms. Dungarees, short dungarees, boiler suits and chest waders include their own legs. Main colour dyes the whole piece. Waders include boots. Pick a separate top to return to the bottoms and shoes you had before.
+* **Clothes** has 48 garment cuts and 17 bottoms. Dungarees, short dungarees, boiler suits and chest waders include their own legs. Main colour dyes the whole piece. Waders include boots. Pick a separate top to return to the bottoms and shoes you had before.
 * **Layers → Cuffs** dyes the sleeve ends independently. For a shirt under dungarees use **Clothes → Shirt colour**. Choose bare hands to see the wrists more clearly.
 * **Shoes** zooms in on 15 footwear choices. Try shorts to reveal sock options. Only laced shoes offer a lace colour.
 

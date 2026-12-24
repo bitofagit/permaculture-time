@@ -20,7 +20,7 @@ var mag:=1.
 enum Optic { DISTANCE, CLOSE, WATER, SOIL, CONTOURS, NITROGEN, GUILD, LIGHT, LIFE }
 # Preserve saved optic IDs, restoring the four original P4S number keys.
 const DIAL:Array[int]=[0,2,5,6,3,4,7,8,1]
-const OPTICS:Array[String]=["Standard","Close","Hydration","Root zone","Contours","Nitrogen","Guild","Sun & shade","Wildlife"]
+const OPTICS:Array[String]=["Standard","Close","Hydration","Root zone","Contours","Nutrients","Guild","Sun & shade","Wildlife"]
 var optic:=Optic.DISTANCE
 var macro:bool:
     get:return optic==Optic.CLOSE
@@ -155,7 +155,7 @@ func near_tree(w:Walk,g:Grove) -> Vector2:
     for t:Vector3 in g.solids:
         var q:=Vector2(t.x,t.y)
         var d:=w.player.distance_to(q)
-        if d<reach:
+        if d<reach and not g.cleared_by.removed(q):
             var stand:=q+q.direction_to(w.player)*.57
             if V.blocked(stand) or Grove.Steps.at(stand)!=Grove.Steps.NONE:continue
             if d>1.3 and not g.clear_position(w.player.lerp(stand,.44)):continue

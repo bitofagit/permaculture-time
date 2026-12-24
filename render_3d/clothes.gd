@@ -62,7 +62,11 @@ func leg(side:float)->void:
     var shoe:=F.footwear(look)
     var cloth:=dye(F.PANTS)
     var girth:float=[1.,.91,1.055,1.07][look[F.BUILD]]
-    var hem:float=[.529,.526,.514,.406,.313,.205,.26,.542,.531,.495][lower]
+    # Continuous drapes hang from the torso. Keep shins and feet on the
+    # animated legs, without two trouser tubes cutting through the skirt.
+    var draped:=F.long_cut(look[F.CUT]) or F.skirt(lower)
+    var hem:float=[.529,.526,.514,.406,.313,.205,.26,.542,.531,.495,.3,.3,.3,.49,.432,.54,.3][lower]
+    if draped:hem=.21
     var boot_top:float=[.315,.429,.435,.42,.263,.368,.496,.502,.508,.516,.537,.544,.536,.558,.57][shoe]
     # Ankle and shin remain continuous under rolled trousers and shorts.
     var ankle:=Vector3(0,-.581,0)
@@ -83,12 +87,22 @@ func leg(side:float)->void:
             for n:int in 2:
                 var at:=start+Vector3.DOWN*(.01+n*.024)
                 rod(at,at+Vector3.DOWN*.012,.086,dye(F.CUFF),12)
+    if draped:
+        footwear(shoe,boot_top,side)
+        return
     var thigh:=.108*girth
-    var width:float=[.08,.074,.09,.086,.082,.102,.104,.097,.081,.074][lower]
+    var width:float=[.08,.074,.09,.086,.082,.102,.104,.097,.081,.074,.1,.1,.1,.073,.079,.12,.1][lower]
     var end:=Vector3(0,-minf(hem,boot_top+.03),.008)
     var mid:=leg_top.lerp(end,.54)
-    cone(leg_top,mid,thigh,.5*(width+thigh),cloth,14)
-    cone(mid,end,.5*(width+thigh),width,cloth,14)
+    var centre:=.5*(width+thigh)
+    if lower in [B.SHALWAR,B.GATHERED]:centre=.129 if lower==B.SHALWAR else .117
+    cone(leg_top,mid,thigh,centre,cloth,14)
+    if lower in [B.SHALWAR,B.GATHERED]:
+        var gather:=end+Vector3.UP*.069
+        cone(mid,gather,centre,.107,cloth,14)
+        cone(gather,end,.107,width,tint(cloth,.08),14)
+        rod(end,end+Vector3.UP*.033,width+.01,tint(cloth,.26),14)
+    else:cone(mid,end,centre,width,cloth,14)
     if hem<boot_top or lower in [B.ROLLED,B.COTTON,B.JOGGERS]:
         var border:=tint(cloth,.11)
         if lower==B.ROLLED:border=Color(cloth).lightened(.26).to_html(false)
@@ -215,9 +229,18 @@ func arm(side:float)->void:
     var short:=F.short_sleeve(look)
     var reach:=.52 if short else (.84 if rolled else 1.)
     var end:=shoulder.lerp(elbow,reach)
-    var r:=.076 if cut==G.VEST else .103
+    var wide:=cut in [G.BOUBOU,G.AGBADA,G.HANBOK,G.ABAYA,G.HUIPIL,G.DASHIKI,G.NORAGI,G.DJELLABA]
+    var r:=.076 if cut==G.VEST else (.114 if wide else .103)
     oval(shoulder,Vector3(r,r*1.19,r),cloth)
     cone(shoulder,end,r,.069 if cut==G.VEST else .084,cloth,12)
+    if wide:
+        var bell:=.157 if cut in [G.AGBADA,G.BOUBOU] else .115
+        var edge:=end if short else end.lerp(palm,.22)
+        cone(shoulder,edge,r,bell,cloth,16)
+        cone(edge+Vector3.UP*.044,edge,bell+.004,bell+.009,wrist,16)
+    if cut==G.HI_VIS:
+        for at:float in [.37,.59]:
+            rod(shoulder.lerp(end,at),shoulder.lerp(end,at+.12),.106,"e8eed9",14)
     if short or rolled:
         if cut!=G.VEST:cone(end-Vector3.DOWN*(.067 if rolled else .035),end,.095,.091,wrist,12)
         cone(end-Vector3.DOWN*.015,elbow,.068,.064,skin,12)
@@ -389,6 +412,9 @@ func neckwear(radius:float)->void:
     var style:=look[F.NECK]
     var tone:=dye(F.SCARF)
     rod(Vector3.UP*1.224,Vector3.UP*1.367,.12,dye(F.SKIN),14)
+    if look[F.HAT]==12:
+        oval(Vector3(0,1.262,.007),Vector3(.237,.102,.207),dye(F.HAT_DYE),20)
+        return
     if style==1:return
     if style==0:
         oval(Vector3(0,1.267,0),Vector3(.191,.078,.189),tone,18)

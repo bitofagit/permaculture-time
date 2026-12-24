@@ -1,4 +1,4 @@
-extends "res://ui/outfitter.gd"
+extends "res://ui/pastures.gd"
 const Rules:=preload("res://sim/scenario.gd")
 const LINKS:Array[String]=["https://www.permaculture.org.uk/land","https://www.opensourceecology.org/gvcs/","https://www.fao.org/agroecology/overview/the-10-elements-of-agroecology/en"]
 var front:="home"
@@ -425,13 +425,16 @@ func ramble_book()->void:
 var yard_tab:=0
 var yard_note:=""
 var yard_at:=Vector2.ZERO
-const TABS_YARD:Array[String]=["People","Livestock","Soil & cover","Power & heat","Habitats","Rota"]
+const TABS_YARD:Array[String]=["People","Livestock","Soil & cover","Power & heat","Habitats","Rota","Build"]
 func yard_view()->void:
     draw_rect(Rect2(Vector2.ZERO,size),Color("031a1a80"))
     var h:=state.holding
     var f:=state.water
     var o:=sheet("Farm & crew","MOSSBECK   /   %d p    •    %d TIME POINTS    •    %d TRUST"%[state.trade.pennies,state.points(),h.trust],"Close")
-    for j:int in TABS_YARD.size():choice("yardtab"+str(j),o+Vector2(42+j*163,163),TABS_YARD[j],155,j==yard_tab)
+    for j:int in TABS_YARD.size():choice("yardtab"+str(j),o+Vector2(42+j*140,163),TABS_YARD[j],132,j==yard_tab)
+    if yard_tab==6:
+        fields_view(o)
+        return
     var rows:Array[Array]=[]
     var body:=""
     match yard_tab:
@@ -451,6 +454,7 @@ func yard_view()->void:
                 ["hens","Move tractor" if h.hens>=0 else "Build chicken tractor","East field  ·  %d days here. Hens scratch the surface at dawn."%h.hen_days],
                 ["ducks","Release ducks" if h.ducks else "Build duck house","Ducks follow the wet hollow. Check the slug index by the path."],
                 ["automatic","Dawn release  ·  "+("On" if h.duck_auto else "Off"),"At 07:00, open the duck run once. Keep muck out of the beck."],
+                ["pens","Build animal homes","Choose animals, fence height and a site. Check water, escapes and sales."],
                 ["pigs","Move pig hurdles" if h.pigs>=0 else "Build pigsty","%d days here. Wet ground or over five days can reduce drainage."%h.pig_days]]
         2:
             body="Greens %d    ·    Browns %d    ·    Compost %d    ·    %s"%[h.green,h.brown,state.compost_left(),"Heap idle" if h.heap<0 else "%d days left"%h.batch_days(state.minute)]
@@ -464,6 +468,8 @@ func yard_view()->void:
             var watts:=0
             var air:=state.air()
             if state.home.panels and state.sun_direction().y>0.:watts=60 if air.cloud>.52 else 120
+            for field:PackedInt64Array in h.fields.pens:
+                if field[Pasture.READY]<=state.minute and field[Pasture.ROOF]&Pasture.SOLAR and air.cloud<.85 and absf(12.-floorf(posmod(state.minute,1440)/60.)-.5)<air.day_length*.5:watts+=60
             body="Battery %d / 600 Wh    ·    Solar ~%d W    ·    Wheel stored %d Wh    ·    %d logs"%[state.home.charge,watts,h.hydro_wh,h.logs]
             rows=[
                 ["mill","Uncouple wheel" if h.wheel else "Connect wheel","Only outgoing water turns the generator. Standing water adds no power."],
@@ -476,6 +482,8 @@ func yard_view()->void:
             rows=[
                 ["wall","Stone wall   ·   built" if h.wall else "Build a sunny wall","East field (10, 8). Lizards hunt small insects on warm days."],
                 ["pond","Pond   ·   dug" if h.pond else "Dig a wildlife pond","Hollow (4, −4). Frogs take small slugs on milder nights."],
+                ["ivy","Plant ivy here","Face soil near a dry stone wall for a climber. On open soil it trails."],
+                ["ivy_view","Find ivy   ·   %d / 16"%state.garden.soil.ivy.size(),"Visit the next cutting. A warm, moist growing season helps it spread."],
                 ["manual","Read the Almanac","Compare scent, mixed cover and flowers. See who eats whom."],
                 ["today","This month","Advice for this Yorkshire season."]]
         5:

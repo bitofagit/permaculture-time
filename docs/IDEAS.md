@@ -1,5 +1,14 @@
 # Mossbeck • 24 December playtest list
 
+## New in 0.2.41
+
+1. In Creative, turn a goat shed until a tree flashes red. Turn it away. Does the cost of keeping the tree feel clear? Cancel once before you commit.
+2. Pick both roof upgrades. Watch the tools, then stop midway, save and reload. Look for a level floor, a gate facing the way you chose and two goats at completion.
+3. Compare low rails with higher mesh. Try a roof over the peafowl. Watch the trough, call an escapee and give tired grass a rest.
+4. Grow a climbing bean alone, then beside established sweetcorn. Put squash on the other side. Use lens 4 and look for a named benefit. Harvest the sweetcorn first and watch the bean.
+5. Compare lens 3 readings on a plot before and after harvesting a bean. Which part of the nitrogen reading is still in the roots? Try a rewind.
+6. Plant two ivy cuttings, one near a stone wall and one away. Try a business outfit, a working jacket and formal dress at the wardrobe.
+
 ## New in 0.2.40
 
 Walk to the wardrobe at the foot of the farmhouse bed. Face the hanger and use the button shown. Try a change, then back out and discard it. Try again and save. Look at your sleeves and feet. Turn away and check that the field atlas is still available.

@@ -30,12 +30,29 @@ func _init() -> void:
     screen(V.SHED,2.5,3.4)
     screen(V.TREE,2.4,4.6)
 
+var bare_sun:=PackedFloat32Array()
+var bare_wind:=PackedFloat32Array()
+var crowns:Dictionary[Vector2,float]={}
+
 func trees(grove:Dictionary) -> void:
+    bare_sun=sun.duplicate()
+    bare_wind=wind.duplicate()
     for p:Vector2 in grove:
         if p==V.TREE:continue
         var node:Node3D=grove[p]
+        crowns[p]=node.scale.y
+    rescreen()
+
+# Never subtract shade. Overlapping canopies combine by minimum, so
+# replay the original sizes on a clean slope when the skyline changes.
+func rescreen()->void:
+    if bare_sun.is_empty():return
+    sun=bare_sun.duplicate()
+    wind=bare_wind.duplicate()
+    for p:Vector2 in crowns:
+        if holding.fields.removed(p):continue
         var height:=7.18 if p in V.FIRS else 5.1
-        screen(p,2.1*node.scale.y,height*node.scale.y)
+        screen(p,2.1*crowns[p],height*crowns[p])
 
 func screen(at:Vector2,radius:float,height:float) -> void:
     var reach:=ceili(radius+height*2.4)

@@ -14,6 +14,7 @@ const START:=7*60+40
 const STORM:=9*60
 const USES:=3
 const Home:=preload("res://sim/homestead.gd")
+const Pasture:=preload("res://sim/pasture.gd")
 const Holding:=preload("res://sim/holding.gd")
 var holding:=Holding.new()
 var home:=Home.new()
@@ -73,6 +74,7 @@ func _init() -> void:
     trade.rules=garden.rules
     water.farm()
     water.patch.holding=holding
+    holding.groundcover=garden.soil.living
     survey.resize(V.COUNT)
     valid.resize(V.COUNT)
     valid.fill(1)
@@ -156,6 +158,7 @@ func practicable(i:int) -> bool:
     if i<0 or i>=V.COUNT or valid[i]==0:return false
     var p:=V.position_of(i)
     if V.paved(p) or (p.y>26. and absf(p.y-V.lane(p.x))<1.55):return false
+    if holding.fields.solid(p):return false
     return not V.inside(p) and not V.shed(p) and not water.roof.has(i)
 
 # Farm mode reserves the filling-out stage of winter cabbage for the
@@ -193,7 +196,7 @@ func grow(kind:int,p:Vector2,stage:int,by_hand:bool,mulch:bool=false) -> bool:
     if spread and compost_left(by_hand)<=0:return false
     var pot:=is_pot(kind,stage)
     if pot and (trade.booking.plants<=0 or (by_hand and pots_free()<=0)):return false
-    if not practicable(V.cell(p)) or not garden.plant(kind,p,stage,minute):return false
+    if garden.soil.ivy.has(cell) or holding.fields.solid(p) or not practicable(V.cell(p)) or not garden.plant(kind,p,stage,minute):return false
     if pot:
         trade.booking.plants-=1
         garden.ages[-1]=Trade.pot_age()
@@ -204,6 +207,7 @@ func grow(kind:int,p:Vector2,stage:int,by_hand:bool,mulch:bool=false) -> bool:
                 garden.compost_used=0
             if holding.extra>0:holding.extra-=1
             else:garden.compost_used+=1
+        garden.soil.feed(cell)
         water.treatment[cell]=water.patch.MULCH
         water.revision+=1
     # A planting hole is visual only. It cannot award a hoed bed.
@@ -365,6 +369,7 @@ func advance(working:bool=false) -> void:
     var liquid:=water.liquid(tick_rain,air().temp,1)
     home.advance(minute,1,water.climate,water.weather_seed)
     var before:=water.exported_ml
+    holding.roof_time=minute
     water.advance(liquid,air().drying)
     home.charge+=holding.generate(water.exported_ml-before,minute,home.CAPACITY-home.charge)
     chores(minute,1)
@@ -398,6 +403,9 @@ func snapshot() -> PackedByteArray:
     var data:={"garden":garden.pack(),"trade":values(trade),"walk":values(self),"field":values(water),"traces":water.tracks.pack()}
     # Optional sections preserve the original garden array layout.
     data["holding"]=holding.pack()
+    var nutrients:=garden.soil.pack()
+    if not nutrients.is_empty():data["root_zone"]=nutrients
+    if not holding.fields.pens.is_empty():data["pastures"]=holding.fields.pack()
     if holding.tasks or holding.rounds or holding.last_task:data["rota"]=holding.rota()
     if not holding.scans.is_empty():data["scans"]=holding.scans
     data["fold"]=1
@@ -450,11 +458,16 @@ func move_to_fold(a:Dictionary,b:Dictionary) -> void:
         if not practicable(pending[j]%V.COUNT):pending.remove_at(j)
 
 func restore(raw:PackedByteArray) -> void:
+    var was_built:=not holding.fields.pens.is_empty()
+    if was_built:mark_yards(false)
     var all:Dictionary=bytes_to_var(raw)
     holding=Holding.new()
     if all.has("holding"):
         var ledger:PackedInt64Array=all.holding
         holding.restore(ledger)
+    if all.has("pastures"):
+        var livestock:PackedInt64Array=all.pastures
+        holding.fields.restore(livestock)
     if all.has("scans"):holding.scans=all.scans
     if all.has("rota"):
         var jobs:PackedInt64Array=all.rota
@@ -463,6 +476,7 @@ func restore(raw:PackedByteArray) -> void:
         holding.last_task=jobs[2]
         holding.rounds=jobs[3]
     water.patch.holding=holding
+    if was_built or all.has("pastures"):water.patch.rescreen()
     var config:PackedInt32Array=all.get("scenario",PackedInt32Array())
     garden.rules.choose(config)
     if all.has("diary"):
@@ -477,6 +491,9 @@ func restore(raw:PackedByteArray) -> void:
     else:home=Home.new()
     var crops:Array=all["garden"]
     garden.restore(crops)
+    var nutrients:PackedInt32Array=all.get("root_zone",PackedInt32Array())
+    garden.soil.restore(nutrients)
+    holding.groundcover=garden.soil.living
     var ledger_compost:PackedInt32Array=all.get("compost",PackedInt32Array([0,0]))
     garden.compost_year=ledger_compost[0]
     garden.compost_used=ledger_compost[1]
@@ -495,6 +512,7 @@ func restore(raw:PackedByteArray) -> void:
     for key:String in a:set(key,a[key])
     if not all.has("fold"):end_work()
     for key:String in b:water.set(key,b[key])
+    if all.has("pastures"):mark_yards(true)
     if not all.has("web"):garden.census(water,minute)
     var traces:PackedByteArray=all["traces"]
     water.tracks.restore(traces)
@@ -505,6 +523,15 @@ func unqueue() -> void:
     if orders.is_empty():end_work()
 
 func chores(t:int,minutes:int)->void:
+    for row:PackedInt64Array in holding.fields.pens:
+        if not row[Pasture.ROOF]&Pasture.SOLAR:continue
+        var now:=maxi(row[Pasture.READY],t)
+        while now<t+minutes and home.charge<Home.CAPACITY:
+            var air_at:=water.climate.at(now,water.weather_seed)
+            var span:=mini(60-posmod(now,60),t+minutes-now)
+            if absf(12.-floorf(posmod(now,1440)/60.)-.5)<air_at.day_length*.5 and air_at.cloud<.85:
+                home.charge=mini(Home.CAPACITY,home.charge+span)
+            now+=span
     var from_time:=t
     var day_id:=floori(t/1440.)
     var dawn:=day_id*1440+420
@@ -526,6 +553,8 @@ func chores(t:int,minutes:int)->void:
             h.pig_days+=1
             h.litter+=2
             animal_soil(h.PADDOCKS[h.pigs],true,h.pig_days)
+        garden.soil.dawn(water.absorbed,water.climate.at(dawn,water.weather_seed).temp,Season.factor("hardy",dawn))
+        pasture_round(dawn)
         dawn+=1440
     trade.pennies=holding.work_time(from_time,t+minutes-from_time,trade.pennies)
 
@@ -551,7 +580,7 @@ func animal_soil(p:Vector2,pig:bool,days:int)->void:
 func place_cover(at:Vector2,kind:int)->bool:
     if not at.is_finite() or kind not in [1,2]:return false
     var p:=at.round()
-    if maxf(absf(p.x),absf(p.y))>36.:return false
+    if maxf(absf(p.x),absf(p.y))>36. or holding.fields.overlaps(p,2.5):return false
     for x:int in range(-2,3):
         for z:int in range(-2,3):
             var q:=p+Vector2(x,z)
@@ -569,7 +598,7 @@ func move_pen(at:int,hen:bool)->bool:
     var h:=holding
     var spot:=(1+(h.hens if hen else h.pigs))%3
     var p:=h.RUNS[spot] if hen else h.PADDOCKS[spot]
-    if garden.nearest(p,3.)>=0:return false
+    if garden.nearest(p,3.)>=0 or h.fields.overlaps(p,2.2):return false
     if hen:h.hens=spot
     else:h.pigs=spot
     h.improve(at,hen)
@@ -607,3 +636,172 @@ func morning_round(at:int)->void:
         h.rounds+=1
         h.spirit-=1
         return
+
+# Dynamic structures stay out of the immutable navigation signature in
+# older saves. Validate the whole footprint again when committing a plan.
+func to_clear(k:int,p:Vector2,turn:int)->Array[Vector2]:
+    var result:Array[Vector2]=[]
+    for cell:int in garden.soil.ivy:
+        var point:=V.position_of(cell)
+        if Pasture.clears(k,p,turn,point):result.append(point)
+    for i:int in range(1,garden.sites.size()):
+        var q:=garden.sites[i]
+        if Pasture.clears(k,p,turn,q):result.append(q)
+    for q:Vector2 in tree_species:
+        if not holding.fields.removed(q) and Pasture.clears(k,p,turn,q):result.append(q)
+    return result
+
+# Static walkability is part of the save schema. Keep player construction
+# separate and reapply it to the route grid after a seek or load.
+func mark_yards(enabled:bool)->void:
+    for row:PackedInt64Array in holding.fields.pens:
+        var origin:=Pasture.site(row)
+        var r:=Pasture.span(row[Pasture.KIND])
+        for x:int in range(-r,r+1):
+            for z:int in range(-r,r+1):
+                var p:=origin+Vector2(x,z)
+                net.set_point_solid(Vector2i(p),not valid[V.cell(p)] or (enabled and holding.fields.solid(p)))
+
+func site_issue(k:int,p:Vector2,turn:int=0)->String:
+    var r:=Pasture.span(k)
+    var h:=holding
+    if not p.is_finite() or maxf(absf(p.x),absf(p.y))+r>37.:return "Outside the farm"
+    if h.fields.overlaps(p,r):return "Another enclosure occupies this ground"
+    for q:Vector2 in [player,helper,h.BIN,h.DUCKS,h.POOL,h.WALL,V.WELL,V.BUTT]:
+        var d:=(q-p).abs()
+        if maxf(d.x,d.y)<r+1.7:return "Leave space around people and facilities"
+    for j:int in 2:
+        var site_id:=h.hens if j==0 else h.pigs
+        if site_id>=0:
+            var delta:=(p-(h.RUNS[site_id] if j==0 else h.PADDOCKS[site_id])).abs()
+            if maxf(delta.x,delta.y)<r+2.65:return "Occupied by a mobile pen"
+    # Keep pasture plants inside the fence. Clear only the foundation
+    # plus its half-metre apron. The starting apple is a permanent landmark.
+    if Pasture.clears(k,p,turn,V.TREE):return "Keep the original orchard apple"
+    for q:Vector2 in tree_species:
+        var d:=(q-p).abs()
+        if maxf(d.x,d.y)<=r+.5 and not Pasture.clears(k,p,turn,q):
+            if k!=Pasture.BEE and maxf(d.x,d.y)>=r-.6:return "Move the fence clear of the trunk"
+    for z:int in range(-r,r+1):
+        for x:int in range(-r,r+1):
+            var q:=p+Vector2(x,z)
+            var i:=V.cell(q)
+            if V.blocked(q) or h.contains(i) or V.paved(q) or V.inside(q) or water.roof.has(i):return "Obstruction or hard ground"
+            if not practicable(i):
+                var trunk:=false
+                for tree:Vector2 in tree_species:
+                    if q.distance_squared_to(tree)<1.4:trunk=true;break
+                if not trunk:return "Obstruction or hard ground"
+            if absf(V.channel(q.y)-q.x)<1.75 or water.surface[i]>20000:return "Flooded or too close to the beck"
+            if water.patch.ground[i]==water.patch.PATH:return "Keep the track clear"
+    return ""
+
+func start_field(k:int,p:Vector2,f:int,turn:int=0,roof:int=0)->String:
+    if k<0 or k>=Pasture.NAMES.size() or not p.is_finite():return "Choose a species and site"
+    if holding.fields.index(k)>=0:return "This group already has a home"
+    if f<0 or f>2 or (f==2 and not Pasture.nettable(k)) or (k==Pasture.BEE and f!=0):return "Choose a suitable boundary"
+    p=p.round()
+    if turn<0 or turn>3 or roof<0 or roof>3:return "Invalid plan"
+    var issue:=site_issue(k,p,turn)
+    if issue!="":return issue
+    var timber:=Pasture.cost(k,f)
+    if mode==Mode.FARM:
+        if trade.pennies<Pasture.PRICES[roof]:return "Choose a cheaper roof or sell produce in town"
+        if holding.logs<timber:return "Buy logs in town or choose a simpler enclosure"
+        holding.logs-=timber
+        trade.pennies-=Pasture.PRICES[roof]
+    for cell:int in garden.soil.ivy.keys():
+        if Pasture.clears(k,p,turn,V.position_of(cell)):garden.soil.ivy.erase(cell)
+    var cleared:=0
+    var harvest:=0
+    for i:int in range(garden.sites.size()-1,0,-1):
+        if Pasture.clears(k,p,turn,garden.sites[i]):
+            if garden.card(i).is_tree and garden.stage(i)>=2:harvest+=1
+            garden.lift_plant(i)
+            cleared+=1
+    if cleared:garden.refresh()
+    for q:Vector2 in tree_species:
+        if not holding.fields.removed(q) and Pasture.clears(k,p,turn,q):harvest+=3
+    holding.logs+=harvest
+    holding.fields.add(k,p,f,minute,turn,roof,harvest)
+    end_work()
+    mark_yards(true)
+    if harvest:water.patch.rescreen()
+    return ""
+
+func forage_flower(p:Vector2)->int:
+    var best:=-1
+    var distance:=100.
+    for i:int in garden.sites.size():
+        var d:=p.distance_squared_to(garden.sites[i])
+        if d>distance or garden.stage(i)!=3:continue
+        if garden.card(i).id not in ["apple","damson","squash","gooseberry","blackcurrant","alpine_strawberry","rosemary","white_clover","broad_bean"]:continue
+        best=i
+        distance=d
+    return best
+
+func pasture_round(t:int)->void:
+    var h:=holding
+    if h.fields.pens.is_empty():return
+    var day_id:=floori(t/1440.)
+    var weather:=water.climate.at(t,water.weather_seed)
+    for row:PackedInt64Array in h.fields.pens:
+        if t<row[Pasture.READY]:continue
+        var k:=row[Pasture.KIND]
+        var p:=Pasture.site(row)
+        var yield_count:=0
+        if k==Pasture.BEE:
+            var fly:=weather.temp>11. and weather.gust<12. and forage_flower(p)>=0
+            row[Pasture.LAST]=Pasture.VISITED if fly else Pasture.QUIET
+            if fly:row[Pasture.GOODS_HELD]=mini(99,row[Pasture.GOODS_HELD]+1)
+            continue
+        # One dawn draw per group. A missing animal returns the next
+        # morning unless collected earlier. Never stack more escapes.
+        var loose:=not row[Pasture.LOOSE] and not row[Pasture.REST] and Pasture.breaks_out(row,day_id,water.weather_seed)
+        row[Pasture.LOOSE]=int(loose)
+        if loose:row[Pasture.TRIPS]+=1
+        row[Pasture.COMPANY]=0
+        if k in [Pasture.HEN,Pasture.GUINEA]:
+            for other:PackedInt64Array in h.fields.pens:
+                if Pasture.grazes(other[Pasture.KIND]) and other[Pasture.READY]<=t and p.distance_squared_to(Pasture.site(other))<=169.:
+                    row[Pasture.COMPANY]=1
+                    break
+        if row[Pasture.REST]:
+            row[Pasture.COVER]=mini(100,row[Pasture.COVER]+21)
+            row[Pasture.LAST]=Pasture.RESTED
+            continue
+        if not row[Pasture.WATER]:
+            row[Pasture.LAST]=Pasture.DRY
+            continue
+        row[Pasture.WATER]-=1
+        h.litter+=2 if Pasture.large(k) or k==Pasture.PIG else 1
+        row[Pasture.COVER]=maxi(0,row[Pasture.COVER]-(15 if k==Pasture.PIG else (6 if Pasture.bird(k) else 10)))
+        row[Pasture.LAST]=Pasture.GRAZED
+        var i:=V.cell(p)
+        if k in [Pasture.PIG,Pasture.HEN,Pasture.GUINEA]:
+            animal_soil(p,k==Pasture.PIG,1+day_id%3)
+            row[Pasture.LAST]=Pasture.ROOTED if k==Pasture.PIG else Pasture.SCRATCHED
+        if k in [Pasture.DUCK,Pasture.PEAFOWL,Pasture.GUINEA,Pasture.HEN]:
+            h.slugs=maxi(0,h.slugs-6-row[Pasture.COMPANY]*4)
+            row[Pasture.LAST]=Pasture.HUNTED
+        if Pasture.large(k) and (water.absorbed[i]>16500 or water.surface[i]>0 or row[Pasture.COVER]<20):
+            if water.treatment[i]!=8:
+                water.treatment[i]=8
+                water.drainage[i]=maxi(18,water.drainage[i]>>1)
+                water.revision+=1
+                h.compacted+=1
+            row[Pasture.LAST]=Pasture.COMPACTED
+        if Pasture.grazes(k) or k==Pasture.GOOSE or loose:
+            var reach:=float(Pasture.span(k))
+            for j:int in garden.sites.size():
+                var diff:=(garden.sites[j]-p).abs()
+                if maxf(diff.x,diff.y)>reach or garden.stage(j) not in [1,2,3]:continue
+                if garden.card(j).is_tree and k not in [Pasture.GOAT,Pasture.CAMEL]:continue
+                # Keep the crop's identity and stage. Browsing delays the
+                # next stage without deleting a plant or undoing a harvest.
+                var floor_age:int=garden.card(j).levels[garden.stage(j)]
+                garden.ages[j]=maxi(floor_age,garden.ages[j]-360)
+                row[Pasture.LAST]=Pasture.BROWSED
+                break
+        if row[Pasture.COVER]>=20 and not loose:yield_count=1+row[Pasture.COMPANY]
+        row[Pasture.GOODS_HELD]=mini(99,row[Pasture.GOODS_HELD]+yield_count)

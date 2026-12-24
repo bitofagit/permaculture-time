@@ -124,6 +124,7 @@ func blocked(p:Vector2,kind:int,planning:bool) -> String:
     var centre:=V.position_of(id)
     if V.paved(centre):return "Flagstones   ·   Find soil beyond the yard"
     if centre.y>26. and absf(centre.y-V.lane(centre.x))<1.55:return "Cart track   ·   Keep the lane clear"
+    if state.garden.soil.ivy.has(id):return "Ivy here   ·   Choose another patch"
     if not state.garden.allowed(kind,p) or not state.practicable(id):return "Find clear, open ground"
     if hud.needs_compost(id) and state.compost_left()==0:return "Compost used up   ·   Switch to direct planting"
     if not planning:
@@ -201,6 +202,8 @@ func growth_frame(dt:float) -> void:
     var lean:=.0 if ideal else estimate.lean
     if not hud.examining:crops.preview.grow(phase/5.,vigour,lean)
     if hud.inset:hud.specimen_view.grow(phase/5.,vigour,lean)
+    if not ideal and not hud.examining and hud.ghost_kind==Garden.ids["climbing_bean"]:
+        crops.preview.coil_at(state.garden,hud.aim_point,phase,vigour)
 
 func tend_by_hand() -> void:
     var g:=state.garden
@@ -215,6 +218,7 @@ func tend_by_hand() -> void:
             picking.begin(site,card.id,card.is_tree)
             clock.remember(["pick",i])
             hud.toast("%s   ·   +%d in your basket   ·   K to browse"%[name,count])
+            if card.id in ["broad_bean","climbing_bean"]:hud.toast("+%d harvested   ·   Roots left to release up to 10 N over time"%count)
             sound.play("bloom")
             hud.crop_focus=-1
             changed=true
@@ -244,7 +248,9 @@ func celebrate(before:int) -> void:
     for j:int in 5:
         if added&(1<<j):
             sound.play("bloom")
-            hud.toast(Garden.NAMES[j]+"   ·   +1 trial hour   ·   K for the field journal")
+            var reward:="   ·   +1 trial hour   ·   K for the field journal"
+            if j==2:reward="   ·   +1 trial hour   ·   Lens 4 shows what’s working"
+            hud.toast(Garden.NAMES[j]+reward)
             return
     if added&(1<<11):hud.toast("Nell finished planting   ·   K for the field journal")
 
@@ -294,6 +300,7 @@ func garden_view(p:Vector2,planning:bool,cut:bool) -> void:
         var root:=V.point(site,state.water.offset(site)-.008)
         if crops.preview.kind!=kind:crops.preview.select(kind,crops.model(kind))
         crops.preview.place(root,cam.position.distance_to(root),hud.can_sow)
+        if kind==Garden.ids["climbing_bean"]:crops.preview.coil_at(g,site,5.,1.)
         hud.gem=crops.preview.seed.global_position
         hud.seed_stage=5
     var roots:=(planning and (planting or hud.layer==2)) or (walking and kind>=0) or (lens and (cam.optic==Cam.Optic.GUILD or (hud.crop_focus>=0 and cam.optic<=1)))

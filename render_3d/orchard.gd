@@ -12,6 +12,7 @@ var base_scale:Dictionary[Vector2,Vector3]={}
 var last_tree_day:=-1
 var last_season:=-1.
 var crown_height:Dictionary[Vector2,float]={}
+var cleared_by:=preload("res://sim/pasture.gd").new()
 var solids: Array[Vector3] = []
 var flocks: Array[Node3D] = []
 var tree_source := "built-in"
@@ -267,7 +268,7 @@ func open_air(p:Vector2) -> bool:
     # planner calls clear_position. Neither may cut through the loading bay.
     if p.y>24. and V.blocked(p):return false
     for c:Vector3 in solids:
-        if p.distance_squared_to(Vector2(c.x,c.y))<c.z*c.z:return false
+        if p.distance_squared_to(Vector2(c.x,c.y))<c.z*c.z and not cleared_by.removed(Vector2(c.x,c.y)):return false
     return true
 
 func tool_clear(from:Vector2,tip:Vector2,wide:bool) -> bool:
@@ -385,3 +386,5 @@ func reveal(section:bool,at:Vector2) -> void:
     for node:Node3D in props:
         var d:=(Vector2(node.position.x,node.position.z)-at).abs()
         node.visible=not section or maxf(d.x,d.y)>8.
+    for p:Vector2 in trees:
+        if cleared_by.removed(p):trees[p].hide()

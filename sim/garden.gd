@@ -3,11 +3,14 @@ extends RefCounted
 const V:=preload("res://sim/valley.gd")
 const Field:=preload("res://sim/rain_field.gd")
 const Season:=preload("res://sim/season.gd")
+const Zone:=preload("res://sim/root_zone.gd")
+var soil:=Zone.new()
+var poles:=PackedInt32Array()
 const TYPES:=33
 const LIMIT:=96
 const NAMES:Array[String]=["Orchard Trinity","Shade Garden","Three Sisters","Berry Thicket","Pioneer Blast"]
 const GROUPS:Array[Array]=[["apple","broad_bean","daikon"],["lettuce","apple"],["sweetcorn","climbing_bean","squash"],["gooseberry","blackcurrant","comfrey_b14"],["white_clover","daikon","dandelion"]]
-const MULT:Array[int]=[20,15,25,18,15]
+const MULT:Array[int]=[20,15,10,18,15]
 const BONUS:Array[int]=[2,1,3,2,0]
 const STAGES:Array[String]=["Planted","Shoot","Leaves","Growing","Filling out","Mature"]
 const FRUIT:Array[String]=["Seed","Shoot","Leaves","Flowers","Fruit set","Harvest"]
@@ -198,7 +201,38 @@ func shelter_at(p:Vector2,c:Card,phase:int,skip:int=-1)->Shelter:
 static func screen(cover:int)->float:
     return .15 if cover==2 else (.75 if cover==1 else 1.)
 
+# A plant can recognise the combination while its neighbours are still
+# shoots. Structural benefits arrive later and disappear with the support.
+func support(p:Vector2)->int:
+    var best:=-1
+    var distance:=1.45*1.45
+    for j:int in sites.size():
+        if card(j).id!="sweetcorn" or stage(j)<2:continue
+        var d:=p.distance_squared_to(sites[j])
+        if d<distance:best=j;distance=d
+    return best
+
+func benefit(i:int)->String:
+    var id:=card(i).id
+    if id=="climbing_bean":return "Climbing · +10% growth" if poles[i]>=0 else "Trailing · needs tall corn"
+    if id=="squash":return "Cover · −15% drying" if stage(i)>=2 else "Cover starts at leaves"
+    if guild[i]==2:return "+3 corn at harvest" if yield_count(i)>card(i).units else "Waiting for leaves"
+    if guild[i]>=0:return "+%d%% growth · +%d yield"%[(MULT[guild[i]]-10)*10,BONUS[guild[i]]]
+    if soil.living.has(V.cell(sites[i])):return "Cover · −15% drying"
+    return ""
+
 func refresh_structure()->void:
+    poles.resize(sites.size())
+    poles.fill(-1)
+    soil.living.clear()
+    for i:int in sites.size():
+        if card(i).id=="climbing_bean":poles[i]=support(sites[i])
+        if card(i).id!="squash" or stage(i)<2:continue
+        var radius:=card(i).radius*(.54 if stage(i)==2 else 1.)
+        for x:int in range(-2,3):
+            for z:int in range(-2,3):
+                var q:=sites[i].round()+Vector2(x,z)
+                if q.distance_squared_to(sites[i])<=radius*radius:soil.living[V.cell(q)]=true
     shelters.resize(sites.size())
     margins.resize(sites.size())
     structure.resize(sites.size())
@@ -317,12 +351,20 @@ func rate(i:int) -> int:
     if not rules.active:return base
     return (base+rules.help_count)*rules.speed(card(i).is_tree,card(i).perennial)
 func yield_count(i:int) -> int:
+    if guild[i]==2:
+        # A shoot alone cannot grant a harvest reward. A winding bean
+        # must use this stem and the maize roots need squash cover.
+        if stage(i)>=2 and soil.living.has(V.cell(sites[i])):
+            for j:int in poles.size():
+                if poles[j]==i and stage(j)>=2:return card(i).units+BONUS[2]
+        return card(i).units
     return card(i).units+(int(BONUS[guild[i]]) if guild[i]>=0 else 0)
 
 func harvest(i:int) -> int:
     if i<0 or i>=sites.size() or stage(i)<5:return 0
     var amount:=yield_count(i)
     if amount<=0:return 0
+    if card(i).id in ["broad_bean","climbing_bean"]:soil.leave_roots(V.cell(sites[i]))
     basket[kinds[i]]+=amount
     journal|=1<<6
     if card(i).perennial:
@@ -331,17 +373,21 @@ func harvest(i:int) -> int:
         var threshold:=4 if card(i).is_tree else 3
         ages[i]=maxi(card(i).levels[threshold],card(i).span()-155*Season.UNIT)
     else:
-        kinds.remove_at(i)
-        sites.remove_at(i)
-        ages.remove_at(i)
-        planted_at.remove_at(i)
-        frost.remove_at(i)
-        strain.remove_at(i)
-        remainder.remove_at(i)
-        vigour.remove_at(i)
-        guild.remove_at(i)
+        lift_plant(i)
     refresh()
     return amount
+
+# Call refresh once after any batch of removals, including foundations.
+func lift_plant(i:int)->void:
+    kinds.remove_at(i)
+    sites.remove_at(i)
+    ages.remove_at(i)
+    planted_at.remove_at(i)
+    frost.remove_at(i)
+    strain.remove_at(i)
+    remainder.remove_at(i)
+    vigour.remove_at(i)
+    guild.remove_at(i)
 
 func condition(i:int,water:Field) -> int:
     var cell:=V.cell(sites[i])
@@ -363,7 +409,7 @@ func status(i:int,water:Field,minute:int) -> String:
 func response(i:int,water:Field,minute:int) -> float:
     var cell:=V.cell(sites[i])
     var site:=water.patch
-    var base:=site.potential(cell,water.drainage[cell],card(i))
+    var base:=site.potential(cell,water.drainage[cell],card(i))*soil.factor(cell,card(i).id)
     var phase:=stage(i)
     var work:=water.treatment[cell] if water.farming else 0
     var bed:=site.bed_rate(cell,work,card(i),phase<2)
@@ -378,6 +424,12 @@ func response(i:int,water:Field,minute:int) -> float:
     var recovery:=1.-.42*frost[i]/1440.
     var growth:=minf(1.,base*roots*climate*recovery*site.realised(water.weather_seed,cell,minute))
     var pressure:=1.+local_effect(sites[i],card(i).id,phase,minute,water,temp,margins[i])
+    # Only local, flowering insect-pollinated crops can gain from a hive.
+    # Avoid double counting the separate bean visitor model.
+    if phase==3 and rules.values[rules.WILDLIFE]!=0 and card(i).id in ["apple","damson","squash","gooseberry","blackcurrant","alpine_strawberry"]:
+        if temp>11. and air.gust<12. and site.holding.fields.pollen(sites[i],minute):
+            pressure+=.045
+    if poles[i]>=0:growth*=1.10
     return growth*pressure*bed*soil_life(i,water,minute)*(1.+.01*wildlife(i))*(1.+.01*structure[i])*visits(flower_edge[i]!=0,phase,minute)
 
 func wildlife(i:int)->int:
@@ -443,7 +495,9 @@ func develop(i:int,water:Field,start:int,minutes:int) -> void:
             remainder[i]=ticks%1000
             var gain:=mini(floori(ticks*.001),c.span()-ages[i])
             if gain>0:
+                var before:=stage(i)
                 ages[i]+=gain
+                if stage(i)!=before:soil.uptake(V.cell(sites[i]),c.id,stage(i))
                 vigour[i]=lerpf(vigour[i],water.patch.stature(factor),float(gain)/ages[i])
         minutes-=step
         start+=step

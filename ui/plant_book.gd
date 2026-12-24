@@ -5,7 +5,7 @@ const NOTE_TITLES:=["Orchard Trinity","Shade Garden","Three Sisters","Berry Thic
 const TASKS:=[
     "Plant broad bean and daikon beside the apple tree to the right beyond the gate. Both root circles must meet the apple’s.",
     "Plant lettuce within the reach of an apple tree. The lettuce is the crop that gets the boost.",
-    "Plant sweetcorn with a climbing bean and squash. Link both companions to the corn.",
+    "Let sweetcorn reach Leaves. Put a climbing bean within 1.45 m and grow squash close enough to shade the corn’s roots.",
     "Give a gooseberry bush two neighbours. Plant blackcurrant and comfrey within reach.",
     "Overlap white clover with daikon and dandelion. This group boosts growth alone.",
     "Pick a plant from the book. Aim at open ground and press E, or ask Nell to plant in Ponder.",
@@ -19,7 +19,7 @@ const TASKS:=[
 const RESULTS:=[
     "Your apple linked to a legume and a deep root. In this game that doubles its growth rate and adds two apples per harvest.",
     "Your lettuce grew inside an apple’s root circle. In the game it gains 50% growth and one extra unit. Real shade also depends on the canopy.",
-    "The corn, bean and squash formed three layers. Look for tall support, a climber and ground cover. The corn earns three extra units.",
+    "A bean on maize grows 10% faster. Squash cover cuts soil drying by 15%. Keep both working until harvest for three extra corn units.",
     "Comfrey and blackcurrant linked with gooseberry. The model rewards the central bush with faster growth and two more berries.",
     "Clover, dandelion and daikon shared root space. Clover gains a growth bonus. Its harvest size stays the same.",
     "The first plant is in the ground. Its ring shows the space the game uses to check for companions.",
@@ -166,6 +166,9 @@ func book_view() -> void:
     elif card.id=="broad_bean":
         txt(o+Vector2(53,564),"Broad beans   ·   leave a sunny gap",20,BRASS,bold)
         txt(o+Vector2(53,600),"Try clover at the edge. The Orchard Trinity bonus goes to the apple.",18,SNOW)
+    elif group==2:
+        txt(o+Vector2(53,565),"Three Sisters   ·   give the corn a head start",20,BRASS,bold)
+        txt(o+Vector2(53,602),"Bean on corn +10% growth   ·   Squash −15% drying   ·   Together +3 corn",17,SNOW)
     elif group>=0:
         var group_name:String=G.NAMES[group]
         txt(o+Vector2(53,565),group_name+"    ·    %.1f× growth    ·    +%d harvest"%[G.MULT[group]*.1,G.BONUS[group]],20,BRASS,bold)
@@ -231,7 +234,62 @@ func date_label(card:G.Card,k:int) -> String:
     if days>=365:return "%s   %.1f yr"%[date,days/365.]
     return "%s   +%dd"%[date,days] if days>0 else date
 
+# Show the most relevant cluster only. One labelled chip per member,
+# suspended above the canopy and nudged apart in screen space.
+func guild_links()->void:
+    var g:=state.garden
+    var focus:=cam.aim if cam.kind==Camera.Kind.LENS else aim_point
+    var anchor:=-1
+    var distance:=16.
+    for i:int in g.sites.size():
+        if g.guild[i]<0:continue
+        var d:=g.sites[i].distance_squared_to(focus)
+        if d<distance:
+            anchor=i
+            distance=d
+    if anchor<0:return
+    var members:Array[int]=[anchor]
+    for species:String in G.GROUPS[g.guild[anchor]]:
+        if species==g.card(anchor).id:continue
+        var chosen:=-1
+        var best:=INF
+        for j:int in g.sites.size():
+            if g.card(j).id!=species or not g.stage(j):continue
+            var d:=g.sites[anchor].distance_squared_to(g.sites[j])
+            if d<best:best=d;chosen=j
+        if chosen>=0:members.append(chosen)
+    var origin:=cam.unproject_position(V.point(g.sites[anchor],.18))
+    var boxes:Array[Rect2]=[]
+    for i:int in members:
+        var p:=g.sites[i]
+        var point:=V.point(p,.17+state.water.offset(p))
+        if cam.is_position_behind(point):continue
+        var screen:=cam.unproject_position(point)
+        if screen.x<280 or screen.x>size.x-277 or screen.y<119 or screen.y>size.y-126:continue
+        var gain:=g.benefit(i)
+        if gain=="":gain="Linked roots"
+        var text_value:=g.card(i).title+"   ·   "+gain
+        var width:=bold.get_string_size(text_value,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+28
+        var top:=screen.y-77.-(114. if i==anchor else 0.)
+        var left:=screen.x-width*.5
+        if i!=anchor:left+=(-.57 if screen.x<origin.x else .57)*width
+        var margin_x:=400. if cam.kind==Camera.Kind.LENS else 281.
+        var r:=Rect2(clampf(left,margin_x,size.x-277.-width),maxf(128.,top),width,33.)
+        for other:Rect2 in boxes:
+            if r.grow(4.).intersects(other):r.position.y=other.end.y+7.
+        if r.end.y>size.y-120.:continue
+        boxes.append(r)
+        var hue:=BRASS if i==anchor else MINT
+        draw_line(screen,r.get_center(),NIGHT,4.,true)
+        draw_line(screen,r.get_center(),hue,1.7,true)
+        draw_circle(screen,4.,hue,true,-1.,true)
+        panel(r,NIGHT,9,hue)
+        centre(r.get_center()+Vector2(0,5),text_value,15,hue,bold)
+
 func planting_overlay() -> void:
+    if not growing and ghost_kind<0:
+        if cam.kind==Camera.Kind.LENS and cam.optic==Camera.Optic.GUILD and cam.sample_hit:guild_links()
+        elif cam.kind==Camera.Kind.PLAN and not plain and layer==2 and (state.mode!=W.Mode.FARM or state.survey[V.cell(aim_point)]>0):guild_links()
     if cam.overhead() and cam.view>.96:
         var index:=0
         for job:int in state.orders:
@@ -330,7 +388,11 @@ func outlook_panel(pt:Vector2) -> void:
     txt(o+Vector2(20,190),note,15,accent)
     if not ideal:
         var rate:=prospect.young_rate if seed_stage<2 else prospect.settled_rate
-        txt(o+Vector2(20,214),prospect.bed_name+"   ·   "+("Clear roots" if rate>=.97 else "Root competition" if prospect.bed_name=="Meadow grass" else "Root restriction"),15,BRASS)
+        var cause:=prospect.bed_name+"   ·   "+("Clear roots" if rate>=.97 else "Root competition" if prospect.bed_name=="Meadow grass" else "Root restriction")
+        if card.id=="climbing_bean":cause="Climbs corn   ·   +10% growth" if state.garden.support(prospect.planted)>=0 else "Trailing   ·   no tall corn nearby"
+        var cell:=V.cell(prospect.planted)
+        if state.garden.soil.factor(cell,card.id)<1.:cause=state.garden.soil.limit_note(cell,card.id)
+        txt(o+Vector2(20,214),cause,15,BRASS)
 
 func study_command(id:String) -> void:
     match id:
@@ -515,6 +577,7 @@ func plant_section(pt:Vector2)->void:
     var initial:=G.initial_stage(brush) if cam.overhead() else start_stage
     var start_rate:=site.bed_rate(i,method,card,initial<2)
     var score:=site.potential(i,f.drainage[i],card)*start_rate*(1.+.01*live.change)
+    score*=g.soil.factor(i,card.id)
     var grade:=1+int(score>=.36)+int(score>=.56)+int(score>=.71)+int(score>=.84)
     var tint:=Color("ffab87") if grade<=2 else (BRASS if grade==3 else Color("bde3a2"))
     var verdict:=str(["","Poor","Tough","Fair","Good","Strong"][grade])
@@ -530,6 +593,9 @@ func plant_section(pt:Vector2)->void:
     var margin:=g.margin(aim_point) if g.rules.values[g.rules.WILDLIFE] and card.id in G.Web.TENDER else 0
     if plan.crowded:advice=plan.partner+" too close. Move out."
     elif plan.shaded and card.id in G.OPEN_SUN:advice=plan.canopy+" casts shade. Try the edge."
+    elif card.id=="climbing_bean":advice="Corn in reach · +10% growth" if g.support(aim_point)>=0 else "No support. Let corn leaf out first."
+    elif card.id=="squash":advice="Leaves cover soil · −15% drying."
+    elif card.id=="sweetcorn":advice="Support beans once leaves open."
     elif card.id=="winter_cabbage" and margin&1:advice="Scent may confuse leaf beetles."
     elif card.id=="winter_cabbage" and state.holding.wall and aim_point.distance_to(state.holding.WALL)<5. and g.rules.values[g.rules.WILDLIFE]:advice="Warm wall · lizards hunt by day."
     elif card.id in G.Web.TENDER and state.holding.pond and aim_point.distance_to(state.holding.POOL)<6. and g.rules.values[g.rules.WILDLIFE]:advice="Pond · frogs hunt slugs at night."
@@ -539,6 +605,7 @@ func plant_section(pt:Vector2)->void:
     elif plan.change>0:advice="Low cover and shelter help here."
     elif card.id=="broad_bean" and g.rules.values[g.rules.WILDLIFE]>0:advice="Try clover at the edge for bees."
     elif plan.mask==7:advice="Three layers within reach."
+    if g.soil.factor(i,card.id)<1.:advice=g.soil.limit_note(i,card.id)
     var status:="Roots moist"
     var air:=f.climate.at(state.minute,f.weather_seed)
     if f.surface[i]>card.maximum:status="Waterlogged"
@@ -548,7 +615,7 @@ func plant_section(pt:Vector2)->void:
     var pos:=Vector2(28,155) if not cam.overhead() else Vector2(291,170)
     # Flip across the map when the pointer would cover the advice.
     if cam.overhead() and pt.x<pos.x+411:pos.x=size.x-646
-    panel(Rect2(pos,Vector2(361,314)),NIGHT,13,GILT)
+    panel(Rect2(pos,Vector2(361,345)),NIGHT,13,GILT)
     txt(pos+Vector2(19,30),"SEEDBED    /    "+card.title.to_upper(),13,BRASS,caps,HORIZONTAL_ALIGNMENT_LEFT,327.)
     txt(pos+Vector2(18,70),bed,27,SNOW,display)
     for j:int in 5:sprout(pos+Vector2(31+29*j,106),tint if j<grade else EDGE)
@@ -570,6 +637,8 @@ func plant_section(pt:Vector2)->void:
     txt(pos+Vector2(19,278),hint,16,MINT,bold)
     txt(pos+Vector2(237,278),toggle,15,BRASS,bold,HORIZONTAL_ALIGNMENT_RIGHT,104.)
     txt(pos+Vector2(19,299),"Compost   ·   "+heap_label()+"    /    refills in March" if state.mode==W.Mode.FARM else "Unlimited compost",14,DIM)
+    txt(pos+Vector2(19,328),g.soil.reading(i)+"   /   100",16,BRASS,bold)
+    if method==site.MULCH and needs_compost(i):txt(pos+Vector2(228,328),"+8 N later",15,MINT)
     # The ring stays with the glowing seed, leaving the aim point clear.
     if pt.y>94. and pt.y<size.y-155.:
         draw_arc(pt,19.,.14,TAU-.14,40,NIGHT,4.,true)

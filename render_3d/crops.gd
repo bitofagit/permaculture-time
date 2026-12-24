@@ -7,6 +7,8 @@ const G:=preload("res://sim/garden.gd")
 const GOLD:=Color("ffd14f")
 const MINT:=Color("6ceec1")
 const CORAL:=Color("f08a62")
+const Runner:=preload("res://render_3d/runners.gd")
+var wall_plants:Dictionary[Vector2,MeshInstance3D]={}
 var models:Array[Node3D]=[]
 var lines:=ImmediateMesh.new()
 var ink:=StandardMaterial3D.new()
@@ -49,6 +51,7 @@ func _ready() -> void:
 
 func tend(w:W) -> void:
     var g:=w.garden
+    tend_ivy(g)
     var kernels:=0
     var wind:=w.air().wind
     var holding:=w.water.patch.holding
@@ -63,7 +66,10 @@ func tend(w:W) -> void:
         var plant:=models[i-1]
         if not plant or plant.get_meta("kind")!=k:
             if plant:plant.queue_free()
-            plant=model(k,nursery)
+            if g.card(i).id=="climbing_bean":
+                plant=Node3D.new()
+                plant.set_meta("kind",k)
+            else:plant=model(k,nursery)
             models[i-1]=plant
             add_child(plant)
         plant.position=V.point(p,w.water.offset(p)-.008)
@@ -82,7 +88,47 @@ func tend(w:W) -> void:
             seeds[kernels].position=plant.position+Vector3.UP*.084
             seeds[kernels].visible=true
             kernels+=1
-        plant.scale=Vector3.ONE*scale_y
+        var cell:=V.cell(p)
+        var lee:=g.shelters[i]
+        var exposed:=w.water.patch.wind[cell]*lee.factor(wind)
+        # Variation is rooted in the site, so the same seed keeps its
+        # silhouette through a reload. Keep tree trunk ratios intact.
+        var seed_form:=sin(17.31*p.x+7.16*p.y+k*5.11)
+        var shade:=1.-w.water.patch.sun[cell]
+        var stress:=g.strain[i]/360.
+        var wide:=1.+.117*seed_form-.137*stress-.083*shade
+        var height:=1.-.046*seed_form-.09*exposed+.083*shade
+        plant.scale=Vector3(wide,height,wide-.082*seed_form)*scale_y
+        var id:=g.card(i).id
+        if g.card(i).is_tree:plant.scale=Vector3.ONE*scale_y
+        if id in ["climbing_bean","squash"] and phase>0:
+            var vine:=plant.get_node_or_null("Runner") as MeshInstance3D
+            if not vine:
+                vine=MeshInstance3D.new()
+                vine.name="Runner"
+                plant.add_child(vine)
+            var support:=Vector3.INF
+            var host:=g.poles[i]
+            if host>=0:
+                var base:=g.sites[host]
+                var top:=g.card(host).height*g.vigour[host]*Form.scale_at(g.card(host),g.card(host).phase(g.ages[host]))
+                support=V.point(base,top+w.water.offset(base))-plant.position
+                support.y=snappedf(support.y,.08)
+            # Quantise stem length, never rebuild a mesh per wind tick.
+            var length:=snappedf(scale_y,.035)
+            var tag:=[p,support,length,phase,roundi(growth*6.),lee.opening]
+            if vine.get_meta("shape",[])!=tag:
+                vine.set_meta("shape",tag)
+                if id=="climbing_bean":vine.mesh=Runner.new().bean(p,growth,length,support)
+                else:
+                    var dir:=lee.opening.angle() if lee.opening.length_squared()>.0004 else seed_form*PI
+                    vine.mesh=Runner.new().trail(p,length/h,dir,false,phase>=3)
+                vine.material_override=preload("res://render_3d/botanical.tres")
+            if id=="climbing_bean":
+                plant.scale=Vector3.ONE
+                plant.rotation=Vector3.ZERO
+            else:
+                vine.transform=Transform3D(plant.transform.basis.inverse(),Vector3.ZERO)
         # Newly planted trees already have juvenile stages. Give their
         # established crowns the same slow, age-limited secondary growth.
         if g.card(i).is_tree and phase>0:
@@ -91,11 +137,9 @@ func tend(w:W) -> void:
         # One shared world-space root for every GLB submesh including
         # flowers and pods with their own growth pivots. Only upload a
         # changed set of per-instance parameters, never rebuild geometry.
-        var cell:=V.cell(p)
-        var lee:=g.shelters[i]
-        var exposed:=w.water.patch.wind[cell]*lee.factor(wind)
         if holding.contains(cell):exposed*=G.screen(holding.cover)
-        var root:=Vector4(p.x,plant.position.y,p.y,plant.scale.y)
+        var root:=Vector4(p.x,plant.position.y,p.y,scale_y if id=="climbing_bean" else plant.scale.y)
+        if g.poles[i]>=0:exposed*=.46
         var air:=Vector4(exposed,g.frost[i]/1440.,g.strain[i]/360.,.58 if h<.48 else 1.)
         if plant.get_meta("root",Vector4.ZERO)!=root or plant.get_meta("air",Vector4.ZERO)!=air or plant.get_meta("opening",Vector2.INF)!=lee.opening:
             plant.set_meta("root",root)
@@ -112,6 +156,24 @@ func tend(w:W) -> void:
         Form.parts(plant,growth)
 
     for j:int in range(kernels,seeds.size()):seeds[j].visible=false
+
+func tend_ivy(g:G)->void:
+    for p:Vector2 in wall_plants.keys():
+        if not g.soil.ivy.has(V.cell(p)):
+            wall_plants[p].queue_free()
+            wall_plants.erase(p)
+    for i:int in g.soil.ivy:
+        var p:=V.position_of(i)
+        if not wall_plants.has(p):
+            var plant:=MeshInstance3D.new()
+            plant.position=V.point(p)
+            add_child(plant)
+            wall_plants[p]=plant
+        var vine:=wall_plants[p]
+        var band:=floori(g.soil.ivy[i]*.04)
+        if vine.get_meta("band",-1)==band:continue
+        vine.set_meta("band",band)
+        vine.mesh=Runner.new().trail(p,.11+.89*band/40.,sin(i)*PI,true,false)
 
 func vertex(p:Vector2,c:Color,w:W) -> void:
     lines.surface_set_color(c)

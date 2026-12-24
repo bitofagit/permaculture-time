@@ -39,8 +39,8 @@ func book_command(id:String)->void:
         manual=not manual
         volume=0
     elif id=="manual_home":volume=0
-    elif id=="page_next":volume=posmod(volume+1,state.garden.cards.size()+1)
-    elif id=="page_last":volume=posmod(volume-1,state.garden.cards.size()+1)
+    elif id=="page_next":volume=posmod(volume+1,state.garden.cards.size()+2)
+    elif id=="page_last":volume=posmod(volume-1,state.garden.cards.size()+2)
     elif id=="older":offset+=4
     elif id=="newer":offset=maxi(0,offset-4)
     elif id=="filter":
@@ -251,7 +251,7 @@ func scan_ring()->void:
     var hint:="Hold "+key+"   ·   add to journal"
     if known:hint="Filed  ·  Journal  /  Scans"
     if not cam.sample_hit:hint="Aim at a visible patch"
-    txt(Vector2(83,363),hint,18,BRASS,bold)
+    txt(Vector2(83,414 if cam.optic==Camera.Optic.NITROGEN else 363),hint,18,BRASS,bold)
     var c:=size*.5
     if scan_time>0. and not known:
         draw_arc(c,34,0.,TAU,66,DEEP,8.,true)
@@ -300,6 +300,17 @@ func reference(o:Vector2)->void:
             "Let clover or herbs flower. Adult hoverflies visit flowers. Many of their larvae eat aphids. Compare bean tips at the edge with a bare row.",
             "Pack different heights together. Leave light and root room for seedlings. Test two plots in T and change just one thing."]
         for i:int in items.size():note((a if i<3 else b)+Vector2(0,202+145*(i%3)),items[i],434,PEN,18)
+    elif volume==state.garden.cards.size()+1:
+        txt(a+Vector2(0,157),"What is in this bed?",31,FERN,display)
+        txt(b+Vector2(0,157),"Try the Three Sisters",31,FERN,display)
+        var items:Array[String]=[
+            "Lens 3 reads nitrogen (N), phosphorus (P) and potassium (K). Each game index runs from 0 to 100. The most depleted nutrient limits growth.",
+            "Plants draw on the bed as they grow. Compare sweetcorn and a bean in the same spot. Their needs differ.",
+            "One fresh no-dig bed adds 2 N, 6 P and 8 K immediately. Another 8 N can become available on mild, moist mornings.",
+            "An experiment inspired by Haudenosaunee gardens. Grow sweetcorn first. Once leaves open, try a climbing bean one metre away.",
+            "Grow squash close by. See how far its cover reaches using lens 4. A thirsty plant still needs water.",
+            "Pick the beans. Roots leave up to 10 N for later. Watch the reading on warm, damp mornings. Replant here and compare growth."]
+        for j:int in items.size():note((a if j<3 else b)+Vector2(0,202+145*(j%3)),items[j],434,PEN,18)
     else:
         var c:=state.garden.cards[volume-1]
         var facts:Array=field_text[c.id]

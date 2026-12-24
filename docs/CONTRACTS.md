@@ -1,4 +1,20 @@
-# Mossbeck 0.2.40 simulation notes
+# Mossbeck 0.2.41 simulation notes
+
+## Field construction and livestock
+
+* `sim/pasture.gd` owns a compact integer row per species. Position is a centre cell, orientation a quarter turn. The footprint is offset from the centre, so rotate the query into field space before measuring distance. The squared distance to the rectangle must be at most 0.25 square metres. Use that same predicate in the preview, confirmation and derived tree visibility. A fence alone never clears crops.
+* `WalkState.start_field` rechecks occupancy, funds and supplies before committing. Charge once, lift crops in descending array order, apply the timber credit, then refresh shelter and routing. The original apple is garden row zero and is protected. Static walkability remains part of the old save schema. Mark and unmark dynamic AStar cells separately.
+* `render_3d/byre.gd` samples the hillside and joins a level sill to the slope with three rings. This changes the visible surface only. The water model keeps the original slope. Ready time is an absolute farm minute. The builder and tools in `ranch.gd` show work already paid for. Calling the renderer, rewinding, or reopening a save must never pay out logs.
+* Completed gutters intercept one cell of rain on an apiary and three on other roofs. Only available tank space is deducted from soil input. The daily forecast counts roofs present at the beginning of the day. Each lit roof adds one Wh per suitable minute up to household capacity. Trough refills debit two litres per mark as water leaving the catchment.
+* The 07:00 pass handles rest, cover, feeding, browsing, nearby grazers, litter and goods. A deterministic draw per field and day controls escapes. Movement, drinking, tool swings, wings, heads and feet are render poses. They do not trigger simulation rolls. Avoid frame-rate-dependent changes to saves.
+
+## Nutrients, climbing and ground cover
+
+* `sim/root_zone.gd` uses a sparse sorted list of six integers per changed cell. Fields are cell, available N, P, K, pending N, and ivy progress (−1 for absent). Optional `root_zone` and `pastures` sit beside the original save sections. Both must pass validation. A legacy load empties these ledgers. Time pins use the same representation.
+* Charge nutrient demand on a growth-stage crossing, never per rendered frame. The largest shortfall limits potential, with a 52% maximum reduction. Only N in residues waits for release. A suitable dawn can release one point per bed, up to 100. This is a game index. It omits nutrient chemistry, runoff, transformations and a complete mass balance.
+* Garden.refresh_structure caches the nearest emerged maize support at Leaves or later, and the union of active squash footprints. Overlap cannot multiply the water benefit. Both minute drying and the long forecast consult that same set. Three Sisters recognition still records the combination. It no longer grants 2.5× corn growth upon emergence. Three extra corn units require cover at the stem and an established bean actually using it.
+* `runners.gd` builds curved stems and blades at discrete growth lengths. The domain model has no mesh references. The field and aiming preview track supported and trailing beans. X and the rotating inset retain a reference specimen. Vine shape is recalculated from current neighbours, so removing a support can change the pose immediately.
+* Run `tests/pastures.gd` and `tests/root_zone.gd` as SceneTree scripts with the user argument `--capture` and isolated user data. The tests cover stage and lighting boundaries, cash and timber, all 21 groups, showers, feeding, support loss, residue, save validation, replay and restoration.
 
 ## Farmhouse wardrobe
 

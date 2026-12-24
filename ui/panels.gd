@@ -211,12 +211,20 @@ func readings() -> Array[String]:
     var bed:=f.patch.bed_name(i,f.treatment[i])
     match cam.optic:
         Camera.Optic.NITROGEN:
-            var legume:=crop>=0 and state.garden.card(crop).id in ["broad_bean","white_clover","climbing_bean"] and state.garden.stage(crop)>=2
-            var food:=f.treatment[i]==f.patch.MULCH
-            return ["Legume present" if legume else ("Organic cover" if food else "No visible input"),"Compost  ·  "+("decaying" if food else "none applied"),"N clues only  ·  no soil assay"]
+            var soil:=state.garden.soil
+            var target:=i if crop<0 else V.cell(state.garden.sites[crop])
+            var impact:="Bed indices · out of 100"
+            if crop>=0:impact=soil.limit_note(target,state.garden.card(crop).id)
+            var stock:="N, P, K   ·   game indices"
+            if soil.residue.has(target):stock="%d N in residue · slow release"%soil.residue[target]
+            return [soil.reading(target),impact,stock]
         Camera.Optic.GUILD:
             if crop<0:return ["No crop here",bed,"Try a tree or a mixed bed"]
             var g:=state.garden
+            var gain:=g.benefit(crop)
+            if gain!="":
+                var link:=g.NAMES[g.guild[crop]] if g.guild[crop]>=0 else ("Sweetcorn support" if g.poles[crop]>=0 else "Growth habit")
+                return [g.card(crop).title,link,gain]
             var mix:=g.profile(g.card(crop),g.sites[crop],crop,false)
             return [g.card(crop).title,"Crowded roots" if mix.crowded else ("Canopy overhead" if mix.shaded else "Room for roots"),g.NAMES[g.guild[crop]] if g.guild[crop]>=0 else ("Flowers in reach" if mix.flowers!="" else "No named guild")]
         Camera.Optic.LIGHT:
@@ -259,12 +267,22 @@ func inspect() -> void:
     var ink:=BRASS
     if cam.optic==Camera.Optic.WATER:ink=Color("82e6ff")
     if cam.optic==Camera.Optic.SOIL:ink=MINT
-    plate(Rect2(62,156,330,238),18)
+    plate(Rect2(62,156,330,288 if cam.optic==Camera.Optic.NITROGEN else 238),18)
     scan_ring()
     txt(Vector2(83,194),Camera.OPTICS[cam.optic]+" lens    %.1f×"%cam.mag,22,ink,bold)
     txt(Vector2(83,239),data[0],25,SNOW,display)
     txt(Vector2(83,277),data[1],18,PALE)
     txt(Vector2(83,317),data[2],18,MINT)
+    if cam.optic==Camera.Optic.NITROGEN and cam.sample_hit:
+        var g:=state.garden
+        var near:=g.nearest(cam.aim,1.4)
+        var n:=g.soil.at(V.cell(g.sites[near] if near>=0 else cam.aim))
+        for j:int in 3:
+            var pos:=Vector2(83+98*j,344)
+            var hue:Color=[MINT,BRASS,Color("ec997b")][j]
+            txt(pos+Vector2(0,20),str(["Nitrogen","Phosphorus","Potassium"][j]),14,hue,bold)
+            draw_line(pos,pos+Vector2(84,0),EDGE,6.)
+            draw_line(pos,pos+Vector2(n[j]*.84,0),hue,6.)
     var x:=size.x-264
     var n:=Camera.DIAL.size()
     plate(Rect2(x,156,220,112+n*45),17)

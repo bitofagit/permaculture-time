@@ -1,8 +1,14 @@
-# P4S · Mossbeck 0.2.40
+# P4S · Mossbeck 0.2.41
+
+**Try the Three Sisters.** Give sweetcorn a head start. Once it has leaves, plant a climbing bean a metre away and squash on the other side. Switch to **G → 4** or **Ponder → Root zone**. The labels show who benefits and by how much. **G → 3** reads the bed. Take the corn out early and see what happens to the bean.
+
+**Build a home.** Open **Farm & crew (F9) → Build**, choose an animal, plot and boundary, then **Place in sky view**. Click ground or use arrows, turn with **R**, right click or a controller shoulder button. Cycle the roof to add panels, gutters or both. Watch for red plants. Only the second confirmation clears them. **Stop watching** ends acceleration and leaves the building under way.
+
+**Visit the walls.** Centre bird’s-eye on soil within about 1.5 m of a dry stone field wall. Choose **F9 → Habitats → Plant ivy here**. Try another cutting on open soil. Use **Find ivy** to revisit each one as the seasons turn.
 
 **Change clothes at home.** Go into the farmhouse and turn right. Walk up to the wardrobe beside the bed, face the brass hanger and press **E** or the indicated Interact button. Choose an outfit or individual pieces and select **Save & use** to return to the room.
 
-**Farmers → Outfits** offers twelve starting looks. Try High summer for a linen shirt, shorts, sandals and sun hat, or Oasis grower for a loose tunic, cotton trousers and checked keffiyeh. Select a garment name for the whole list. Clothes, Layers and Shoes let you adjust the pieces before choosing **Save & use**. Clothing has no effect on temperature or stamina.
+**Farmers → Outfits** offers 40 starting looks. Try High summer for a linen shirt, shorts, sandals and sun hat, or Oasis grower for a loose tunic, cotton trousers and checked keffiyeh. Select a garment name for the whole list. Clothes, Layers and Shoes let you adjust the pieces before choosing **Save & use**. Clothing has no effect on temperature or stamina.
 
 **Farmers → Kit** lets you choose the metal finish and where your field goggles rest. Auto hangs them around the neck with a flat cap, straw brim, keffiyeh or summer hat. You can choose On head or Around neck for any outfit. Press **G** to use them.
 

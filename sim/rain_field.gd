@@ -58,6 +58,7 @@ func advance(forcing:int=-1,loss:int=45) -> void:
         return
     if farming and rain>0:
         patch.holding.intercept(surface,rain)
+        butt+=patch.holding.fields.collect(surface,rain,BUTT_CAP-butt,patch.holding.roof_time)
         var capture:=mini(BUTT_CAP-butt,rain*roof.size())
         butt+=capture
         for i:int in roof:surface[i]-=rain
@@ -163,6 +164,7 @@ func dry_out(loss:int=45) -> void:
         if absorbed[i]==0:continue
         var drying:=loss
         if farming and patch.holding.cover==1 and patch.holding.contains(i):drying=roundi(loss*.70)
+        if patch.holding.groundcover.has(i):drying=roundi(drying*.85)
         var lost:=mini(absorbed[i],patch.evaporation(treatment[i],drying) if farming else drying)
         vapour+=lost
         var deep:=mini(maxi(0,absorbed[i]-16000)>>3,400)

@@ -5,6 +5,9 @@ const G:=preload("res://sim/garden.gd")
 var kind:=-1
 var plant:Node3D
 var seed:=kernel()
+var coil:=MeshInstance3D.new()
+var last_curve:Array=[]
+const Runner:=preload("res://render_3d/runners.gd")
 var leaves:=ShaderMaterial.new()
 var flowers:=ShaderMaterial.new()
 
@@ -22,6 +25,10 @@ static func kernel() -> MeshInstance3D:
 func _ready() -> void:
     visible=false
     add_child(seed)
+    coil.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    coil.material_override=leaves
+    add_child(coil)
+    coil.hide()
     for mat:ShaderMaterial in [leaves,flowers]:
         mat.shader=preload("res://render_3d/seedling.gdshader")
     flowers.set_shader_parameter("bloom",true)
@@ -51,6 +58,7 @@ func place(root:Vector3,distance:float,legal:bool) -> void:
     grow(1.)
 
 func grow(amount:float,vigour:float=1.,lean:float=0.) -> void:
+    coil.hide()
     plant.visible=amount>.012
     Form.parts(plant,amount*5.)
     plant.rotation.x=lean
@@ -58,3 +66,21 @@ func grow(amount:float,vigour:float=1.,lean:float=0.) -> void:
     for mat:ShaderMaterial in [leaves,flowers]:
         mat.set_shader_parameter("growth",amount)
         mat.set_shader_parameter("vigour",vigour)
+
+# Show the actual curve over the bed. X and the book keep the upright
+# specimen for comparison. Throttle cursor motion to five-centimetre steps.
+func coil_at(g:G,p:Vector2,phase:float,vigour:float)->void:
+    plant.hide()
+    coil.visible=phase>=1.
+    if not coil.visible:return
+    var point:=p.snapped(Vector2.ONE*.05)
+    var host:=g.support(p)
+    var up:=Vector3.INF
+    if host>=0:
+        var h:=g.card(host).height*Form.scale_at(g.card(host),g.card(host).phase(g.ages[host]))*g.vigour[host]
+        up=G.V.point(g.sites[host],h)-G.V.point(point)
+    var length:=snappedf(2.2*vigour*Form.scale_at(G.cards[kind],phase),.045)
+    var key:=[point,up,length,floori(phase)]
+    if key==last_curve:return
+    last_curve=key
+    coil.mesh=Runner.new().bean(point,phase,length,up)

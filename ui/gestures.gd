@@ -243,7 +243,9 @@ func _unhandled_input(event:InputEvent) -> void:
             last_tile=-1
             if not b.pressed:return
             var id:=hud.clicked(b.position)
-            if hud.menu=="Walk" and not clock.confirm and b.button_index==MOUSE_BUTTON_LEFT and id in ["","block"]:
+            if hud.sky_site and id=="":
+                command("pen_ground" if b.button_index==MOUSE_BUTTON_LEFT else "pen_right")
+            elif hud.menu=="Walk" and not clock.confirm and b.button_index==MOUSE_BUTTON_LEFT and id in ["","block"]:
                 command("close")
                 if not cam.overhead():
                     cam.free_pointer=false

@@ -11,12 +11,25 @@ func finish(_code:int=0) -> void:pass
 func action(key:Key) -> void:
     if hud.menu=="Farmers":
         if key==KEY_ESCAPE:command("fit_back")
+        elif hud.browsing_rails() and key in [KEY_LEFT,KEY_RIGHT]:
+            command("rail_"+str(hud.rail+(-1 if key==KEY_LEFT else 1)))
         elif hud.fitting_dialog=="":
             if key==KEY_LEFT:command("fit_prev")
             if key==KEY_RIGHT:command("fit_next")
             if key==KEY_ENTER:command("fit_save")
         return
     if hud.menu=="Holding":
+        if hud.sky_site and key==KEY_R:
+            command("pen_right")
+            return
+        if hud.yard_tab==6 and key in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+            if state.holding.fields.index(hud.stock_kind)<0:
+                var shift:=Vector2(int(key==KEY_LEFT)-int(key==KEY_RIGHT),int(key==KEY_UP)-int(key==KEY_DOWN))
+                hud.plan_pin=(hud.plan_pin+shift).clamp(Vector2(-37,-37),Vector2(37,37))
+                hud.plan_message=""
+                hud.confirm_clear=false
+                if hud.sky_site:cam.focus=hud.plan_pin
+            return
         if key in [KEY_ESCAPE,KEY_F9]:household("front_back")
         return
     if hud.menu=="Bindings":
@@ -442,6 +455,7 @@ func command(id:String) -> void:
             hud.hop_error=""
             clock.confirm=false
         "wake":
+            hud.watching_build=false
             wake=-1
             hud.resting=false
             clock.rate=0

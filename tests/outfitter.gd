@@ -88,6 +88,7 @@ func run()->void:
     await choose("wear_1")
     check(h.outfit_draft[People.HAT]==6 and h.outfit_draft[People.SHOE]==People.Foot.SANDALS and h.outfit_draft[People.METAL]==1,"hot weather outfit preserves optics")
     await choose("list_13")
+    await choose("rail_0")
     await choose("wear_2")
     var draft:=h.outfit_draft.duplicate()
     check(not h.hits.has("more16") and not h.hits.has("list_26"),"leg controls lock for dungarees")
@@ -144,7 +145,7 @@ func run()->void:
     check(h.menu=="Walk" and h.farmers.active==1 and h.farmers.looks[1]==read.looks[1],"discard from pause")
     await visit_wardrobe()
     wardrobe_cases()
-    for i:int in 24:
+    for i:int in People.CHOICES[People.CUT].size():
         var pattern:=PackedInt32Array(People.START)
         for k:int in pattern.size():pattern[k]=i%People.CHOICES[k].size()
         var kit:=Tailor.sew(pattern)
@@ -157,7 +158,7 @@ func run()->void:
             var kit:=Tailor.sew(pattern)
             Tailor.wear(game.farmer.rig,kit)
             Tailor.wear(game.boots_view,kit)
-            var on_neck:=carry==2 or (carry==0 and hat in [1,3,6,7,8,9,10,11])
+            var on_neck:=carry==2 or (carry==0 and (hat in [1,3] or hat>=6))
             var parent:="Coat" if on_neck else "Head"
             for rig:Node3D in [game.farmer.rig,game.boots_view]:
                 var glasses:=rig.find_child("FieldGoggles",true,false) as Tailor.Mount
@@ -183,10 +184,16 @@ func wardrobe_cases()->void:
             if sample[k]<0 or sample[k]>=People.CHOICES[k].size():good=false
         check(good and sample[People.EYES]==2 and sample[People.SKIN]==5 and sample[People.METAL]==4 and sample[People.BUILD]==3,"recipe "+str(i))
         check(Tailor.sew(sample).size()==7,"complete outfit "+str(i))
+    for groups:Array in [People.GARMENT_RAILS,People.OUTFIT_RAILS]:
+        var seen:Array[int]=[]
+        for rail:Array in groups:
+            for item:int in rail:seen.append(item)
+        seen.sort()
+        check(seen==range(People.CHOICES[People.CUT].size() if groups==People.GARMENT_RAILS else People.OUTFITS.size()),"every style is reachable once")
     var shape:=original.duplicate()
     for cut:int in People.CHOICES[People.CUT].size():
         shape[People.CUT]=cut
-        var joined:=cut in [2,4,5,18]
+        var joined:=cut in [2,4,5,18,28,33,35,36,37,38,39,42,47]
         check((People.locked(shape,People.LOWER)!="")==joined and (People.locked(shape,People.PANTS)!="")==joined,"linked leg style and dye "+str(cut))
         if joined:
             check(People.dye(shape,People.PANTS)==People.dye(shape,People.COAT),"joined leg material")
@@ -240,6 +247,14 @@ func visit_wardrobe()->void:
     tap(BACK)
     await see()
     check(h.menu=="Farmers" and h.farmer_return=="","Nintendo interact opens in room")
+    await choose("fit_presets")
+    tap(JOY_BUTTON_RIGHT_SHOULDER)
+    await see()
+    check(h.hits.has("wear_18")==false and h.hits.has("wear_19"),"shoulder reaches business looks")
+    await choose("rail_3")
+    await choose("wear_16")
+    check(h.outfit_draft[People.CUT]==People.Garment.SARI and not h.hits.has("list_26"),"draped hem takes the place of trousers")
+    await choose("fit_undo")
     await choose("fit_presets")
     await choose("wear_0")
     await choose("fit_save")

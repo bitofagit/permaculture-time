@@ -1,4 +1,4 @@
-extends "res://render_3d/clothes.gd"
+extends "res://render_3d/dress.gd"
 ## A fitting changes the six painted parts and separate field goggles. Pivots
 ## match tools/craft.py so climbing, tools and previews share one rig.
 const Mount:=preload("res://render_3d/goggle_mount.gd")
@@ -40,7 +40,7 @@ func face()->void:
     var glass:=look[F.SPECS]
     var frame:=GOLD if glass==1 else DARK
     for s:float in [-1.,1.]:
-        oval(Vector3(s*width,.196,0),Vector3(.041,.057,.04),skin)
+        if look[F.HAT]!=12:oval(Vector3(s*width,.196,0),Vector3(.041,.057,.04),skin)
         var eye:=Vector3(s*.085,.20,-.187)
         oval(eye,Vector3(.025,.035,.014),dye(F.EYES))
         oval(eye+Vector3(0,0,-.011),Vector3(.013,.024,.006),"211e1d")
@@ -86,7 +86,7 @@ func hairdo(hair:String,width:float,tall:float)->void:
     var style:=look[F.STYLE]
     var hat:=look[F.HAT]
     var felt:=dye(F.HAT_DYE)
-    if style!=6 and hat!=6:
+    if style!=6 and hat not in [6,12,13,14]:
         hair_cap(hair,width,tall,style)
         for i:int in 11:
             var a:=PI*i/10.
@@ -119,6 +119,9 @@ func hairdo(hair:String,width:float,tall:float)->void:
                     oval(p,Vector3(.052,.067,.055),hair)
                     if i==4:rod(p,p+Vector3.UP*.026,.058,dye(F.TRIM))
         if style==5:oval(Vector3(0,.283,.253),Vector3(.121,.114,.113),hair)
+    if hat>=12:
+        headwear(hat,felt)
+        return
     if hat>=6:
         summer_hat(hat,felt)
         return
@@ -193,11 +196,12 @@ func bridge()->Vector3:
         var bulky:=look[F.CUT] in [G.PUFFER,G.PONCHO,G.HOODIE,G.APRON,G.BIB,G.SHORT_BIB,G.WADERS]
         var depth:=.252+(.042 if bulky else 0.)+(.035 if look[F.BUILD]==3 else 0.)
         if look[F.CUT]==G.PONCHO:depth=.339
-        if look[F.NECK] in [2,3]:depth+=.033
+        if look[F.CUT] in [G.RUANA,G.SARI,G.AGBADA,G.BOUBOU,G.HANBOK]:depth+=.044
+        if look[F.HAT]==12 or look[F.NECK] in [2,3]:depth+=.033
         return Vector3(0,1.024 if look[F.NECK]==3 else 1.062,-depth)
     var hat:=look[F.HAT]
-    var h:float=[.411,.407,.371,.418,.367,.368,.395,.429,.424,.421,.427,.413][hat]
-    var depth:float=[.24,.251,.254,.24,.231,.191,.279,.249,.238,.248,.23,.24][hat]
+    var h:float=[.411,.407,.371,.418,.367,.368,.395,.429,.424,.421,.427,.413,.37,.41,.42,.427,.405,.425,.412,.418][hat]
+    var depth:float=[.24,.251,.254,.24,.231,.191,.279,.249,.238,.248,.23,.24,.248,.268,.276,.298,.239,.262,.234,.238][hat]
     if hat==5:
         if look[F.STYLE]==6:depth=.155
         if look[F.STYLE]==3:depth=.245
@@ -229,7 +233,7 @@ func field_goggles()->void:
         else:
             # Follow the contour of the hat with a leather half loop.
             var r:=.258 if look[F.HAT] in [1,2,4] else .238
-            if look[F.HAT]==6:r=.274
+            if look[F.HAT] in [6,12,13,14,15,17]:r=.274
             if look[F.HAT]==5:r=.216 if look[F.STYLE]!=6 else .182
             var prev:=lug
             for i:int in 17:

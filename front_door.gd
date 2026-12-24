@@ -499,6 +499,7 @@ func yard_open(tab:int=0)->void:
     hud.yard_at=cam.focus if cam.overhead() else cam.aim
     hud.menu="Holding"
     hud.yard_tab=tab
+    if tab==6:hud.draft_field(hud.stock_kind,hud.yard_at)
     hud.yard_note="Professor Lint   ·   "+hud.remark(0)
     hud.hits.clear()
     dragging=""
@@ -508,9 +509,27 @@ func household(id:String)->void:
     var t:=state.trade
     var g:=state.garden
     hud.hits.clear()
+    if id=="front_back" and hud.sky_site:
+        hud.sky_site=false
+        hud.confirm_clear=false
+        hud.plan_message=""
+        ranch.clear_preview()
+        for key:String in previous_site_view:
+            if key=="following":hud.following=previous_site_view[key]
+            else:cam.set(key,previous_site_view[key])
+        previous_site_view.clear()
+        present(0.)
+        return
     if id=="front_back":
         hud.menu=""
         changed=true
+        return
+    if id=="yardtab6" or id=="farm_pens":
+        hud.yard_tab=6
+        hud.draft_field(hud.stock_kind,hud.yard_at)
+        return
+    if id.begins_with("pen_") and hud.yard_tab==6 and not clock.testing:
+        field_action(id)
         return
     if id.begins_with("yardtab"):
         hud.yard_tab=clampi(id.trim_prefix("yardtab").to_int(),0,5)
@@ -526,6 +545,31 @@ func household(id:String)->void:
             hud.clean=true
             hud.quiet_garden=true
             hud.turn_left=0.
+        "ivy":
+            var p:=hud.yard_at.round()
+            var cell:=V.cell(p)
+            if not p.is_finite() or not state.practicable(cell) or p!=V.position_of(cell) or absf(p.x-V.channel(p.y))<1.5:msg="Point at open soil beside a field wall first."
+            elif g.soil.ivy.has(cell) or g.nearest(p,.65)>=0:msg="Something is already growing here."
+            elif g.soil.ivy.size()>=16:msg="All sixteen ivy cuttings are growing."
+            else:
+                g.soil.ivy[cell]=0
+                msg="Aerial roots can grip the stone here." if g.Zone.wall(p).is_finite() else "No wall in reach. This cutting will creep along the ground."
+        "ivy_view":
+            if g.soil.ivy.is_empty():msg="Plant a cutting first. In bird’s-eye view use the map centre."
+            else:
+                var cells:=g.soil.ivy.keys()
+                cells.sort()
+                hud.ivy_cursor=posmod(hud.ivy_cursor+1,cells.size())
+                var ivy_cell:int=cells[hud.ivy_cursor]
+                var point:=V.position_of(ivy_cell)
+                var support:=g.Zone.wall(point)
+                hud.menu=""
+                cam.change(Cam.Kind.BIRD,state)
+                cam.focus=point
+                cam.yaw=PI if support.y<0 else 0.
+                cam.angle=.57
+                cam.altitude=5.6
+                hud.toast("Ivy   ·   Clinging to stone" if support.is_finite() else "Ivy   ·   Creeping across soil")
         "wall":
             h.wall=true
             msg="A dry wall with crevices. Look near the sunlit stones during the day."
@@ -624,3 +668,111 @@ func household(id:String)->void:
         "supply":msg="%d logs left. %d hours of warmth remain."%[h.logs,ceili(maxi(0,h.burn_until-state.minute)/60.)]
     hud.yard_note=msg
     changed=true
+
+var previous_site_view:Dictionary={}
+func field_action(id:String)->void:
+    var h:=state.holding
+    var k:=hud.stock_kind
+    var n:=h.fields.index(k)
+    hud.plan_message=""
+    if id.begins_with("pen_kind"):
+        var which:=id.trim_prefix("pen_kind").to_int()
+        if which>=0 and which<h.P.NAMES.size():hud.draft_field(which,hud.plan_pin)
+        return
+    if n<0:
+        if id!="pen_place":hud.confirm_clear=false
+        if id.begins_with("pen_nudge"):
+            var dir:Vector2=[Vector2.RIGHT,Vector2.DOWN,Vector2.UP,Vector2.LEFT][id.right(1).to_int()]
+            hud.plan_pin=(hud.plan_pin+dir).clamp(Vector2(-37,-37),Vector2(37,37))
+            if hud.sky_site:cam.focus=hud.plan_pin
+            return
+        match id:
+            "pen_ground":
+                var q:=cam.pick(hud.pointer,state)
+                if q.is_finite():hud.plan_pin=q.round().clamp(Vector2(-37,-37),Vector2(37,37))
+            "pen_left","pen_right":hud.site_turn=posmod(hud.site_turn+(1 if id=="pen_right" else -1),4)
+            "pen_roof":hud.site_roof=(hud.site_roof+1)%4
+            "pen_map":
+                hud.plan_pin=((hud.field_centre-hud.pointer)/hud.MAP_SCALE).round().clamp(Vector2(-37,-37),Vector2(37,37))
+            "pen_find":
+                hud.suggest_site()
+                if hud.sky_site:cam.focus=hud.plan_pin
+            "pen_fence":
+                if k!=h.P.BEE:hud.fence_choice=(hud.fence_choice+1)%(3 if h.P.nettable(k) else 2)
+            "pen_build":
+                previous_site_view.clear()
+                for key:String in ["kind","yaw","angle","altitude","focus","lift","lens","free_pointer","mag","optic","pitch","pose"]:
+                    previous_site_view[key]=cam.get(key)
+                previous_site_view["following"]=hud.following
+                hud.sky_site=true
+                cam.lens=0.
+                hud.following=false
+                cam.change(Cam.Kind.BIRD,state)
+                cam.yaw=V.NORTH
+                cam.angle=1.36
+                cam.altitude=16.5
+                cam.focus=hud.plan_pin
+                cam.lift=1.
+                present(0.)
+            "pen_place":
+                if not hud.sky_site:return
+                if not hud.confirm_clear and not state.to_clear(k,hud.plan_pin,hud.site_turn).is_empty() and state.site_issue(k,hud.plan_pin,hud.site_turn)=="":
+                    hud.confirm_clear=true
+                    return
+                hud.plan_message=state.start_field(k,hud.plan_pin,hud.fence_choice,hud.site_turn,hud.site_roof)
+                if hud.plan_message=="":
+                    changed=true
+                    hud.sky_site=false
+                    hud.confirm_clear=false
+                    ranch.clear_preview()
+                    previous_site_view.clear()
+                    field_action("pen_watch")
+                    present(0.)
+        return
+    var row:=h.fields.pens[n]
+    if id in ["pen_watch","pen_view"]:
+        hud.menu=""
+        hud.following=false
+        cam.change(Cam.Kind.BIRD,state)
+        cam.focus=h.P.site(row)
+        cam.altitude=11.
+        cam.angle=.85
+        cam.yaw=h.P.axis(row[h.P.TURN])+.25
+        if id=="pen_watch" and row[h.P.READY]>state.minute:
+            hud.watching_build=true
+            hud.resting=true
+            wake=row[h.P.READY]
+            clock.rate=clock.RATES.size()-2
+            clock.paused=false
+        return
+    if state.minute<row[h.P.READY]:return
+    match id:
+        "pen_sell":
+            if row[h.P.GOODS_HELD]==0:hud.plan_message="No goods ready. Check the next 07:00 round."
+            else:
+                state.trade.pennies+=row[h.P.GOODS_HELD]
+                hud.plan_message="Sold for %d p."%row[h.P.GOODS_HELD]
+                row[h.P.GOODS_HELD]=0
+        "pen_care":
+            var fills:=mini(4-row[h.P.WATER],floori(state.water.butt/2000.))
+            state.water.butt-=fills*2000
+            state.water.vapour+=fills*2000
+            row[h.P.WATER]+=fills
+            hud.plan_message="Trough full." if row[h.P.WATER]==4 else "Not enough stored rain. Rest the ground while the tank refills."
+        "pen_rest":
+            row[h.P.REST]=1-row[h.P.REST]
+            hud.plan_message="Sheltered until you resume. Ground recovers each dawn." if row[h.P.REST] else "Back on pasture."
+        "pen_fix":
+            if row[h.P.LOOSE]:
+                row[h.P.LOOSE]=0
+                hud.plan_message="Back with the group. Check the boundary."
+            elif row[h.P.FENCE]>=(2 if h.P.nettable(k) else 1):hud.plan_message="Best available boundary already fitted."
+            elif state.mode==Walk.Mode.FARM and h.logs<1:hud.plan_message="A stronger boundary needs one log."
+            else:
+                if state.mode==Walk.Mode.FARM:h.logs-=1
+                row[h.P.FENCE]+=1
+                h.fields.revision+=1
+                hud.plan_message="Boundary improved."
+    changed=true
+
+func present(_dt:float)->void:pass

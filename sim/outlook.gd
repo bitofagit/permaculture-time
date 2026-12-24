@@ -25,6 +25,7 @@ func soil_day(w:Walk) -> void:
     var weather:=weather_day(w,w.minute-DAY)
     var rain:=weather.x
     f.patch.holding.intercept(f.surface,rain)
+    f.butt+=w.holding.fields.collect(f.surface,rain,f.BUTT_CAP-f.butt,w.minute-DAY)
     var roof_total:=rain*f.roof.size()
     var collected:=mini(f.BUTT_CAP-f.butt,roof_total)
     f.butt+=collected
@@ -47,6 +48,7 @@ func soil_day(w:Walk) -> void:
         var soil:=soak+f.absorbed[i]
         var drying:=weather.y
         if w.holding.cover==1 and w.holding.contains(i):drying=roundi(drying*.70)
+        if w.holding.groundcover.has(i):drying=roundi(drying*.85)
         var lost:=mini(soil,f.patch.evaporation(f.treatment[i],drying))
         soil-=lost
         var deep:=mini(maxi(soil-16000,0),room)

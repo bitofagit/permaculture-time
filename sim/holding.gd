@@ -3,6 +3,10 @@ extends RefCounted
 ## No off-screen scenes or individual fungal strands enter farm snapshots.
 const V:=preload("res://sim/valley.gd")
 const S:=preload("res://sim/season.gd")
+const P:=preload("res://sim/pasture.gd")
+var fields:=P.new()
+var roof_time:=0
+var groundcover:Dictionary[int,bool]={}
 const BIN:=Vector2(-10,14)
 const HEARTH:=Vector2(-14,18.8)
 const WHEEL:=Vector2(6.0,-32)

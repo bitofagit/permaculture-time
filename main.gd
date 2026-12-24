@@ -49,6 +49,7 @@ func _ready() -> void:
         if not grove.clear_position(V.position_of(i)):state.set_solid(i)
     wildlife.setup(grove)
     add_child(stock)
+    add_child(ranch)
     farmer.setup(false)
     add_child(boots_view)
     boots_view.setup(farmer.rig)
@@ -164,6 +165,12 @@ func _process(delta:float) -> void:
         last_play_usec=0
         hud.queue_redraw()
         return
+    if hud.sky_site:
+        cam.refresh(state,grove,0.)
+        ranch.preview(state,grove,crops,hud.stock_kind,hud.plan_pin,hud.fence_choice,hud.site_turn,hud.site_roof,dt)
+        hud.queue_redraw()
+        last_play_usec=0
+        return
     if hud.welcome and not away:front_tick(dt)
     if not away:hud.update_drill(dt)
     if hud.visit:
@@ -227,12 +234,15 @@ func _process(delta:float) -> void:
                 state.work_frame(dt,cam.on_field() and state.practicable(V.cell(state.player)))
                 if pending!=state.orders.size():changed=true
         elif not clock.testing and state.live_actor:state.end_work()
+        var escapes:=state.holding.fields.escaped()
         clock.update(play_dt,wake if hud.resting else -1,live)
         if state.blocked>blocked_count:hud.toast("Job skipped   ·   Check the path and water supply")
         elif pending>0 and state.orders.is_empty() and not clock.reverse and not clock.waiting:
             hud.toast("Field work complete")
             sound.play("stake")
         after_seek()
+        if not clock.testing and state.holding.fields.escaped()>escapes:
+            hud.toast("One got out!   ·   Farm & crew → Build → Call home")
         if previous_notes!=state.garden.journal and not clock.waiting and not clock.reverse:celebrate(previous_notes)
         if state.stamps!=last_stamps and not clock.testing:
             sound.play("bloom")
@@ -240,7 +250,9 @@ func _process(delta:float) -> void:
         if selecting and not clock.waiting:
             clock.confirm=true
             selecting=false
-        if hud.resting and state.minute>=wake:command("wake")
+        if hud.resting and state.minute>=wake:
+            if hud.watching_build:hud.toast("Home ready   ·   Check the animals under Build")
+            command("wake")
         present(dt)
         autosave(play_dt)
     if hud.quiet_garden and (clock.testing or not hud.clean or hud.menu!=""):
@@ -357,6 +369,9 @@ func present(dt:float) -> void:
     grove.lanterns.sync(weather.dusk)
     weather.drops.visible=weather.drops.emitting and not cam.indoors and cam.view<.8
     weather.drops.speed_scale=motion.rain_speed
+    ranch.visible=not cut
+    var pace:=minf(3.,sqrt(float(clock.speed())))
+    ranch.sync(state,grove,dt*pace if hud.menu=="" and not clock.waiting else 0.)
     stock.visible=not cut
     stock.sync(state,dt if hud.menu=="" and not clock.waiting else 0.,cam.overhead())
     wildlife.herding=stock.gather

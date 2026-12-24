@@ -66,6 +66,7 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
         wind_screen=shelter.factor(water.climate.at(now,water.weather_seed).wind)
         if holding.contains(i):wind_screen*=garden.screen(holding.cover)
         wind_factor*=wind_screen
+        if card.id=="climbing_bean" and garden.support(where)>=0:multiplier*=1.10
         var near:=garden.profile(card,where,index,false)
         multiplier*=1.+.01*near.change
         # Freeze present blooms and measured flight for the pod interval.
@@ -75,6 +76,15 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
     var site:=water.patch
     var drain:=water.drainage[i]
     var potential:=site.potential(i,drain,card)
+    if garden:
+        # A proposed compost application must not mutate the real bed.
+        var food:=garden.soil.factor(i,card.id)
+        if mulch and index<0 and water.treatment[i]!=site.MULCH and food<1.:
+            var sample:=G.Zone.new()
+            sample.available[i]=garden.soil.at(i)
+            sample.feed(i)
+            food=sample.factor(i,card.id)
+        potential*=food
     treatment=water.treatment[i] if water.farming else 0
     if mulch and index<0:treatment=site.MULCH
     bed_name=site.bed_name(i,treatment)

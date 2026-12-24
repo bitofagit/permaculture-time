@@ -58,7 +58,8 @@ func draw_content() -> void:
         front_view()
         return
     if menu=="Holding":
-        yard_view()
+        if sky_site:site_overlay()
+        else:yard_view()
         return
     if menu=="Laptop":
         network_view()
@@ -116,7 +117,7 @@ func draw_content() -> void:
             panel(Rect2((size.x-span)*.5,size.y-(344 if clock.testing else 206),span,47),NIGHT,22)
             centre(Vector2(size.x*.5,size.y-(313 if clock.testing else 175)),t,19,BRASS)
     if resting:
-        button("wake",Rect2(size.x*.5-156,159,312,45),"Resting until dawn   ·   Stop",true)
+        button("wake",Rect2(size.x*.5-156,159,312,45),"Building   ·   Stop watching" if watching_build else "Resting until dawn   ·   Stop",true)
 
 # The prompt and Interact use the same test in both walking views.
 # Aim across the whole door width so the handle is easy to use up close.
@@ -532,7 +533,8 @@ func layers() -> void:
         var site:=f.patch
         a=site.bed_name(id,f.treatment[id])
         b="Roots   %.1f mm"%(f.absorbed[id]*.001)
-        plate(Rect2(24,493,246,122))
+        plate(Rect2(24,493,246,161))
+        txt(Vector2(44,633),state.garden.soil.reading(id),17,MINT,bold)
         txt(Vector2(44,520),site.drain_label(f.drainage[id])+" drainage",17,SNOW,bold)
         txt(Vector2(44,545),site.breeze(id)+"   ·   "+site.light(id),16,PALE)
         draw_circle(Vector2(48,566),4.,Color("ddad60"),true,-1,true)
