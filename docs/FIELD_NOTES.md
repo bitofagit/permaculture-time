@@ -1,4 +1,14 @@
-# Mossbeck 0.2.30 • Designing a living farm
+# Mossbeck 0.2.31 • Designing a living farm
+
+## A visit to a neighbour
+
+Before you touch the ground, follow the paths with your eyes. Where would you walk on the way to the beans? Once you land, look down as well as across the beds. The brass glints belong to things in the world. Follow one with the reticle. If you lose it, open Q and choose **Guide me**. The casebook pauses the clock.
+
+At Harebell Fold, compare the ground at the entrance to the base of the pale beans. At Foxglove Croft, look very closely at the tips and visit the flowers. In each garden a healthy row is there for comparison. What else would you expect to see if your first theory were right?
+
+**1** selects Survey. **2** looks for water, **5** for root conditions, **7** for light and **8** for wildlife. The numbers refer to the default keyboard layout. Use X or the shoulder buttons to cycle. Each site can add one entry, whichever lens you use.
+
+These are two authored mysteries with fixed evidence. The observations support a first change to try in that garden. Revisit the beds and watch how they respond before drawing wider conclusions in real life.
 
 ## A garden with company
 

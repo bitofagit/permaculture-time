@@ -1,4 +1,18 @@
-# Mossbeck 0.2.30 simulation notes
+# Mossbeck 0.2.31 simulation notes
+
+## Inspector Gardener
+
+`front_door.gd` owns the visit lifetime. The title stays active, but a new camera 2,400 metres from the farm takes over. Exit restores the vista before freeing the temporary plot. The main loop returns before farm time, movement, jobs and autosaves. The visit has no save file. Each restart discards the four notes, bearing and report. The pace option lasts for this session. There is no change to the farm save format.
+
+`render_3d/inspection_garden.gd` places each owner, comparison row, trough and two telling specimens. The mirrored arrangement gives each plot a different approach. It builds the ground, tufts and small details in batches once per visit. Light quality cuts the decoration count. The plot is flat. Collision uses expanded boxes and an axis slide. Bound the horizontal approach to the clear landing lawn. When changing the beds, test that rectangle as well as the walking route.
+
+`render_3d/inspector.gd` eases the horizontal response by 1 − exp(−k Δt). The vertical approach joins a linear descent to 0.72 times the square of the seconds left, with both height and speed continuous at two seconds. The chase camera blends into the same eye that scans. No camera pose is copied back into a farm save.
+
+The eye casts a short aiming cone towards four specimen centres. Dot products reject points behind the camera. The cross product length is the perpendicular distance from the centre ray. The nearest angular fit wins if no solid blocks that segment. A specimen may be inside its own bed. The bounded cost is four rays times the small fixed set of blockers. The HUD projects the same centres into the viewport. It cannot award clues. Changing specimen, releasing the control, losing focus or lowering the goggles clears the partial exposure. A bit per specimen prevents duplicate evidence. The optional bearing reveals direction without granting a scan.
+
+The two scenarios use authored evidence. Sites 0 and 3 support the diagnosis. The other two are comparisons. The report requires a matching cause and intervention as well as evidence. Only active walking time counts, and choosing free exploration preserves the notes. The standard survey lens is sufficient. The four specialist lenses restrict which clues can be examined.
+
+Run `godot --headless --path . --script res://tests/inspector.gd` for traversal, field of view, timing, control changes, both outcomes and a before/after farm snapshot. Run `tests/inspector_view.gd` with a renderer at 30 fixed frames per second and the user argument `--capture` to check button hit regions, labels, both growers and the camera transition. Set `MOSSBECK_SHOTS` to an existing folder to collect frames.
 
 ## What the valley costs
 

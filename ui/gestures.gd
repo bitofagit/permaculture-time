@@ -9,7 +9,7 @@ var away:=false
 var activation_frame:=-1
 
 func leave_window() -> void:
-    hud.searching=-1
+    if hud.visit:hud.visit.stop_scan()
     hud.scan_down=false
     if away or closing:return
     end_growth()
@@ -33,6 +33,7 @@ func return_to_window() -> void:
     sync_pointer()
 
 func looking() -> bool:
+    if hud.visit:return hud.surveying() and not away and not closing and not checking
     if hud.menu=="Valley":return not away and not hud.ramble.journal and not closing and not checking
     return not away and not cam.hud_hold and not cam.overhead() and not cam.free_pointer and hud.menu=="" and not clock.confirm and not closing and not checking
 
@@ -58,6 +59,53 @@ func sync_pointer() -> void:
     owns_mouse=true
     Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
+func inspector_input(event:InputEvent)->void:
+    var v:=hud.visit
+    if event is InputEventKey:
+        var key:=event as InputEventKey
+        if key.echo:return
+        if key.keycode==KEY_E:
+            v.interact(key.pressed)
+        elif key.pressed:
+            match key.keycode:
+                KEY_ESCAPE,KEY_F11:action(key.keycode)
+                KEY_Q:
+                    if v.screen in [v.FIELD,v.NOTES]:inspector_action("notes")
+                KEY_R:
+                    if v.screen in [v.FIELD,v.NOTES,v.TIME]:inspector_action("report")
+                KEY_ENTER:
+                    if v.screen==v.NOTES:inspector_action("resume")
+                    elif v.screen==v.TIME:inspector_action("report")
+                _:
+                    if not hud.surveying():return
+                    match key.keycode:
+                        KEY_G:v.toggle()
+                        KEY_X:v.cycle(-1 if key.shift_pressed else 1)
+                        KEY_1,KEY_2,KEY_5,KEY_7,KEY_8:v.select(key.keycode-KEY_0)
+                        KEY_EQUAL,KEY_PLUS,KEY_KP_ADD:v.zoom(1.)
+                        KEY_MINUS,KEY_KP_SUBTRACT:v.zoom(-1.)
+        return
+    if event is InputEventMouseMotion:
+        var motion:=event as InputEventMouseMotion
+        var movement:=motion.screen_relative if not motion.screen_relative.is_zero_approx() else motion.relative
+        v.turn(movement*cam.look_gain)
+        return
+    var steps:=0.
+    if event is InputEventMouseButton:
+        var b:=event as InputEventMouseButton
+        if b.button_index==MOUSE_BUTTON_LEFT:
+            if Engine.get_process_frames()>activation_frame or not b.pressed:v.interact(b.pressed)
+        elif b.pressed and b.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+            steps=(1. if b.button_index==MOUSE_BUTTON_WHEEL_UP else -1.)*(b.factor if b.factor>0. else 1.)
+    elif event is InputEventPanGesture:
+        var swipe:=(event as InputEventPanGesture).delta
+        if absf(swipe.y)>=absf(swipe.x):steps=-swipe.y*.48
+    elif event is InputEventMagnifyGesture:
+        var factor:=(event as InputEventMagnifyGesture).factor
+        if factor>0.:v.zoom(log(factor)/log(1.197))
+        return
+    v.zoom(steps*hud.GAINS[hud.zoom_gain]*(-1. if hud.invert_scroll else 1.))
+
 func scroll(amount:float) -> void:
     if cam.hud_hold and not cam.overhead():return
     if not is_zero_approx(amount):
@@ -66,6 +114,10 @@ func scroll(amount:float) -> void:
 
 func _unhandled_input(event:InputEvent) -> void:
     if closing or away:return
+    if hud.visit and (hud.surveying() or event is InputEventKey):
+        inspector_input(event)
+        sync_pointer()
+        return
     if hud.menu=="Valley":
         rambler_input(event)
         sync_pointer()
@@ -173,7 +225,6 @@ func _unhandled_input(event:InputEvent) -> void:
                     previous_tip=Vector2.INF
             return
         hud.pointer=b.position
-        if not b.pressed:hud.searching=-1
         if b.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
             if not b.pressed and dragging=="scrub":
                 # A quick second grab is still a drag. Confirm only a

@@ -23,12 +23,10 @@ func run()->void:
     game.front_action("enter_mode")
     await frames(47)
     await see("landing")
-    await frames(50)
-    game.command("case_scan0")
-    await frames(50)
-    game.command("case_scan3")
-    await frames(20)
+    while h.visit.airborne:await frames()
+    await frames(18)
     await see("case")
+    game.command("case_leave")
     game.front_start("quick",true)
     game.clock.paused=true
     w=game.state

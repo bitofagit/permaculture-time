@@ -16,7 +16,7 @@ const EVERY:Array[String]=[
     "Place mature plants, test rain and try designs without a time limit. Landscape and campaign editors are planned.",
     "Design a game around your own pace, weather penalties, market and community.",
     "Inspect water, root zones and contours with all goggles available and unlimited time trials.",
-    "Parachute into an existing plot. Take a minute to scout. Bring evidence to your neighbour and agree on one change to try."
+    "Steer your parachute into a garden. Walk the rows in your goggles, find clues and give the grower your verdict."
 ]
 var mode_index:=2
 
@@ -41,7 +41,6 @@ func front_view() -> void:
             choice("front_back",p+Vector2(40,211),"Cancel   ·   Esc",274)
             choice("front_yes",p+Vector2(333,211),"Start farm",366,true)
         "biomes":region_page()
-        "detective":case_page()
         "mods","community":
             var o:=sheet(("Community" if front=="community" else "Mods"),"MOSSBECK    /    FIELD NOTES")
             if front=="community":
@@ -123,6 +122,8 @@ func modes_view() -> void:
     txt(p,status,15,BRASS,caps)
     txt(p+Vector2(0,70),INDEX[mode_index],38,SNOW,display)
     note(p+Vector2(0,123),EVERY[mode_index],543,PALE,23)
+    if mode_index==8:
+        choice("case_pace",p+Vector2(0,262),"Time   ·   Free exploration" if easy_visit else "Time   ·   60 seconds after landing",367)
     if mode_index==4:
         note(p+Vector2(0,300),"The ghost story and human composting campaign are planned for a later build.",536,BRASS)
     else:
@@ -476,50 +477,15 @@ var cabinet:Cabinet
 var regions:=preload("res://sim/regions.gd").new()
 var wildlife_card:=false
 var case_parent:="home"
-var landing:=0.
-var scout:=0.
-var searching:=-1
-var dwell:=0.
-var found:=0
-var report_step:=0
-var diagnosis:=-1
-var remedy:=-1
-var assignment:=-1
-const AREAS:Array[String]=["Gateway","Watercourse","Canopy","Bean bed"]
-const FINDINGS:=[
-    ["Deep hoof marks. Puddles stay after rain.","The beck runs clear below the field.","New leaves on the willow.","Yellowing runs along the wet track."],
-    ["Crumbly soil where the path ends.","The bank still has thick roots.","Old branches cast uneven shade.","Clusters of aphids on curled young tips."]]
-const CALLS:Array[String]=["Mabel   /   My beans have gone pale since the storm.","Kit   /   The new bean leaves are curling up."]
-const REASONS:Array[String]=["Trampling limits drainage","Aphids feed on shoot tips","Too much shade everywhere"]
-const FIXES:Array[String]=["Clear the whole hedge","Spare the wet gate, divert feet","Check aphids and foster predators"]
+const Visit:=preload("res://render_3d/inspector.gd")
+var visit:Visit
+var last_case:=-1
+var easy_visit:=false
 
-func case_command(id:String)->void:
-    if id.begins_with("pin"):id="scan"+id.trim_prefix("pin")
-    if id=="start":
-        assignment=(assignment+1)%2
-        landing=3.
-        scout=60.
-        report_step=0
-        found=0
-        diagnosis=-1
-        remedy=-1
-        searching=-1
-        dwell=0.
-    elif id.begins_with("scan") and landing<=0. and not report_step:
-        searching=clampi(id.trim_prefix("scan").to_int(),0,3)
-        dwell=0.
-    elif id=="report" and landing<=0.:
-        searching=-1
-        report_step=1
-    elif id.begins_with("reason"):
-        diagnosis=id.trim_prefix("reason").to_int()
-        report_step=2
-    elif id.begins_with("fix"):
-        remedy=id.trim_prefix("fix").to_int()
-        report_step=3
+func surveying()->bool:return visit!=null and visit.screen==Visit.FIELD
 
-func museum_tick(dt:float)->void:
-    if menu!="Start" or front not in ["biomes","detective"]:
+func museum_tick(_dt:float)->void:
+    if menu!="Start" or front!="biomes":
         if cabinet:
             cabinet.queue_free()
             cabinet=null
@@ -527,20 +493,7 @@ func museum_tick(dt:float)->void:
     if not cabinet:
         cabinet=Cabinet.new()
         add_child(cabinet)
-    var visit:=front=="detective"
-    if visit and report_step==0:
-        if landing>0.:landing=maxf(0.,landing-dt)
-        else:
-            scout=maxf(0.,scout-dt)
-            if searching>=0:
-                dwell+=dt
-                if dwell>=1.35:
-                    found|=1<<searching
-                    searching=-1
-            if scout<=0.:
-                case_command("report")
-                hits.clear()
-    cabinet.display("province_dales" if visit else regions.item(),landing if visit else 0.)
+    cabinet.display(regions.item())
 
 func region_page()->void:
     var r:=regions
@@ -572,38 +525,3 @@ func region_page()->void:
         if r.specimen>=0:title=id.capitalize()
         choice("atlas_plant",o+Vector2(51,530),title+"   →",329)
         note(o+Vector2(53,599),str(r.PURPOSE.get(id,"Browse the 3D collection.")),356,PALE,16)
-
-func case_page()->void:
-    var o:=sheet("Inspector Gardener","ALLOTMENT SERVICE    /    VISIT %02d"%(assignment+1))
-    if cabinet:draw_texture_rect(cabinet.get_texture(),Rect2(o+Vector2(38,166),Vector2(420,420)),false)
-    var a:=o+Vector2(485,197)
-    note(a,CALLS[assignment],515,BRASS,22)
-    if landing>0.:
-        note(a+Vector2(0,98),"Coming in to land… Your minute starts on touchdown.",488,PALE)
-        return
-    if report_step==0:
-        txt(a+Vector2(0,76),"%d s    /    Hold a site to scan"%ceili(scout),21,MINT,bold)
-        for i:int in 4:
-            var p:=a+Vector2(0,101+77*i)
-            choice("case_scan"+str(i),p,str(i+1)+"   "+AREAS[i],172,searching==i)
-            # Pins on the study and the text buttons share a scan handler.
-            var spot:Vector2=[Vector2(322,457),Vector2(170,416),Vector2(291,330),Vector2(252,476)][i]
-            var mark:=o+spot
-            hits["case_pin"+str(i)]=Rect2(mark-Vector2.ONE*20.,Vector2.ONE*40.)
-            draw_circle(mark,16.,MINT if found&(1<<i) else BRASS)
-            draw_circle(mark,13.,DEEP)
-            centre(mark+Vector2(0,6),str(i+1),16,SNOW)
-            if found&(1<<i):note(p+Vector2(184,17),str(FINDINGS[assignment][i]),331,PALE,17)
-            elif searching==i:draw_arc(p+Vector2(204,23),17,-PI*.5,TAU*dwell/1.35-PI*.5,45,BRASS,5.,true)
-        choice("case_report",o+Vector2(90,579),"Talk to the grower",337,true)
-    elif report_step<3:
-        txt(a+Vector2(0,105),"What’s going wrong?" if report_step==1 else "What would you try?",26,SNOW,display)
-        for i:int in 3:
-            choice(("case_reason" if report_step==1 else "case_fix")+str(i),a+Vector2(0,142+68*i),REASONS[i] if report_step==1 else FIXES[i],509)
-        note(o+Vector2(61,560),str(FINDINGS[assignment][3]) if found&8 else "No bean-bed sample this time.",360,MINT,18)
-    else:
-        var proof:=(found&8)!=0 and (assignment==1 or (found&1)!=0)
-        var ok:=diagnosis==assignment and remedy==assignment+1 and proof
-        note(a+Vector2(0,86),"“That fits what you found. Come back for tea and see how they get on.”" if ok else "“Let’s have another look together. There’s no rush.”",493,MINT,23)
-        note(a+Vector2(0,214),"Follow the yellow row back to the trampled gate. Rest the wet ground and compare new growth." if not assignment else "Look beneath curled leaves. Check for aphids and their predators before deciding whether to intervene.",502,PALE,20)
-        choice("case_start",a+Vector2(0,341),"Fly to the next case",397,true)

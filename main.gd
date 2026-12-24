@@ -55,12 +55,15 @@ func _ready() -> void:
     mate.setup(true)
     sound.setup(assets(["rain.wav","rain.ogg"]))
     sound.add_child(sound.sampler)
-    sound.external_score=sound.sampler.setup(assets(["garden.mid"]))
+    # The optional local sampler creates its own voices outside players.
+    # Only a live game should start those voices or read custom scores.
+    var interactive:=DisplayServer.get_name()!="headless" and not "--capture" in OS.get_cmdline_user_args() and not "--verify" in OS.get_cmdline_user_args()
+    if interactive:sound.external_score=sound.sampler.setup(assets(["garden.mid"]))
     var canvas:=CanvasLayer.new()
     add_child(canvas)
     hud.state=state
     hud.book=equipment.rack.book
-    if DisplayServer.get_name()!="headless" and not "--capture" in OS.get_cmdline_user_args() and not "--verify" in OS.get_cmdline_user_args():
+    if interactive:
         state.water.weather_seed=randi() & 0x7fffffff
         state.garden.web=state.garden.Web.new()
         state.garden.census(state.water,state.minute)
@@ -138,6 +141,7 @@ func finish(result:int=0) -> void:
     weather.drops.process_material=null
     sound.rill.stop()
     for player:AudioStreamPlayer in sound.players.values():player.stop()
+    for voice:AudioStreamPlayer in sound.sampler.voices:voice.stop()
     # The mixer drains in real time, even during fixed-frame captures.
     if DisplayServer.get_name()!="headless":
         var until:=Time.get_ticks_msec()+220
@@ -155,6 +159,18 @@ func _process(delta:float) -> void:
         return
     if hud.welcome and not away:front_tick(dt)
     if not away:hud.update_drill(dt)
+    if hud.visit:
+        last_play_usec=0
+        var v:=hud.visit
+        if not away and hud.surveying():
+            var walk:=(Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move).limit_length()
+            v.turn(Vector2(axis(KEY_LEFT,KEY_RIGHT),axis(KEY_UP,KEY_DOWN))*dt*585.)
+            if v.tick(dt,walk,cam.pad_sprint or hud.bindings.pressed(KEY_SHIFT)):
+                sound.play("bloom")
+            if v.obstruction:cam.pad_sprint=false
+        sound.sync(dt,0.,0.,v.speed.length(),1,away or not hud.surveying(),false,0.)
+        hud.queue_redraw()
+        return
     if hud.menu=="Valley":
         last_play_usec=0
         if not away:

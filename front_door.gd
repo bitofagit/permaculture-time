@@ -34,6 +34,14 @@ func front_tick(dt:float) -> void:
 
 func front_return() -> void:
     hud.hits.clear()
+    if hud.visit:
+        var v:=hud.visit
+        match v.screen:
+            v.FIELD,v.NOTES:v.notes()
+            v.TIME:v.begin_report()
+            v.CAUSE,v.VERDICT:v.change(v.TIME if v.time_over else v.NOTES)
+            v.PLAN:v.change(v.CAUSE)
+        return
     if hud.front=="career":
         if hud.career.page in ["course","proposal"]:hud.career.action("visit")
         elif hud.career.page!="office":hud.career.action("office")
@@ -98,7 +106,7 @@ func front_action(id:String) -> void:
         hud.wildlife_card=false
         hud.regions.choose(id.trim_prefix("atlas_"))
         return
-    elif id.begins_with("case_"):hud.case_command(id.trim_prefix("case_"))
+    elif id.begins_with("case_"):inspector_action(id.trim_prefix("case_"))
     elif id in ["modes","settings","mods","community"]:hud.front=id
     elif id=="front_folder":
         var path:=ProjectSettings.globalize_path("user://overrides")
@@ -111,8 +119,7 @@ func front_action(id:String) -> void:
         var route:=hud.INDEX[hud.mode_index].to_lower()
         match route:
             "inspector gardener":
-                hud.front="detective"
-                hud.case_command("start")
+                inspector_action("start")
             "consultant":
                 hud.front="career"
                 hud.career.action("office")
@@ -133,6 +140,54 @@ func front_action(id:String) -> void:
         var index:=id.trim_prefix("rule").to_int()
         if index>=3 and index<hud.Rules.BOUNDS.size():
             hud.draft.values[index]=(hud.draft.values[index]+1)%(hud.Rules.BOUNDS[index]+1)
+
+# A field visit borrows the title screen's daylight, never the farm's
+# clock, inventory, player transform or save slot. Retire the temporary
+# camera before starting another case, even within the same frame.
+func inspector_action(id:String)->void:
+    if id=="pace":
+        hud.easy_visit=not hud.easy_visit
+        return
+    var v:=hud.visit
+    hud.hits.clear()
+    hud.pointer=Vector2(-300,-300)
+    if id in ["leave","start","again"]:
+        cam.pad_sprint=false
+        if v:
+            vista.make_current()
+            v.hide()
+            v.queue_free()
+            hud.visit=null
+        if id=="leave":
+            hud.front="modes"
+            return
+        if id=="start":hud.last_case=(hud.last_case+1)%2
+        hud.front="detective"
+        hud.visit=hud.Visit.new()
+        add_child(hud.visit)
+        hud.visit.open(hud.last_case,hud.high,hud.easy_visit)
+        return
+    if not v:return
+    match id:
+        "back":front_return()
+        "notes":v.notes()
+        "resume":v.change(v.FIELD)
+        "casual":
+            v.relaxed=true
+            v.time_over=false
+            v.change(v.FIELD)
+        "report":v.begin_report()
+        _:
+            var n:=id.right(1).to_int()
+            if id.begins_with("pin") and n<4:
+                v.hint=-1 if v.hint==n else n
+                v.change(v.FIELD)
+            elif id.begins_with("reason") and n<3:
+                v.diagnosis=n
+                v.change(v.PLAN)
+            elif id.begins_with("fix") and n<3:
+                v.remedy=n
+                v.change(v.VERDICT)
 
 func network_action(id:String) -> void:
     var h:=state.home

@@ -1,5 +1,5 @@
 class_name FieldHUD
-extends "res://ui/almanac.gd"
+extends "res://ui/inspection.gd"
 const BAND:=Color("1a2c26fa")
 const FAINT:=Color("46615a")
 var fixed_light:=false
@@ -17,12 +17,15 @@ func _draw()->void:
         txt(centre+Vector2(20,29),turn_text.get_slice("   •   ",0)+"    /    Professor Lint",21,BRASS,bold)
         note(centre+Vector2(20,57),turn_text.get_slice("   •   ",1),544,SNOW,18)
     if dial>=0:wheel_view()
-    else:pad_overlay()
+    elif not surveying():pad_overlay()
 
 func draw_content() -> void:
     hits.clear()
     blocks.clear()
     track=Rect2()
+    if visit:
+        inspection_view()
+        return
     if menu=="Valley" and ramble.journal and (ramble.atlas or ramble.town):
         ramble_book()
         return
@@ -543,28 +546,6 @@ func tools() -> void:
     else:
         txt(Vector2(x+17,467),"Collect at the shed",17,BRASS)
         txt(Vector2(x+17,494),"left below the gate.",17,PALE)
-
-func glass() -> void:
-    var a:=smoothstep(0.,1.,cam.lens)
-    var o:=Vector2(size.x*.5,size.y*(a-.5))
-    var r:=minf(size.x*.415,size.y*.535)
-    if a<.98:
-        var amount:=1.-smoothstep(.52,.98,a)
-        var c:=size*.5+Vector2(0.,size.y*(.5-a)*1.29)
-        var radius:=lerpf(65.,size.x*.31,a)
-        draw_line(c-Vector2(radius*1.2,0),c+Vector2(radius*1.2,0),Color(BRONZE,amount),19,true)
-        for side:float in [-1.,1.]:
-            var glass_c:=c+Vector2(radius*side*1.03,0.)
-            draw_circle(glass_c,radius,Color(.05,.25,.25,.38*amount),true,-1,true)
-            draw_arc(glass_c,radius,0,TAU,80,Color(BRONZE,amount),21,true)
-            draw_arc(glass_c,radius-6.,0,TAU,80,Color(BRASS,amount),4,true)
-            draw_arc(glass_c,radius*.79,3.45,4.66,36,Color(SNOW,.63*amount),5,true)
-    draw_arc(o,r+size.x*.51,0.,TAU,196,Color("120e0bdc"),size.x*1.02,true)
-    brass_ring(o,r)
-    for k:int in 4:
-        var v:=Vector2.from_angle(k*PI*.5)
-        draw_line(o+v*17,o+v*38,SNOW,2,true)
-    draw_arc(o,12,0.,TAU,32,BRASS,2,true)
 
 func places() -> void:
     if context!="" or cam.view>.1:return

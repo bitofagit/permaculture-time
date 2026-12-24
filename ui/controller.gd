@@ -50,7 +50,7 @@ func pad_connected(device:int,connected:bool)->void:
                 break
 
 func pad_release()->void:
-    hud.searching=-1
+    if hud.visit:hud.visit.stop_scan()
     hud.scan_down=false
     pending_wheel=-1
     centre_stick=false
@@ -88,10 +88,12 @@ static func stick(x:float,y:float)->Vector2:
     return v.normalized()*length
 
 func pad_menu()->bool:
+    if hud.visit:return not hud.surveying()
     if hud.menu=="Valley":return hud.ramble.journal
     return hud.menu!="" or clock.confirm or cam.free_pointer or cam.hud_hold
 
 func panel_key()->String:
+    if hud.visit:return "case/"+str(hud.visit.screen)
     if hud.menu=="Bindings":return "bindings"+str(hud.bindings.tab)+"/"+str(hud.bindings.page)
     if hud.menu=="Almanac":return "leaf"+str(hud.leaf)
     if hud.menu=="Valley":return "bestiary" if hud.ramble.journal else "valley"
@@ -133,7 +135,7 @@ func pad_page()->void:
         pad_focus("mix_pick0")
         return
     # Give destructive confirmation dialogs a safe default on entry.
-    for id:String in ["no","cancel","stay","continue_farm","quick","enter_mode","custom_start","walk_more","carry","leaf0","close","front_back"]:
+    for id:String in ["case_resume","case_report","case_start","no","cancel","stay","continue_farm","quick","enter_mode","custom_start","walk_more","carry","leaf0","close","front_back"]:
         if hud.hits.has(id) and not (id=="front_back" and hud.hits.size()>1):
             pad_focus(id)
             return
@@ -221,6 +223,10 @@ func pad_frame(dt:float)->void:
     if hud.growing:return
     pad_move=left
     var delta:=right*right.length()*dt*754.
+    if hud.surveying():
+        hud.visit.turn(delta*cam.look_gain)
+        hud.visit.zoom(-z*dt*8.*hud.GAINS[hud.zoom_gain])
+        return
     if hud.menu=="Valley":
         var trail:=hud.ramble
         var gain:=.0038*cam.look_gain*(trail.zoom/69. if trail.binoculars else 1.)
@@ -236,6 +242,7 @@ func pad_frame(dt:float)->void:
         cam.zoom(z*dt*8.*hud.GAINS[hud.zoom_gain])
 
 func pad_trigger(axis_id:int,down:bool)->void:
+    if hud.visit:return # Triggers adjust the inspector optics continuously.
     if not down:
         if axis_id==5 and pad_work:
             dragging=""
@@ -260,6 +267,22 @@ func start_sprint()->void:
     sprint_grace=.25 if stick(pad_axes[0],pad_axes[1]).is_zero_approx() else 0.
 
 func pad_button(button:int,down:bool,tapped:bool=false)->void:
+    if hud.surveying():
+        var v:=hud.visit
+        if button in [JOY_BUTTON_A,JOY_BUTTON_RIGHT_STICK]:
+            v.interact(down)
+            if not down:pad_down=false
+        elif down:
+            if button in [JOY_BUTTON_B,JOY_BUTTON_START,JOY_BUTTON_BACK]:inspector_action("notes")
+            elif button==JOY_BUTTON_LEFT_STICK:start_sprint()
+            elif button==side_button:v.toggle()
+            elif button in [top_button,JOY_BUTTON_DPAD_UP]:inspector_action("report")
+            elif button in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_DPAD_LEFT]:v.cycle(-1)
+            elif button in [JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_DPAD_RIGHT]:v.cycle(1)
+        return
+    if hud.visit and down and button==JOY_BUTTON_BACK:
+        if hud.visit.screen==hud.visit.NOTES:inspector_action("resume")
+        return
     if not tapped and pending_wheel>=0:
         if button==pending_wheel and not down:release_wheel()
         elif down and button in [JOY_BUTTON_B,JOY_BUTTON_START]:pad_release()
@@ -381,6 +404,7 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
         else:action(KEY_F)
 
 func pad_scope()->int:
+    if hud.visit:return Bindings.MAP
     return Bindings.MAP if pad_menu() or cam.overhead() or hud.menu=="Valley" else Bindings.WALK
 
 func trigger_pressure(slot:int)->float:

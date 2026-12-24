@@ -1,12 +1,20 @@
-# P4S · Mossbeck 0.2.30
+# P4S · Mossbeck 0.2.31
 
-## A first walk through 0.2.30
+## Inspector Gardener in 3D
+
+From **Other modes → Inspector Gardener**, choose a minute of scouting or free exploration, then **Fly to the garden**. Steer with WASD or the left stick. Look around with the mouse or right stick. Touchdown is automatic, and the countdown starts on the ground.
+
+Walk towards a golden glint. Centre it in your goggles and hold **E**, left click, the controller’s confirm button or R3 until the ring closes. Survey reads every clue. Cycle lenses with X or the shoulder buttons. Scroll or use the triggers to zoom. G lowers the goggles.
+
+Open **Q** or **Select** for a paused casebook. Choose **Guide me** for a direction and distance. Speak to the grower up close with E or use R to give a report from anywhere on the plot. Support a diagnosis and a remedy with two relevant observations. The other clues help rule out alternatives. You can finish looking without a timer even after the minute runs out.
+
+## A first walk through the farm
 
 * **G → 8 → hold E** on a visible patch until the brass ring closes. Open **Q → Scans** and filter by lens. The **Almanac** button opens the printed companion with a pest sheet, crop notes and seasonal ideas.
 * **F9 → Habitats** adds a pond and a dry stone wall at fixed sites. **Livestock** opens Bracken’s commands and the poultry and pig runs. **People → Stay a while** returns to real time with an uncluttered view and a quieter score. H brings the HUD back.
 * Hold the D-pad for a wheel. Up selects a lens, left a tool, right favourite seeds and down a destination or action. Point with the right stick and release the D-pad. Centre the stick first to cancel. Hold R3 in goggles to scan.
 * **F4 → R** opens six walks. At the entrance use 1, 2 or 3 for target practice and 0 to stow. Visit the town for trading, sharing and a community day. The valley is a separate excursion outside the farm water model.
-* From the title, **Biome** opens five short visits. **Other modes → Inspector Gardener** gives you two timed investigations. These use miniature landscapes and leave your farm intact.
+* From the title, **Biome** opens five miniature studies. The two walkable Inspector Gardener cases have their own field notes. Neither activity changes your saved farm.
 * For seasonal sound and optional local MIDI, see [the listening guide](docs/SOUND.md). For system limits, see [the simulation notes](docs/CONTRACTS.md).
 
 A field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Time stops when you leave.
