@@ -1,5 +1,14 @@
 # Mossbeck • 24 December playtest list
 
+## New in 0.2.43
+
+* Physical fork, barrow and changing compost bays. Follow one batch from a pen to a crop.
+* Cabbage packing at the cart, real spills, a barn transfer and a cat with its own routine.
+* Rehearse a sheep gather, try a cattle return or resolve a real escape at a gate.
+* Preview the ducks’ route to the pond. Try a flowering bed beside their route.
+* Clear a verge and revisit it after a season. Four cutters have different reach, timing and yield.
+* Supply your own WAVs for 34 cues. The recording book separates those from future ideas.
+
 ## New in 0.2.42
 
 1. Watch the next 07:00 round in Livestock, collect bedding, mix it, close the ledger, press T and choose F9 → Forecast to ready. Can you tell the three new portions from your existing stock?

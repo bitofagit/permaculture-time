@@ -1,4 +1,4 @@
-extends "res://ui/compost.gd"
+extends "res://ui/yard_table.gd"
 const Rules:=preload("res://sim/scenario.gd")
 const LINKS:Array[String]=["https://www.permaculture.org.uk/land","https://www.opensourceecology.org/gvcs/","https://www.fao.org/agroecology/overview/the-10-elements-of-agroecology/en"]
 var front:="home"
@@ -452,7 +452,7 @@ func yard_view()->void:
             rows=[
                 ["dog",("Gather sheep" if not h.herd else "Heel") if h.dog else "Adopt Bracken","Call the collie to the flock or back to your side."],
                 ["hens","Move tractor" if h.hens>=0 else "Build chicken tractor","East field  ·  %d days here. Hens scratch the surface at dawn."%h.hen_days],
-                ["ducks","Release ducks" if h.ducks else "Build duck house","Ducks follow the wet hollow. Check the slug index by the path."],
+                ["ducks" if h.ducks or h.fields.index(h.P.DUCK)>=0 else "duck_plan","Release ducks" if h.ducks or h.housed(state.minute) else ("House under way" if h.fields.index(h.P.DUCK)>=0 else "Place duck house"),"Release once daily. They hunt slugs and swim if you dig a pond."],
                 ["automatic","Dawn release  ·  "+("On" if h.duck_auto else "Off"),"At 07:00, open the duck run once. Keep muck out of the beck."],
                 ["pens","Build animal homes","Choose animals, fence height and a site. Check water, escapes and sales."],
                 ["pigs","Move pig hurdles" if h.pigs>=0 else "Build pigsty","%d days here. Wet ground or over five days can reduce drainage."%h.pig_days]]
@@ -493,6 +493,8 @@ func yard_view()->void:
             for k:int in 4:
                 rows.append(["duty"+str(k),str(h.JOBS[k])+("   ·   On" if h.tasks&(1<<k) else "   ·   Off"),tasks[k]])
             rows.append(["rota_off","Clear rota","One job at 07:00. A tired helper pauses below 38 morale."])
+    if yard_tab==1:
+        choice("farm_pond_view" if h.pond else "farm_pond",o+Vector2(760,213),"Watch duck pond" if h.pond else "Dig duck pond",250)
     txt(o+Vector2(47,250),body,21,BRASS,bold,HORIZONTAL_ALIGNMENT_LEFT,970.)
     for j:int in rows.size():
         var p:=o+Vector2(44,263+(51 if rows.size()>5 else 59)*j)

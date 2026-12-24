@@ -1,5 +1,6 @@
 extends "res://ui/controller.gd"
 var last_tick:=-1
+var pip:=preload("res://render_3d/yard_cat.gd").new()
 var frame_elapsed:=0.
 var motion:=preload("res://render_3d/farm_motion.gd").new()
 var last_play_usec:=0
@@ -12,7 +13,7 @@ func assets(files:Array[String]) -> String:
     folder=folder.path_join("overrides")
     if not OS.has_feature("editor"):
         for filename:String in files:
-            if FileAccess.file_exists(folder.path_join(filename)):return folder
+            if FileAccess.file_exists(folder.path_join(filename)) or DirAccess.dir_exists_absolute(folder.path_join(filename)):return folder
     return "user://overrides"
 
 static func launch_size(usable:Vector2i,scale:float) -> Vector2i:
@@ -49,6 +50,10 @@ func _ready() -> void:
         if not grove.clear_position(V.position_of(i)):state.set_solid(i)
     wildlife.setup(grove)
     add_child(stock)
+    add_child(trimmer)
+    hud.cut_kit=trimmer.cutting
+    add_child(yard_rig)
+    add_child(pip)
     add_child(ranch)
     farmer.setup(false)
     add_child(boots_view)
@@ -65,6 +70,8 @@ func _ready() -> void:
         sound.restore_mute("user://sound.cfg")
         hud.muted=sound.muted
     sound.setup(assets(["rain.wav","rain.ogg"]))
+    sound.effects_folder=assets(["sfx"]).path_join("sfx")
+    hud.yard_cue.connect(sound.play_take)
     sound.add_child(sound.sampler)
     if interactive:sound.external_score=sound.sampler.setup(assets(["garden.mid"]))
     var canvas:=CanvasLayer.new()
@@ -161,6 +168,14 @@ func _process(delta:float) -> void:
     var dt:=minf(delta,.10)
     sync_pointer()
     pad_frame(dt)
+    if hud.table:
+        last_play_usec=0
+        if not away:
+            var input:=Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move
+            hud.table_tick(dt,input.limit_length())
+            if hud.roundup and hud.roundup.back_inside>1.24:finish_table()
+        hud.queue_redraw()
+        return
     if hud.dial>=0:
         last_play_usec=0
         hud.queue_redraw()
@@ -225,14 +240,15 @@ func _process(delta:float) -> void:
         cam.keyboard_sprint=hud.bindings.pressed(KEY_SHIFT)
         walk_frame(dt)
         if dragging=="work":work()
+        trim_frame(dt)
         var last_stamps:=state.stamps
         var previous_notes:=state.garden.journal
         var pending:=state.orders.size()
         var blocked_count:=state.blocked
-        var live:=not clock.testing and cam.kind==Cam.Kind.PLAN and pending>0
+        var live:=not clock.testing and cam.overhead() and pending>0
         if live:
             if not clock.paused:
-                state.work_frame(dt,cam.on_field() and state.practicable(V.cell(state.player)))
+                state.work_frame(dt,not state.holding.barrow.pushing and cam.on_field() and state.practicable(V.cell(state.player)))
                 if pending!=state.orders.size():changed=true
         elif not clock.testing and state.live_actor:state.end_work()
         var escapes:=state.holding.fields.escaped()
@@ -243,7 +259,7 @@ func _process(delta:float) -> void:
             sound.play("stake")
         after_seek()
         if not clock.testing and state.holding.fields.escaped()>escapes:
-            hud.toast("One got out!   ·   Farm & crew → Build → Call home")
+            hud.toast("Outside the fence!   ·   F9 → Build → Round up")
         if previous_notes!=state.garden.journal and not clock.waiting and not clock.reverse:celebrate(previous_notes)
         if state.stamps!=last_stamps and not clock.testing:
             sound.play("bloom")
@@ -329,7 +345,7 @@ func present(dt:float) -> void:
         hud.climb_hint="E    "+str(hud.PROMPTS[place])
     farmer.visible=not cam.hidden
     farmer.move_to(p,state.pace,0. if state.live_actor==1 and clock.paused else dt)
-    if state.held and cam.kind==Cam.Kind.WALK and cam.on_field():
+    if (state.held or trimmer.cutting.tool or state.holding.barrow.pushing) and cam.kind==Cam.Kind.WALK and cam.on_field():
         farmer.rotation.y=cam.yaw
     motion.advance(dt,clock)
     motion.helper(mate,clock)
@@ -345,6 +361,14 @@ func present(dt:float) -> void:
         boots_view.pose(farmer.position,cam.yaw,cam.pitch,state.pace,dt,state.held,cam.feet.airborne,sin(equipment.swing*PI))
         if equipment.lever.visible and state.held>0:boots_view.grip(equipment.lever,state.held)
     else:boots_view.hide()
+    hud.cart_route=Vector2.INF
+    hud.cart_blocked=false
+    yard_target()
+    trimmer.visible=not cut
+    trimmer.sync(state,cam,farmer,dt)
+    if boots_view.visible and trimmer.handle.visible:
+        boots_view.grip(trimmer.handle,0,trimmer.grasps())
+    yard_rig.sync(state,cam,farmer,boots_view,dt,cut)
     # Draw the selected sky even after mouse-up. Rain and soil can take
     # several frames to replay, but the sun must never jump backwards.
     var display_time:=clock.display_time()
@@ -372,7 +396,17 @@ func present(dt:float) -> void:
     weather.drops.speed_scale=motion.rain_speed
     ranch.visible=not cut
     var pace:=minf(3.,sqrt(float(clock.speed())))
-    ranch.sync(state,grove,dt*pace if hud.menu=="" and not clock.waiting else 0.)
+    pip.visible=not cut
+    pip.sync(state,grove,maxf(0.,motion.step_time))
+    ranch.sync(state,grove,dt*pace if hud.menu=="" and not clock.waiting and not clock.paused else 0.)
+    var figure:=1.+.30*cam.view*smoothstep(14.,44.,cam.altitude)
+    for man:Walker in ranch.workers:
+        if man:man.scale=Vector3.ONE*figure
+    for group:Array in ranch.groups:
+        for animal:Node3D in group:
+            if not animal.has_meta("size"):animal.set_meta("size",animal.scale)
+            var original:Vector3=animal.get_meta("size")
+            animal.scale=original*figure
     stock.visible=not cut
     stock.sync(state,dt if hud.menu=="" and not clock.waiting else 0.,cam.overhead())
     wildlife.herding=stock.gather
@@ -398,7 +432,7 @@ func present(dt:float) -> void:
     marks.visible=not cut
     rills.visible=not cut
     marks.sync(state,subject,cam.view,frame_elapsed,not hud.clean and not lens and not cam.indoors and (cam.on_field() or overhead) and cam.kind!=Cam.Kind.BIRD)
-    if (state.held==4 or hud.packet>=0) and not overhead:marks.cursor.visible=false
+    if (trimmer.cutting.tool or state.held==4 or hud.packet>=0 or state.holding.barrow.pushing) and not overhead:marks.cursor.visible=false
     if planning and (hud.brush>=6 or hud.following):marks.cursor.visible=false
     marks.flows.visible=not hud.clean and ((planning and cam.view>.62 and hud.layer<2) or filter_layer==1)
     flow_time-=dt

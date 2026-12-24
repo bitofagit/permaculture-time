@@ -23,6 +23,7 @@ var trail:=Vector2.ZERO
 var dog_yaw:=0.
 var gather:=0.
 var duck_progress:=0.
+var wakes:Array[MeshInstance3D]=[]
 var last_release:=-1
 var phase:=0.
 var tail:MeshInstance3D
@@ -45,7 +46,7 @@ var refuges:Array[MeshInstance3D]=[]
 func _ready()->void:
     for key:String in ["wall","pool","lizard","frog"]:
         refuges.append(model(self,key))
-    model(self,"heap",V.point(H.BIN,.04))
+    # The working two-bay heap is drawn by muck_yard.gd.
     owl=model(self,"owl",V.point(H.BIN,1.19)+Vector3(-.98,0.,-.42))
     owl.scale=Vector3.ONE*.65
     add_child(house)
@@ -81,6 +82,13 @@ func _ready()->void:
     frame.box(Vector3(.98,1.25,0),Vector3(.44,.59,.58),"306b64")
     attach(turbine,frame.bake())
     add_child(fabric)
+    var ring:=J.new()
+    for j:int in 18:
+        if j in [3,4,5,6,11,16]:continue
+        var a:=j*TAU/18.
+        var b:=(j+1)*TAU/18.
+        ring.beam(Vector3(cos(a),0,sin(a)),Vector3(cos(b),0,sin(b)),.039,"c7e6cd")
+    for i:int in 4:wakes.append(attach(self,ring.bake()))
     for id:String in ["tractor","duckhouse","sty"]:
         var run:=Node3D.new()
         add_child(run)
@@ -175,10 +183,12 @@ func sync(w:W,dt:float,overhead:bool)->void:
     refuges[2].visible=h.basking(w.minute,temp)
     refuges[3].visible=h.hunting(w.minute,temp)
     refuges[0].position=V.point(h.WALL)
-    refuges[1].position=V.point(h.POOL,.04)
+    var pond_y:=H.bank_y()
+    refuges[1].position=Vector3(H.MERE.x,pond_y,H.MERE.y)
+    for wake:MeshInstance3D in wakes:wake.visible=false
     refuges[2].position=V.point(h.WALL+Vector2(.64*sin(t*.53),-.55),.04)
     refuges[2].rotation.y=1.5*cos(t*.53)
-    refuges[3].position=V.point(h.POOL+Vector2(1.57,.4*cos(t)),.03+.21*maxf(0.,sin(t*3.))**6)
+    refuges[3].position=refuges[1].position+Vector3(1.57,.103+.21*maxf(0.,sin(t*3.))**6,.4*cos(t))
     refuges[3].rotation.y=t*.43
     turbine.visible=h.wheel
     if turbine.visible and h.last_wet>=0 and w.minute-h.last_wet<=2:rotor.rotation.x-=dt*.93
@@ -197,7 +207,7 @@ func sync(w:W,dt:float,overhead:bool)->void:
     if overhead:owl.rotation.x=-.38
     else:owl.rotation.x=.045*cos(t*2.8)
     runs[0].visible=h.hens>=0
-    runs[1].visible=h.ducks
+    runs[1].visible=h.ducks and not h.housed(w.minute)
     runs[2].visible=h.pigs>=0
     if h.hens>=0:runs[0].position=V.point(h.RUNS[h.hens])
     runs[1].position=V.point(h.DUCKS)
@@ -207,13 +217,19 @@ func sync(w:W,dt:float,overhead:bool)->void:
         duck_progress=0.
     duck_progress=move_toward(duck_progress,1. if h.release==w.day() else 0.,dt*.105)
     gather=move_toward(gather,1. if h.dog and h.herd else 0.,dt*.135)
+    var built:=h.housed(w.minute)
+    var path:=h.lane(w.minute)
+    var length:=0.
+    for i:int in range(1,path.size()):length+=path[i-1].distance_to(path[i])
     for j:int in animals.size():
         var n:=animals[j]
         n.visible=h.dog if not j else (h.hens>=0 if j<4 else (h.ducks if j<8 else h.pigs>=0))
+        if built and j>=4 and j<8:n.visible=(h.release==w.day() and not path.is_empty())
         if not n.visible:continue
         var u:=t+j*2.39
         var p:=Vector2.ZERO
         var moving:=.4
+        var floating:=0.
         if j==0:
             var goal:=w.player+Vector2(1.28,.86)
             if h.herd:goal=Vector2(17,-4)+Vector2(cos(t*.69),sin(t*.69))*(9.-4.*gather)
@@ -231,8 +247,26 @@ func sync(w:W,dt:float,overhead:bool)->void:
             n.rotation.y=u*.6
         elif j<8:
             var d:=smoothstep(.0,1.,clampf(duck_progress*1.2-(j-4)*.065,0.,1.))
-            p=h.DUCKS.lerp(h.POOL,d)+Vector2((j-5.5)*.55,.88+sin(u*.98)*.34)
-            n.rotation.y=-2.27+.2*sin(u*8.)
+            var at:=d*length
+            p=h.follow(path,at)
+            var along:=h.follow(path,at+.21)-h.follow(path,maxf(0.,at-.21))
+            var side:=along.normalized().orthogonal()
+            p+=side*((j-5.5)*.22+.081*sin(u*3.))
+            if not built:p+=Vector2((j-5.5)*.41,.88+sin(u*.98)*.34)*(1.-smoothstep(0.,.3,d))
+            n.rotation.y=atan2(along.x,along.y)+.13*sin(u*8.)
+            if h.pond:
+                floating=1.-smoothstep(.46,1.86,p.distance_to(H.MERE))
+                var a:=t*.51+(j-4)*PI*.5
+                var radius:=.871+.136*sin(t*1.6+j)
+                var circle:=H.MERE+Vector2(sin(a),cos(a))*radius
+                p=p.lerp(circle,floating)
+                n.rotation.y=lerp_angle(n.rotation.y,a+PI*.5,floating)
+                var wake:=wakes[j-4]
+                wake.visible=floating>.94
+                var trail_axis:=Vector3(sin(n.rotation.y),0,cos(n.rotation.y))
+                wake.position=Vector3(p.x,pond_y+.12,p.y)-trail_axis*.169
+                wake.rotation.y=n.rotation.y
+                wake.scale=Vector3(1.,1.,1.3)*(.241+.143*fposmod(t+j*.41,1.))
             moving=1. if d>0. and d<1. else .2
             necks[j].rotation.x=.4+1.62*pow(maxf(0.,sin(u*2.)),4.)
         else:
@@ -241,7 +275,10 @@ func sync(w:W,dt:float,overhead:bool)->void:
             necks[j].rotation.x=.56+.31*sin(u*3.4)
             necks[j].rotation.y=.26*cos(u*4.)
         n.position=V.point(p,.028+.021*absf(sin(u*8.))*moving)
+        if floating>0.:
+            n.position.y=lerpf(n.position.y,pond_y-.066+.021*sin(u*4.),floating)
         var feet:Array=legs[j]
         for k:int in feet.size():
             var leg:MeshInstance3D=feet[k]
+            leg.visible=floating<.93
             leg.rotation.x=(1. if k in [0,3] else -1.)*.54*moving*sin(u*11.)

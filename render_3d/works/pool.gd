@@ -2,6 +2,7 @@ extends "res://render_3d/joinery.gd"
 
 
 func build()->void:
+    bank()
     _earthworks()
     _water()
     _rim()
@@ -10,10 +11,35 @@ func build()->void:
     _story()
 
 
+# Feather a level bank into the existing hillside, keeping the saved
+# rain-field grid untouched. This wildlife scrape is not irrigation stock.
+const V:=preload("res://sim/valley.gd")
+const H:=preload("res://sim/holding.gd")
+func lip(i:int,outer:bool)->Vector3:
+    var a:=TAU*i/32.
+    var p:=Vector2(cos(a),sin(a))*(3.12+.22*sin(a*3.) if outer else 1.91)
+    var q:=H.MERE+p
+    var level:=V.height(q.x,q.y)-H.bank_y()-.095 if outer else .144
+    return Vector3(p.x,level,p.y)
+
+func bank()->void:
+    for i:int in 32:
+        var a:=lip(i,false)
+        var b:=lip(i,true)
+        var c:=lip(i+1,true)
+        var d:=lip(i+1,false)
+        tri(a,c,b,"667543")
+        tri(a,d,c,"757e45" if i%4 else "706b47")
+
 func _earthworks() -> void:
-    cone(Vector3(0.0, 0.13, 0.0), Vector3(0.0, 0.0, 0.0), 1.92, 2.30, "6B5A42", 16)
-    cone(Vector3(0.0, 0.13, 0.0), Vector3(0.0, 0.15, 0.0), 1.94, 1.88, "5A7340", 16)
-    cone(Vector3(0.0, 0.15, 0.0), Vector3(0.0, 0.05, 0.0), 1.88, 1.66, "5C5648", 16)
+    # An open ring leaves the water visible from above.
+    for i:int in 32:
+        var a:=lip(i,false)
+        var b:=lip(i+1,false)
+        var c:=Vector3(a.x*.845,.05,a.z*.845)
+        var d:=Vector3(b.x*.845,.05,b.z*.845)
+        tri(a,b,c,"5b6c39")
+        tri(b,d,c,"5c5648")
     rod(Vector3(0.0, 0.042, 0.0), Vector3(0.0, 0.054, 0.0), 1.66, "3D4A46", 14)
     for i: int in range(12):
         var a: float = float(i) * TAU / 12.0 + 0.11
@@ -26,13 +52,23 @@ func _earthworks() -> void:
 
 
 func _water() -> void:
-    cone(Vector3(0.00, 0.070, 0.00), Vector3(0.00, 0.090, 0.00), 1.64, 1.64, "2A6574", 16)
-    cone(Vector3(-0.14, 0.078, 0.09), Vector3(-0.14, 0.096, 0.09), 1.36, 1.36, "2C7A76", 14)
-    cone(Vector3(0.16, 0.084, 0.05), Vector3(0.16, 0.102, 0.05), 1.10, 1.10, "3A8C90", 14)
-    cone(Vector3(-0.05, 0.090, -0.11), Vector3(-0.05, 0.108, -0.11), 0.82, 0.82, "4A9AAA", 12)
-    cone(Vector3(0.03, 0.096, 0.02), Vector3(0.03, 0.114, 0.02), 0.50, 0.50, "7EB8C6", 12)
-    cone(Vector3(0.07, 0.102, -0.03), Vector3(0.07, 0.120, -0.03), 0.26, 0.26, "A8D0D4", 10)
-
+    # Offset shallow patches leave the centre free of concentric steps.
+    rod(Vector3(0.,.07,0.),Vector3(0.,.095,0.),1.645,"397c7b",32)
+    for j:int in 24:
+        var a:=j*TAU/24.
+        var b:=(j+1)*TAU/24.
+        var p:=Vector3(sin(a),0.,cos(a))
+        var q:=Vector3(sin(b),0.,cos(b))
+        var edge:=p*1.63+Vector3.UP*.098
+        var next:=q*1.63+Vector3.UP*.098
+        var rad:=1.33+.17*sin(a*3.)
+        var r:=p*rad+Vector3.UP*.098
+        var t:=q*(1.33+.17*sin(b*3.))+Vector3.UP*.098
+        tri(edge,r,t,"346e66")
+        tri(edge,t,next,"346e66")
+    for i:int in 13:
+        var v:=Vector3(sin(i*16.)*.81,.102,cos(i*1.44)*1.04)
+        beam(v,v+Vector3(.083+.04*(i%4),0,.017),.012,"8ebdb0")
 
 func _rim() -> void:
     for i: int in range(16):

@@ -185,3 +185,43 @@ func pulse(dt:float,pinned:bool,menu:bool)->void:
     pulse_mix=lerpf(pulse_mix,1. if on else 0.,1.-exp(-dt*1.7))
     if external_score:sampler.mix(dt,pulse_mix)
     else:fade("pulse",-4. if on else -62.,dt,1.6)
+
+# Optional player-recorded effects. Discover only requested stems. Misses are
+# cached too, so holding the strimmer never polls the disk every frame.
+var effects_folder:=""
+var takes:Dictionary[String,PackedStringArray]={}
+var next_take:Dictionary[String,int]={}
+var voices:Dictionary[String,AudioStreamPlayer]={}
+
+func find_takes(id:String)->PackedStringArray:
+    if takes.has(id):return takes[id]
+    var paths:=PackedStringArray()
+    if not effects_folder.is_empty() and id.is_valid_ascii_identifier():
+        for n:int in range(1,9):
+            var file:=effects_folder.path_join("%s_%02d.wav"%[id,n])
+            if not FileAccess.file_exists(file):continue
+            var input:=FileAccess.open(file,FileAccess.READ)
+            if input and input.get_length()>44 and input.get_length()<=8388608:
+                paths.append(file)
+    takes[id]=paths
+    return paths
+
+func play_take(id:String)->void:
+    var files:=find_takes(id)
+    if files.is_empty() or muted or DisplayServer.get_name()=="headless":return
+    var slot:="handler" if id.begins_with("handler_") else id
+    if voices.has(slot) or voices.size()>=5:return
+    var index:int=next_take.get(id,0)
+    next_take[id]=(index+1)%files.size()
+    var clip:=AudioStreamWAV.load_from_file(files[index])
+    if not clip:return
+    clip.loop_mode=AudioStreamWAV.LOOP_DISABLED
+    var voice:=AudioStreamPlayer.new()
+    voice.stream=clip
+    voice.volume_db=-10.
+    voices[slot]=voice
+    add_child(voice)
+    voice.finished.connect(func()->void:
+        voices.erase(slot)
+        voice.queue_free())
+    voice.play()

@@ -10,6 +10,9 @@ var quiet_garden:=false
 var turn_text:=""
 var turn_left:=0.
 func _draw()->void:
+    if table:
+        table_view()
+        return
     draw_content()
     if not clean and not clock.waiting and turn_left>0. and menu=="" and dial<0 and not clock.confirm:
         var roots:=cam.kind==Camera.Kind.PLAN and not plain and layer==2
@@ -94,6 +97,7 @@ func draw_content() -> void:
     bottom()
     if clock.testing:line_of_time()
     if cam.overhead():
+        overhead_work()
         var x:=size.x-261
         plate(Rect2(x,112,236,55))
         button("zoom_out",Rect2(x+9,119,53,41),"−",false,false,26)
@@ -102,6 +106,7 @@ func draw_content() -> void:
     if cam.kind==Camera.Kind.PLAN and not plain:layers()
     if cam.kind==Camera.Kind.LENS:inspect()
     bed_watch()
+    yard_panel()
     if (cam.kind==Camera.Kind.PLAN and not collapsed) or (not cam.overhead() and cam.kind!=Camera.Kind.LENS and kit):tools()
     if state.mode==W.Mode.DEV:debug_box()
     if readout:ledger()
@@ -114,7 +119,7 @@ func draw_content() -> void:
         neighbours_in_sight()
         if context=="shed":
             shelf_prompt()
-        elif context!="" or climb_hint!="":
+        elif (context!="" or climb_hint!="") and not state.holding.barrow.pushing:
             var t:=climb_hint
             if at_wardrobe():t="E   Wardrobe   ·   Change clothes"
             elif context=="house" and t=="":t="E   Field atlas     J   Laptop     R   Rest until dawn"
@@ -345,12 +350,40 @@ func bottom() -> void:
         elif brush and cam.kind==Camera.Kind.PLAN:sub="Paint  ·  "+W.TOOLS[brush]+"    Right-drag  ·  Pan"
     elif cam.hud_hold and not cam.free_pointer:
         sub="Click the HUD    ·    Release Ctrl to look"
+    if cam.kind==Camera.Kind.WALK and cart_prompt!="" and not state.holding.barrow.pushing:
+        title="Wheelbarrow & pitchfork" if cart_prompt.begins_with("Take") else "In the yard"
+        sub="Take the handles   ·   Stop to work" if cart_prompt.begins_with("Take") else cart_prompt
+    if cam.kind==Camera.Kind.WALK and state.holding.barrow.pushing:
+        title=cart_load()
+        var use:=cap(Bindings.RT) if pad_active else "Click"
+        var park:=cap(JOY_BUTTON_DPAD_DOWN) if pad_active else bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_0))
+        sub=use+"   Work     "+park+"   Park"
+        if cart_detail!="":sub=cart_detail+"    ·    "+park+" Park"
+        var cart:=state.holding.barrow
+        if not cart.ripe and not cart.raw and not cart.heads:
+            var pack_key:=cap(JOY_BUTTON_Y) if pad_active else bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_K))
+            sub=pack_key+"   Pack cabbages    ·    "+park+"   Park"
+    if cut_kit and cut_kit.tool and cam.kind==Camera.Kind.WALK:
+        title=cut_kit.NAMES[cut_kit.tool]
+        sub=cut_kit.HINTS[cut_kit.tool]+"   ·   0 stow"
+        if cut_kit.target.is_finite():
+            var p:=cam.unproject_position(V.point(cut_kit.target,.51))
+            draw_circle(p,15.,NIGHT,false,5.,true)
+            draw_arc(p,15.,-.5*PI,1.5*PI,36,BRASS,2.,true)
+            if cut_kit.progress>0.:draw_arc(p,15.,-.5*PI,(cut_kit.progress*2.-.5)*PI,36,MINT,5.,true)
+            table_tag(Vector2(size.x*.5,size.y-157),cut_kit.label+"   ·   "+(cap(Bindings.RT) if pad_active else "Hold click"))
+        elif cut_kit.near.is_finite():
+            var d:=cut_kit.near-state.player
+            var dir:=Vector2(cam.right().dot(d),-cam.forward().dot(d)).normalized()
+            var p:=Vector2(size.x*.5,size.y-163)
+            table_tag(p,"Verge   ·   %.1f m"%d.length())
+            draw_colored_polygon(PackedVector2Array([p+dir*49.,p+dir*31.+dir.orthogonal()*7.,p+dir*31.-dir.orthogonal()*7.]),BRASS)
     txt(Vector2(31,y+39),title,21 if title.length()>26 else 25,SNOW,display)
     txt(Vector2(31,y+69),sub,15 if sub.length()>45 else 17,PALE)
     var jobs:="Nell    %d queued    ·    %d done    ·    %d stamina"%[state.orders.size(),state.finished,state.stamina]
-    if not state.orders.is_empty() and cam.kind==Camera.Kind.PLAN:
+    if not state.orders.is_empty() and cam.overhead():
         var tool:=floori(float(state.orders[0])/V.COUNT)
-        var farmer:=not clock.testing and tool<6 and cam.on_field() and state.practicable(V.cell(state.player))
+        var farmer:=not clock.testing and not state.holding.barrow.pushing and tool<6 and cam.on_field() and state.practicable(V.cell(state.player))
         var action:="Compost" if tool==G.SPREAD else ("Plant" if tool>=6 else W.TOOLS[tool])
         var step:="Press Play" if clock.paused else ("Working" if state.duty else "Walking")
         if state.live_actor:farmer=state.live_actor==1
@@ -380,8 +413,8 @@ func bottom() -> void:
     var points:="Unlimited" if state.mode!=W.Mode.FARM else "%d time pts"%state.points()
     centre(Vector2(x+198,y+92),points,17,MINT)
     var a:=size.x-413
-    if clock.testing:
-        button("follow",Rect2(a,y+14,164,42),"Following Nell" if following else "Follow Nell",following)
+    if clock.testing or (cam.overhead() and not state.orders.is_empty()):
+        button("follow",Rect2(a,y+14,164,42),"Following" if following else ("Follow Nell" if clock.testing else "Follow work"),following)
     else:button("lens",Rect2(a,y+14,164,42),"G   Goggles",cam.kind==Camera.Kind.LENS)
     button("plan",Rect2(a+174,y+14,210,42),"P   Survey layers" if clock.testing else "P   Ponder / Plan",cam.kind==Camera.Kind.PLAN and not plain)
     if (cam.kind==Camera.Kind.WALK and packet>=0) or (cam.kind==Camera.Kind.PLAN and brush>=6 and brush!=G.SPREAD):
@@ -638,3 +671,34 @@ func debug_box() -> void:
     var label:="DEV    %d fps     (%d, %d)     %d mL error"%[Engine.get_frames_per_second(),state.player.x,state.player.y,state.water.balance_error()]
     label+="     F6 shed   F7 house   F8 hollow" if not clock.testing else "     Time pinned"
     txt(Vector2(x,y+24),label,17,BRASS,bold,HORIZONTAL_ALIGNMENT_CENTER,660.)
+
+# Project small, constant-pixel progress marks above the actual actors.
+# The ground animation stays readable through the centre of each ring.
+func overhead_work()->void:
+    if cam.view<.94 or (not plain and cam.kind==Camera.Kind.PLAN and layer==3):return
+    var room:=Rect2(88,181,size.x-185,size.y-(485 if clock.testing else 340))
+    if not state.orders.is_empty():
+        var at:=state.player if state.live_actor==1 else state.helper
+        var base:=V.point(at,.1+state.water.offset(at))
+        if not cam.is_position_behind(base):
+            var pos:=cam.unproject_position(base)
+            if room.has_point(pos):
+                var radius:=clampf(601./cam.altitude,16.,46.)
+                draw_arc(pos,radius,0.,TAU,48,NIGHT,5.,true)
+                var fraction:=state.stroke_time/1.16 if state.live_actor else state.duty/3.
+                draw_arc(pos,radius,0.,TAU,48,BRASS,2.,true)
+                if fraction>0.:draw_arc(pos,radius,-PI*.5,TAU*fraction-PI*.5,48,MINT,5.,true)
+    for row:PackedInt64Array in state.holding.fields.pens:
+        var active:=row[Pasture.READY]>state.minute
+        if not active and (not row[Pasture.LOOSE] or clock.testing):continue
+        var point:=V.point(Pasture.site(row),2.54)
+        if cam.is_position_behind(point):continue
+        var pos:=cam.unproject_position(point)
+        if not room.has_point(pos):continue
+        if active:
+            var frac:=clampf(float(state.minute-row[Pasture.START])/(row[Pasture.READY]-row[Pasture.START]),0.,1.)
+            draw_line(pos-Vector2(41,0),pos+Vector2(41,0),NIGHT,10.)
+            draw_line(pos-Vector2(39,0),pos+Vector2(78.*frac-39,0),BRASS,5.)
+        else:
+            var k:=row[Pasture.KIND]
+            button("roundup_"+str(k),Rect2(pos-Vector2(86,18),Vector2(172,36)),Pasture.NAMES[k]+("  ·  Rescue" if Pasture.urgent(k) else "  ·  Call"),true,false,15)

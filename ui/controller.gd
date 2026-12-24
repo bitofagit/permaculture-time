@@ -232,13 +232,16 @@ func pad_frame(dt:float)->void:
         if hud.bindings.timeout<=0.:hud.bindings.cancel()
         return
     if not hud.pad_active or away or closing or checking:return
+    if hud.table:
+        pad_move=stick(pad_axes[0],pad_axes[1])
+        return
     if select_elapsed>=0.:
         select_elapsed+=dt
         if hud.menu!="" or clock.confirm or hud.growing:select_elapsed=-1.
         elif select_elapsed>=SELECT_HOLD:
             pad_release()
             action(KEY_O if cam.overhead() else KEY_TAB)
-    if not pad_menu() and hud.menu!="Valley" and pad_work and (cam.kind!=Cam.Kind.WALK or not state.held):pad_release()
+    if not pad_menu() and hud.menu!="Valley" and pad_work and (cam.kind!=Cam.Kind.WALK or not (state.held or trimmer.cutting.tool)):pad_release()
     pad_page()
     var left:=stick(pad_axes[0],pad_axes[1])
     var right:=stick(pad_axes[2],pad_axes[3])
@@ -293,6 +296,12 @@ func pad_trigger(axis_id:int,down:bool)->void:
             pad_preview=KEY_NONE
         return
     if pending_wheel>=0 or pad_menu() or hud.menu=="Valley" or cam.kind!=Cam.Kind.WALK or hud.growing:return
+    if axis_id==5 and trimmer.cutting.tool:
+        dragging="trim"
+        pad_work=true
+        trim_frame(0.)
+        return
+    if axis_id==5 and barrow_use():return
     if seed_selected() or (not state.held and growing_crop()):
         pad_preview=KEY_Z if axis_id==4 else KEY_X
         preview_hold(pad_preview)
@@ -307,6 +316,16 @@ func start_sprint()->void:
     sprint_grace=.25 if stick(pad_axes[0],pad_axes[1]).is_zero_approx() else 0.
 
 func pad_button(button:int,down:bool,tapped:bool=false)->void:
+    if hud.table:
+        if down:
+            match button:
+                JOY_BUTTON_A:table_key(KEY_SPACE)
+                JOY_BUTTON_B,JOY_BUTTON_START:table_key(KEY_ESCAPE)
+                JOY_BUTTON_DPAD_LEFT:table_key(KEY_LEFT)
+                JOY_BUTTON_DPAD_RIGHT:table_key(KEY_RIGHT)
+                JOY_BUTTON_Y:table_key(KEY_P)
+                JOY_BUTTON_DPAD_DOWN:table_key(KEY_Q)
+        return
     if hud.surveying():
         var v:=hud.visit
         if button in [JOY_BUTTON_A,JOY_BUTTON_RIGHT_STICK]:

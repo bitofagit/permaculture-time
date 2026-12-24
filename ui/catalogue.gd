@@ -3,6 +3,8 @@ const Catalogue:=preload("res://sim/tool_list.gd")
 var book:Catalogue
 var book_notice:=""
 var target:=0
+const Cut:=preload("res://sim/cutting.gd")
+var cut_kit:Cut
 
 func star(at:Vector2,r:float,filled:bool,tone:Color) -> void:
     var points:=PackedVector2Array()
@@ -69,7 +71,10 @@ func catalogue() -> void:
     var o:=size*.5-Vector2(515,320)
     plate(Rect2(o,Vector2(1030,640)),23)
     txt(o+Vector2(37,64),"Tool shed",40,SNOW,display)
-    txt(o+Vector2(272,57),"FAVOURITES     %d / %d"%[book.SIZE-book.pins.count(0),book.SIZE],16,BRASS,caps)
+    for j:int in 4:
+        var widths:Array[int]=[103,123,159,122]
+        var xs:Array[int]=[255,366,497,664]
+        button("edge_"+str(j+1),Rect2(o+Vector2(xs[j],26),Vector2(widths[j],43)),Cut.NAMES[j+1],false,false,16)
     button("shelf_close",Rect2(o+Vector2(818,25),Vector2(178,45)),"Back to shed   Esc")
     draw_line(o+Vector2(33,91),o+Vector2(997,91),EDGE,1.)
     for i:int in book.CATEGORIES.size():

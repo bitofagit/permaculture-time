@@ -15,9 +15,15 @@ var meter:=MeshInstance3D.new()
 var job_preview:=PackedInt32Array()
 var lever:=Node3D.new()
 var sowing:=0.
+var pitchfork:=MeshInstance3D.new()
+const Kit:=preload("res://render_3d/works/yard_kit.gd")
+var field_scale:=1.
 
 func _ready() -> void:
     add_child(lever)
+    pitchfork.mesh=Kit.new().fork()
+    pitchfork.hide()
+    add_child(pitchfork)
     var bar_mark:=BoxMesh.new()
     bar_mark.size=Vector3(.104,1.,.045)
     var blue:=StandardMaterial3D.new()
@@ -65,15 +71,15 @@ func hose(w:Walk,hand:Vector3,tip:Vector2) -> void:
 
 # Short, seeded-looking arcs share the existing tool mesh and material.
 # The animation costs no particles or simulation state when time rewinds.
-func scatter(w:Walk,worker:Walker,elapsed:float)->void:
+func scatter(w:Walk,elapsed:float)->void:
     var bed:=V.position_of(w.orders[0]%V.COUNT)
-    var hand:=worker.arms[1].to_global(Vector3(0,-.48,0))
+    var hand:=pitchfork.to_global(Vector3(0,-.57,-.03))
     for j:int in 19:
         var t:=fposmod(elapsed*1.75+j*.317,1.)
         var p:=bed+Vector2.from_angle(j*2.4)*(.11+.023*j)
         var drop:=V.point(p,.048+w.water.offset(p))
-        var grain:=hand.lerp(drop,t)+Vector3.UP*.29*sin(t*PI)
-        bar(grain,grain+Vector3(.043,.032,.02),.029,Color("a56843") if j%3 else Color("e3b671"))
+        var grain:=hand.lerp(drop,t)+Vector3.UP*.47*sin(t*PI)
+        bar(grain,grain+Vector3(.072,.05,.055)*field_scale,.047*field_scale,Color("a56843") if j%3 else Color("e3b671"))
 
 func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:float) -> void:
     swing=move_toward(swing,0.,dt*1.7)
@@ -117,6 +123,13 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
     var hand:=farmer.position+Vector3.UP*1.03+Vector3(cam.right().x,0,cam.right().y)*.43
     var show:=w.held>0 and not V.at_rack(w.player) and not cam.overhead() and cam.kind!=Cam.Kind.LENS and cam.on_field()
     var worker:=farmer if w.live_actor==1 else mate
+    # Slightly exaggerate just the active silhouette at map distance.
+    # Positions, foot speeds, timers and collision volumes stay in metres.
+    field_scale=1.+cam.view*smoothstep(10.,39.,cam.altitude)*.45
+    for who:Walker in [farmer,mate]:
+        who.scale=Vector3.ONE*(field_scale if who==worker and not w.orders.is_empty() else 1.)
+    lever.scale=Vector3.ONE*field_scale
+    pitchfork.visible=false
     var working:=not w.orders.is_empty() and w.duty>0
     var task:=floori(float(w.orders[0])/V.COUNT) if working else 0
     var carrying:=w.live_actor==1 and not w.orders.is_empty() and cam.overhead()
@@ -125,7 +138,8 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
         var site:=V.position_of(w.orders[0]%V.COUNT)
         var front:=site-Vector2(worker.position.x,worker.position.z)
         if front.length()>.03:worker.rotation.y=atan2(-front.x,-front.y)
-    var planting:=working and w.orders[0]>=6*V.COUNT
+    var bringing:=cam.overhead() and not w.orders.is_empty() and floori(float(w.orders[0])/V.COUNT)==w.garden.SPREAD
+    var planting:=working and not bringing and w.orders[0]>=6*V.COUNT
     sowing=move_toward(sowing,1. if planting else 0.,dt*6.5)
     mate.rig.rotation.x=-.64*sowing
     if sowing>0.:
@@ -134,7 +148,7 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
         for i:int in 2:
             mate.legs[i].rotation.x=lerpf(mate.legs[i].rotation.x,.49 if i==0 else 1.21,sowing)
             mate.arms[i].rotation.x=lerpf(mate.arms[i].rotation.x,.78 if i==0 else 1.04+.25*sin(elapsed*7.),sowing)
-    lever.visible=show or carrying or (working and not planting)
+    lever.visible=show or carrying or (working and not planting and not bringing)
     for t:int in spare.size():
         spare[t].visible=(w.held==t+1) if show else ((carrying or working) and task==t+1)
         spare[t].position.y=-.83
@@ -154,6 +168,20 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
         elif cam.hidden and absf(cam.look_offset)<.01:
             lever.position=farmer.position+Basis(Vector3.UP,cam.yaw)*Vector3(.315,1.-.19*beat,-.34-.16*beat)
             lever.rotation=Vector3(.7+.41*beat,cam.yaw,-.21)
+    elif bringing:
+        # Show a walking carry, then a low draw, lift and broad sideways
+        # cast. Timey-Wimey may jump the whole stroke in a single tick.
+        pitchfork.visible=true
+        var phase:=w.stroke_time/1.16 if w.live_actor else fposmod(elapsed*1.45,1.)
+        var arc:=sin(PI*phase) if working else 0.
+        var fling:=smoothstep(.11,.83,phase)*arc if working else 0.
+        worker.rig.rotation.x=-.37*arc
+        worker.arms[1].rotation.x=.71+arc*.93
+        worker.arms[0].rotation.x=.22+arc*1.13
+        var tip:=worker.arms[1].to_global(Vector3(0,-.38,-.10))
+        var shaft:=worker.basis*Basis.from_euler(Vector3(.66+1.41*fling,-.35+.78*arc,.43*arc))
+        pitchfork.basis=shaft
+        pitchfork.position=tip-shaft*Vector3(0,.31,0)
     elif (working and not planting) or carrying:
         var plunge:=sin(PI*w.stroke_time/1.16) if w.live_actor else .5+.5*sin(elapsed*9.)
         var reach:=Vector3(.17,.97-.21*plunge,-.29-.22*plunge)
@@ -165,12 +193,31 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
             worker.rig.rotation.x=-.44*plunge
             worker.rig.position.y-=.11*plunge
     stream.clear_surfaces()
-    if not (show and w.held==5) and (w.orders.is_empty() or cam.kind!=Cam.Kind.PLAN):return
+    if not (show and w.held==5) and (w.orders.is_empty() or not cam.overhead()):return
     stream.surface_begin(Mesh.PRIMITIVE_TRIANGLES,tint)
     if show and w.held==5:hose(w,lever.position,cam.aim)
-    if cam.kind==Cam.Kind.PLAN:
-        if task==w.garden.SPREAD:scatter(w,worker,elapsed)
+    if cam.overhead():
+        var bed:=V.position_of(w.orders[0]%V.COUNT)
+        var progress:=w.stroke_time/1.16 if w.live_actor else fposmod(elapsed,1.)
+        if working and bringing and (not w.live_actor or progress>.26):scatter(w,elapsed)
+        if working and task in [1,2,3,4,5]:
+            for i:int in 11:
+                var u:=fposmod(progress*1.68+i*.13,1.)
+                var end:=bed+Vector2.from_angle(i*2.4)*(.16+.052*i)
+                var wet:=task==5
+                var a:=lever.position if wet else V.point(bed,.09+w.water.offset(bed))
+                var b:=V.point(end,.035+w.water.offset(end))
+                var grain:=a.lerp(b,u)+Vector3.UP*(.41*sin(PI*u))
+                bar(grain,grain+Vector3(.052,.065,.079),.041*field_scale,Color("8ce5fb") if wet else Color("95623c"))
+        # A broken trail follows the actual bends, rather than crossing
+        # through walls on a straight line from the worker to the job.
         var last:=worker.position+Vector3.UP*.41
+        var path:=w.live_route if w.live_actor else w.route
+        for i:int in mini(64,path.size()):
+            var point:=path[i]
+            var here:=V.point(point,.27+w.water.offset(point))
+            bar(last.lerp(here,.15),last.lerp(here,.81),.049*field_scale,Color("ebcb75"))
+            last=here
         for code:int in w.orders:
             var p:=V.position_of(code%V.COUNT)
             var pos:=V.point(p,.52+w.water.offset(p))

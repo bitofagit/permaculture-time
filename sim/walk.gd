@@ -158,7 +158,7 @@ func practicable(i:int) -> bool:
     if i<0 or i>=V.COUNT or valid[i]==0:return false
     var p:=V.position_of(i)
     if V.paved(p) or (p.y>26. and absf(p.y-V.lane(p.x))<1.55):return false
-    if holding.fields.solid(p):return false
+    if holding.fields.solid(p) or holding.in_bin(p):return false
     return not V.inside(p) and not V.shed(p) and not water.roof.has(i)
 
 # Farm mode reserves the filling-out stage of winter cabbage for the
@@ -190,18 +190,18 @@ func compost_left(include_orders:bool=true)->int:
             if garden.with_compost(floori(float(code)/V.COUNT)):left-=1
     return maxi(0,left)
 
-func spread_issue(i:int,planning:bool=true)->String:
+func spread_issue(i:int,planning:bool=true,carried:bool=false)->String:
     if not practicable(i) or garden.soil.ivy.has(i):return "Choose open ground or a crop"
     if planning and not known_plot(i,garden.SPREAD):return "Scan this bed with goggles first"
     if planning and reserved(i):return "Job already planned here"
     if garden.soil.dressings.has(i) and minute-garden.soil.dressings[i][0]<1440:return "Already fed in the last day"
-    if compost_left(planning)<=0:return "No free compost  ·  check the heap"
+    if not carried and compost_left(planning)<=0:return "No free compost  ·  check the heap"
     if planning and orders.size()>=120:return "Job list full"
     return ""
 
 # The same dose is used for no-dig planting and for spreading on
 # established crops. Stock changes only after a successful job.
-func use_compost(i:int)->void:
+func draw_compost()->bool:
     var manure:=holding.manure_ready>0
     # Unlimited modes can sample a batch without eating into Farm stores.
     if mode==Mode.FARM:
@@ -212,15 +212,32 @@ func use_compost(i:int)->void:
                 garden.compost_year=compost_season()
                 garden.compost_used=0
             garden.compost_used+=1
+    return manure
+
+func use_compost(i:int)->void:
+    dress_plot(i,draw_compost())
+
+func fill_barrow()->bool:
+    var cart:=holding.barrow
+    if cart.heads or cart.raw or cart.ripe>=cart.RIPE_MAX or not compost_left():return false
+    cart.load_dose(draw_compost())
+    return true
+
+func dress_plot(i:int,manure:bool)->void:
     var j:=garden.in_bed(i)
     garden.soil.dress(i,minute,manure,garden.kinds[j] if j>=0 else -1,
         garden.planted_at[j] if j>=0 else 0,garden.progress(j) if j>=0 else 0)
     water.treatment[i]=water.patch.MULCH
     water.revision+=1
 
-func spread_compost(i:int,by_hand:bool)->bool:
-    if spread_issue(i,by_hand)!="":return false
-    use_compost(i)
+func spread_compost(i:int,by_hand:bool,carried:bool=false)->bool:
+    if spread_issue(i,by_hand,carried)!="":return false
+    if carried:
+        var cart:=holding.barrow
+        if not cart.ripe:return false
+        dress_plot(i,bool(cart.origins&1))
+        cart.unload_dose()
+    else:use_compost(i)
     var p:=V.position_of(i)
     water.tracks.sweep(p,p,5)
     return true
@@ -446,6 +463,10 @@ func snapshot() -> PackedByteArray:
     var data:={"garden":garden.pack(),"trade":values(trade),"walk":values(self),"field":values(water),"traces":water.tracks.pack()}
     # Optional sections preserve the original garden array layout.
     data["holding"]=holding.pack()
+    if not holding.cut_dates.is_empty():data["verge"]=holding.cut_dates
+    var cart:=holding.barrow
+    if holding.litter or cart.heads or not cart.fallen.is_empty() or cart.pushing or cart.raw or cart.ripe or cart.waiting or cart.location!=cart.HOME or cart.yaw or cart.assigned():
+        data["barrow"]=cart.pack()
     if holding.manure_pairs or holding.batch_length or holding.manure_ready:data["heap_record"]=holding.heap_record()
     if not garden.soil.dressings.is_empty():data["dressings"]=garden.soil.pack_dressings()
     var nutrients:=garden.soil.pack()
@@ -510,6 +531,12 @@ func restore(raw:PackedByteArray) -> void:
     if all.has("holding"):
         var ledger:PackedInt64Array=all.holding
         holding.restore(ledger)
+    if all.has("verge"):
+        var dates:Dictionary=all.verge
+        holding.cut_dates.assign(dates)
+    if all.has("barrow"):
+        var cart:Array=all.barrow
+        holding.barrow.restore(cart)
     if all.has("heap_record"):
         var batch:PackedInt64Array=all.heap_record
         holding.restore_heap(batch)
@@ -562,6 +589,7 @@ func restore(raw:PackedByteArray) -> void:
     for key:String in a:set(key,a[key])
     if not all.has("fold"):end_work()
     for key:String in b:water.set(key,b[key])
+    if not all.has("barrow"):holding.recover_bedding(minute)
     if all.has("pastures"):mark_yards(true)
     if not all.has("web"):garden.census(water,minute)
     var traces:PackedByteArray=all["traces"]
@@ -594,14 +622,14 @@ func chores(t:int,minutes:int)->void:
         morning_round(dawn)
         var h:=holding
         h.slugs=mini(100,h.slugs+7)
-        if h.duck_auto:h.let_out(d)
+        if h.duck_auto:h.let_out(d,dawn)
         if h.hens>=0:
             h.hen_days+=1
-            h.litter+=1
+            h.add_litter(Holding.Cart.HENS,1)
             animal_soil(h.RUNS[h.hens],false,h.hen_days)
         if h.pigs>=0:
             h.pig_days+=1
-            h.litter+=2
+            h.add_litter(Holding.Cart.PIGS,2)
             animal_soil(h.PADDOCKS[h.pigs],true,h.pig_days)
         garden.soil.dawn(water.absorbed,water.climate.at(dawn,water.weather_seed).temp,Season.factor("hardy",dawn))
         pasture_round(dawn)
@@ -712,6 +740,12 @@ func mark_yards(enabled:bool)->void:
                 var p:=origin+Vector2(x,z)
                 net.set_point_solid(Vector2i(p),not valid[V.cell(p)] or (enabled and holding.fields.solid(p)))
 
+    if enabled:
+        var id:=holding.fields.index(Pasture.DUCK)
+        if id>=0:
+            var row:=holding.fields.pens[id]
+            holding.walk_to_water=water_walk(Pasture.site(row),row[Pasture.TURN])
+
 func site_issue(k:int,p:Vector2,turn:int=0)->String:
     var r:=Pasture.span(k)
     var h:=holding
@@ -754,6 +788,7 @@ func start_field(k:int,p:Vector2,f:int,turn:int=0,roof:int=0)->String:
     if turn<0 or turn>3 or roof<0 or roof>3:return "Invalid plan"
     var issue:=site_issue(k,p,turn)
     if issue!="":return issue
+    if k==Pasture.DUCK and water_walk(p,turn).is_empty():return "Turn the gate or choose a clear route to water"
     var timber:=Pasture.cost(k,f)
     if mode==Mode.FARM:
         if trade.pennies<Pasture.PRICES[roof]:return "Choose a cheaper roof or sell produce in town"
@@ -805,11 +840,14 @@ func pasture_round(t:int)->void:
             row[Pasture.LAST]=Pasture.VISITED if fly else Pasture.QUIET
             if fly:row[Pasture.GOODS_HELD]=mini(99,row[Pasture.GOODS_HELD]+1)
             continue
-        # One dawn draw per group. A missing animal returns the next
-        # morning unless collected earlier. Never stack more escapes.
-        var loose:=not row[Pasture.LOOSE] and not row[Pasture.REST] and Pasture.breaks_out(row,day_id,water.weather_seed)
+        # Count the departure once. Larger animals need an actual roundup.
+        var new_trip:=not row[Pasture.LOOSE] and not row[Pasture.REST] and Pasture.breaks_out(row,day_id,water.weather_seed)
+        var loose:=new_trip or (row[Pasture.LOOSE]!=0 and Pasture.urgent(k))
         row[Pasture.LOOSE]=int(loose)
-        if loose:row[Pasture.TRIPS]+=1
+        if new_trip:row[Pasture.TRIPS]+=1
+        if loose and Pasture.urgent(k):
+            row[Pasture.LAST]=Pasture.QUIET
+            continue
         row[Pasture.COMPANY]=0
         if k in [Pasture.HEN,Pasture.GUINEA]:
             for other:PackedInt64Array in h.fields.pens:
@@ -824,7 +862,7 @@ func pasture_round(t:int)->void:
             row[Pasture.LAST]=Pasture.DRY
             continue
         row[Pasture.WATER]-=1
-        h.litter+=2 if Pasture.large(k) or k==Pasture.PIG else 1
+        h.add_litter(Holding.Cart.FIRST_PEN+k,2 if Pasture.large(k) or k==Pasture.PIG else 1)
         row[Pasture.COVER]=maxi(0,row[Pasture.COVER]-(15 if k==Pasture.PIG else (6 if Pasture.bird(k) else 10)))
         row[Pasture.LAST]=Pasture.GRAZED
         var i:=V.cell(p)
@@ -855,3 +893,43 @@ func pasture_round(t:int)->void:
                 break
         if row[Pasture.COVER]>=20 and not loose:yield_count=1+row[Pasture.COMPANY]
         row[Pasture.GOODS_HELD]=mini(99,row[Pasture.GOODS_HELD]+yield_count)
+
+# Ask the same navigation grid that Nell uses. A proposed duck run blocks
+# its own footprint during the query. Restore all bits before returning.
+func water_walk(centre:Vector2,turn:int)->PackedVector2Array:
+    var result:=PackedVector2Array()
+    if not centre.is_finite() or maxf(absf(centre.x),absf(centre.y))>34.:return result
+    var dir:=Vector2.DOWN.rotated(-Pasture.axis(turn)).round()
+    var r:=Pasture.span(Pasture.DUCK)
+    var start:=Vector2i(centre+dir*(r+1))
+    var end:=Vector2i(Holding.MERE.round())
+    if net.is_point_solid(start) or net.is_point_solid(end):return result
+    var masked:Array[Vector2i]=[]
+    for z:int in range(-r,r+1):
+        for x:int in range(-r,r+1):
+            var tile:=Vector2i(centre)+Vector2i(x,z)
+            if not net.is_point_solid(tile):
+                masked.append(tile)
+                net.set_point_solid(tile)
+    var path:=net.get_point_path(start,end)
+    for cell:Vector2i in masked:net.set_point_solid(cell,false)
+    if path.is_empty():return result
+    result.append(centre+dir*r)
+    # Greedy line of sight removes the right angles on open pasture.
+    var i:=0
+    while i<path.size():
+        result.append(path[i])
+        var j:=path.size()-1
+        while j>i+1:
+            var direct:=true
+            var steps:=ceili(path[i].distance_to(path[j])*4.)
+            for n:int in steps:
+                var test:=path[i].lerp(path[j],float(n)/steps)
+                if net.is_point_solid(Vector2i(test.round())):
+                    direct=false
+                    break
+            if direct:break
+            j-=1
+        i=maxi(i+1,j)
+    result.append(Holding.MERE)
+    return result

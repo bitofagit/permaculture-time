@@ -73,12 +73,13 @@ func pose(at:Vector3,facing:float,pitch:float,velocity:Vector2,dt:float,tool:int
 
 # Grip the visible handle even over an uneven surface. The tool stays
 # authoritative for the interaction ray. Only the sleeve follows it.
-func grip(lever:Node3D,tool:int)->void:
+func grip(lever:Node3D,tool:int,handles:Array[Vector3]=[])->void:
     for i:int in 2:
-        if i==0 and tool!=4:continue
+        if i==0 and tool!=4 and handles.is_empty():continue
         var side:=1. if i else -1.
         var hold:=Vector3(side*.255,1.5,0.) if tool==4 else Vector3.ZERO
         if tool==5:hold=Vector3(.11,.21,0.)
+        if not handles.is_empty():hold=handles[i]
         var target:=to_local(lever.to_global(hold))
         var arm:=arms[i]
         var offset:=target-arm.position

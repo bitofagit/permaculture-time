@@ -24,7 +24,12 @@ func on_field() -> bool:
     return not airborne and support==Steps.NONE
 
 func floor_y(w:Walk,p:Vector2) -> float:
-    return V.height(p.x,p.y)+w.water.offset(p)
+    var floor_height:=V.height(p.x,p.y)+w.water.offset(p)
+    if w.holding.pond:
+        var span:=p.distance_to(w.holding.MERE)
+        var bank:=w.holding.bank_y()+.125-.285*(1.-smoothstep(1.42,1.85,span))
+        floor_height=maxf(floor_height,lerpf(bank,floor_height,smoothstep(1.91,3.12,span)))
+    return floor_height
 
 func jump() -> void:
     if pull>0.:return
@@ -132,7 +137,10 @@ func move(w:Walk,g:Grove,dt:float) -> void:
             id=Steps.NONE
             lip=-INF
         var gap:=not id and p.distance_squared_to(V.WELL)<.40*.40
-        if w.holding.fields.solid(p) or not g.open_air(p) or (gap and not airborne and support!=Steps.BEAM):
+        # Permit a player who saved inside the formerly decorative bin
+        # to step out. A wheelbarrow has a separate wheel clearance probe.
+        var bin_wall:=w.holding.in_bin(p) and not w.holding.in_bin(w.player) and up<1.27
+        if bin_wall or w.holding.fields.solid(p) or not g.open_air(p) or (gap and not airborne and support!=Steps.BEAM):
             w.pace[axis]=0.
         elif under and V.blocked(p,false):
             w.pace[axis]=0.

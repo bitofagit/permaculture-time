@@ -89,6 +89,12 @@ func valid_world(raw:PackedByteArray) -> bool:
     if data.has("pastures") and not W.Pasture.valid(data.pastures):return false
     if data.has("rota") and not W.Holding.valid_rota(data.rota):return false
     if data.has("holding") and not W.Holding.valid(data.holding):return false
+    if data.has("verge"):
+        if not data.verge is Dictionary or len(data.verge)>24:return false
+        var dates:Dictionary=data.verge
+        for id:Variant in dates:
+            if not id is int or id<0 or id>=24 or not dates[id] is int or dates[id]<0 or dates[id]>9000000000000:return false
+    if data.has("barrow") and (not data.has("holding") or not W.Holding.Cart.valid(data.barrow,data.holding)):return false
     if data.has("heap_record") and (not data.has("holding") or not W.Holding.valid_heap(data.heap_record,data.holding)):return false
     if data.has("dressings") and not G.Zone.valid_dressings(data.dressings,G.TYPES):return false
     if data.has("compost"):

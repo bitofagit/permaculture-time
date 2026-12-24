@@ -136,6 +136,10 @@ func load_present(key:String) -> bool:
     hud.layer=view.layer
     hud.brush=view.brush
     hud.watch_cell=-1
+    hud.find_cart=false
+    trimmer.cutting.tool=0
+    trimmer.cutting.reset()
+    yard_rig.reset()
     hud.plain=view.plain
     hud.following=view.follow
     hud.clean=false

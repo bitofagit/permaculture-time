@@ -5,6 +5,9 @@ const V:=preload("res://sim/valley.gd")
 const S:=preload("res://sim/season.gd")
 const P:=preload("res://sim/pasture.gd")
 var fields:=P.new()
+const Cart:=preload("res://sim/barrow.gd")
+var barrow:=Cart.new()
+var cut_dates:Dictionary[int,int]={}
 var roof_time:=0
 var groundcover:Dictionary[int,bool]={}
 const BIN:=Vector2(-10,14)
@@ -218,6 +221,9 @@ const RUNS:Array[Vector2]=[Vector2(13,14),Vector2(19,14),Vector2(25,14)]
 const PADDOCKS:Array[Vector2]=[Vector2(13,20),Vector2(19,20),Vector2(25,20)]
 const DUCKS:=Vector2(12,2)
 const POOL:=Vector2(4,-4)
+# Centre the open water just downslope of the old wildlife marker.
+const MERE:=POOL+Vector2(-.86,-.23)
+static func bank_y()->float:return V.height(POOL.x,POOL.y)+.42
 var hens:=-1
 var pigs:=-1
 var ducks:=false
@@ -232,14 +238,41 @@ var last_rooted:=-1
 var compacted:=0
 var duck_auto:=false
 
-func let_out(day:int)->void:
-    if not ducks or release==day:return
+# Derived on construction/load. Only pen position and rotation are saved.
+const LANE:=1.8
+var walk_to_water:=PackedVector2Array()
+func housed(t:int)->bool:
+    var j:=fields.index(P.DUCK)
+    return j>=0 and t>=fields.pens[j][P.READY]
+
+func lane(t:int)->PackedVector2Array:
+    return walk_to_water if housed(t) else PackedVector2Array([DUCKS,MERE])
+
+static func on_path(q:Vector2,path:PackedVector2Array)->bool:
+    for i:int in range(1,path.size()):
+        if Geometry2D.get_closest_point_to_segment(q,path[i-1],path[i]).distance_squared_to(q)<LANE*LANE:return true
+    return false
+
+static func follow(path:PackedVector2Array,distance:float)->Vector2:
+    if path.is_empty():return DUCKS
+    for i:int in range(1,path.size()):
+        var step:=path[i-1].distance_to(path[i])
+        if step>=distance:return path[i-1].move_toward(path[i],distance)
+        distance-=step
+    return path[-1]
+
+func let_out(day:int,t:int=-1)->void:
+    var ready:=housed(t)
+    if (not ducks and not ready) or release==day:return
+    if ready and walk_to_water.is_empty():return
     release=day
     slugs=maxi(0,slugs-22)
-    litter+=1
+    # Housed flocks already contribute on the pasture round.
+    if not ready:add_litter(Cart.DUCKS,1)
 
-func in_lane(q:Vector2)->bool:
-    return Geometry2D.get_closest_point_to_segment(q,DUCKS,POOL).distance_to(q)<1.8
+func in_lane(q:Vector2,t:int=-1)->bool:
+    if housed(t):return on_path(q,walk_to_water)
+    return Geometry2D.get_closest_point_to_segment(q,DUCKS,MERE).distance_to(q)<LANE
 
 func improve(t:int,hoe:bool)->void:
     if hoe:hen_days=0
@@ -265,10 +298,77 @@ static func valid_rota(raw:Variant)->bool:
     if not raw is PackedInt64Array:return false
     var data:PackedInt64Array=raw
     return data.size()==4 and data[0] in range(16) and data[1] in range(4) and data[2] in range(RESULTS.size()) and data[3]>=0 and data[3]<9000000000000
-func take_bedding()->bool:
-    if litter<2:return false
-    litter-=2
+# Legacy runs and player-built pens each have a distinct source ID.
+# Built pens are keyed by species, so reordering a save cannot move a pile.
+static func in_bin(p:Vector2)->bool:
+    var gap:=(p-BIN).abs()
+    return gap.x<1.29 and gap.y<.65
+
+func bed_at(source:int,t:int)->Vector2:
+    match source:
+        Cart.HENS:return RUNS[hens]+Vector2(.15,1.62) if hens>=0 else Vector2.INF
+        Cart.PIGS:return PADDOCKS[pigs]+Vector2(0.,1.86) if pigs>=0 else Vector2.INF
+        Cart.DUCKS:return DUCKS+Vector2(0.,1.28) if ducks else Vector2.INF
+    var k:=source-Cart.FIRST_PEN
+    var index:=fields.index(k)
+    if index<0 or k==P.BEE:return Vector2.INF
+    var row:=fields.pens[index]
+    if t<row[P.READY]:return Vector2.INF
+    return P.site(row)+Vector2(0,P.span(k)-.35).rotated(-P.axis(row[P.TURN]))
+
+func recover_bedding(t:int)->void:
+    # Older farms saved a shared count only. Distribute that one count
+    # over present livestock gates so it can be mucked out by hand. With
+    # no occupied gate, it stays in the original shared store.
+    if not litter:return
+    var gates:Array[int]=[]
+    for k:int in Cart.BEDS:
+        if bed_at(k,t).is_finite():gates.append(k)
+    if gates.is_empty():return
+    @warning_ignore("integer_division")
+    var share:=litter/gates.size()
+    for k:int in gates.size():
+        barrow.bedding[gates[k]]=share+int(k<litter%gates.size())
+
+func bed_title(source:int)->String:
+    if source<Cart.FIRST_PEN:return str(["Hen run","Pig hurdles","Duck run"][source])
+    return P.HOMES[source-Cart.FIRST_PEN]
+
+func add_litter(source:int,n:int)->void:
+    litter+=n
+    barrow.bedding[source]+=n
+
+func muck_out(source:int,t:int)->bool:
+    if litter<1 or source<0 or source>=Cart.BEDS or not bed_at(source,t).is_finite():return false
+    if not barrow.collect(source):return false
+    litter-=1
+    return true
+
+func bag_pair()->void:
     manure_pairs+=1
     green+=1
     brown+=1
+
+func take_bedding()->bool:
+    if litter<2:return false
+    litter-=2
+    barrow.use_shared(barrow.assigned()-litter)
+    bag_pair()
     return true
+
+# A tipped half-load waits under the left-hand slats. A full pair starts
+# a free heap. Later pairs stay bagged rather than restarting its clock.
+func tip_barrow(t:int)->String:
+    if not barrow.raw:return ""
+    barrow.waiting+=barrow.raw
+    barrow.raw=0
+    if barrow.waiting<2:return "One forkful in the bay   ·   Bring one more"
+    barrow.waiting-=2
+    bag_pair()
+    if heap<0:return mix(t)
+    return "Next batch bagged   ·   This heap keeps its original ready date"
+
+func heap_progress(t:int)->float:
+    if heap<0:return 0.
+    var days:=batch_length if batch_length else (155 if batch_days(t)>90 else 90)
+    return clampf(1.-float(heap-t)/(days*DAY),0.,1.)

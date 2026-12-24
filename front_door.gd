@@ -1,7 +1,6 @@
-extends "res://farm_session.gd"
+extends "res://yard_work.gd"
 ## Presentation and scenario selection. The running farm is still frozen
 ## until the player explicitly commits to a route out of the front door.
-var boots_view:=preload("res://render_3d/first_person.gd").new()
 var vista:Camera3D
 var vista_time:=0.
 var home_root:=""
@@ -573,6 +572,15 @@ func household(id:String)->void:
         "wall":
             h.wall=true
             msg="A dry wall with crevices. Look near the sunlit stones during the day."
+        "pond_view":
+            hud.menu=""
+            hud.following=false
+            cam.change(Cam.Kind.BIRD,state)
+            cam.focus=h.MERE
+            cam.yaw=PI
+            cam.angle=.79
+            cam.altitude=5.65
+            hud.toast("Duck pond   ·   Watch the flock after release")
         "pond":
             h.pond=true
             msg="A shallow refuge in the hollow. Look for frogs after dark."
@@ -624,16 +632,23 @@ func household(id:String)->void:
             else:
                 var spot:=h.hens if hen else h.pigs
                 msg="Pitch %d ready in the east field. Check again after 07:00."%(spot+1)
+        "duck_plan":
+            hud.yard_tab=6
+            hud.draft_field(h.P.DUCK,Vector2(12,-6))
+            if h.fields.index(h.P.DUCK)<0:field_action("pen_build")
         "ducks":
-            if not h.ducks:
+            if h.housed(state.minute) and h.walk_to_water.is_empty():msg="The way to water is blocked."
+            elif h.fields.index(h.P.DUCK)>=0 and not h.housed(state.minute):msg="Wait for the duck house to be ready."
+            elif not h.ducks and not h.housed(state.minute):
                 h.ducks=true
                 msg="Duck house built. Release the flock once a day."
             elif h.release==state.day():msg="The ducks already ran today."
             else:
-                h.let_out(state.day())
+                h.let_out(state.day(),state.minute)
+                sound.play_take("duck_quack_close")
                 msg="The ducks head for the hollow. Slug activity falls along their route."
         "automatic":
-            if not h.ducks:msg="Build the duck house first."
+            if not h.ducks and not h.housed(state.minute):msg="Build the duck house first."
             else:
                 h.duck_auto=not h.duck_auto
                 msg="Daily release enabled." if h.duck_auto else "You control the gate."
@@ -675,6 +690,9 @@ func field_action(id:String)->void:
     var k:=hud.stock_kind
     var n:=h.fields.index(k)
     hud.plan_message=""
+    if id=="pen_practice":
+        round_up(k,true)
+        return
     if id.begins_with("pen_kind"):
         var which:=id.trim_prefix("pen_kind").to_int()
         if which>=0 and which<h.P.NAMES.size():hud.draft_field(which,hud.plan_pin)
@@ -684,7 +702,7 @@ func field_action(id:String)->void:
         if id.begins_with("pen_nudge"):
             var dir:Vector2=[Vector2.RIGHT,Vector2.DOWN,Vector2.UP,Vector2.LEFT][id.right(1).to_int()]
             hud.plan_pin=(hud.plan_pin+dir).clamp(Vector2(-37,-37),Vector2(37,37))
-            if hud.sky_site:cam.focus=hud.plan_pin
+            if hud.sky_site:cam.focus=hud.plan_pin.lerp(h.MERE,.5) if k==h.P.DUCK else hud.plan_pin
             return
         match id:
             "pen_ground":
@@ -712,6 +730,9 @@ func field_action(id:String)->void:
                 cam.angle=1.36
                 cam.altitude=16.5
                 cam.focus=hud.plan_pin
+                if k==h.P.DUCK:
+                    cam.focus=hud.plan_pin.lerp(h.MERE,.5)
+                    cam.altitude=clampf(hud.plan_pin.distance_to(h.MERE)*1.25+8.,18.,93.)
                 cam.lift=1.
                 present(0.)
             "pen_place":
@@ -764,8 +785,7 @@ func field_action(id:String)->void:
             hud.plan_message="Sheltered until you resume. Ground recovers each dawn." if row[h.P.REST] else "Back on pasture."
         "pen_fix":
             if row[h.P.LOOSE]:
-                row[h.P.LOOSE]=0
-                hud.plan_message="Back with the group. Check the boundary."
+                round_up(k,false)
             elif row[h.P.FENCE]>=(2 if h.P.nettable(k) else 1):hud.plan_message="Best available boundary already fitted."
             elif state.mode==Walk.Mode.FARM and h.logs<1:hud.plan_message="A stronger boundary needs one log."
             else:
@@ -802,6 +822,15 @@ func compost_action(id:String)->void:
         return
     if not clock.editable():return
     match id:
+        "find_cart":
+            if clock.testing:return
+            hud.menu=""
+            hud.find_cart=not hud.find_cart
+            hud.clean=false
+            if hud.find_cart:
+                if cam.kind!=Cam.Kind.WALK:cam.change(Cam.Kind.WALK,state)
+                if state.held or hud.packet>=0:choose(0)
+                hud.toast("Follow the brass marker to the barrow")
         "gather_litter":
             if not h.take_bedding():
                 hud.compost_message="You need two units. Check your pens after the morning round."

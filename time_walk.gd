@@ -76,6 +76,13 @@ func begin_time() -> void:
         hud.brush=0
         hud.plain=false
         cam.focus=V.position_of(hud.watch_cell)
+    if prev_kind==Cam.Kind.WALK and state.player.distance_to(state.holding.BIN)<4.:
+        cam.focus=state.holding.BIN
+        cam.altitude=6.8
+        cam.angle=1.33
+        cam.yaw=0.
+        hud.brush=0
+        hud.plain=true
     hud.following=false
     hud.hits.clear()
     hud.clean=false
@@ -115,7 +122,12 @@ func exit_trial(apply:bool) -> void:
 
 func walk_frame(dt:float) -> void:
     if not clock.testing:
+        var cart:=state.holding.barrow
+        var before:=cart.fallen.size()
         cam.step(state,grove,dt)
+        if cart.fallen.size()>before:
+            hud.toast("There goes a cabbage!   ·   Look down and pick it up")
+            changed=true
         return
     var keep:=state.pace
     cam.step(state,grove,dt)

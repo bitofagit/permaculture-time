@@ -186,6 +186,19 @@ func jump(w:Walk,g:Grove) -> void:
         w.pace=Vector2.ZERO
     else:feet.jump()
 
+func align_cart(w:Walk)->void:
+    var c:=w.holding.barrow
+    c.yaw=wrapf(yaw,-PI,PI)
+    c.location=w.player+forward()*c.REACH
+
+func cart_clear(w:Walk,g:Grove,at:Vector2)->bool:
+    # Probe the wheel and both edges of the tray. Backing away and
+    # turning the camera remain possible even against a wall.
+    for local:Vector2 in [Vector2(0,-1.74),Vector2(.34,-1.25),Vector2(-.34,-1.25)]:
+        var p:=at+local.rotated(-yaw)
+        if w.holding.in_bin(p) or not g.clear_position(p) or w.holding.fields.solid(p):return false
+    return true
+
 func step(w:Walk,g:Grove,dt:float) -> void:
     var sprint:=pad_sprint or keyboard_sprint
     var d:=movement.rotated(-yaw)
@@ -211,12 +224,30 @@ func step(w:Walk,g:Grove,dt:float) -> void:
     var slow:=1.-clampf(w.volume_at(start)*1.5,0.,.56)
     var pace:=6.2 if sprint else 3.42
     if kind==Kind.LENS:pace=3.42 if sprint else 1.45
+    var cart:=w.holding.barrow
+    if cart.pushing:pace=minf(2.65 if not (cart.raw or cart.ripe or cart.heads) else 2.14,pace)
     var vel:=d*pace*slow
     w.pace=w.pace.move_toward(vel,dt*18.)
     # Traversal cancels the blocked component on contact. Check before
     # the next acceleration step so a glancing collision also ends a run.
+    if cart.pushing and w.pace.dot(forward())>0. and not cart_clear(w,g,w.player+w.pace*dt):
+        w.pace=w.pace.slide(forward())
     var requested:=w.pace
     feet.advance(w,g,heading(),dt)
+    if cart.pushing:
+        var bend:=angle_difference(cart.yaw,yaw)
+        align_cart(w)
+        var travel:=w.player.distance_to(start)
+        var rough:=.1 if V.paved(start) else 1.+minf(1.,absf(w.water.offset(start))*6.)
+        if cart.jostle(travel,bend,w.pace.length(),rough,dt):
+            # The fallback is a spot the player has just walked through.
+            var pad:=start
+            for lateral:float in [cart.last_side,-cart.last_side,.0]:
+                var place:=start+forward()*1.24+right()*lateral*.91
+                if not w.holding.in_bin(place) and g.clear_position(place) and not w.holding.fields.solid(place) and g.tool_clear(start,place,false):
+                    pad=place
+                    break
+            cart.spill(pad)
     if w.pace!=requested or feet.pull>0.:pad_sprint=false
     stride+=w.player.distance_to(start)*3.5
 

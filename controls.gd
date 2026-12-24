@@ -9,6 +9,9 @@ func select_lens(index:int) -> void:
 
 func finish(_code:int=0) -> void:pass
 func action(key:Key) -> void:
+    if hud.table:
+        table_key(key)
+        return
     if hud.menu=="Farmers":
         if key==KEY_ESCAPE:command("fit_back")
         elif hud.browsing_rails() and key in [KEY_LEFT,KEY_RIGHT]:
@@ -112,7 +115,9 @@ func action(key:Key) -> void:
         KEY_Q,KEY_F1:command("almanac")
         KEY_F4:ramble_open()
         KEY_F2:village_open("Neighbours")
-        KEY_K:plants_open()
+        KEY_K:
+            if state.holding.barrow.pushing and not clock.testing and cam.kind==Cam.Kind.WALK:pack_cabbages()
+            else:plants_open()
         KEY_6:command("bed_method")
         KEY_H:hud.clean=!hud.clean
         KEY_G:command("lens")
@@ -150,7 +155,8 @@ func action(key:Key) -> void:
                 dragging=""
                 previous_tip=Vector2.INF
                 if clock.editable():
-                    cam.jump(state,grove)
+                    if state.holding.barrow.pushing:hud.toast("Park the wheelbarrow before climbing")
+                    else:cam.jump(state,grove)
         KEY_R:
             if hud.resting:command("wake")
             elif hud.context=="house" and not cam.overhead() and not clock.testing:
@@ -161,6 +167,7 @@ func action(key:Key) -> void:
         KEY_E,KEY_ENTER:interact()
 func travel(p:Vector2) -> void:
     if clock.testing:return
+    park_cart(false)
     cam.change(Cam.Kind.WALK,state)
     state.player=p
     state.pace=Vector2.ZERO
@@ -181,6 +188,7 @@ func interact() -> void:
         elif hud.site_valid:paint(hud.aim_point)
         return
     if cam.overhead() or not cam.on_field():return
+    if cam.kind==Cam.Kind.WALK and barrow_use():return
     if hud.at_wardrobe():
         hud.wardrobe_open(true)
         return
@@ -436,6 +444,15 @@ func command(id:String) -> void:
         return
     if id in ["plan","lens","bird","menu"]:hud.tip_left=0.
     if clock.confirm and id not in ["yes","no"]:return
+    if id=="follow" and cam.overhead():
+        hud.following=not hud.following
+        if hud.following:
+            cam.altitude=clampf(cam.altitude,10.,19.)
+            cam.angle=maxf(cam.angle,1.04)
+        return
+    if id.begins_with("roundup_") and cam.overhead() and not clock.testing:
+        round_up(id.trim_prefix("roundup_").to_int(),false)
+        return
     if clock.testing:
         match id:
             "lens":
@@ -443,10 +460,6 @@ func command(id:String) -> void:
                 return
             "plan","bird":
                 hud.plain=id=="bird"
-                return
-            "follow":
-                hud.following=not hud.following
-                if hud.following:cam.altitude=clampf(cam.altitude,10.,19.)
                 return
             "north":hud.following=false
     if id.begins_with("page"):hud.menu=hud.PAGES[id.trim_prefix("page").to_int()]
@@ -512,7 +525,7 @@ func command(id:String) -> void:
         "play":
             if clock.waiting:return
             clock.paused=!clock.paused
-            if not clock.paused and cam.kind==Cam.Kind.PLAN and not state.orders.is_empty():
+            if not clock.paused and cam.overhead() and not state.orders.is_empty():
                 hud.tip_left=0.
                 if clock.testing and state.orders[0]<6*V.COUNT and not clock.reverse:
                     hud.following=true

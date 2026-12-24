@@ -9,6 +9,8 @@ var away:=false
 var activation_frame:=-1
 
 func leave_window() -> void:
+    hud.carry=-1
+    hud.holding_click=false
     if hud.visit:hud.visit.stop_scan()
     hud.scan_down=false
     if away or closing:return
@@ -116,6 +118,24 @@ func scroll(amount:float) -> void:
 
 func _unhandled_input(event:InputEvent) -> void:
     if closing or away:return
+    if hud.table:
+        if event is InputEventKey:
+            var key:=event as InputEventKey
+            if key.pressed and not key.echo:table_key(key.keycode)
+        elif event is InputEventMouseMotion:
+            hud.pointer=(event as InputEventMouseMotion).position
+            if hud.holding_click:hud.mark_to=hud.pointer-hud.table_origin()
+        elif event is InputEventMouseButton:
+            var b:=event as InputEventMouseButton
+            if b.button_index!=MOUSE_BUTTON_LEFT:return
+            var p:=b.position-hud.table_origin()
+            if b.pressed and p.y<86. and p.x>=hud.size.x-189.:finish_table()
+            elif b.pressed and p.y<86. and p.x>=hud.size.x-410.:hud.table_try()
+            elif b.pressed and hud.roundup and hud.roundup.phase==hud.Round.HOME:finish_table()
+            elif not b.pressed or hud.get_rect().has_point(p):
+                hud.table_touch(b.position,b.pressed)
+                if not b.pressed:changed=true
+        return
     if hud.visit and (hud.surveying() or event is InputEventKey):
         inspector_input(event)
         sync_pointer()
@@ -161,7 +181,7 @@ func _unhandled_input(event:InputEvent) -> void:
                 if not cam.overhead() and hud.menu=="" and not clock.confirm:
                     cam.hud_hold=true
                     # Stop any live tool stroke before handing clicks to the HUD.
-                    if owns_mouse or dragging=="work":release_pointer()
+                    if owns_mouse or dragging in ["work","trim"]:release_pointer()
             else:
                 if cam.hud_hold and not cam.free_pointer and not cam.overhead():hud.kit=false
                 cam.hud_hold=false
@@ -216,6 +236,10 @@ func _unhandled_input(event:InputEvent) -> void:
             if b.button_index==MOUSE_BUTTON_LEFT:
                 if cam.kind==Cam.Kind.LENS:
                     if b.pressed:select_lens(cam.optic+1)
+                elif b.pressed and trimmer.cutting.tool:
+                    dragging="trim"
+                    trim_frame(0.)
+                elif b.pressed and barrow_use():return
                 elif b.pressed and hud.packet>=0:
                     if hud.context=="" and cam.on_field():tend_by_hand()
                 elif b.pressed and state.held!=0:

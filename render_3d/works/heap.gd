@@ -4,6 +4,8 @@ func wood(i: int) -> String:
     var pal: PackedStringArray = PackedStringArray(["5C3A21", "6B4423", "4A2F1A", "7A4E2D", "54361C", "734828", "62401E", "4E341C"])
     return pal[i % pal.size()]
 
+var frame_only:=false
+
 func build() -> void:
     var xs: PackedFloat32Array = PackedFloat32Array([-1.14, -1.14, 0.0, 0.0, 1.14, 1.14])
     var zs: PackedFloat32Array = PackedFloat32Array([-0.50, 0.50, -0.50, 0.50, -0.50, 0.50])
@@ -36,6 +38,10 @@ func build() -> void:
         box(Vector3(0.52, y, -0.56), Vector3(0.03, 0.03, 0.03), "9A8450")
     box(Vector3(-0.57, 0.52, 0.57), Vector3(0.10, 0.06, 0.03), "2F5A48")
     box(Vector3(0.57, 0.50, 0.57), Vector3(0.10, 0.06, 0.03), "2A5242")
+    if frame_only:
+        for n:int in 8:
+            box(Vector3(0,.058,n*.121-.424),Vector3(2.24,.066,.11),wood(n))
+        return
     for layer: int in range(6):
         var t: float = float(layer)
         var yL: float = 0.12 + t * 0.15

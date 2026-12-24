@@ -17,6 +17,8 @@ var weather:=Weather.new()
 var rills:=Rills.new()
 var wildlife:=Wildlife.new()
 var ranch:=preload("res://render_3d/ranch.gd").new()
+var trimmer:=preload("res://render_3d/cutting.gd").new()
+var yard_rig:=preload("res://render_3d/muck_yard.gd").new()
 var stock:=preload("res://render_3d/smallholding.gd").new()
 var land:=Land.new()
 var grove:=Grove.new()
@@ -48,6 +50,15 @@ var hold:=.0
 var previous_tip:=Vector2.INF
 var previous_mode:=Walk.Mode.FARM
 
+func park_cart(announce:bool=true)->void:
+    var c:=state.holding.barrow
+    if not c.pushing or clock.testing:return
+    c.pushing=false
+    sound.play_take("barrow_set_down")
+    yard_rig.reset()
+    if announce:hud.toast("Barrow parked   ·   Your load stays in it")
+    changed=true
+
 func choose(t:int) -> void:
     if not clock.editable():return
     hud.packet=-1
@@ -62,6 +73,9 @@ func choose(t:int) -> void:
     if not state.can_use(t):
         hud.toast("Collect this tool from the shed first")
         return
+    park_cart(t==0)
+    trimmer.cutting.tool=trimmer.Cut.NONE
+    trimmer.cutting.reset()
     dragging=""
     cam.free_pointer=false
     cam.end_glance()
@@ -100,6 +114,14 @@ func book_action(id:String) -> void:
         cam.free_pointer=false
         return
     if not near_shed():return
+    if id.begins_with("edge_"):
+        var k:=id.trim_prefix("edge_").to_int()
+        if k not in [1,2,3,4]:return
+        choose(0)
+        trimmer.cutting.tool=k
+        hud.menu=""
+        hud.toast(trimmer.Cut.NAMES[k]+"   ·   "+trimmer.Cut.HINTS[k])
+        return
     var book:=hud.book
     hud.book_notice=""
     if id.begins_with("filter_"):
@@ -145,3 +167,4 @@ func handle_book_key(key:Key) -> void:
             book.page=floori(index/float(book.SIZE))
         KEY_LEFT:book_action("previous")
         KEY_RIGHT:book_action("next")
+var boots_view:=preload("res://render_3d/first_person.gd").new()

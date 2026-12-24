@@ -77,6 +77,11 @@ func collect(surface:PackedInt32Array,rain:int,space:int,t:int)->int:
 
 static func bird(k:int)->bool:return k in [PEAFOWL,HEN,DUCK,GOOSE,TURKEY,QUAIL,PIGEON,GUINEA]
 static func grazes(k:int)->bool:return not bird(k) and k not in [BEE,PIG]
+# Loft birds range and return. A goat or sheep needs gathering. Animals
+# with more weight get a separate steadying step once inside the gate.
+static func heavy(k:int)->bool:return large(k) or k==PIG
+static func urgent(k:int)->bool:return heavy(k) or k in [GOAT,SHEEP]
+static func ranging(k:int)->bool:return k in [PIGEON,GUINEA,PEAFOWL]
 static func nettable(k:int)->bool:return bird(k) or k==RABBIT
 static func large(k:int)->bool:return k in [CATTLE,HORSE,DONKEY,ALPACA,LLAMA,BUFFALO,YAK,CAMEL]
 static func span(k:int)->int:return 1 if k==BEE else (4 if large(k) else 3)

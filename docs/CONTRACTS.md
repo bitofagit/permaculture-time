@@ -1,4 +1,14 @@
-# Mossbeck 0.2.42 simulation notes
+# Mossbeck 0.2.43 simulation notes
+
+## The yard and the time pin
+
+* `sim/barrow.gd` owns material in transit. Raw bedding, mature doses and whole cabbages are exclusive. Keep the manure bit queue in first-in, first-out order. Waiting stock and pen assignments reconcile against the holding ledger. A whole head is `Trade.need(0)` portions. A drag only changes stock on a valid drop. Practice uses its own cart and basket.
+* Jostle integrates travelled distance and caps angular motion by distance. Turning on the spot contributes nothing. At most eight drops persist. Their positions survive a save or time pin. The short roll animation can be recreated without saving a physics body. Run `tests/barrow_stress.gd` to compare transfers with an independent stock model.
+* `sim/roundup.gd` solves steering in the gate frame. Each body contributes a bounded pressure vector. A crouched dog holds position. Three followers adjust spacing behind the lead and file in after her. `ui/yard_table.gd` books a return on the final crossing or third balanced tap. The farm clock waits in the close view. Leaving early discards local positions and preserves an outstanding escape. This is a small gate exercise, separate from full-field drives. The camera borrows the actual location, hiding occluding models temporarily. It does not solve collisions with every yard prop.
+* `water_walk` in `sim/walk.gd` reuses the walk grid with a temporary pen mask. Rebuild the route after layout changes and restoration. Preview caches the site, orientation and layout revision. Render the same polyline used by `in_lane`. Suppression is modelled within 1.8 game metres of a segment. Legacy mobile ducks still have a direct lane.
+* `sim/cutting.gd` keeps a sparse map of verge IDs to cut minutes. Keep the order stable for older saves. Height comes from elapsed time. No daily ticks per tuft are needed. The 24 tufts use shared meshes. Regrowth intervals, cuts and yields are playtest values. Cultivated plants use existing age records. Original orchard apple and scenic woods are protected. Cut planted balsam leaves the bed. It never supplies heap material.
+* The optional barrow and verge records let older farms load. Use a separate slot before moving between versions. The animation, audio takes, crop fragments and cat behaviour are transient. The recording checklist is local to the browser.
+* Regression scripts include `barrow`, `barrow_walk`, `yard_games`, `meadow`, `edges` and `barrow_stress` under `tests/`. Run with Godot 4.6 using `--headless --path . --fixed-fps 30 --script res://tests/edges.gd -- --capture` and an isolated user directory. The standalone stock test only requires `--headless --path . --script res://tests/barrow_stress.gd`.
 
 ## Compost, stocks and replay
 

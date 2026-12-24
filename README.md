@@ -1,4 +1,20 @@
-# P4S · Mossbeck 0.2.42
+# P4S · Mossbeck 0.2.43
+
+## A morning round
+
+**At the shed.** Open the tool list with **I** inside. Pick one of the four tools across the top. Walk towards a marked tuft and hold the left mouse button or right trigger. Try a broad scythe sweep, then a single strimmer pass. The hedge trimmer shapes bramble. Hold the chainsaw on established hazel until the ring closes. Stow with **0**. Look for bracken and long grass by the sheep, bramble and hazel along the track, and the pink Himalayan balsam by the fir. Cut greens and logs go to the farm. Balsam stays separate.
+
+**At the compost bays.** Choose **F9 → Soil & cover → Compost & spreading → Find wheelbarrow**. Walk up to the handles and press **E** to take the barrow and fork. **V** gives a first-person view. After the morning round aim at bedding by the pen entrance and use **E**, click or the right trigger once per forkful. A pigsty can supply both scoops. Return to the left bay to tip and follow the prompts. Check the changing pile over time. Pick up ready compost on the right, spread it at the roots and inspect with **G → 3**. Press **0** to park with the load intact.
+
+**In the cabbage patch.** With an empty barrow, aim at a ripe winter cabbage and press **E**. Or press **K** while wheeling. Drag whole heads between basket and tray, or use left and right on the D-pad to choose a side and confirm to move one. An empty basket and tray allow **P** for a practice crate. These borrowed cabbages stay in the close-up. Take your own heads to the barn entrance and open **K** there to use the shelves. Six fit, the top two ride high. Take a tight bend at speed and watch the load. Use **E** to rescue a runaway. Pip the cat may have other plans for the afternoon.
+
+**At the fold.** Open **F9 → Build → Sheep → Shepherd the flock**. Use **WASD**, click on the ground or steer with the left stick. Move the white ring behind the ewe towards the gold one. **Space** or confirm switches Bracken’s flank. **Q** or D-pad down asks Bracken to lie down or walk on. Watch the last ewe clear the gate. For a different pace choose **Cattle → Practise roundup**. Lean towards the green using A/D, pointer or stick and tap three times as the rings meet. **P** slows the timing. A rehearsal supplies help. In a real escape you bring your own crew. Approach a gate or pick the marker from above. Leaving midway keeps the animal loose.
+
+**At the water.** Open **F9 → Livestock**, dig the duck pond and choose **Place duck house**. Move the outline and turn the gate with **R**. Check the route to the water before committing. Once the house is built, release the ducks. Compare slug pressure along their path with a patch farther away. Both the cattle and sheep enclosures fit in the upper meadow. Start with the suggested positions on a fresh farm.
+
+The [recording book](docs/RECORDING.md) lists the optional WAVs by action. [Simulation notes](docs/CONTRACTS.md) cover the save format and the shortcuts used in the model.
+
+## The bedding cycle
 
 **From pen to plot.** Open **F9 → Livestock** and start with a chicken tractor or pigsty. After the morning rounds open **F9 → Soil & cover → Compost & spreading**. Collect two bedding units and mix a batch. The game turns a batch into three portions in 90 days, or 155 for a winter start. For an immediate experiment, the farm starts with six ordinary portions.
 

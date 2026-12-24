@@ -160,8 +160,12 @@ func livestock(row:PackedInt64Array,j:int,w:W,dt:float)->void:
     var p:=P.site(row)
     var r:=P.span(k)
     var turn:=P.axis(row[P.TURN])
+    # The smallholding rig takes the flock through its gate on release.
+    if k==P.DUCK:
+        for bird:Animal in group:bird.visible=w.holding.release!=w.day()
+        if w.holding.release==w.day():return
     if group.is_empty():
-        for i:int in (7 if k==P.BEE else (3 if P.bird(k) and k!=P.PEAFOWL else 2)):
+        for i:int in (7 if k==P.BEE else (4 if k in [P.DUCK,P.SHEEP] else (3 if P.bird(k) and k!=P.PEAFOWL else 2))):
             var a:=Animal.new()
             a.make(k,i)
             add_child(a)
@@ -221,11 +225,17 @@ func livestock(row:PackedInt64Array,j:int,w:W,dt:float)->void:
         q=q.clamp(Vector2(-r+.79,-r+1.94),Vector2(r-1.48,r-.72))
         if not i:leader=q
         if not i and row[P.LOOSE]:
-            q=Vector2(1.53,r+1.34+.32*sin(u))
+            # An open run gives ranging birds a foraging circuit. Ground
+            # animals stay near their own gate, even at the map boundary.
+            var radius:=2.79 if P.ranging(k) else 1.94
+            q=Vector2(radius*sin(.71*u),r+1.21+.52*cos(u))
+            dip=sin(u)>.2
+            resting=false
             var z:=(Vector2(a.position.x,a.position.z)-p).rotated(turn).y
             airborne=P.bird(k)
             lift=(P.HEIGHTS[row[P.FENCE]]+.51)*maxf(0.,1.-absf(z-r)*.74)
         var target:=p+q.rotated(-turn)
+        target=target.clamp(Vector2(-39,-39),Vector2(39,39))
         a.animate(V.point(target,.012+lift),dt,dip,resting,airborne)
 
 func sync(w:W,g:Grove,dt:float)->void:

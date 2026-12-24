@@ -86,10 +86,12 @@ func plant_command(id:String) -> void:
                 hud.toast("Click nearby or surveyed soil   ·   Hold Z here or X for ideal growth")
             else:
                 if cam.kind==Cam.Kind.LENS:cam.change(Cam.Kind.WALK,state)
+                park_cart(false)
                 if state.held:choose(0)
                 cam.free_pointer=false
                 hud.kit=false
                 if state.mode==Walk.Mode.FARM and hud.packet!=hud.selected:hud.start_stage=0
+                trimmer.cutting.tool=0
                 hud.packet=hud.selected
                 hud.brush=0
                 hud.toast(Garden.cards[hud.packet].title+"   ·   Hold Z here or X for ideal growth   ·   Click or E to plant")

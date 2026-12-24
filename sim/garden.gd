@@ -574,7 +574,7 @@ func local_effect(q:Vector2,id:String,phase:int,t:int,water:Field,temp:float,bit
     var h:=water.patch.holding
     var effect:=0.
     if phase<3 and id in Web.TENDER:
-        var slugs:=h.slugs*.0014 if h.in_lane(q) else (.034 if temp>5. else 0.)
+        var slugs:=h.slugs*.0014 if h.in_lane(q,t) else (.034 if temp>5. else 0.)
         if h.hunting(t,temp) and q.distance_squared_to(h.POOL)<36.:slugs*=.48
         effect-=slugs
     if phase<3 and temp>=10. and id=="winter_cabbage":

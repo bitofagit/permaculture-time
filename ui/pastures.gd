@@ -11,6 +11,15 @@ var watching_build:=false
 var field_suggestion:=-1
 const MAP_SCALE:=4.35
 
+# Two independent suggestions leave a lane between the yards. Recheck
+# on every visit so a changed farm never loses trees to a preset.
+const MEADOWS:Array[Vector2]=[Vector2(-21,0),Vector2(-31,0)]
+func meadow(k:int)->Vector2:
+    if k not in [Pasture.SHEEP,Pasture.CATTLE]:return Vector2.INF
+    var p:Vector2=MEADOWS[int(k==Pasture.SHEEP)]
+    if state.site_issue(k,p,0)!="" or not state.to_clear(k,p,0).is_empty():return Vector2.INF
+    return p
+
 func suggest_site()->void:
     plan_message=""
     # Bounded scan on request only. The displayed pin can always be moved.
@@ -40,6 +49,12 @@ func draft_field(k:int,where:Vector2)->void:
     if n>=0:
         plan_pin=Pasture.site(state.holding.fields.pens[n])
         return
+    var pair:=meadow(k)
+    if pair.is_finite():
+        plan_pin=pair
+        site_turn=0
+        plan_message="Upper meadow   ·   Suggested near the other fold. Move the pin to choose your own site."
+        return
     if where.is_finite():plan_pin=where.round()
     if state.site_issue(k,plan_pin,site_turn)!="":suggest_site()
 
@@ -65,6 +80,15 @@ func pasture_map(o:Vector2)->void:
         draw_rect(Rect2(plan_dot(p)-Vector2(12,9),Vector2(24,18)),Color("b57d56"))
     for p:Vector2 in state.tree_years_at_start:draw_circle(plan_dot(p),4.,Color("719e6c"))
     for p:Vector2 in state.garden.sites:draw_circle(plan_dot(p),2.6,Color("d4c974"))
+    var h:=state.holding
+    var path:=desire_line() if stock_kind==Pasture.DUCK and h.fields.index(Pasture.DUCK)<0 else h.lane(state.minute)
+    for j:int in range(1,path.size()):draw_dashed_line(plan_dot(path[j-1]),plan_dot(path[j]),Color("aecfca"),2.,4.)
+    draw_circle(plan_dot(h.MERE),9.,Color("62bcc3"),h.pond,-1. if h.pond else 2.,true)
+    for k:int in [Pasture.CATTLE,Pasture.SHEEP]:
+        var slot:Vector2=MEADOWS[int(k==Pasture.SHEEP)]
+        if h.fields.index(k)>=0:continue
+        var dims:=Vector2.ONE*Pasture.span(k)*MAP_SCALE
+        draw_rect(Rect2(plan_dot(slot)-dims,dims*2.),Color("daca8c91"),false,1.5)
     for row:PackedInt64Array in state.holding.fields.pens:
         var ext:=Vector2.ONE*Pasture.span(row[Pasture.KIND])*MAP_SCALE
         draw_rect(Rect2(plan_dot(Pasture.site(row))-ext,2.*ext),Color("bb8d54"))
@@ -90,6 +114,7 @@ func fields_view(o:Vector2)->void:
         if slot_id>=0:badge=" ! " if h.fields.pens[slot_id][Pasture.LOOSE] else " • "
         button("pen_kind"+str(i),Rect2(pos,Vector2(138,31)),Pasture.NAMES[i]+badge,k==i,false,15)
     pasture_map(o)
+    if k!=Pasture.BEE:button("pen_practice",Rect2(o+Vector2(40,638),Vector2(282,31)),"Shepherd the flock" if k==Pasture.SHEEP else "Practise roundup",false,false,16)
     var a:=o+Vector2(710,0)
     txt(a+Vector2(0,246),Pasture.HOMES[k],26,SNOW,display)
     note(a+Vector2(0,263),Pasture.TIPS[k],300,PALE,16)
@@ -116,14 +141,15 @@ func fields_view(o:Vector2)->void:
         else:
             var bees:=k==Pasture.BEE
             var label:=Pasture.REPORT[row[Pasture.LAST]]
-            if row[Pasture.LOOSE]:label="One outside the fence!"
-            if row[Pasture.COMPANY]:label+="   ·   Herd nearby"
+            if row[Pasture.LOOSE]:
+                label="Missing   ·   Production paused" if Pasture.urgent(k) else ("Ranging   ·   Back at dawn" if Pasture.ranging(k) else "Loose   ·   Back at dawn")
+            if not row[Pasture.LOOSE] and row[Pasture.COMPANY]:label+="   ·   Herd nearby"
             txt(a+Vector2(0,356),label,16,BRASS,bold)
             if not bees:
                 txt(a+Vector2(0,382),"Cover %d%%   ·   Water %d/4   ·   Out %d"%[row[Pasture.COVER],row[Pasture.WATER],row[Pasture.TRIPS]],16,PALE)
                 choice("pen_care",a+Vector2(0,395),"Refill trough   ·   2 L per mark",301)
                 choice("pen_rest",a+Vector2(0,445),"Resume grazing" if row[Pasture.REST] else "Rest ground",147)
-                var fix:="Call home" if row[Pasture.LOOSE] else ("Raise fence" if row[Pasture.FENCE]==0 else ("Add roof" if row[Pasture.FENCE]==1 and Pasture.nettable(k) else "Inspect"))
+                var fix:="Round up" if row[Pasture.LOOSE] else ("Raise fence" if row[Pasture.FENCE]==0 else ("Add roof" if row[Pasture.FENCE]==1 and Pasture.nettable(k) else "Inspect"))
                 if fix in ["Raise fence","Add roof"] and state.mode==W.Mode.FARM:fix="Fence + · 1 log" if fix=="Raise fence" else "Net · 1 log"
                 choice("pen_fix",a+Vector2(153,445),fix,148)
             choice("pen_sell",a+Vector2(0,493),"Sell %d %s   ·   %d p"%[row[Pasture.GOODS_HELD],Pasture.GOODS[k],row[Pasture.GOODS_HELD]],301)
@@ -140,6 +166,9 @@ func site_overlay()->void:
     var k:=stock_kind
     var issue:=state.site_issue(k,plan_pin,site_turn)
     var losses:=state.to_clear(k,plan_pin,site_turn)
+    if k==Pasture.DUCK:
+        duck_overlay(desire_line())
+        if issue=="" and duck_line.is_empty():issue="Gate blocked   ·   Turn the house or choose another site"
     var price:=Pasture.PRICES[site_roof] if state.mode==W.Mode.FARM else 0
     var logs:=Pasture.cost(k,fence_choice) if state.mode==W.Mode.FARM else 0
     var a:=Vector2(size.x*.5-518,24)
@@ -152,6 +181,8 @@ func site_overlay()->void:
     plate(Rect2(b,Vector2(1036,128)))
     var msg:="Select ground to move the outline. Arrows adjust the site. R turns the entrance."
     if pad_active:msg="Use the direction buttons below to shift the site. Shoulder buttons rotate it."
+    if k==Pasture.DUCK:
+        msg="Duck trail   ·   Hunt slugs within 1.8 m either side   ·   "+("Pond" if state.holding.pond else "Future pond")+"   ·   R turns the gate"
     if not losses.is_empty():
         var what:="1 plant" if losses.size()==1 else "%d plants"%losses.size()
         msg="Flashing red   ·   %s within 50 cm of the foundation will be cleared."%what
@@ -174,3 +205,47 @@ func site_overlay()->void:
     var v:=origin.direction_to(tip)
     draw_arc(tip,19,0,TAU,24,BRASS,3.,true)
     draw_colored_polygon(PackedVector2Array([tip+v*12,tip-v*8+v.orthogonal()*9,tip-v*8-v.orthogonal()*9]),BRASS)
+
+# Cache by placement, never per pixel or per hour. The same metre-space
+# path is used for animation and for the tender-crop slug penalty.
+var duck_key:=""
+var duck_line:=PackedVector2Array()
+func desire_line()->PackedVector2Array:
+    var key:=str(plan_pin,"/",site_turn,"/",state.holding.fields.revision,"/",state.holding.get_instance_id())
+    if key!=duck_key:
+        duck_key=key
+        duck_line=state.water_walk(plan_pin,site_turn)
+    return duck_line
+
+func duck_overlay(path:PackedVector2Array)->void:
+    var h:=state.holding
+    if path.is_empty():return
+    var marks:=PackedVector2Array()
+    var distance:=0.
+    for j:int in range(1,path.size()):distance+=path[j].distance_to(path[j-1])
+    var samples:=ceili(distance/.32)
+    for i:int in samples:
+        var d:=i*.32
+        var a:=h.follow(path,d)
+        var b:=h.follow(path,d+.32)
+        var end:=a.direction_to(b).orthogonal()*h.LANE
+        var v:=PackedVector2Array()
+        for place:Vector2 in [a+end,b+end,b-end,a-end]:
+            v.append(cam.unproject_position(V.point(place,state.water.offset(place)+.25)))
+        draw_colored_polygon(v,Color("7ddac447"))
+        marks.append(cam.unproject_position(V.point(a,state.water.offset(a)+.31)))
+    if marks.size()<2:return
+    draw_polyline(marks,NIGHT,6.,true)
+    draw_polyline(marks,BRASS,2.,true)
+    for j:int in range(0,marks.size()-1,7):
+        var index:=mini(marks.size()-2,j+floori(fposmod(Time.get_ticks_msec()*.005,7.)))
+        var p:=marks[index]
+        var f:=p.direction_to(marks[index+1])
+        draw_polyline(PackedVector2Array([p-f*9.+f.orthogonal()*6.,p,p-f*9.-f.orthogonal()*6.]),BRASS,3.,true)
+    var pond:=cam.unproject_position(Vector3(h.MERE.x,h.bank_y(),h.MERE.y))
+    draw_circle(pond,22.,NIGHT,true,-1,true)
+    draw_circle(pond,19.,Color("72d6cb"),false,2.,true)
+    centre(pond+Vector2(0,6),"~",22,MINT)
+    for p:Vector2 in state.garden.sites:
+        if h.on_path(p,path):
+            draw_circle(cam.unproject_position(V.point(p,.35)),8.,MINT,false,2.,true)

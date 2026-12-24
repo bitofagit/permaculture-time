@@ -47,6 +47,11 @@ func compost_view()->void:
     var active:=h.heap>=0
     var left:=h.batch_days(state.minute)
     var o:=sheet("From pen to plot","FARM LEDGER     /     COMPOST     /     "+("TIMEY-WIMEY" if clock.testing else "THE PRESENT"),"Close")
+    if not clock.testing:
+        if h.barrow.pushing:
+            txt(o+Vector2(536,104),cart_load(),19,MINT,bold)
+        else:
+            button("find_cart",Rect2(o+Vector2(536,67),Vector2(265,45)),"Stop tracking" if find_cart else "Find wheelbarrow",false,false,18)
     var ready:=h.manure_ready
     var reserved:=state.compost_left(false)-state.compost_left()
     var source:="Manure & straw" if h.manure_pairs>0 else "Greens & browns"
@@ -58,6 +63,8 @@ func compost_view()->void:
         "Collect two units of used bedding for one pair of manure and straw.",
         "A batch gives three portions. A winter start takes 155 days, otherwise 90.",
         "One portion covers 1 m². Paint bare soil or feed a growing plant, then press Play."]
+    if not clock.testing:
+        story[0]="Use the pitchfork at a pen gate, or collect two bedding units here."
     for j:int in 3:
         var b:=o+Vector2(42+j*330,171)
         panel(Rect2(b,Vector2(312,337)),TILE,14,EDGE)
@@ -211,3 +218,98 @@ func bed_card(i:int,o:Vector2,lens:bool)->void:
         elif not recent and brush==G.SPREAD:hint="One dose   +2 N    +6 P    +8 K"
         elif clock.estimated():hint="Forecast   ·   approximate growth"
         txt(o+Vector2(17,274),hint,15,BRASS,bold)
+
+# All direction prompts are derived from the same farm points as the
+# scoop hit tests. Both input families retain their remapped Use binding.
+var find_cart:=false
+var cart_prompt:=""
+var cart_detail:=""
+var cart_blocked:=false
+var cart_route:=Vector2.INF
+var cart_label:=""
+var cart_target:=Vector2.INF
+
+func cart_load()->String:
+    var c:=state.holding.barrow
+    if c.heads:return "Cabbages   %d / 6"%c.heads
+    if c.raw:return "Bedding   %d / 2"%c.raw
+    if c.ripe:return "Compost   %d / 3"%c.ripe
+    return "Empty wheelbarrow"
+
+func yard_panel()->void:
+    var h:=state.holding
+    var c:=h.barrow
+    var testing_heap:=clock.testing and cam.focus.distance_to(h.BIN)<2.9 and plain
+    var walking:=cam.kind==Camera.Kind.WALK and cam.view<.06
+    if not testing_heap and not walking:return
+    var nearby:=state.player.distance_to(h.BIN)<4.3
+    var use:=use_label() if pad_active else bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_E))
+    if testing_heap or nearby:
+        var at:=Vector2(35,151)
+        var stage:=h.heap_progress(state.minute)
+        var mix:="Manure & straw" if h.manure_batch else "Garden cuttings"
+        var what:="Left bay empty" if h.heap<0 else mix
+        var detail:="Bring two forkfuls"
+        if h.heap>=0:
+            var phase:String=["Fresh","Warming","Settling","Crumbling","Finishing"][mini(4,floori(5.*stage))]
+            detail="%s   ·   %d days left"%[phase,h.batch_days(state.minute)]
+        elif h.manure_pairs or c.waiting:
+            what="Fresh bedding"
+            detail="%d batches waiting"%h.manure_pairs if h.manure_pairs>1 else ("Ready to mix" if h.manure_pairs else "One more forkful needed")
+        panel(Rect2(at,Vector2(311,174)),DEEP,13,GILT)
+        var flipped:=cam.forward().y>0.
+        txt(at+Vector2(16,27),"COMPOST    /    "+("RIGHT BAY" if flipped else "LEFT BAY"),14,BRASS,caps)
+        txt(at+Vector2(16,57),what,21,SNOW,bold)
+        draw_line(at+Vector2(17,74),at+Vector2(293,74),EDGE,6.)
+        if stage>0.:draw_line(at+Vector2(17,74),at+Vector2(17+276*stage,74),MINT,6.)
+        txt(at+Vector2(16,102),detail,17,PALE)
+        draw_line(at+Vector2(16,118),at+Vector2(293,118),EDGE,1.)
+        txt(at+Vector2(16,147),("Left bay" if flipped else "Right bay")+"   ·   "+free_compost()+" ready to load",18,BRASS,bold)
+    if not walking:return
+    if c.pushing and c.heads:
+        var origin:=Vector2(size.x*.5-104,size.y-213)
+        draw_line(origin,origin+Vector2(208,0),NIGHT,11.)
+        if c.wobble>0.:
+            draw_line(origin,origin+Vector2(c.wobble*208,0),BRASS if c.wobble<.68 else Color("ff7755"),7.)
+    if not c.fallen.is_empty():
+        var lost:=c.fallen[0]
+        for head:Vector2 in c.fallen:
+            if head.distance_to(state.player)<lost.distance_to(state.player):lost=head
+        if not find_cart:
+            cart_route=lost
+            cart_label="Loose cabbage"
+    var to:=c.location if find_cart and not c.pushing else cart_route
+    if to.is_finite() and (find_cart or c.pushing or not c.fallen.is_empty()):
+        var gap:=to-state.player
+        var label:="Wheelbarrow" if not c.pushing and find_cart else cart_label
+        var turn:=Vector2(cam.right().dot(gap),-cam.forward().dot(gap)).normalized()
+        var at:=Vector2(size.x*.5,158.)
+        panel(Rect2(at-Vector2(147,16),Vector2(294,43)),NIGHT,18,GILT)
+        var pivot:=at+Vector2(-121,5)
+        draw_circle(pivot,15.,TILE,true,-1,true)
+        var tip:=pivot+turn*11.
+        var fletch:=pivot-turn*7.
+        draw_colored_polygon(PackedVector2Array([tip,fletch+turn.orthogonal()*6.,pivot-turn*2.,fletch-turn.orthogonal()*6.]),BRASS)
+        centre(at+Vector2(15,12),"%s    %.1f m"%[label,gap.length()],17,SNOW)
+        if gap.length()>2.9:
+            var mark:=V.point(to,1.46)
+            if not cam.is_position_behind(mark):
+                var pos:=cam.unproject_position(mark)
+                if pos.y>197. and pos.y<size.y-194.:
+                    draw_circle(pos,10.,NIGHT,true,-1,true)
+                    draw_circle(pos,8.,BRASS,false,2.4,true)
+    if cart_target.is_finite() and c.pushing and c.ripe and not nearby:
+        compost_ring(V.cell(cart_target),Color("ef906b") if cart_blocked else BRASS)
+    elif cart_target.is_finite():
+        var y:=.28 if not nearby else .96
+        var q:=V.point(cart_target,y)
+        if not cam.is_position_behind(q):
+            var point:=cam.unproject_position(q)
+            draw_circle(point,12.,NIGHT,false,5.,true)
+            draw_circle(point,12.,BRASS,false,2.,true)
+    if cart_prompt!="":
+        var text:="" if cart_blocked else use+"   ·   "
+        text+=cart_prompt
+        var width:=bold.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+54
+        panel(Rect2(size.x*.5-width*.5,size.y-193,width,48),NIGHT,17,GILT)
+        centre(Vector2(size.x*.5,size.y-162),text,19,BRASS if cart_blocked else MINT,bold)
