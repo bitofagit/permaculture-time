@@ -71,8 +71,13 @@ static func height(x: float, z: float) -> float:
     var pad:=maxf(absf(x+6.2)/2.48,absf(z-16.2)/1.93)
     return lerpf(11.24,h,smoothstep(1.,1.57,pad))
 
+# Keep the worn hillside footpath separate from naturally heavy clay.
+# Both restrict drainage, but only the path has a compacted, stony base.
+static func wear(x:float,z:float)->float:
+    return 1.-smoothstep(.83,1.72,absf(x-path(z))+.18*sin(z*2.3))
+
 static func clay(x: float, z: float) -> float:
-    var lane := 1.0-smoothstep(0.83,1.72,absf(x-path(z))+0.18*sin(z*2.3))
+    var lane:=wear(x,z)
     var rill := 0.84*(1.0-smoothstep(0.5,1.85,absf(x-channel(z))))
     return maxf(maxf(lane,rill),0.95*bell(x-4,z+4,6,5))
 

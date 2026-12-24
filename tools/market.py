@@ -67,6 +67,7 @@ def neighbour(kit):
         oval((side*.32,.792,-.126),(.068,.088,.071),skin)
         finish('Sleeve'+str(i),shoulder)
     oval((0,1.585,0),(.192,.211,.183),skin,14,9,.01)
+    cheek_paint(.106,1.545,.026,.020,'a75542' if kit else 'e18b70')
     oval((0,1.639,.051),(.207,.192,.166),hair,12)
     for side in [-1,1]:
         x=.079*side
@@ -74,7 +75,7 @@ def neighbour(kit):
         oval((x,1.595,-.166),(.019,.025,.014),ink)
         oval((x-.005,1.603,-.181),(.006,.006,.005),cream,5)
         bar((x*.62,1.65,-.172),(x*1.43,1.656,-.146),.012,.011,hair)
-        oval((side*.109,1.545,-.141),(.043,.025,.012),'ab5740' if kit else 'e68365')
+        preserve_palette_sequence()
         if not kit:
             oval((side*.115,1.735,-.087),(.11,.085,.107),hair)
             oval((side*.184,1.62,-.046),(.053,.102,.062),hair)

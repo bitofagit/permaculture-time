@@ -160,7 +160,7 @@ func farm() -> void:
 func dry_out(loss:int=45) -> void:
     for i:int in V.COUNT:
         if absorbed[i]==0:continue
-        var lost:=mini(absorbed[i],loss)
+        var lost:=mini(absorbed[i],patch.evaporation(treatment[i],loss) if farming else loss)
         vapour+=lost
         var deep:=mini(maxi(0,absorbed[i]-16000)>>3,400)
         deep=mini(deep,WELL_CAP-aquifer)

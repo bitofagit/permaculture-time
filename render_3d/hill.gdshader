@@ -84,7 +84,7 @@ void fragment(){
   path=max(path,court);
   // Distance to a moving implement, with a crumbling verge and curved ribs.
   vec2 pass_data=texture(tracks,grid).rg;
-  float radius=mix(.78,1.44,smoothstep(.65,.77,pass_data.y));
+  float radius=mix(.78,1.44,smoothstep(.65,.77,pass_data.y))-.57*smoothstep(.89,.98,pass_data.y);
   float inset=pass_data.x*radius-.24;
   float ragged=inset+(rough-.5)*.17+(noise(p*9.)-.5)*.105+(grit-.5)*.064;
   float worked=smoothstep(-.105,.064,ragged)*smoothstep(.004,.048,pass_data.x);
@@ -96,7 +96,11 @@ void fragment(){
   turned*=.73+.39*rough+.31*crumbs;
   vec3 fringe=vec3(.32,.193,.063)*(.54+.77*fleck);
   col=mix(col,fringe,worked*(1.-worked)*2.);
-  col=mix(col,turned,worked);
+  // Composted surface with warm flecks, distinct from furrowed soil.
+  float chips=smoothstep(.65,.84,noise(p*vec2(29.,11.)+rough*2.));
+  vec3 mulch=mix(vec3(.054,.026,.013),vec3(.20,.107,.041),crumbs);
+  mulch+=vec3(.29,.182,.058)*chips;
+  col=mix(col,mix(turned,mulch,smoothstep(.89,.98,pass_data.y)),worked);
   col*=.67+.57*fleck;
   col*=1.-wetness*(.28+soil*.37);
 

@@ -1,6 +1,14 @@
-# P4S · Mossbeck 0.2.28
+# P4S · Mossbeck 0.2.29
 
 A field experiment for Godot 4.6.2. Explore the farm on foot, collect evidence through your goggles and let Nell try a plan in a possible future. The simulation runs locally. Time stops when you leave.
+
+## One bean, four seedbeds
+
+Press **K → Broad Bean → Take seed**. Aim at the worn path through the field gate, then at the grass beside it. Look for a change in the number of sprouts and read the line underneath. Check the moisture line too. Even a strong bed can be too dry today.
+
+Try a pass with the rotavator, or switch to **No-dig** with **6** while holding the seed. Compare with **Z** for this spot and **X** for favourable conditions. Only planting spends compost. In Farm, six portions are available each March. You can reuse a mulched bed. In Ponder, Nell reserves a portion when you queue a new bed. Undo the job to free it.
+
+Move a bean towards established white clover. Gold suggests a possible partner. Coral and a warning mean the roots are too close. See the [field notes](docs/FIELD_NOTES.md) for the garden evidence and a trial you can run from a single pin.
 
 ## Controller, keyboard and journal
 

@@ -80,6 +80,10 @@ func valid_world(raw:PackedByteArray) -> bool:
     var decoded:Variant=bytes_to_var(raw)
     if not decoded is Dictionary:return false
     var data:Dictionary=decoded
+    if data.has("compost"):
+        if not data.compost is PackedInt32Array:return false
+        var compost:PackedInt32Array=data.compost
+        if compost.size()!=2 or compost[0]<0 or compost[1]<0 or compost[1]>G.COMPOST_BATCH:return false
     if data.has("booking") and not W.Trade.valid_booking(data.booking):return false
     if data.has("diary") and not W.Notes.valid(data.diary):return false
     if data.has("home") and not W.Home.valid(data.home):return false
@@ -100,7 +104,7 @@ func valid_world(raw:PackedByteArray) -> bool:
         if not point.is_finite() or maxf(absf(point.x),absf(point.y))>40.:return false
     if len(walk.orders)>120:return false
     for code:int in walk.orders:
-        if code<V.COUNT or code>=(G.PLANT+6*G.TYPES)*V.COUNT:return false
+        if code<V.COUNT or code>=G.JOB_END*V.COUNT:return false
     for k:String in field:
         if typeof(field[k]) in [TYPE_PACKED_INT32_ARRAY,TYPE_PACKED_INT64_ARRAY] and length_of(field[k])!=length_of(schema.field[k]):return false
     if field.roof!=schema.field.roof or field.outlet!=schema.field.outlet:return false
@@ -131,8 +135,11 @@ func valid_record(value:Variant) -> bool:
     if not d.get("world") is PackedByteArray or not d.get("actor") is PackedByteArray:return false
     if not d.get("rate") is int or not d.get("paused") is bool or not d.get("part") is float:return false
     if d.rate not in range(Clock.RATES.size()) or not (d.part>=0. and d.part<1.):return false
-    if not same_shape(d.get("view"),view_schema):return false
+    if not d.get("view") is Dictionary:return false
     var view:Dictionary=d.view
+    # Saves before 0.2.29 always used ordinary planting.
+    if view_schema.has("no_dig") and not view.has("no_dig"):view["no_dig"]=false
+    if not same_shape(view,view_schema):return false
     if view.kind not in range(4) or view.optic not in range(5) or view.layer not in range(4):return false
     if view.packet< -1 or view.packet>=G.TYPES or view.stage not in range(6):return false
     if view.brush<0 or view.brush>=G.PLANT+G.TYPES*6:return false

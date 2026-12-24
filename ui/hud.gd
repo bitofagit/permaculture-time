@@ -320,7 +320,10 @@ func bottom() -> void:
         button("follow",Rect2(a,y+14,164,42),"Following Nell" if following else "Follow Nell",following)
     else:button("lens",Rect2(a,y+14,164,42),"G   Goggles",cam.kind==Camera.Kind.LENS)
     button("plan",Rect2(a+174,y+14,210,42),"P   Survey layers" if clock.testing else "P   Ponder / Plan",cam.kind==Camera.Kind.PLAN and not plain)
-    button("gear",Rect2(a,y+66,164,39),"I   Tool list" if context=="shed" else "Tools   ▴",kit)
+    if (cam.kind==Camera.Kind.WALK and packet>=0) or (cam.kind==Camera.Kind.PLAN and brush>=6):
+        var shortcut:="" if pad_active else "   "+bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_6))
+        button("bed_method",Rect2(a,y+66,164,39),("No-dig" if no_dig else "Direct")+shortcut,no_dig)
+    else:button("gear",Rect2(a,y+66,164,39),"I   Tool list" if context=="shed" else "Tools   ▴",kit)
     button("bird",Rect2(a+174,y+66,210,39),"B   Bird’s-eye",plain or cam.kind==Camera.Kind.BIRD)
 
 func time_span(t:float) -> String:
@@ -473,7 +476,7 @@ func layers() -> void:
         if level>=3:b="Soil   %.1f mm"%(f.absorbed[id]*.001)
     if layer==2 and level>=3:
         var site:=f.patch
-        a=site.texture(id)+"  ·  "+("Worked" if f.treatment[id] else "Intact")
+        a=site.bed_name(id,f.treatment[id])
         b="Roots   %.1f mm"%(f.absorbed[id]*.001)
         plate(Rect2(24,493,246,122))
         txt(Vector2(44,520),site.drain_label(f.drainage[id])+" drainage",17,SNOW,bold)

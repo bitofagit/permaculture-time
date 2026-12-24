@@ -90,6 +90,9 @@ func _initialize() -> void:
     g.advance(w.water,0)
     check(g.ages[1]==age,"deep standing water pauses growth")
     var bed:=Garden.new(false)
+    # The original timing case assumes a prepared bed. In meadow turf
+    # this June sowing now misses that window (see seedbeds.gd).
+    w.water.work(V.cell(Vector2.ZERO),4)
     bed.plant(bean,Vector2.ZERO,0)
     w.water.absorbed[V.cell(Vector2.ZERO)]=8000
     # Allow a cool spell beyond summer before testing harvest on this soil.

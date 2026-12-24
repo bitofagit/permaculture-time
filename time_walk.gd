@@ -41,7 +41,7 @@ func place_actor(data:PackedByteArray) -> void:
 
 func view_state() -> Dictionary:
     return {"kind":cam.kind,"first":cam.first,"yaw":cam.yaw,"pitch":cam.pitch,"mag":cam.mag,"optic":cam.optic,
-        "focus":cam.focus,"angle":cam.angle,"altitude":cam.altitude,"packet":hud.packet,"distance":cam.distance,
+        "focus":cam.focus,"angle":cam.angle,"altitude":cam.altitude,"no_dig":hud.no_dig,"packet":hud.packet,"distance":cam.distance,
         "layer":hud.layer,"brush":hud.brush,"stage":hud.start_stage,"free":cam.free_pointer,
         "visits":clock.preview_count,"previous":previous_mode,"plain":hud.plain,"follow":hud.following,"facing":farmer.rotation.y}
 
@@ -81,6 +81,7 @@ func exit_trial(apply:bool) -> void:
         for key:String in ["first","yaw","pitch","mag","optic","focus","angle","altitude"]:
             cam.set(key,pin_view[key])
         cam.free_pointer=pin_view.free
+        hud.no_dig=pin_view.no_dig
         hud.packet=pin_view.packet
         hud.brush=pin_view.brush
         hud.layer=pin_view.layer

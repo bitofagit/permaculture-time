@@ -113,9 +113,9 @@ func ring(p:Vector2,r:float,c:Color,w:W,wide:bool=false) -> void:
         strip(a,b,.024 if wide else .014,c,w)
         a=b
 
-func link(a:Vector2,b:Vector2,w:W) -> void:
+func link(a:Vector2,b:Vector2,w:W,tone:Color=GOLD) -> void:
     for j:int in 12:
-        strip(a.lerp(b,j/12.),a.lerp(b,(j+.72)/12.),.03,GOLD,w)
+        strip(a.lerp(b,j/12.),a.lerp(b,(j+.72)/12.),.03,tone,w)
 
 func roots(w:W,aim:Vector2,kind:int,enabled:bool,legal:bool,overhead:bool) -> void:
     lines.clear_surfaces()
@@ -130,13 +130,20 @@ func roots(w:W,aim:Vector2,kind:int,enabled:bool,legal:bool,overhead:bool) -> vo
         var p:=g.sites[i]
         if not overhead and aim.distance_to(p)>5.:continue
         var candidate:=false
+        var competing:=false
         if kind>=0 and G.overlap(kind,aim,g.kinds[i],p):
             var a:=G.recipe(kind)
             var b:=G.recipe(g.kinds[i])
             candidate=(a>=0 and g.card(i).id in G.GROUPS[a] and kind!=g.kinds[i]) or (b>=0 and G.cards[kind].id in G.GROUPS[b] and kind!=g.kinds[i])
-        if candidate and legal:link(aim,p,w)
+            var crop:=G.cards[kind]
+            var other:=g.card(i)
+            competing=G.rivals(crop,other,aim.distance_squared_to(p))
+            if crop.id=="broad_bean" and other.id in G.Web.HERBS and g.rules.values[g.rules.WILDLIFE]>0:
+                candidate=true
+        if legal and (candidate or competing):link(aim,p,w,CORAL if competing else GOLD)
         var active:=g.guild[i]>=0
-        ring(p,g.card(i).radius,GOLD if active or candidate else Color("93d8d8ae"),w,active)
+        var tint:=GOLD if active or candidate else Color("93d8d8ae")
+        ring(p,g.card(i).radius,CORAL if competing else tint,w,active or competing)
         if active:
             for j:int in g.sites.size():
                 if i==j or g.kinds[j]==g.kinds[i] or g.stage(j)==0:continue

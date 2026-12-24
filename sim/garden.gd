@@ -21,6 +21,13 @@ const OPEN_SUN:=["tomato","squash","rosemary","sweetcorn","climbing_bean","broad
 const EDGE_CROPS:=["blackcurrant","gooseberry","yorkshire_rhubarb","wild_garlic","alpine_strawberry"]
 const COVER:=["white_clover","alpine_strawberry","wild_garlic","grass","squash"]
 const PLANT:=6
+# Legacy job codes keep their original species and stage. A second band
+# carries the same planting job with one reserved compost portion.
+const BED_OFFSET:=6*TYPES
+const JOB_END:=PLANT+2*BED_OFFSET
+const COMPOST_BATCH:=6
+var compost_year:=0
+var compost_used:=0
 const DRY:=1
 const WET:=2
 const DAMP:=0
@@ -99,6 +106,7 @@ var journal:=0
 # A disposable cache. Rebuild on emergence, canopy closure, harvest and
 # restore. O(n²) on those changes, O(1) per plant in each growing minute.
 var structure:=PackedInt32Array()
+var flower_edge:=PackedByteArray()
 class Profile:
     var mask:=0
     var shaded:=false
@@ -106,6 +114,8 @@ class Profile:
     var covered:=false
     var change:=0
     var partner:=""
+    var flowers:=""
+    var canopy:=""
     var anchor:=-1
     func verdict()->String:
         if crowded:return "Crowded roots. Try a wider gap."
@@ -116,6 +126,11 @@ class Profile:
         if not mask&1:return "Open sky. Try an orchard tree."
         if not mask&2:return "Room for a fruit bush."
         return "Room for low cover."
+
+# Use the same root boundary for the map, the forecast and live growth.
+static func rivals(c:Card,other:Card,distance_squared:float)->bool:
+    var reach:=c.radius+other.radius
+    return (other.band==c.band or (c.id=="broad_bean" and other.band==2)) and distance_squared<.25*reach*reach
 
 func profile(c:Card,p:Vector2,skip:int=-1,future:bool=true)->Profile:
     var plan:=Profile.new()
@@ -129,11 +144,16 @@ func profile(c:Card,p:Vector2,skip:int=-1,future:bool=true)->Profile:
         var reach:=other.radius+c.radius
         var d:=p.distance_squared_to(sites[i])
         if d>reach*reach:continue
-        if other.band==c.band and d<.25*reach*reach:
+        # A bean sown inside a vigorous ground cover still faces root
+        # competition. At its edge the same herb can support pollinators.
+        if rivals(c,other,d):
             plan.crowded=true
             plan.partner=other.title
+        if c.id=="broad_bean" and other.id in Web.HERBS and (future or stage(i)>=3):
+            plan.flowers=other.title
         if other.band==0 and (future or stage(i)>=4) and d<distance and c.band!=0:
             plan.anchor=i
+            plan.canopy=other.title
             distance=d
             plan.shaded=d<other.radius*other.radius
     # Every layer must reach the same tree. A chain of remote companions
@@ -158,8 +178,20 @@ func profile(c:Card,p:Vector2,skip:int=-1,future:bool=true)->Profile:
 
 func refresh_structure()->void:
     structure.resize(sites.size())
+    flower_edge.resize(sites.size())
     for i:int in sites.size():
-        structure[i]=profile(card(i),sites[i],i,false).change if stage(i)>0 else 0
+        var near:=profile(card(i),sites[i],i,false)
+        structure[i]=near.change
+        flower_edge[i]=int(near.flowers!="")
+
+# Existing farm-wide pollen and pest scores remain active. The small
+# local visit effect is capped, requires overlapping bloom and affects
+# only bean flower → pod progress. No stacking or extra nitrogen bonus.
+func visits(near:bool,phase:int,minute:int)->float:
+    if not near or phase!=3 or rules.values[rules.WILDLIFE]==0:return 1.
+    var month:=Season.month(minute)
+    if month<3 or month>8:return 1.
+    return 1.+.06*clampf(web.today[Web.POLLEN]*.01,0.,1.)
 
 
 func _init(with_tree:bool=true) -> void:
@@ -175,7 +207,8 @@ func _init(with_tree:bool=true) -> void:
         journal=0
 
 static func job(kind:int,initial:int) -> int:return PLANT+kind*6+initial
-static func species(code:int) -> int:return floori((code-PLANT)/6.)
+static func with_compost(code:int)->bool:return code>=PLANT+BED_OFFSET and code<JOB_END
+static func species(code:int) -> int:return floori(((code-PLANT)%BED_OFFSET)/6.)
 static func initial_stage(code:int) -> int:return (code-PLANT)%6
 static func recipe(kind:int) -> int:
     for g:int in GROUPS.size():
@@ -297,13 +330,16 @@ func response(i:int,water:Field,minute:int) -> float:
     var cell:=V.cell(sites[i])
     var site:=water.patch
     var base:=site.potential(cell,water.drainage[cell],card(i))
+    var phase:=stage(i)
+    var work:=water.treatment[cell] if water.farming else 0
+    var bed:=site.bed_rate(cell,work,card(i),phase<2)
     var roots:=site.moisture(water.absorbed[cell],water.surface[cell],card(i))
     var air:=water.climate.at(minute,water.weather_seed)
     var local_temp:=air.temp+(site.sun[cell]-.75)*1.8-site.wind[cell]*.7
     var climate:=water.climate.growth(card(i).season,minf(air.temp,local_temp),air.gust*site.wind[cell]*rules.wind(),air.cloud)
     var recovery:=1.-.42*frost[i]/1440.
     var growth:=minf(1.,base*roots*climate*recovery*site.realised(water.weather_seed,cell,minute))
-    return growth*(1.+.01*wildlife(i))*(1.+.01*structure[i])
+    return growth*bed*(1.+.01*wildlife(i))*(1.+.01*structure[i])*visits(flower_edge[i]!=0,phase,minute)
 
 func wildlife(i:int)->int:
     var c:=card(i)
@@ -333,6 +369,7 @@ func develop(i:int,water:Field,start:int,minutes:int) -> void:
         # Keep a rewind or a jump across a weather boundary reproducible.
         var step:=mini(minutes,60-posmod(start,60))
         var air:=water.climate.at(start,water.weather_seed)
+        var prior_frost:=frost[i]
         if ages[i]>=c.levels[1] and air.temp<water.climate.threshold(c.season):
             frost[i]=mini(1440,frost[i]+step*rules.values[rules.FROST])
         elif air.temp>5. and frost[i]>0:
@@ -343,7 +380,20 @@ func develop(i:int,water:Field,start:int,minutes:int) -> void:
         var available:=Season.gain(c.season,start,step,rate(i))
         if available>0 and condition(i,water)==DAMP:
             var factor:=response(i,water,start)
-            var ticks:=available*roundi(factor*1000.)+remainder[i]
+            # Stop on the first whole minute at the next stage. Otherwise
+            # an hourly seek can give a seedling an hour of mature rates
+            # (or the reverse). Season and weather are constant this hour.
+            var scale:=roundi(factor*1000.)
+            var ticks:=available*scale+remainder[i]
+            var remaining:=(c.levels[stage(i)+1]-ages[i])*1000
+            if step>1 and ticks>=remaining:
+                var per_minute:=float(available*scale)/step
+                var duration:=ceili((remaining-remainder[i])/per_minute)
+                if duration<step:
+                    if ages[i]>=c.levels[1] and air.temp<water.climate.threshold(c.season):
+                        frost[i]=mini(1440,prior_frost+duration*rules.values[rules.FROST])
+                    step=duration
+                    ticks=roundi(per_minute*step)+remainder[i]
             remainder[i]=ticks%1000
             var gain:=mini(floori(ticks*.001),c.span()-ages[i])
             if gain>0:
@@ -378,7 +428,7 @@ func advance_today(water:Field,start:int,minutes:int)->void:
         develop(i,water,start,minutes)
         if stage(i)!=was:
             journal|=1<<10
-            if was==0 or (was<4 and stage(i)>=4 and card(i).band==0):update=true
+            if was==0 or (was<4 and stage(i)>=4 and card(i).band==0) or (was<3 and stage(i)>=3 and card(i).id in Web.HERBS):update=true
     if update:refresh()
 
 func pack() -> Array:return [kinds,sites,ages,strain,guild,basket,journal,remainder,vigour,planted_at,frost]

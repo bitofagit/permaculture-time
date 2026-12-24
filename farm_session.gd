@@ -123,6 +123,7 @@ func load_present(key:String) -> bool:
     cam.make_current()
     farmer.rotation.y=view.facing
     previous_mode=view.previous
+    hud.no_dig=view.get("no_dig",false)
     hud.packet=view.packet
     hud.start_stage=view.stage
     hud.layer=view.layer

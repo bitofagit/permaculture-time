@@ -38,6 +38,57 @@ def loft(p,rings,shade,n=9,rough=0,change=0.08,ang=0):
 def oval(p,s,c,n=8,k=5,rough=.04,change=.08):
     w,h,d=s
     loft(p,[(h*sin(t),w*cos(t),d*cos(t)) for t in [-1.48+2.96*i/k for i in range(k+1)]],c,n,rough,change)
+def cheek_paint(cx,cy,rx,ry,shade):
+    """Cut an oval of colour into the actual face, with no raised decal.
+
+    Call immediately after the head oval. Work in its front projection and
+    interpolate the third coordinate on each existing triangle. The skin
+    and paint share edges, depth and lighting even in a side view.
+    """
+    from mathutils.geometry import tessellate_polygon
+    original=[([pts[i] for i in poly],tone) for poly,tone in zip(faces,colors)]
+    clear()
+    def emit(ring,tone):
+        if len(ring)<3:return
+        # Tiny slivers at a clipping plane are not visible at game scale.
+        for j in range(1,len(ring)-1):
+            tri=[ring[0],ring[j],ring[j+1]]
+            if (tri[1]-tri[0]).cross(tri[2]-tri[0]).length_squared>1e-19:
+                face(tri,tone)
+    for poly,tone in original:
+        side=1 if sum(q.x for q in poly)>0 else -1
+        x=side*cx
+        if (max(q.z for q in poly)>-.025 or min(q.x for q in poly)>x+rx
+                or max(q.x for q in poly)<x-rx or min(q.y for q in poly)>cy+ry
+                or max(q.y for q in poly)<cy-ry):
+            face(poly,tone)
+            continue
+        for triangle in tessellate_polygon([poly]):
+            rest=[poly[i] for i in triangle]
+            for j in range(18):
+                if len(rest)<3:break
+                angle=j*pi/9
+                normal=V((cos(angle)/rx,sin(angle)/ry,0))
+                limit=normal.dot(V((x,cy,0)))+1
+                inside,outside=[],[]
+                for k,q in enumerate(rest):
+                    last=rest[k-1]
+                    u=normal.dot(last)-limit
+                    v=normal.dot(q)-limit
+                    if (u>0)!=(v>0):
+                        cut=last.lerp(q,u/(u-v))
+                        inside.append(cut)
+                        outside.append(cut)
+                    (outside if v>0 else inside).append(q)
+                emit(outside,tone)
+                rest=inside
+            emit(rest,shade)
+
+def preserve_palette_sequence():
+    # The former cheek oval consumed two draws per ring point plus one
+    # per side panel. Preserve all subsequent hair, clothing and set seeds.
+    for _ in range(2*8*6+8*5):R.random()
+
 def bar(a,b,w,d,c,n=7):
     a=V(a);b=V(b);axis=(b-a).normalized()
     u=axis.cross(V((0,1,0)) if abs(axis.y)<.95 else V((0,0,1))).normalized()
@@ -219,12 +270,13 @@ def walker(helper):
         for k in range(3): oval((0,.80+k*.144,-.193),(.018,.018,.018),'ad6533',6,3)
     finish("Coat")
     oval((0,1.50,0),(.217,.242,.203),skin,12,6)
+    cheek_paint(.119,1.441,.029,.022,'ae5947' if helper else 'c36b52')
     oval((0,1.53,.064),(.237,.23,.202),'49342b')
     for s in [-1,1]:
         oval((s*.22,1.487,0),(.042,.06,.048),skin)
         oval((s*.087,1.49,-.184),(.022,.035,.021),'252222')
         oval((s*.09,1.50,-.202),(.007,.008,.005),'ffedd4',5,3)
-        oval((s*.13,1.444,-.143),(.048,.029,.021),'bc6144')
+        preserve_palette_sequence()
     oval((0,1.448,-.203),(.043,.04,.047),skin)
     bar((-.035,1.39,-.177),(.035,1.39,-.177),.008,.008,leather,5)
     if helper:

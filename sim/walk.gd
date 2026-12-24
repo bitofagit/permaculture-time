@@ -165,23 +165,51 @@ func pots_free()->int:
     if spare>0:
         var job:=garden.job(Trade.crop(0),Trade.POT_STAGE)
         for code:int in orders:
-            if floori(float(code)/V.COUNT)==job:spare-=1
+            var task:=floori(float(code)/V.COUNT)
+            if task==job or task==job+garden.BED_OFFSET:spare-=1
     return maxi(0,spare)
 
-func grow(kind:int,p:Vector2,stage:int,by_hand:bool) -> bool:
+# A small compost heap supplies six portions each March. A queued
+# planting reserves one but only a successful planting spends it. No
+# mutable reservation counter to unwind on undo, cancellation or a seek.
+func compost_season()->int:
+    return floori((minute/1440.+Season.START_DAY-59.)/365.)
+
+func compost_left(include_orders:bool=true)->int:
+    if mode!=Mode.FARM:return garden.LIMIT
+    var left:=garden.COMPOST_BATCH
+    if garden.compost_year==compost_season():left-=garden.compost_used
+    if include_orders:
+        for code:int in orders:
+            if garden.with_compost(floori(float(code)/V.COUNT)):left-=1
+    return maxi(0,left)
+
+func grow(kind:int,p:Vector2,stage:int,by_hand:bool,mulch:bool=false) -> bool:
+    var cell:=V.cell(p)
+    var spread:=mulch and water.treatment[cell]!=water.patch.MULCH
+    if spread and compost_left(by_hand)<=0:return false
     var pot:=is_pot(kind,stage)
     if pot and (trade.booking.plants<=0 or (by_hand and pots_free()<=0)):return false
     if not practicable(V.cell(p)) or not garden.plant(kind,p,stage,minute):return false
     if pot:
         trade.booking.plants-=1
         garden.ages[-1]=Trade.pot_age()
-    water.tracks.sweep(p,p,3)
+    if spread:
+        if mode==Mode.FARM:
+            if garden.compost_year!=compost_season():
+                garden.compost_year=compost_season()
+                garden.compost_used=0
+            garden.compost_used+=1
+        water.treatment[cell]=water.patch.MULCH
+        water.revision+=1
+    # A planting hole is visual only. It cannot award a hoed bed.
+    water.tracks.sweep(p,p,5 if water.treatment[cell]==water.patch.MULCH else 3)
     if by_hand:note(V.cell(p),3)
     else:garden.journal|=1<<11
     return true
 
 func apply(i:int,t:int,by_hand:bool,tip:Vector2=Vector2.INF,previous:Vector2=Vector2.INF,practice:bool=true) -> bool:
-    if t>=6 and not by_hand:return grow(garden.species(t),V.position_of(i),garden.initial_stage(t),false)
+    if t>=6 and t<garden.JOB_END and not by_hand:return grow(garden.species(t),V.position_of(i),garden.initial_stage(t),false,garden.with_compost(t))
     if t<1 or t>5 or not practicable(i):return false
     if by_hand and (not can_use(t) or not practicable(i)):return false
     if t==4 and mode==Mode.FARM and home.charge<Home.PASS:return false
@@ -231,8 +259,9 @@ func reserved(i:int) -> bool:
     return false
 
 func queue_job(i:int,t:int) -> bool:
-    if t<1 or not practicable(i):return false
+    if t<1 or t>=garden.JOB_END or not practicable(i):return false
     if t>=6:
+        if garden.with_compost(t) and compost_left()<=0:return false
         if mode==Mode.FARM and garden.initial_stage(t)>1:
             if not is_pot(garden.species(t),garden.initial_stage(t)) or pots_free()<=0:return false
         if not garden.allowed(garden.species(t),V.position_of(i)):return false
@@ -359,6 +388,7 @@ func snapshot() -> PackedByteArray:
     var data:={"garden":garden.pack(),"trade":values(trade),"walk":values(self),"field":values(water),"traces":water.tracks.pack()}
     # Optional sections preserve the original garden array layout.
     data["fold"]=1
+    if garden.compost_used:data["compost"]=PackedInt32Array([garden.compost_year,garden.compost_used])
     data["booking"]=trade.booking.pack()
     data["web"]=garden.web.history
     if garden.rules.active:data["scenario"]=garden.rules.values
@@ -422,6 +452,9 @@ func restore(raw:PackedByteArray) -> void:
     else:home=Home.new()
     var crops:Array=all["garden"]
     garden.restore(crops)
+    var ledger_compost:PackedInt32Array=all.get("compost",PackedInt32Array([0,0]))
+    garden.compost_year=ledger_compost[0]
+    garden.compost_used=ledger_compost[1]
     garden.web=garden.Web.new()
     if all.has("web"):
         var records:PackedInt32Array=all.web

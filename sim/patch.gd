@@ -3,14 +3,22 @@ extends RefCounted
 ## are game indices (0..1), not laboratory measurements or weather readings.
 const V:=preload("res://sim/valley.gd")
 var clay:=PackedFloat32Array()
+enum { TURF, PATH, BANK, BARE }
+const MULCH:=5 # field treatment only, never the hose tool ID
+const BEDS:=["","Dug soil","Raked bed","Hoed row","Rotavated soil","No-dig bed"]
+var ground:=PackedByteArray()
 var sun:=PackedFloat32Array()
 var wind:=PackedFloat32Array()
 
 func _init() -> void:
+    ground.resize(V.COUNT)
     for data:PackedFloat32Array in [clay,sun,wind]:data.resize(V.COUNT)
     for i:int in V.COUNT:
         var p:=V.position_of(i)
         clay[i]=V.clay(p.x,p.y)
+        if V.wear(p.x,p.y)>=.48:ground[i]=PATH
+        elif clay[i]>.68:ground[i]=BANK
+        elif p.distance_squared_to(V.BARN)<25.:ground[i]=BARE
         # South faces downhill (-Z). Flat and north-facing ground gets less light.
         var rise:=V.height(p.x,p.y+1.)-V.height(p.x,p.y-1.)
         sun[i]=clampf(.88+.26*rise,.46,1.)
@@ -80,3 +88,32 @@ static func realised(seed_value:int,i:int,minute:int) -> float:
     var season_roll:=posmod(hash(Vector2i(seed_value,period)),101)
     var local_roll:=posmod(hash(Vector3i(i,period,seed_value)),101)
     return .86+.002*season_roll+.0008*local_roll
+
+# Relative establishment rates for play, not germination probabilities.
+# The host terrain is immutable, while working a bed changes its cover.
+# Young roots compete most with intact turf. The existing clay, wind,
+# shade, frost and moisture terms are applied separately, exactly once.
+func bed_name(i:int,work:int)->String:
+    if work==MULCH and ground[i]==PATH:return "Mulched path"
+    if work in [1,2,3,4] and ground[i]==PATH:return "Worked path"
+    if work>0 and work<BEDS.size():return str(BEDS[work])
+    return str(["Meadow grass","Stony path","Clay bank","Bare soil"][ground[i]])
+
+func bed_rate(i:int,work:int,crop:KitchenGarden.Card,young:bool)->float:
+    if ground[i]==PATH:
+        if work==4:return .82
+        if work in [1,2,3]:return .69
+        return .53 if work==MULCH else .42
+    if work==4 or work==MULCH:return 1.
+    if work==3:return .97
+    if work==1:return .92
+    if work==2:return .86 if young else .96
+    if ground[i]!=TURF or crop.id=="grass":return 1.
+    if crop.id in ["white_clover","dandelion","nettle","bracken","reed","water_mint"]:return .88 if young else .98
+    if crop.perennial:return .78 if young else .97
+    return .66 if young else .93
+
+# Mulch reduces only evaporative losses. It cannot add water or cure
+# compaction. Use integer mL in live, time-lapse and local projections.
+static func evaporation(work:int,loss:int)->int:
+    return roundi(loss*.72) if work==MULCH else loss

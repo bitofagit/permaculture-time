@@ -20,7 +20,7 @@ void vertex(){
    vec2 blade=VERTEX.xz/(1.+.39*tip);
    vec3 root=(MODEL_MATRIX*vec4(blade.x,0.,blade.y,1.)).xyz;
    vec2 pass_data=textureLod(tracks,(root.xz+40.5)/81.,0.).rg;
-   float radius=mix(.78,1.44,smoothstep(.65,.77,pass_data.y));
+   float radius=mix(.78,1.44,smoothstep(.65,.77,pass_data.y))-.57*smoothstep(.89,.98,pass_data.y);
    float verge=pass_data.x*radius-.24;
    float cut=max(smoothstep(-.11,.045,verge),1.-smoothstep(.18,.48,distance(root.xz,preview_site)));
    if (UV.x>.5) {

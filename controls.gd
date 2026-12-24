@@ -80,6 +80,7 @@ func action(key:Key) -> void:
         KEY_F4:ramble_open()
         KEY_F2:village_open("Neighbours")
         KEY_K:plants_open()
+        KEY_6:command("bed_method")
         KEY_H:hud.clean=!hud.clean
         KEY_G:command("lens")
         KEY_P:command("plan")
@@ -209,7 +210,9 @@ func paint(q:Vector2) -> void:
             hud.toast(reason)
             return
     var first:=state.orders.is_empty()
-    if not clock.paint(id,hud.brush):
+    var task:=hud.brush
+    if task>=6 and hud.needs_compost(id):task+=Garden.BED_OFFSET
+    if not clock.paint(id,task):
         if not clock.editable():hud.toast("Pause or wait for the timeline")
         elif not state.practicable(id):hud.toast("Choose clear ground away from structures")
         elif not state.known_plot(id,hud.brush):hud.toast("Survey that ground through the goggles first")
@@ -295,6 +298,12 @@ func scrub(x:float,fine:bool) -> void:
 
 func command(id:String) -> void:
     if id=="block" or id=="":return
+    if id=="bed_method":
+        if hud.menu=="" and seed_selected() and not clock.confirm and not hud.growing:
+            hud.no_dig=not hud.no_dig
+            hud.tip_left=0.
+            last_tile=-1
+        return
     if id=="remap" or hud.menu=="Bindings":
         hud.binding_command(id)
         return

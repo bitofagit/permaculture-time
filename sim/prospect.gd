@@ -24,8 +24,14 @@ var origin:=0
 var season_end:=0
 
 var wind_factor:=1.
+var bed_name:=""
+var treatment:=0
+var budget:=PackedInt32Array()
+var young_rate:=1.
+var settled_rate:=1.
+var flower_help:=1.
 
-func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,index:int=-1,raised_age:int=0) -> void:
+func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,index:int=-1,raised_age:int=0,where:Vector2=Vector2.INF,mulch:bool=false) -> void:
     annual=not card.perennial
     origin=now
     season_end=now+365*DAY
@@ -40,16 +46,28 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
         multiplier=garden.rate(index)*.1
         season_end=garden.planted_at[index]+365*DAY
     first=card.stage_at(initial_age)
+    # X uses only the calendar, starting age and scenario pace. Z also
+    # takes local neighbours into account at the actual planting point.
+    var ideal_speed:=garden.rules.speed(card.is_tree,card.perennial) if garden else 1
     if garden:multiplier*=1.+.01*garden.rules.values[garden.rules.WILDLIFE]*garden.web.effect(card.id,first,card.is_tree)
     if garden:
         # The forecast freezes current neighbours for this quick preview.
         # A time trial, by contrast, lets canopies actually close.
-        var effect:=garden.structure[index] if index>=0 else garden.profile(card,G.V.position_of(i),-1,false).change
-        multiplier*=1.+.01*effect
+        if not where.is_finite():where=garden.sites[index] if index>=0 else G.V.position_of(i)
+        var near:=garden.profile(card,where,index,false)
+        multiplier*=1.+.01*near.change
+        # Freeze present blooms and measured flight for the pod interval.
+        # Live play resamples weather and neighbours through the season.
+        if first<=3:flower_help=garden.visits(near.flowers!="",3,now)
     phase_start=card.phase(initial_age)
     var site:=water.patch
     var drain:=water.drainage[i]
     var potential:=site.potential(i,drain,card)
+    treatment=water.treatment[i] if water.farming else 0
+    if mulch and index<0:treatment=site.MULCH
+    bed_name=site.bed_name(i,treatment)
+    young_rate=site.bed_rate(i,treatment,card,true)
+    settled_rate=site.bed_rate(i,treatment,card,false)
     location="%s  ·  %s  ·  %s"%[site.texture(i),site.light(i),site.breeze(i)]
     roots="Roots %.1f mm  ·  %s drainage"%[water.absorbed[i]*.001,site.drain_label(drain).to_lower()]
     var current:=water.climate.at(now,water.weather_seed)
@@ -63,8 +81,16 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
     elif site.sun[i]<.62:advice="Shade  ·  compare a brighter site"
     elif site.wind[i]>.65:advice="Wind  ·  look for shelter"
     else:advice="Roots moist  ·  watch for dry spells"
+    # Integrate the two root phases once, in equivalent growth ticks.
+    # Later steps can skip whole months without charging the stronger
+    # seedling penalty to a mature transplant, or repeating flower help.
+    var cumulative:=0.
     for k:int in 6:
-        best.append(S.target(card.season,now,ceili(maxi(0,card.levels[k]-initial_age)/multiplier)))
+        best.append(S.target(card.season,now,ceili(float(maxi(0,card.levels[k]-initial_age))/ideal_speed)))
+        if k>first:
+            var need:=card.levels[k]-maxi(card.levels[k-1],initial_age)
+            cumulative+=need/((young_rate if k<=2 else settled_rate)*(flower_help if k==4 else 1.))
+        budget.append(ceili(cumulative))
     early=project(water,i,card,potential,1)
     late=project(water,i,card,potential,-1)
     lean=site.wind[i]*.14
@@ -72,7 +98,7 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
     for k:int in 6:
         # An early shortage has a greater effect on shoots than on the final plant.
         var stress:=(1.-start_water)*.11/maxf(1.,k-first)
-        var projected:=site.stature(potential*(1.-stress))
+        var projected:=site.stature(potential*(1.-stress)*(young_rate if k<=2 else lerpf(young_rate,settled_rate,.72)))
         var grown:=float(initial_age)/maxi(1,card.levels[k]) if index>=0 else 0.
         sizes.append(lerpf(projected,health,clampf(grown,0.,1.)))
         if at_risk(k) and (early[k]<0 or early[k]>season_end):
@@ -90,7 +116,7 @@ func project(water:G.Field,i:int,card:G.Card,potential:float,scenario:int) -> Pa
     result.resize(6)
     result.fill(origin)
     var k:=first+1
-    var age:=initial_age
+    var age:=0
     var t:=origin
     var soil:=water.absorbed[i]
     var pool:=water.surface[i]
@@ -108,8 +134,8 @@ func project(water:G.Field,i:int,card:G.Card,potential:float,scenario:int) -> Pa
         var temp:=Climate.normal(t)+scenario*3.
         speed=rate*Climate.growth(card.season,temp,water.patch.wind[i]*(23.-scenario*7.)*wind_factor,.4-scenario*.25)
         var ticks:=floori(S.gain(card.season,t,DAY,10)*speed*wet)
-        while k<6 and age+ticks>=card.levels[k]:
-            result[k]=S.target(card.season,t,ceili((card.levels[k]-age)/(speed*wet)))
+        while k<6 and age+ticks>=budget[k]:
+            result[k]=S.target(card.season,t,ceili((budget[k]-age)/(speed*wet)))
             k+=1
         age+=ticks
         t+=DAY
@@ -123,7 +149,7 @@ func project(water:G.Field,i:int,card:G.Card,potential:float,scenario:int) -> Pa
             rain+=melt
             snow-=melt
         var soak:=mini(pool+rain,drain*(144+scenario*12))
-        var loss:=72*Climate.evaporation(temp,18.-scenario*5.,.5,.35)
+        var loss:=water.patch.evaporation(treatment,72*Climate.evaporation(temp,18.-scenario*5.,.5,.35))
         soil=clampi(soil+soak-loss,0,24000)
         pool=0
     # Extend with a seasonal envelope. Dry or frozen weeks in the
@@ -133,5 +159,5 @@ func project(water:G.Field,i:int,card:G.Card,potential:float,scenario:int) -> Pa
     # Jump whole months for perennials, using the recent water response.
     # A missing upper bound means the poorer season has stalled.
     for j:int in range(k,6):
-        result[j]=-1 if steady<.01 else S.target(card.season,t,ceili((card.levels[j]-age)/(rate*steady)))
+        result[j]=-1 if steady<.01 else S.target(card.season,t,ceili((budget[j]-age)/(rate*steady)))
     return result

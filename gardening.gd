@@ -37,6 +37,8 @@ func plant_key(key:Key) -> void:
         KEY_K,KEY_ESCAPE:plant_command("shut")
         KEY_E,KEY_ENTER,KEY_KP_ENTER:
             if not hud.log_open:plant_command("carry")
+        KEY_6:
+            if not hud.log_open:plant_command("carry_mulch")
         KEY_J:plant_command("pages" if hud.log_open else "journal")
         KEY_RIGHT:plant_command("next")
         KEY_LEFT:plant_command("prev")
@@ -63,11 +65,11 @@ func plant_command(id:String) -> void:
     if id=="study" or hud.study:
         hud.study_command(id)
         return
-    if id=="shut" or id=="carry":
+    if id in ["shut","carry","carry_mulch"]:
         hud.menu=""
         hud.hits.clear()
         hud.specimen_view.show_plant(-1)
-        if id=="carry":
+        if id!="shut":
             hud.clean=false
             if state.mode==Walk.Mode.FARM and hud.start_stage==Goods.POT_STAGE:
                 hud.start_stage=0
@@ -86,6 +88,8 @@ func plant_command(id:String) -> void:
                 hud.packet=hud.selected
                 hud.brush=0
                 hud.toast(Garden.cards[hud.packet].title+"   ·   Hold Z here or X for ideal growth   ·   Click or E to plant")
+            hud.no_dig=id=="carry_mulch"
+            if hud.no_dig:hud.toast("No-dig   ·   Cardboard and compost around a planting hole")
         return
     if id=="stage" and state.mode!=Walk.Mode.FARM:hud.start_stage=(hud.start_stage+1)%6
     if id=="journal":hud.log_open=true
@@ -113,7 +117,11 @@ func blocked(p:Vector2,kind:int,planning:bool) -> String:
     if state.garden.sites.size()>=Garden.LIMIT:return "Garden full   ·   Harvest an annual first"
     if state.garden.nearest(p,.69)>=0:return "Already planted   ·   Leave room for roots"
     var id:=V.cell(p)
+    var centre:=V.position_of(id)
+    if V.paved(centre):return "Flagstones   ·   Find soil beyond the yard"
+    if centre.y>26. and absf(centre.y-V.lane(centre.x))<1.55:return "Cart track   ·   Keep the lane clear"
     if not state.garden.allowed(kind,p) or not state.practicable(id):return "Find clear, open ground"
+    if hud.needs_compost(id) and state.compost_left()==0:return "Compost used up   ·   Switch to direct planting"
     if not planning:
         return "" if grove.tool_clear(state.player,p,false) else "Move closer to clear soil"
     if state.reserved(id):return "Seed queued here   ·   Play to watch Nell"
@@ -158,7 +166,7 @@ func preview_hold(key:Key) -> void:
     else:
         var stage:=Garden.initial_stage(hud.brush) if cam.overhead() else hud.start_stage
         var raised:=Goods.pot_age() if state.is_pot(kind,stage) else 0
-        hud.prospect=hud.Prospect.new(state.water,V.cell(hud.aim_point),Garden.cards[kind],state.minute,stage,state.garden,-1,raised)
+        hud.prospect=hud.Prospect.new(state.water,V.cell(hud.aim_point),Garden.cards[kind],state.minute,stage,state.garden,-1,raised,hud.aim_point,hud.no_dig)
     var height:=Garden.cards[kind].height
     hud.inset=planted or cam.overhead() or height>1.38 or height<.52 or not cam.first
     if hud.inset:hud.specimen_view.show_plant(kind)
@@ -211,10 +219,10 @@ func tend_by_hand() -> void:
     if hud.packet<0 or not clock.editable():return
     var p:=hud.aim_point
     var before:=g.journal
-    if not hud.can_sow or blocked(p,hud.packet,false)!="" or not state.grow(hud.packet,p,hud.start_stage,true):
+    if not hud.can_sow or blocked(p,hud.packet,false)!="" or not state.grow(hud.packet,p,hud.start_stage,true,hud.no_dig):
         hud.toast(hud.seed_hint if hud.seed_hint!="" else "Leave room for the next seed")
         return
-    clock.remember(["plant",hud.packet,p,hud.start_stage])
+    clock.remember(["plant",hud.packet,p,hud.start_stage,hud.no_dig])
     var pot:=state.is_pot(hud.packet,hud.start_stage)
     if state.mode==Walk.Mode.FARM and (not pot or state.pots_free()==0):hud.start_stage=0
     sound.play("stake")

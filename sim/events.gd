@@ -57,7 +57,8 @@ func replay(tick:int,until:float) -> void:
                 var kind:int=a[1]
                 var spot:Vector2=a[2]
                 var stage:int=a[3]
-                state.grow(kind,spot,stage,true)
+                var compost:bool=a[4] if a.size()>4 else false
+                state.grow(kind,spot,stage,true,compost)
             "pick":
                 var plant:int=a[1]
                 state.garden.harvest(plant)

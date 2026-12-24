@@ -6,7 +6,7 @@ extends RefCounted
 const V:=preload("res://sim/valley.gd")
 const PPM:=12
 const SIDE:=V.N*PPM
-const RADII:Array[float]=[0.,.54,.66,.46,1.2]
+const RADII:Array[float]=[0.,.54,.66,.46,1.2,.63]
 const MARGIN:=.24
 var pixels:=Image.create(SIDE,SIDE,false,Image.FORMAT_RG8)
 var version:=0

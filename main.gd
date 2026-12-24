@@ -473,7 +473,11 @@ func verify_files(run:int,reading:bool) -> void:
         cam.first=true
         cam.yaw=.35
         state.trade.accept(0)
-        ok=state.grow(20,Vector2(1,12),0,true) and state.garden.harvest(0)==25
+        # This save fixture needs a harvestable cabbage after a year.
+        # Unprepared turf now competes through the seedling stage.
+        hud.no_dig=true
+        ok=state.grow(20,Vector2(1,12),0,true,true) and state.garden.harvest(0)==25
+        ok=ok and state.compost_left()==5
         ok=ok and save_present("one")
         command("trial")
         clock.days(365)
@@ -497,6 +501,7 @@ func verify_files(run:int,reading:bool) -> void:
     print("FARM DIGEST ",Files.digest(state.snapshot()).hex_encode())
     if reading and ok:
         ok=load_present("before") and state.minute==627 and state.garden.stage(1)==0
+        ok=ok and hud.no_dig and state.compost_left()==5 and state.water.treatment[V.cell(Vector2(1,12))]==state.water.patch.MULCH
         ok=ok and load_present("after") and state.minute==526227 and state.trade.pennies==0
         ok=ok and load_present("one") and state.garden.basket[0]==25 and state.minute==627
     print("CHECK ", "PASS" if ok else "FAIL", " farm ", "reload" if reading else "write")

@@ -149,6 +149,7 @@ func network_action(id:String) -> void:
                 return
             state.garden.basket[apple]-=1
             h.swap=year
+            hud.no_dig=false
             hud.packet=Garden.ids["broad_bean"]
             hud.start_stage=1
             hud.news="Seed swap   ·   One broad bean start selected. Plant with E."

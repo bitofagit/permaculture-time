@@ -68,6 +68,13 @@ var forest_open:=false
 var entry:=0
 var crop_focus:=-1
 var can_sow:=false
+var no_dig:=false
+
+func needs_compost(i:int)->bool:
+    return no_dig and state.water.treatment[i]!=state.water.patch.MULCH
+
+func heap_label()->String:
+    return str(state.compost_left())+" left" if state.mode==W.Mode.FARM else "unlimited"
 
 func _ready() -> void:
     super()
@@ -142,14 +149,21 @@ func book_view() -> void:
     if state.mode!=W.Mode.FARM:
         button("stage",Rect2(o+Vector2(664,400),Vector2(368,38)),"Stage %d   ·   %s    ▸"%[start_stage,card.labels[start_stage]])
     else:txt(o+Vector2(664,424),"Hold Z for this patch   ·   X for ideal",17,MINT,bold)
-    button("carry",Rect2(o+Vector2(664,452),Vector2(368,52)),("Plan planting" if cam.overhead() else ("Take seed" if start_stage==0 else "Take plant"))+"     E",true)
+    button("carry",Rect2(o+Vector2(664,452),Vector2(174,52)),("Plan" if cam.overhead() else ("Take seed" if start_stage==0 else "Take plant"))+"     E",true)
+    button("carry_mulch",Rect2(o+Vector2(848,452),Vector2(184,52)),"No-dig  ·  "+heap_label(),false,false,16)
     panel(Rect2(o+Vector2(32,527),Vector2(1003,103)),TILE,15)
     var group:=-1
     for j:int in 5:
         if card.id in G.GROUPS[j]:
             group=j
             break
-    if group>=0:
+    if hits["carry_mulch"].has_point(pointer):
+        txt(o+Vector2(53,564),"No-dig   ·   one compost portion per new bed",20,BRASS,bold)
+        txt(o+Vector2(53,600),"Cover grass with card and compost. Leave a planting hole. Fresh supply in March.",17,SNOW)
+    elif card.id=="broad_bean":
+        txt(o+Vector2(53,564),"Broad beans   ·   leave a sunny gap",20,BRASS,bold)
+        txt(o+Vector2(53,600),"Try clover at the edge. The Orchard Trinity bonus goes to the apple.",18,SNOW)
+    elif group>=0:
         var group_name:String=G.NAMES[group]
         txt(o+Vector2(53,565),group_name+"    ·    %.1f× growth    ·    +%d harvest"%[G.MULT[group]*.1,G.BONUS[group]],20,BRASS,bold)
         var label:=PackedStringArray()
@@ -248,7 +262,7 @@ func planting_overlay() -> void:
     if ghost_kind<0 or cam.is_position_behind(gem):return
     var pt:=cam.unproject_position(gem)
     if can_sow:
-        plant_section()
+        plant_section(pt)
         var pulse:=sin(Time.get_ticks_msec()*.004)*.5+.5
         var shine:=pt+Vector2(9,-11) if not cam.overhead() else pt+Vector2(6,-7)
         for i:int in range(6,0,-1):
@@ -289,7 +303,7 @@ func outlook_panel(pt:Vector2) -> void:
     var lift:=177. if inset else 0.
     var y:=clampf(pt.y-185.,100.+lift,size.y-(484. if clock.testing else 356.))
     var o:=Vector2(x,y)
-    panel(Rect2(o-Vector2(0,lift),Vector2(352,207+lift)),Color("0b2426f4"),18,Color(accent,.78))
+    panel(Rect2(o-Vector2(0,lift),Vector2(352,(207 if ideal else 231)+lift)),Color("0b2426f4"),18,Color(accent,.78))
     if inset:
         var c:=o+Vector2(176,-81)
         draw_circle(c,77.,Color("eadfbf"),true,-1,true)
@@ -311,6 +325,9 @@ func outlook_panel(pt:Vector2) -> void:
     var note:="Best case from today" if ideal else prospect.advice
     if not ideal and prospect.at_risk(seed_stage):note="Harvest at risk" if examining else "Try another spot or planting date"
     txt(o+Vector2(20,190),note,15,accent)
+    if not ideal:
+        var rate:=prospect.young_rate if seed_stage<2 else prospect.settled_rate
+        txt(o+Vector2(20,214),prospect.bed_name+"   ·   "+("Clear roots" if rate>=.97 else "Root competition" if prospect.bed_name=="Meadow grass" else "Root restriction"),15,BRASS)
 
 func study_command(id:String) -> void:
     match id:
@@ -471,23 +488,81 @@ func forest_guide(o:Vector2)->void:
     button("mix_next",Rect2(o+Vector2(256,555),Vector2(111,46)),"Next")
     draw_multiline_string(ui,o+Vector2(418,569),"Choose a plant to open its card. Aim on the farm to see the three layers at that spot. Try one change at a time.",HORIZONTAL_ALIGNMENT_LEFT,610.,19,3,MINT)
 
-func plant_section()->void:
+# A five-sprout judgement of this bed if watered. Keep passing weather
+# separate, so a dry morning doesn't turn every possible site red. Read
+# the same seasonal, soil and root terms as Z. Never run a year per frame.
+func sprout(at:Vector2,colour:Color)->void:
+    draw_line(at,at+Vector2(0,-12),colour,2.,true)
+    for side:float in [-1.,1.]:
+        var joint:=at+Vector2(0,-7 if side<0 else -11)
+        var tip:=joint+Vector2(10.*side,-7)
+        draw_colored_polygon(PackedVector2Array([joint,joint+Vector2(2.*side,-5),tip,joint+Vector2(7.*side,-1)]),colour)
+    draw_line(at+Vector2(-5,1),at+Vector2(5,1),colour,1.7,true)
+
+func plant_section(pt:Vector2)->void:
     if growing or cam.kind==Camera.Kind.LENS:return
     var g:=state.garden
     var card:=G.cards[ghost_kind]
     var plan:=g.profile(card,aim_point)
-    var pos:=Vector2(30,166)
-    if cam.overhead():pos=Vector2(290,173)
-    var r:=Rect2(pos,Vector2(293,208))
-    # A passive preview must never swallow the click that plants the seed.
-    panel(r,NIGHT,12,GILT)
-    txt(pos+Vector2(15,28),"AT MATURITY",14,BRASS,caps)
-    txt(pos+Vector2(203,29),"%+d%%"%plan.change if plan.change else "even",18,MINT if plan.change>=0 else BRASS,bold)
-    for i:int in 3:
-        var p:=pos+Vector2(21,56+29*i)
-        var present:=bool(plan.mask&(1<<i))
-        draw_circle(p,6.,BRASS if i==card.band else (MINT if present else DIM),present,-1. if present else 1.3,true)
-        txt(p+Vector2(17,6),G.STRATA[i],17,SNOW,bold)
-        txt(p+Vector2(163,6),"Proposed" if i==card.band else ("In reach" if present else "Open"),16,BRASS if i==card.band else MINT,ui)
-    draw_line(pos+Vector2(17,135),pos+Vector2(274,135),EDGE)
-    draw_multiline_string(ui,pos+Vector2(16,161),plan.verdict(),HORIZONTAL_ALIGNMENT_LEFT,260.,17,2,SNOW)
+    var live:=g.profile(card,aim_point,-1,false)
+    var f:=state.water
+    var site:=f.patch
+    var i:=V.cell(aim_point)
+    var method:=site.MULCH if no_dig else f.treatment[i]
+    var initial:=G.initial_stage(brush) if cam.overhead() else start_stage
+    var start_rate:=site.bed_rate(i,method,card,initial<2)
+    var score:=site.potential(i,f.drainage[i],card)*start_rate*(1.+.01*live.change)
+    var grade:=1+int(score>=.36)+int(score>=.56)+int(score>=.71)+int(score>=.84)
+    var tint:=Color("ffab87") if grade<=2 else (BRASS if grade==3 else Color("bde3a2"))
+    var verdict:=str(["","Poor","Tough","Fair","Good","Strong"][grade])
+    var bed:=site.bed_name(i,method)
+    var why:="Roots have room to spread."
+    if site.ground[i]==site.PATH:why="Stones and hard soil restrict roots."
+    elif method==site.MULCH:why="Fewer weeds. Moisture lasts longer."
+    elif method==4:why="Loose soil. Less grass to fight."
+    elif method in [1,2,3]:why="Fewer weeds in the prepared soil."
+    elif site.ground[i]==site.TURF and card.id!="grass":why="Grass competes for water and space."
+    elif site.ground[i]==site.BANK:why="Slow drainage. Watch for puddles."
+    var advice:="Clear of close neighbours."
+    if plan.crowded:advice=plan.partner+" too close. Move out."
+    elif plan.shaded and card.id in G.OPEN_SUN:advice=plan.canopy+" casts shade. Try the edge."
+    elif plan.flowers!="" and g.rules.values[g.rules.WILDLIFE]>0:
+        advice=plan.flowers+" may draw bees at bloom."
+    elif plan.change>0:advice="Low cover and shelter help here."
+    elif card.id=="broad_bean" and g.rules.values[g.rules.WILDLIFE]>0:advice="Try clover at the edge for bees."
+    elif plan.mask==7:advice="Three layers within reach."
+    var status:="Roots moist"
+    var air:=f.climate.at(state.minute,f.weather_seed)
+    if f.surface[i]>card.maximum:status="Waterlogged"
+    elif air.temp<=0.:status="Frost"
+    elif G.Season.factor(card.season,state.minute)==0:status="Dormant"
+    elif f.absorbed[i]<card.minimum:status="Dry · needs rain"
+    var pos:=Vector2(28,155) if not cam.overhead() else Vector2(291,170)
+    # Flip across the map when the pointer would cover the advice.
+    if cam.overhead() and pt.x<pos.x+411:pos.x=size.x-646
+    panel(Rect2(pos,Vector2(361,314)),NIGHT,13,GILT)
+    txt(pos+Vector2(19,30),"SEEDBED    /    "+card.title.to_upper(),13,BRASS,caps,HORIZONTAL_ALIGNMENT_LEFT,327.)
+    txt(pos+Vector2(18,70),bed,27,SNOW,display)
+    for j:int in 5:sprout(pos+Vector2(31+29*j,106),tint if j<grade else EDGE)
+    txt(pos+Vector2(186,104),verdict+" start",19,tint,bold)
+    txt(pos+Vector2(19,137),why,17,PALE)
+    draw_line(pos+Vector2(18,152),pos+Vector2(342,152),EDGE,1.)
+    txt(pos+Vector2(19,177),site.light(i)+"    ·    "+status,17,BRASS,bold)
+    txt(pos+Vector2(19,205),advice,16,SNOW,ui,HORIZONTAL_ALIGNMENT_LEFT,327.)
+    for j:int in 3:
+        var p:=pos+Vector2(24+107*j,232)
+        var present:=bool(plan.mask&(1<<j))
+        draw_circle(p,5.,BRASS if j==card.band else (MINT if present else DIM),present,-1. if present else 1.3,true)
+        txt(p+Vector2(11,5),str(["Canopy","Mid layer","Ground"][j]),15,BRASS if j==card.band else (MINT if present else DIM))
+    draw_line(pos+Vector2(18,252),pos+Vector2(342,252),EDGE,1.)
+    var hint:="Direct   ·   Try no-dig"
+    if method==site.MULCH:hint="New bed   ·   1 compost" if needs_compost(i) else "Reuse bed   ·   No cost"
+    elif method>0:hint="Prepared   ·   No compost"
+    var toggle:=north_key()+"  Plants" if pad_active else bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_6))+"  Switch"
+    txt(pos+Vector2(19,278),hint,16,MINT,bold)
+    txt(pos+Vector2(237,278),toggle,15,BRASS,bold,HORIZONTAL_ALIGNMENT_RIGHT,104.)
+    txt(pos+Vector2(19,299),"Compost   ·   "+heap_label()+"    /    refills in March" if state.mode==W.Mode.FARM else "Unlimited compost",14,DIM)
+    # The ring stays with the glowing seed, leaving the aim point clear.
+    if pt.y>94. and pt.y<size.y-155.:
+        draw_arc(pt,19.,.14,TAU-.14,40,NIGHT,4.,true)
+        draw_arc(pt,19.,.14,.14+(TAU-.28)*grade/5.,40,tint,2.8,true)

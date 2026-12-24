@@ -44,7 +44,7 @@ func soil_day(w:Walk) -> void:
         var available:=rain+f.surface[i]
         var soak:=mini(available,f.drainage[i]*144)
         var soil:=soak+f.absorbed[i]
-        var lost:=mini(soil,weather.y)
+        var lost:=mini(soil,f.patch.evaporation(f.treatment[i],weather.y))
         soil-=lost
         var deep:=mini(maxi(soil-16000,0),room)
         room-=deep

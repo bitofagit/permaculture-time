@@ -49,6 +49,7 @@ var previous_mode:=Walk.Mode.FARM
 func choose(t:int) -> void:
     if not clock.editable():return
     hud.packet=-1
+    hud.no_dig=false
     if cam.kind==Cam.Kind.PLAN:
         if not state.learned(t):
             hud.toast("Practise with this tool three times first")
