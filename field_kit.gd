@@ -57,6 +57,7 @@ func choose(t:int) -> void:
             hud.toast("Practise with this tool three times first")
             return
         hud.brush=t
+        hud.watch_cell=-1
         return
     if not state.can_use(t):
         hud.toast("Collect this tool from the shed first")

@@ -46,6 +46,8 @@ func replay(tick:int,until:float) -> void:
                 var tool:int=a[2]
                 state.queue_job(cell,tool)
             "undo":state.unqueue()
+            "bedding":state.holding.take_bedding()
+            "mix":state.holding.mix(state.minute)
             "tool":
                 var cell:int=a[1]
                 var tool:int=a[2]

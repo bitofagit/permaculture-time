@@ -171,7 +171,8 @@ func _process(delta:float) -> void:
         hud.queue_redraw()
         last_play_usec=0
         return
-    if hud.welcome and not away:front_tick(dt)
+    # The save-slot welcome screen can open before the title camera exists.
+    if hud.welcome and vista and not away:front_tick(dt)
     if not away:hud.update_drill(dt)
     if hud.visit:
         last_play_usec=0

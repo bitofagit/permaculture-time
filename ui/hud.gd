@@ -12,10 +12,12 @@ var turn_left:=0.
 func _draw()->void:
     draw_content()
     if not clean and not clock.waiting and turn_left>0. and menu=="" and dial<0 and not clock.confirm:
-        var centre:=Vector2(size.x*.5-292,143)
-        plate(Rect2(centre,Vector2(584,96)),16)
+        var roots:=cam.kind==Camera.Kind.PLAN and not plain and layer==2
+        var width:=minf(538.,size.x-907.) if roots else 584.
+        var centre:=Vector2(624. if roots else (size.x-width)*.5,143)
+        plate(Rect2(centre,Vector2(width,108 if roots else 96)),16)
         txt(centre+Vector2(20,29),turn_text.get_slice("   •   ",0)+"    /    Professor Lint",21,BRASS,bold)
-        note(centre+Vector2(20,57),turn_text.get_slice("   •   ",1),544,SNOW,18)
+        note(centre+Vector2(20,57),turn_text.get_slice("   •   ",1),width-40.,SNOW,17 if roots else 18)
     if dial>=0:wheel_view()
     elif not surveying():
         pad_overlay()
@@ -57,6 +59,9 @@ func draw_content() -> void:
     if menu=="Start":
         front_view()
         return
+    if menu=="Compost":
+        compost_view()
+        return
     if menu=="Holding":
         if sky_site:site_overlay()
         else:yard_view()
@@ -96,6 +101,7 @@ func draw_content() -> void:
         button("zoom_in",Rect2(x+174,119,53,41),"+",false,false,26)
     if cam.kind==Camera.Kind.PLAN and not plain:layers()
     if cam.kind==Camera.Kind.LENS:inspect()
+    bed_watch()
     if (cam.kind==Camera.Kind.PLAN and not collapsed) or (not cam.overhead() and cam.kind!=Camera.Kind.LENS and kit):tools()
     if state.mode==W.Mode.DEV:debug_box()
     if readout:ledger()
@@ -134,9 +140,9 @@ func header() -> void:
     button("almanac",Rect2(41,31,193,40),"Journal    Q",false,false,20)
     button("menu",Rect2(250,31,113,40),"Menu   ▾")
     button("water",Rect2(372,31,126,40),"Water   ▾",readout)
-    button("plants",Rect2(507,31,110,40),"Plants   K",packet>=0 or (brush>=6 and cam.kind==Camera.Kind.PLAN))
-    if not clock.testing:
-        button("yard",Rect2(41,92,164,36),"Farm & crew  F9",false,false,16)
+    button("plants",Rect2(507,31,110,40),"Plants   K",packet>=0 or (brush>=6 and brush!=G.SPREAD and cam.kind==Camera.Kind.PLAN))
+    var yard_y:=89 if cam.kind==Camera.Kind.PLAN and not plain else 92
+    button("yard",Rect2(41,yard_y,193,36),"Compost   F9" if clock.testing else "Farm & crew  F9",false,false,16)
     var end:=size.x-119
     var forecast:=Rect2(end-375,17,375,69)
     plate(forecast,25)
@@ -330,7 +336,10 @@ func bottom() -> void:
         title="Ponder  /  Professor Lint" if cam.kind==Camera.Kind.PLAN else "Bird’s-eye"
         if clock.testing:title="Timey-wimey   ·   "+("At pin" if clock.at_pin() else "Forecast")
         sub="Drag   Pan     Shift + drag   Tilt     Scroll   Zoom"
-        if brush>=6 and cam.kind==Camera.Kind.PLAN:
+        if brush==G.SPREAD and cam.kind==Camera.Kind.PLAN:
+            title="Spread compost   ·   "+free_compost()+" free"
+            sub="Paint ground   ·   Play to spread   ·   0 to pan"
+        elif brush>=6 and cam.kind==Camera.Kind.PLAN:
             title="Plant   ·   "+G.cards[G.species(brush)].title
             sub="Click   Queue     Z   Here     X   Ideal     0   Pan" if can_sow else seed_hint
         elif brush and cam.kind==Camera.Kind.PLAN:sub="Paint  ·  "+W.TOOLS[brush]+"    Right-drag  ·  Pan"
@@ -342,7 +351,7 @@ func bottom() -> void:
     if not state.orders.is_empty() and cam.kind==Camera.Kind.PLAN:
         var tool:=floori(float(state.orders[0])/V.COUNT)
         var farmer:=not clock.testing and tool<6 and cam.on_field() and state.practicable(V.cell(state.player))
-        var action:="Plant" if tool>=6 else W.TOOLS[tool]
+        var action:="Compost" if tool==G.SPREAD else ("Plant" if tool>=6 else W.TOOLS[tool])
         var step:="Press Play" if clock.paused else ("Working" if state.duty else "Walking")
         if state.live_actor:farmer=state.live_actor==1
         jobs="%s   ·   %s   ·   %d queued   ·   %s"%["Farmer" if farmer else "Nell",action,state.orders.size(),step]
@@ -375,7 +384,7 @@ func bottom() -> void:
         button("follow",Rect2(a,y+14,164,42),"Following Nell" if following else "Follow Nell",following)
     else:button("lens",Rect2(a,y+14,164,42),"G   Goggles",cam.kind==Camera.Kind.LENS)
     button("plan",Rect2(a+174,y+14,210,42),"P   Survey layers" if clock.testing else "P   Ponder / Plan",cam.kind==Camera.Kind.PLAN and not plain)
-    if (cam.kind==Camera.Kind.WALK and packet>=0) or (cam.kind==Camera.Kind.PLAN and brush>=6):
+    if (cam.kind==Camera.Kind.WALK and packet>=0) or (cam.kind==Camera.Kind.PLAN and brush>=6 and brush!=G.SPREAD):
         var shortcut:="" if pad_active else "   "+bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_6))
         button("bed_method",Rect2(a,y+66,164,39),("No-dig" if no_dig else "Direct")+shortcut,no_dig)
     else:button("gear",Rect2(a,y+66,164,39),"I   Tool list" if context=="shed" else "Tools   ▴",kit)
@@ -514,10 +523,11 @@ func line_of_time() -> void:
     txt(Vector2(left+1051,y+110),tail+clock.label(span),17,PALE)
 
 func layers() -> void:
-    plate(Rect2(24,113,246,369),16)
-    txt(Vector2(44,151),"Plan layers",25,SNOW,display)
+    plate(Rect2(24,131,246,351),16)
+    txt(Vector2(44,160),"Plan layers",25,SNOW,display)
     for i:int in 4:button("map"+str(i),Rect2(42,170+46*i,209,38),LAYERS[i],layer==i)
     var id:=V.cell(aim_point if brush or layer==2 else cam.aim)
+    if layer==2 and watch_cell>=0 and (brush==G.SPREAD or clock.testing):id=watch_cell
     var level:=state.survey[id] if state.mode==W.Mode.FARM else 3
     var f:=state.water
     txt(Vector2(44,381),"%d m² surveyed"%state.seen,17,BRASS,bold)
@@ -533,8 +543,8 @@ func layers() -> void:
         var site:=f.patch
         a=site.bed_name(id,f.treatment[id])
         b="Roots   %.1f mm"%(f.absorbed[id]*.001)
-        plate(Rect2(24,493,246,161))
-        txt(Vector2(44,633),state.garden.soil.reading(id),17,MINT,bold)
+        plate(Rect2(24,493,246,134))
+        txt(Vector2(44,616),state.garden.soil.reading(id),17,MINT,bold)
         txt(Vector2(44,520),site.drain_label(f.drainage[id])+" drainage",17,SNOW,bold)
         txt(Vector2(44,545),site.breeze(id)+"   ·   "+site.light(id),16,PALE)
         draw_circle(Vector2(48,566),4.,Color("ddad60"),true,-1,true)
@@ -543,10 +553,12 @@ func layers() -> void:
         txt(Vector2(59,571),"Loam",15,PALE)
         txt(Vector2(59,590),"Clay",15,PALE)
         txt(Vector2(162,571),"Moist",15,PALE)
-    if layer==2 and crop_focus>=0 and level>0:
+    if layer==2 and level>0:
         var g:=state.garden
-        a=g.card(crop_focus).title
-        b=g.status(crop_focus,f,state.minute)
+        var focus:=g.in_bed(id) if watch_cell>=0 and (brush==G.SPREAD or clock.testing) else crop_focus
+        if focus>=0:
+            a=g.card(focus).title
+            b=g.status(focus,f,state.minute)
     if layer==3:
         a="Aquifer   ·   schematic"
         b="Well   %d / 2400 L"%roundi(f.aquifer*.001)
@@ -571,9 +583,13 @@ func tools() -> void:
         var locked:=not state.learned(i) if planning else not state.can_use(i)
         var name:="Pan" if planning and not i else W.TOOLS[i]
         if i and locked:name+=("  %d/3"%state.experience[i]) if planning else "  ·"
-        button("tool"+str(i),Rect2(x+15,167+dy+i*46,206,38),str(i)+"    "+name,(brush==i if planning else state.held==i),locked,17)
+        button("tool"+str(i),Rect2(x+15,167+dy+i*(40 if planning else 46),206,36 if planning else 38),str(i)+"    "+name,(brush==i if planning else state.held==i),locked,17)
+    if planning:
+        button("farm_compost",Rect2(x+15,407+dy,206,38),"Compost   ·   "+free_compost(),brush==G.SPREAD,false,17)
     if planning and not state.orders.is_empty():
         button("undo",Rect2(x+16,454+dy,202,47),"Undo last job" if brush>=6 else "Undo last job   Z")
+    elif planning and brush==G.SPREAD:
+        button("tool0_pan",Rect2(x+16,454+dy,202,47),"Finish spreading")
     elif planning and brush>=6:
         button("plants_side",Rect2(x+16,454+dy,202,47),"Change plant   K",true)
     elif planning:

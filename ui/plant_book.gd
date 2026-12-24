@@ -312,7 +312,7 @@ func planting_overlay() -> void:
                 var label:="Farmer" if state.live_actor==1 else "Nell"
                 if not state.orders.is_empty() and state.duty>0:
                     var work:=floori(float(state.orders[0])/V.COUNT)
-                    label+="   ·   "+("Planting" if work>=6 else W.TOOLS[work])
+                    label+="   ·   "+("Spreading" if work==G.SPREAD else ("Planting" if work>=6 else W.TOOLS[work]))
                 var width:=bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+28.
                 panel(Rect2(dot_at-Vector2(width*.5,26),Vector2(width,27)),NIGHT,13)
                 centre(dot_at-Vector2(0,7),label,16,MINT)

@@ -18,6 +18,9 @@ func action(key:Key) -> void:
             if key==KEY_RIGHT:command("fit_next")
             if key==KEY_ENTER:command("fit_save")
         return
+    if hud.menu=="Compost":
+        if key in [KEY_ESCAPE,KEY_F9]:command("front_back")
+        return
     if hud.menu=="Holding":
         if hud.sky_site and key==KEY_R:
             command("pen_right")
@@ -243,6 +246,17 @@ func paint(q:Vector2) -> void:
     var id:=V.cell(q)
     if id==last_tile and dragging=="paint":return
     last_tile=id
+    if hud.brush==Garden.SPREAD:
+        var empty:=state.orders.is_empty()
+        if not clock.paint(id,Garden.SPREAD):
+            hud.toast(state.spread_issue(id) if clock.editable() else "Pause or wait for the timeline")
+            return
+        hud.watch_cell=id
+        if empty and not clock.testing:clock.paused=true
+        hud.toast("Compost reserved   ·   "+("Press Play for Nell" if clock.paused else "Nell is on her way"))
+        sound.play("stake")
+        changed=true
+        return
     if hud.brush>=6:
         if not hud.plain and hud.layer==3:return
         var reason:=blocked(V.position_of(id),Garden.species(hud.brush),true)
@@ -337,6 +351,7 @@ func scrub(x:float,fine:bool) -> void:
     scrub_x=x
 
 func command(id:String) -> void:
+    if id=="tool0_pan":id="tool0"
     if id=="quick_mute":id="sound"
     if id=="block" or id=="":return
     if hud.menu=="Farmers":
@@ -344,6 +359,12 @@ func command(id:String) -> void:
         return
     if id=="farmers":
         hud.wardrobe_open()
+        return
+    if hud.menu=="Compost":
+        compost_action(id)
+        return
+    if id=="farm_compost" or (id=="yard" and clock.testing):
+        open_compost()
         return
     if hud.menu=="Holding":
         household(id)

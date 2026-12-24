@@ -212,7 +212,8 @@ func readings() -> Array[String]:
     match cam.optic:
         Camera.Optic.NITROGEN:
             var soil:=state.garden.soil
-            var target:=i if crop<0 else V.cell(state.garden.sites[crop])
+            var target:=nutrient_cell()
+            crop=state.garden.in_bed(target)
             var impact:="Bed indices · out of 100"
             if crop>=0:impact=soil.limit_note(target,state.garden.card(crop).id)
             var stock:="N, P, K   ·   game indices"
@@ -262,6 +263,16 @@ func readings() -> Array[String]:
 
 func scan_ring()->void:pass
 
+# The same cell drives the reticle, the comparison and the hand action.
+# Use the exact square first, so bare mulched ground beside a crop can
+# still be inspected without snapping to the crop's roots.
+func nutrient_cell()->int:
+    var i:=V.cell(cam.aim)
+    var g:=state.garden
+    if g.soil.dressings.has(i) or g.in_bed(i)>=0:return i
+    var near:=g.nearest(cam.aim,.84)
+    return V.cell(g.sites[near]) if near>=0 else i
+
 func inspect() -> void:
     var data:=readings()
     var ink:=BRASS
@@ -275,8 +286,7 @@ func inspect() -> void:
     txt(Vector2(83,317),data[2],18,MINT)
     if cam.optic==Camera.Optic.NITROGEN and cam.sample_hit:
         var g:=state.garden
-        var near:=g.nearest(cam.aim,1.4)
-        var n:=g.soil.at(V.cell(g.sites[near] if near>=0 else cam.aim))
+        var n:=g.soil.at(nutrient_cell())
         for j:int in 3:
             var pos:=Vector2(83+98*j,344)
             var hue:Color=[MINT,BRASS,Color("ec997b")][j]

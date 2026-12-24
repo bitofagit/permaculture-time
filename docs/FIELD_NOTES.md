@@ -1,4 +1,14 @@
-# Mossbeck 0.2.41 • Designing a living farm
+# Mossbeck 0.2.42 • From pen to plot
+
+## How much good did that compost do?
+
+1. Open **Farm & crew → Livestock**. Set up the chicken tractor or pigsty. Check after 07:00. More species are available in **Build**. Completed, watered pens can add bedding. Bees do not produce this material. Keep the animals watered and bring escapees home.
+2. In **Soil & cover → Compost & spreading**, collect two units of used bedding. The manure and straw count as one green and one brown. **Mix batch** takes the manure pair first. A helper can take over both jobs under **Rota**, one job each morning. Today's fresh bedding becomes available to the helper on the next round.
+3. Close the page, press **T**, then **F9 → Forecast to ready**. A heap yields three portions. Manure compost goes first. The six general portions available each March are a separate allowance. The game uses the same nutrient values for both. These simplified timings and doses are game rules.
+4. Try a surveyed bed with a hungry cabbage. In a trial, choose **F9 → Paint a trial bed**, click the roots and press **Play**. For regular work, use **P → Compost → Spread in Ponder**. Each job reserves one portion for a square metre. **Undo last job** releases the reservation. You can also prepare empty ground. A fresh no-dig planting uses one portion, while reusing an already mulched bed costs none.
+5. Press **G → 3** in the present and aim at the bed. For immediate work in reach, hold **Control** and choose **Compost → Spread under goggles**. On a pad, open the Farm & crew page and choose the same compost page. Press **T** from lens 3 to watch the bed from above.
+6. Read the white tick as the pre-spreading value. The coloured bar is today's supply. N, P and K rise by up to 2, 6 and 8 points at first. Eight more nitrogen points enter the slow reserve, subject to its cap. Cold, dry or saturated mornings can leave them waiting. The reserve also includes old roots. A crop uses nutrients when it reaches a growth stage.
+7. The growth penalty describes the shortage of the most limiting nutrient. A well-fed plant can already be at zero. The percentage beside the crop is progress towards maturity. It can still stall for lack of warmth or moisture. To test cause and effect, start **T** before spreading, forecast a week, note the crop, drag back to the pin and run the same interval with a dose. Use the same forecast controls for both runs. Keep either future with **T**, or confirm at the pin to recover the original farm.
 
 ## A garden experiment
 

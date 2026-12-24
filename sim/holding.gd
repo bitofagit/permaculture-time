@@ -24,6 +24,30 @@ var green:=2
 var brown:=2
 var heap:=-1
 var extra:=0
+# These counts label a subset of the existing green/brown and finished
+# stocks. A manure pair never creates a second, spendable pile.
+var manure_pairs:=0
+var manure_batch:=false
+var manure_ready:=0
+var batch_length:=0
+
+func heap_record()->PackedInt64Array:
+    return PackedInt64Array([manure_pairs,int(manure_batch),manure_ready,batch_length])
+
+static func valid_heap(value:Variant,stock:Variant)->bool:
+    var ledger:PackedInt64Array=stock
+    if not value is PackedInt64Array or len(value)!=4:return false
+    var a:PackedInt64Array=value
+    if a[0]<0 or a[0]>mini(ledger[4],ledger[5]) or a[2]<0 or a[2]>ledger[7]:return false
+    if a[1] not in [0,1] or a[3] not in [0,90,155]:return false
+    return (a[1]==0 and a[3]==0) or (ledger[6]>=0 and a[3]>0)
+
+func restore_heap(a:PackedInt64Array)->void:
+    manure_pairs=a[0]
+    manure_batch=bool(a[1])
+    manure_ready=a[2]
+    batch_length=a[3]
+
 var wheel:=false
 var remainder_ml:=0
 var hydro_wh:=0
@@ -118,7 +142,11 @@ func mix(t:int)->String:
     green-=1
     brown-=1
     var winter:=S.month(t) in [11,0,1]
-    heap=t+(155 if winter else 90)*DAY
+    manure_batch=manure_pairs>0
+    if manure_batch:manure_pairs-=1
+    batch_length=155 if winter else 90
+    heap=t+batch_length*DAY
+    if manure_batch:return "Manure & straw mixed  ·  three portions in %d days"%batch_length
     return "Mixed a heap. Fungi and microbes work more slowly in winter." if winter else "Mixed greens and dry leaves. Check again in 90 days."
 
 func fire(t:int)->bool:
@@ -146,6 +174,9 @@ func daily(t:int,pennies:int)->int:
 
 func work_time(t:int,n:int,pennies:int)->int:
     if heap>=0 and t+n>=heap:
+        if manure_batch:manure_ready+=3
+        manure_batch=false
+        batch_length=0
         extra+=3
         heap=-1
     var midnight:=(floori(t/1440.)+1)*DAY
@@ -237,6 +268,7 @@ static func valid_rota(raw:Variant)->bool:
 func take_bedding()->bool:
     if litter<2:return false
     litter-=2
+    manure_pairs+=1
     green+=1
     brown+=1
     return true

@@ -1,4 +1,13 @@
-# Mossbeck 0.2.41 simulation notes
+# Mossbeck 0.2.42 simulation notes
+
+## Compost, stocks and replay
+
+* In `sim/holding.gd`, two litter units create one labelled pair within the existing green and brown counts. A batch takes one of each, preferring a labelled pair. The ready minute is absolute. On crossing it, `work_time` adds three to extra and, if applicable, three to manure_ready. Both the manual buttons and the helper rota use these functions. Manure counts are subsets of stock. Never sum them with stock.
+* `KitchenGarden.SPREAD` follows both existing bands of seed codes. Both it and fresh no-dig orders reserve from the same supply via `with_compost`. No mutable reservation counter is saved. A failed route, undo or blocked placement costs no portion. `WalkState.use_compost` takes finished manure first, then other finished stock, then the March allowance. Unlimited modes leave finite stocks intact. A separate spread on the same cell must wait a game day.
+* `RootZone.dress` records the previous indices and the identity and progress of the crop. One sparse record per treated square keeps history bounded. The two compost sources share a dose of (2,6,8) now and 8 in the existing nitrogen reserve. Indices and the reserve each cap at 100. At 07:00 a temperature of at least 5, stored water from 2500 to 20000 and space in the N pool allow one point to move. Stage uptake still applies. Mulch affects the existing bed and drying models. Never add a second flat growth bonus.
+* `heap_record` and `dressings` are optional, validated packed arrays. Legacy saves keep ordinary stock and active heaps, with origin unknown. Rebuild the history from each snapshot, including empty ones. Crop identity uses species and planting minute, since harvest shifts array indices. Fixed-position nutrient sampling, application and journal lookup share one cell. The watched cell is transient UI state. Comparing two readings shows all intervening changes, including uptake.
+* `bedding`, `mix` and the existing `plan` events replay edits. The trial menu cannot edit the rest of the household. A ready-time jump accounts for the pin's fractional minute. The same walk target is used in both schedules. The distant model groups work into hourly pulses and estimates water daily, so compare runs at equal forecast resolution.
+* Run `godot --headless --path . --script res://tests/compost.gd -- --capture` for the paired twelve-day experiment, stock conservation, old and corrupt data, exact ready minute, undo, replay and a live order. The graphical route uses a fresh SHOT directory and `godot --fixed-fps 30 -- --capture --saves`.
 
 ## Field construction and livestock
 

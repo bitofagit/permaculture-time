@@ -135,6 +135,7 @@ func load_present(key:String) -> bool:
     hud.start_stage=view.stage
     hud.layer=view.layer
     hud.brush=view.brush
+    hud.watch_cell=-1
     hud.plain=view.plain
     hud.following=view.follow
     hud.clean=false

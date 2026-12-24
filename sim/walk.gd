@@ -190,6 +190,41 @@ func compost_left(include_orders:bool=true)->int:
             if garden.with_compost(floori(float(code)/V.COUNT)):left-=1
     return maxi(0,left)
 
+func spread_issue(i:int,planning:bool=true)->String:
+    if not practicable(i) or garden.soil.ivy.has(i):return "Choose open ground or a crop"
+    if planning and not known_plot(i,garden.SPREAD):return "Scan this bed with goggles first"
+    if planning and reserved(i):return "Job already planned here"
+    if garden.soil.dressings.has(i) and minute-garden.soil.dressings[i][0]<1440:return "Already fed in the last day"
+    if compost_left(planning)<=0:return "No free compost  ·  check the heap"
+    if planning and orders.size()>=120:return "Job list full"
+    return ""
+
+# The same dose is used for no-dig planting and for spreading on
+# established crops. Stock changes only after a successful job.
+func use_compost(i:int)->void:
+    var manure:=holding.manure_ready>0
+    # Unlimited modes can sample a batch without eating into Farm stores.
+    if mode==Mode.FARM:
+        if manure:holding.manure_ready-=1
+        if holding.extra>0:holding.extra-=1
+        else:
+            if garden.compost_year!=compost_season():
+                garden.compost_year=compost_season()
+                garden.compost_used=0
+            garden.compost_used+=1
+    var j:=garden.in_bed(i)
+    garden.soil.dress(i,minute,manure,garden.kinds[j] if j>=0 else -1,
+        garden.planted_at[j] if j>=0 else 0,garden.progress(j) if j>=0 else 0)
+    water.treatment[i]=water.patch.MULCH
+    water.revision+=1
+
+func spread_compost(i:int,by_hand:bool)->bool:
+    if spread_issue(i,by_hand)!="":return false
+    use_compost(i)
+    var p:=V.position_of(i)
+    water.tracks.sweep(p,p,5)
+    return true
+
 func grow(kind:int,p:Vector2,stage:int,by_hand:bool,mulch:bool=false) -> bool:
     var cell:=V.cell(p)
     var spread:=mulch and water.treatment[cell]!=water.patch.MULCH
@@ -201,15 +236,7 @@ func grow(kind:int,p:Vector2,stage:int,by_hand:bool,mulch:bool=false) -> bool:
         trade.booking.plants-=1
         garden.ages[-1]=Trade.pot_age()
     if spread:
-        if mode==Mode.FARM:
-            if garden.compost_year!=compost_season():
-                garden.compost_year=compost_season()
-                garden.compost_used=0
-            if holding.extra>0:holding.extra-=1
-            else:garden.compost_used+=1
-        garden.soil.feed(cell)
-        water.treatment[cell]=water.patch.MULCH
-        water.revision+=1
+        use_compost(cell)
     # A planting hole is visual only. It cannot award a hoed bed.
     water.tracks.sweep(p,p,5 if water.treatment[cell]==water.patch.MULCH else 3)
     if by_hand:
@@ -219,6 +246,7 @@ func grow(kind:int,p:Vector2,stage:int,by_hand:bool,mulch:bool=false) -> bool:
     return true
 
 func apply(i:int,t:int,by_hand:bool,tip:Vector2=Vector2.INF,previous:Vector2=Vector2.INF,practice:bool=true) -> bool:
+    if t==garden.SPREAD:return spread_compost(i,by_hand)
     if t>=6 and t<garden.JOB_END and not by_hand:return grow(garden.species(t),V.position_of(i),garden.initial_stage(t),false,garden.with_compost(t))
     if t<1 or t>5 or not practicable(i):return false
     if by_hand and (not can_use(t) or not practicable(i)):return false
@@ -271,7 +299,9 @@ func reserved(i:int) -> bool:
 
 func queue_job(i:int,t:int) -> bool:
     if t<1 or t>=garden.JOB_END or not practicable(i):return false
-    if t>=6:
+    if t==garden.SPREAD:
+        if spread_issue(i)!="":return false
+    elif t>=6:
         if garden.with_compost(t) and compost_left()<=0:return false
         if mode==Mode.FARM and garden.initial_stage(t)>1:
             if not is_pot(garden.species(t),garden.initial_stage(t)) or pots_free()<=0:return false
@@ -293,12 +323,24 @@ func end_work() -> void:
     duty=0
     route.clear()
 
+# Work from the path beside the plant. Both live walking and the minute
+# replay use a deterministic, accessible neighbour for the final step.
+func work_target(cell:int,tool:int)->Vector2:
+    var p:=V.position_of(cell)
+    if tool==garden.SPREAD:
+        for side:Vector2 in [Vector2.UP,Vector2.LEFT,Vector2.RIGHT,Vector2.DOWN]:
+            var q:=p+side
+            var i:=V.cell(q)
+            if q==V.position_of(i) and practicable(i) and not net.is_point_solid(Vector2i(q)) and garden.in_bed(i)<0:
+                return q
+    return p
+
 func work_frame(dt:float,farmer_available:bool) -> void:
     if orders.is_empty():return
     var code:=orders[0]
     var cell:=code%V.COUNT
     var tool:=floori(float(code)/V.COUNT)
-    var target:=V.position_of(cell)
+    var target:=work_target(cell,tool)
     if not live_actor:
         route.clear()
         duty=0
@@ -342,9 +384,10 @@ func crew() -> void:
     var code:=orders[0]
     var cell:=code%V.COUNT
     var tool:=floori(float(code)/V.COUNT)
-    if helper.distance_to(V.position_of(cell))>.05:
+    var target:=work_target(cell,tool)
+    if helper.distance_to(target)>.05:
         if route.is_empty():
-            route=net.get_point_path(Vector2i(helper.round()),Vector2i(V.position_of(cell)))
+            route=net.get_point_path(Vector2i(helper.round()),Vector2i(target))
             if route.is_empty():
                 orders.remove_at(0)
                 blocked+=1
@@ -403,6 +446,8 @@ func snapshot() -> PackedByteArray:
     var data:={"garden":garden.pack(),"trade":values(trade),"walk":values(self),"field":values(water),"traces":water.tracks.pack()}
     # Optional sections preserve the original garden array layout.
     data["holding"]=holding.pack()
+    if holding.manure_pairs or holding.batch_length or holding.manure_ready:data["heap_record"]=holding.heap_record()
+    if not garden.soil.dressings.is_empty():data["dressings"]=garden.soil.pack_dressings()
     var nutrients:=garden.soil.pack()
     if not nutrients.is_empty():data["root_zone"]=nutrients
     if not holding.fields.pens.is_empty():data["pastures"]=holding.fields.pack()
@@ -465,6 +510,9 @@ func restore(raw:PackedByteArray) -> void:
     if all.has("holding"):
         var ledger:PackedInt64Array=all.holding
         holding.restore(ledger)
+    if all.has("heap_record"):
+        var batch:PackedInt64Array=all.heap_record
+        holding.restore_heap(batch)
     if all.has("pastures"):
         var livestock:PackedInt64Array=all.pastures
         holding.fields.restore(livestock)
@@ -493,6 +541,8 @@ func restore(raw:PackedByteArray) -> void:
     garden.restore(crops)
     var nutrients:PackedInt32Array=all.get("root_zone",PackedInt32Array())
     garden.soil.restore(nutrients)
+    var history:PackedInt64Array=all.get("dressings",PackedInt64Array())
+    garden.soil.restore_dressings(history)
     holding.groundcover=garden.soil.living
     var ledger_compost:PackedInt32Array=all.get("compost",PackedInt32Array([0,0]))
     garden.compost_year=ledger_compost[0]

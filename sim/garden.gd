@@ -27,7 +27,9 @@ const PLANT:=6
 # Legacy job codes keep their original species and stage. A second band
 # carries the same planting job with one reserved compost portion.
 const BED_OFFSET:=6*TYPES
-const JOB_END:=PLANT+2*BED_OFFSET
+# Keep old seed codes stable. A top dressing is also a compost reservation.
+const SPREAD:=PLANT+2*BED_OFFSET
+const JOB_END:=SPREAD+1
 const COMPOST_BATCH:=6
 var compost_year:=0
 var compost_used:=0
@@ -283,6 +285,11 @@ func discoveries() -> int:
     for g:int in NAMES.size():
         if journal&(1<<g):n+=1
     return n
+
+func in_bed(cell:int)->int:
+    for j:int in sites.size():
+        if V.cell(sites[j])==cell:return j
+    return -1
 
 func nearest(p:Vector2,radius:float) -> int:
     var idx:=-1

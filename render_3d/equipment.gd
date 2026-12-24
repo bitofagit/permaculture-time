@@ -63,6 +63,18 @@ func hose(w:Walk,hand:Vector3,tip:Vector2) -> void:
             bar(last,q,.027,Color("8ee4ff"))
             last=q
 
+# Short, seeded-looking arcs share the existing tool mesh and material.
+# The animation costs no particles or simulation state when time rewinds.
+func scatter(w:Walk,worker:Walker,elapsed:float)->void:
+    var bed:=V.position_of(w.orders[0]%V.COUNT)
+    var hand:=worker.arms[1].to_global(Vector3(0,-.48,0))
+    for j:int in 19:
+        var t:=fposmod(elapsed*1.75+j*.317,1.)
+        var p:=bed+Vector2.from_angle(j*2.4)*(.11+.023*j)
+        var drop:=V.point(p,.048+w.water.offset(p))
+        var grain:=hand.lerp(drop,t)+Vector3.UP*.29*sin(t*PI)
+        bar(grain,grain+Vector3(.043,.032,.02),.029,Color("a56843") if j%3 else Color("e3b671"))
+
 func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:float) -> void:
     swing=move_toward(swing,0.,dt*1.7)
     var beat:=sin(swing*PI)
@@ -109,7 +121,7 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
     var task:=floori(float(w.orders[0])/V.COUNT) if working else 0
     var carrying:=w.live_actor==1 and not w.orders.is_empty() and cam.overhead()
     if carrying:task=floori(float(w.orders[0])/V.COUNT)
-    if working and w.live_actor:
+    if working and (w.live_actor or task==w.garden.SPREAD):
         var site:=V.position_of(w.orders[0]%V.COUNT)
         var front:=site-Vector2(worker.position.x,worker.position.z)
         if front.length()>.03:worker.rotation.y=atan2(-front.x,-front.y)
@@ -157,6 +169,7 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
     stream.surface_begin(Mesh.PRIMITIVE_TRIANGLES,tint)
     if show and w.held==5:hose(w,lever.position,cam.aim)
     if cam.kind==Cam.Kind.PLAN:
+        if task==w.garden.SPREAD:scatter(w,worker,elapsed)
         var last:=worker.position+Vector3.UP*.41
         for code:int in w.orders:
             var p:=V.position_of(code%V.COUNT)

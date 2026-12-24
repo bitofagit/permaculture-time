@@ -1,4 +1,10 @@
-# P4S · Mossbeck 0.2.41
+# P4S · Mossbeck 0.2.42
+
+**From pen to plot.** Open **F9 → Livestock** and start with a chicken tractor or pigsty. After the morning rounds open **F9 → Soil & cover → Compost & spreading**. Collect two bedding units and mix a batch. The game turns a batch into three portions in 90 days, or 155 for a winter start. For an immediate experiment, the farm starts with six ordinary portions.
+
+**Feed an existing crop.** Use **G → 3**, aim at its roots within reach, hold Control and choose **Compost → Spread under goggles**. To work across a larger area, use **P → Compost → Spread in Ponder**. Paint surveyed ground, then press **Play**. The last bed stays marked in gold. Watch the nutrient bars, the slow reserve and the crop's progress.
+
+**Try it before spending anything.** Aim through lens 3 and press **T**. Use **F9** to run a compost trial or advance to a batch's ready time. Paint, play, then use **+7 days** or the year strip. Return **To pin** to compare with untreated soil. Press **T** and confirm at the pin to discard the experiment. Confirm later to keep that future.
 
 **Try the Three Sisters.** Give sweetcorn a head start. Once it has leaves, plant a climbing bean a metre away and squash on the other side. Switch to **G → 4** or **Ponder → Root zone**. The labels show who benefits and by how much. **G → 3** reads the bed. Take the corn out early and see what happens to the bean.
 

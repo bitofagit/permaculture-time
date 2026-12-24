@@ -7,6 +7,20 @@ const HUNGRY:=["sweetcorn","winter_cabbage","squash","potato","tomato"]
 const MAXIMUM:=Vector3i(100,100,100)
 const ELEMENTS:=["N","P","K"]
 var available:Dictionary[int,Vector3i]={}
+# Last application per bed. The saved before reading is historical, while
+# current nutrient pools also reflect subsequent uptake and decomposition.
+var dressings:Dictionary[int,PackedInt64Array]={}
+const STAMP:=0
+const MANURE:=1
+const OLD_N:=2
+const OLD_P:=3
+const OLD_K:=4
+const CROP:=5
+const PLANTED:=6
+const PROGRESS:=7
+const RECORD:=8
+const FAST:=Vector3i(2,6,8)
+const SLOW:=8
 var residue:Dictionary[int,int]={}
 var living:Dictionary[int,bool]={} # derived from emerged squash, never saved
 var ivy:Dictionary[int,int]={} # cell → effective growth, 0..1000
@@ -24,8 +38,41 @@ func change(i:int,amount:Vector3i)->void:
     available[i]=(at(i)+amount).clamp(Vector3i.ZERO,MAXIMUM)
 
 func feed(i:int)->void:
-    change(i,Vector3i(2,6,8))
-    residue[i]=mini(100,(residue[i] if residue.has(i) else 0)+8)
+    change(i,FAST)
+    residue[i]=mini(100,(residue[i] if residue.has(i) else 0)+SLOW)
+
+func dress(i:int,t:int,manure:bool,kind:int,planted:int,progress:int)->void:
+    var old:=at(i)
+    dressings[i]=PackedInt64Array([t,int(manure),old.x,old.y,old.z,kind,planted,progress])
+    feed(i)
+
+func pack_dressings()->PackedInt64Array:
+    var out:=PackedInt64Array()
+    var keys:=dressings.keys()
+    keys.sort()
+    for i:int in keys:
+        out.append(i)
+        out.append_array(dressings[i])
+    return out
+
+static func valid_dressings(value:Variant,types:int)->bool:
+    if not value is PackedInt64Array:return false
+    var a:PackedInt64Array=value
+    var stride:=1+RECORD
+    if a.size()%stride or a.size()>V.COUNT*stride:return false
+    for j:int in range(0,a.size(),stride):
+        if a[j]<0 or a[j]>=V.COUNT or (j and a[j]<=a[j-stride]):return false
+        var k:=j+1
+        if a[k]<0 or a[k]>9000000000000 or a[k+MANURE] not in [0,1]:return false
+        if a[k+CROP]<-1 or a[k+CROP]>=types or a[k+PLANTED]>a[k]:return false
+        for n:int in [OLD_N,OLD_P,OLD_K,PROGRESS]:
+            if a[k+n]<0 or a[k+n]>100:return false
+    return true
+
+func restore_dressings(data:PackedInt64Array)->void:
+    dressings.clear()
+    for j:int in range(0,data.size(),1+RECORD):
+        dressings[data[j]]=data.slice(j+1,j+1+RECORD)
 
 func uptake(i:int,id:String,step:int)->void:
     # Charge a newly reached stage exactly once, even under hourly replay.
@@ -65,15 +112,24 @@ static func wall(p:Vector2)->Vector2:
     return out
 
 func limiting(i:int,id:String)->Vector3i:
+    return deficiency(at(i),id)
+
+static func deficiency(stock:Vector3i,id:String)->Vector3i:
     var need:=Vector3i(30,22,27)
     if id in HUNGRY:need=Vector3i(42,30,38)
     elif id in BEANS:need.x=12
-    return (need-at(i)).max(Vector3i.ZERO)
+    return (need-stock).max(Vector3i.ZERO)
+
+static func loss_fraction(stock:Vector3i,id:String)->float:
+    var gap:=deficiency(stock,id)
+    return minf(.52,gap[gap.max_axis_index()]*.014)
+
+static func penalty(stock:Vector3i,id:String)->int:
+    return roundi(100.*loss_fraction(stock,id))
 
 func factor(i:int,id:String)->float:
     if not available.has(i):return 1.
-    var gap:=limiting(i,id)
-    return 1.-minf(.52,gap[gap.max_axis_index()]*.014)
+    return 1.-loss_fraction(at(i),id)
 
 func reading(i:int)->String:
     var n:=at(i)
@@ -82,7 +138,7 @@ func reading(i:int)->String:
 func limit_note(i:int,id:String)->String:
     var gap:=limiting(i,id)
     if gap==Vector3i.ZERO:return "No nutrient limit"
-    return "Low %s · −%d%% growth"%[ELEMENTS[gap.max_axis_index()],roundi(100.*(1.-factor(i,id)))]
+    return "Low %s · −%d%% growth"%[ELEMENTS[gap.max_axis_index()],penalty(at(i),id)]
 
 func pack()->PackedInt32Array:
     var data:=PackedInt32Array()

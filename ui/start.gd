@@ -1,4 +1,4 @@
-extends "res://ui/pastures.gd"
+extends "res://ui/compost.gd"
 const Rules:=preload("res://sim/scenario.gd")
 const LINKS:Array[String]=["https://www.permaculture.org.uk/land","https://www.opensourceecology.org/gvcs/","https://www.fao.org/agroecology/overview/the-10-elements-of-agroecology/en"]
 var front:="home"
@@ -459,8 +459,9 @@ func yard_view()->void:
         2:
             body="Greens %d    ·    Browns %d    ·    Compost %d    ·    %s"%[h.green,h.brown,state.compost_left(),"Heap idle" if h.heap<0 else "%d days left"%h.batch_days(state.minute)]
             rows=[
+                ["compost","Compost & spreading","Follow the manure from your pens to the heap and feed a bed."],
                 ["blend","Mix compost","One green and one brown. A finished batch yields three portions."],
-                ["litter","Collect bedding","Move two litter units into the heap supplies for composting."],
+                ["litter","Collect bedding","Bag manure and straw. Two units make one pair for the heap."],
                 ["net","Rig shade net","Over 3 × 5 m. Slower drying and less light. Aim at open soil first."],
                 ["tunnel","Raise polytunnel","Warmer, sheltered soil. Rain runs off both sides. Check water."],
                 ["clear","Take down cover","Current plot    ·    "+h.LABELS[h.cover]+"    /    One frame to move between beds."]]

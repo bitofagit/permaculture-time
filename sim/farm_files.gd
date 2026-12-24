@@ -89,6 +89,8 @@ func valid_world(raw:PackedByteArray) -> bool:
     if data.has("pastures") and not W.Pasture.valid(data.pastures):return false
     if data.has("rota") and not W.Holding.valid_rota(data.rota):return false
     if data.has("holding") and not W.Holding.valid(data.holding):return false
+    if data.has("heap_record") and (not data.has("holding") or not W.Holding.valid_heap(data.heap_record,data.holding)):return false
+    if data.has("dressings") and not G.Zone.valid_dressings(data.dressings,G.TYPES):return false
     if data.has("compost"):
         if not data.compost is PackedInt32Array:return false
         var compost:PackedInt32Array=data.compost
@@ -151,7 +153,7 @@ func valid_record(value:Variant) -> bool:
     if not same_shape(view,view_schema):return false
     if view.kind not in range(4) or view.optic not in range(9) or view.layer not in range(4):return false
     if view.packet< -1 or view.packet>=G.TYPES or view.stage not in range(6):return false
-    if view.brush<0 or view.brush>=G.PLANT+G.TYPES*6:return false
+    if view.brush<0 or (view.brush>=G.PLANT+G.TYPES*6 and view.brush!=G.SPREAD):return false
     if view.previous not in [0,1,2]:return false
     var pose:PackedByteArray=d.actor
     var actor:Variant=bytes_to_var(pose)

@@ -80,6 +80,7 @@ func plant_command(id:String) -> void:
             if cam.overhead():
                 if cam.kind!=Cam.Kind.PLAN:cam.change(Cam.Kind.PLAN,state)
                 hud.brush=Garden.job(hud.selected,hud.start_stage)
+                hud.watch_cell=-1
                 hud.packet=-1
                 hud.layer=2
                 hud.toast("Click nearby or surveyed soil   ·   Hold Z here or X for ideal growth")
@@ -136,7 +137,7 @@ func blocked(p:Vector2,kind:int,planning:bool) -> String:
     return ""
 
 func seed_selected() -> bool:
-    return hud.packet>=0 if cam.kind==Cam.Kind.WALK else cam.kind==Cam.Kind.PLAN and hud.brush>=6
+    return hud.packet>=0 if cam.kind==Cam.Kind.WALK else cam.kind==Cam.Kind.PLAN and hud.brush>=6 and hud.brush!=Garden.SPREAD
 
 func growing_crop() -> bool:
     if hud.clean or hud.crop_focus<=0 or state.garden.stage(hud.crop_focus)==5:return false
@@ -256,7 +257,7 @@ func celebrate(before:int) -> void:
 
 func garden_view(p:Vector2,planning:bool,cut:bool) -> void:
     var g:=state.garden
-    var planting:=planning and hud.brush>=6
+    var planting:=planning and hud.brush>=6 and hud.brush!=Garden.SPREAD
     var kind:=Garden.species(hud.brush) if planting else hud.packet
     var walking:=cam.kind==Cam.Kind.WALK and cam.on_field() and hud.context=="" and state.held==0
     var lens:=cam.kind==Cam.Kind.LENS and cam.sample_hit

@@ -776,3 +776,78 @@ func field_action(id:String)->void:
     changed=true
 
 func present(_dt:float)->void:pass
+
+# Compost can be trialled even though the rest of the household menu
+# stays in the present. Only successful changes become timeline events.
+func open_compost()->void:
+    if not clock.editable() or hud.growing or hud.resting or hud.sky_site:
+        hud.toast("Pause or wait for the timeline")
+        return
+    hud.compost_message=""
+    hud.menu="Compost"
+    hud.hits.clear()
+    dragging=""
+    hud.hand_cell=-1
+    if not clock.testing and cam.kind==Cam.Kind.LENS and cam.sample_hit and cam.on_field():
+        var cell:=hud.nutrient_cell()
+        var p:=V.position_of(cell)
+        if p.distance_to(state.player)<=3.55 and grove.tool_clear(state.player,p,false):
+            hud.hand_cell=cell
+
+func compost_action(id:String)->void:
+    hud.hits.clear()
+    var h:=state.holding
+    if id=="front_back":
+        hud.menu=""
+        return
+    if not clock.editable():return
+    match id:
+        "gather_litter":
+            if not h.take_bedding():
+                hud.compost_message="You need two units. Check your pens after the morning round."
+                return
+            hud.compost_message="Manure and straw collected. The next mix will use this pair first."
+            clock.remember(["bedding"])
+        "mix_heap":
+            var free:=h.heap<0
+            hud.compost_message=h.mix(state.minute)
+            if free and h.heap>=0:clock.remember(["mix"])
+        "heap_time":
+            if not clock.testing:return
+            hud.menu=""
+            if h.heap>=0:
+                # Target the exact farm minute even when the mix predates T.
+                clock.fast=0
+                clock.project()
+                clock.seek(h.heap-clock.anchor-clock.was_remainder)
+            else:clock.days(1)
+            hud.toast("Forecasting   ·   F9 to check your heap")
+        "dress_here":
+            if clock.testing or hud.hand_cell<0:return
+            var i:=hud.hand_cell
+            if not state.spread_compost(i,true):
+                hud.compost_message=state.spread_issue(i)
+                return
+            hud.menu=""
+            hud.watch_cell=i
+            hud.toast("Compost spread   ·   Watch the slow nitrogen reserve")
+        "spread":
+            if state.compost_left()<=0:
+                hud.compost_message="All portions are used or reserved. Finish a batch or undo a job."
+                return
+            hud.menu=""
+            if cam.kind!=Cam.Kind.PLAN:cam.change(Cam.Kind.PLAN,state)
+            hud.packet=-1
+            hud.no_dig=false
+            hud.brush=Garden.SPREAD
+            hud.layer=2
+            hud.kit=false
+            hud.readout=false
+            hud.plain=false
+            hud.following=false
+            hud.collapsed=false
+            hud.clean=false
+            hud.watch_cell=-1
+            last_tile=-1
+            hud.toast("Paint a bed, then Play   ·   One portion per square metre")
+    changed=true

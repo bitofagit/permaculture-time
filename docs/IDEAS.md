@@ -1,5 +1,12 @@
 # Mossbeck • 24 December playtest list
 
+## New in 0.2.42
+
+1. Watch the next 07:00 round in Livestock, collect bedding, mix it, close the ledger, press T and choose F9 → Forecast to ready. Can you tell the three new portions from your existing stock?
+2. Scan a depleted crop with lens 3. Try the same seven days with and without a dressing. Does the nutrient penalty drop? If growth stops, look at water and temperature too.
+3. Paint two plots and undo the second. Let Nell finish the first. Return to the pin and check the heap, job count, soil and plant progress.
+4. In the present, feed a nearby crop under the goggles. Save, reload and watch it through another morning. Check how the slow nitrogen reserve changes.
+
 ## New in 0.2.41
 
 1. In Creative, turn a goat shed until a tree flashes red. Turn it away. Does the cost of keeping the tree feel clear? Cancel once before you commit.

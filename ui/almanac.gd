@@ -226,7 +226,7 @@ func scan_tick(dt:float)->bool:
         scan_cell=-1
         scan_time=0.
         return false
-    var slot:=cam.optic*V.COUNT+V.cell(cam.aim)
+    var slot:=cam.optic*V.COUNT+(nutrient_cell() if cam.optic==Camera.Optic.NITROGEN else V.cell(cam.aim))
     if slot!=scan_cell:
         scan_time=0.
         scan_cell=slot
@@ -245,7 +245,7 @@ func scan_tick(dt:float)->bool:
     return true
 
 func scan_ring()->void:
-    var slot:=cam.optic*V.COUNT+V.cell(cam.aim)
+    var slot:=cam.optic*V.COUNT+(nutrient_cell() if cam.optic==Camera.Optic.NITROGEN else V.cell(cam.aim))
     var known:=state.holding.scans.has(slot)
     var key:=cap(JOY_BUTTON_RIGHT_STICK) if pad_active else bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_E))
     var hint:="Hold "+key+"   ·   add to journal"

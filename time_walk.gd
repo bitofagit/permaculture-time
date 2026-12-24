@@ -48,6 +48,10 @@ func view_state() -> Dictionary:
 func begin_time() -> void:
     dragging=""
     previous_tip=Vector2.INF
+    # A lens reading can lead straight into a forecast for that bed.
+    var track_roots:=cam.kind==Cam.Kind.LENS and cam.optic==Cam.Optic.NITROGEN and cam.sample_hit
+    if track_roots:hud.watch_cell=hud.nutrient_cell()
+    elif not cam.overhead() or hud.brush!=hud.G.SPREAD:hud.watch_cell=-1
     prev_kind=cam.kind
     pin_view=view_state()
     hud.hop_error=""
@@ -66,7 +70,12 @@ func begin_time() -> void:
     hud.readout=false
     hud.kit=false
     hud.layer=2 if hud.brush>=6 else 0
-    hud.plain=true
+    hud.plain=hud.brush!=hud.G.SPREAD
+    if track_roots and state.known_plot(hud.watch_cell,hud.G.SPREAD):
+        hud.layer=2
+        hud.brush=0
+        hud.plain=false
+        cam.focus=V.position_of(hud.watch_cell)
     hud.following=false
     hud.hits.clear()
     hud.clean=false
@@ -88,6 +97,7 @@ func exit_trial(apply:bool) -> void:
         hud.start_stage=pin_view.stage
     hud.following=false
     hud.plain=false
+    hud.watch_cell=-1
     hud.hits.clear()
     veil.visible=false
     clock.leave(apply)
