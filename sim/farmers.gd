@@ -4,12 +4,21 @@ extends RefCounted
 ## IDs are append-only. Older records inherit defaults for new fields.
 const SLOTS:=8
 const LIMIT:=16
-enum {SKIN,SHAPE,EYES,BROWS,NOSE,DETAIL,STYLE,HAIR,BEARD,HAT,HAT_DYE,SPECS,BUILD,CUT,COAT,SCARF,PANTS,BOOT,GLOVE,PACK,TRIM,PIN,METAL,CARRY}
-const LABELS:Array[String]=["Skin","Face","Eyes","Brows","Nose","Details","Hair","Hair colour","Facial hair","Headwear","Hat colour","Glasses","Build","Jacket","Jacket dye","Neckerchief","Trousers","Wellies","Gloves","Backpack","Trim","Lapel","Goggles","Carry"]
-const TABS:Array[String]=["Face","Hair & hats","Clothes","Kit"]
-const BREAKS:Array[int]=[0,6,12,18,24]
-const DYES:=["Marigold","Teal","Hedgerow","Oxblood","Indigo","Plum","Rose","Oat","Peat","Russet","Slate","Ink","Copper","Mist"]
-const PAINT:=["f5ac21","16645e","476536","972f31","35578b","613f62","ca6261","edd6a5","693c22","b54824","627575","263e44","ce7a19","90b8b2"]
+enum {SKIN,SHAPE,EYES,BROWS,NOSE,DETAIL,STYLE,HAIR,BEARD,HAT,HAT_DYE,SPECS,BUILD,CUT,COAT,SCARF,PANTS,BOOT,GLOVE,PACK,TRIM,PIN,METAL,CARRY,
+    SHIRT,CUFF,LOWER,NECK,HAND,SHOE,SOLE,LACES,SOCK,SOCK_DYE,PACK_DYE,ROLL}
+enum Garment {RAIN,FIELD,BIB,PUFFER,OVERALLS,WADERS,ARAN,HOODIE,TWEED,CHECK,TEE,BRETON,VEST,LINEN,SUN,TUNIC,CAMP,APRON,SHORT_BIB,WAX,FLEECE,PONCHO,SMOCK,SAFARI}
+enum Bottom {WORK,JEANS,CARGO,ROLLED,BREECHES,SHORTS,POCKET_SHORTS,COTTON,PATCHED,JOGGERS}
+enum Foot {WELLIES,WORK,HIKING,CHELSEA,RIDING,SNOW,TRAINERS,CANVAS,BROGUES,ESPADRILLES,CLOGS,SANDALS,TRAIL,FLIPS,BARE}
+const LABELS:Array[String]=["Skin","Face","Eyes","Brows","Nose","Details","Hair","Hair colour","Facial hair","Headwear","Hat colour","Glasses","Build","Garment","Main colour","Scarf colour","Leg colour","Shoe colour","Glove colour","Backpack","Trim","Lapel","Goggles","Carry",
+    "Shirt colour","Cuffs","Bottoms","Neckwear","Handwear","Footwear","Soles","Laces","Socks","Sock colour","Pack colour","Bedroll"]
+const TABS:Array[String]=["Face","Hair","Clothes","Kit","Layers","Shoes"]
+# Screen order may evolve independently of the on-disk indices.
+const PAGES:Array[Array]=[
+    [SKIN,SHAPE,EYES,BROWS,NOSE,DETAIL],[STYLE,HAIR,BEARD,HAT,HAT_DYE,SPECS],
+    [BUILD,CUT,COAT,SHIRT,LOWER,PANTS],[PACK,PACK_DYE,ROLL,TRIM,METAL,CARRY],
+    [CUFF,NECK,SCARF,HAND,GLOVE,PIN],[SHOE,BOOT,SOLE,LACES,SOCK,SOCK_DYE]]
+const DYES:=["Marigold","Teal","Hedgerow","Oxblood","Indigo","Plum","Rose","Oat","Peat","Russet","Slate","Ink","Copper","Mist","Chalk","Charcoal"]
+const PAINT:=["f5ac21","16645e","476536","972f31","35578b","613f62","ca6261","edd6a5","693c22","b54824","627575","263e44","ce7a19","90b8b2","f8f1df","292932"]
 # These are swatches only. Keep their order stable for saved farmers.
 const SKIN_SWATCHES:=["cc8a5f","f9d5ba","ecb18e","de9e71","b87449","945332","73422c","583128","3d241c"]
 const CHOICES:Array[Array]=[
@@ -20,17 +29,25 @@ const CHOICES:Array[Array]=[
     ["Tucked","Crop","Bob","Curls","Plaits","Bun","Bare"],
     ["Oak","Black","Chestnut","Ginger","Flax","Silver","Snow","Blue","Berry"],
     ["Clean","Moustache","Short beard","Full beard","Goatee"],
-    ["Field hat","Flat cap","Bobble hat","Straw brim","Headband","No hat"],DYES,
+    ["Field hat","Flat cap","Bobble hat","Straw brim","Headband","No hat","Keffiyeh","Sun hat","Sun cap","Bucket hat","Visor","Panama"],DYES,
     ["None","Brass rounds","Dark rounds","Readers"],["Regular","Slim","Broad","Stocky"],
-    ["Raincoat","Field jacket","Dungarees","Padded vest"],DYES,DYES,DYES,DYES,DYES,
+    ["Raincoat","Field jacket","Dungarees","Padded vest","Boiler suit","Chest waders",
+     "Aran jumper","Hoodie","Tweed blazer","Check shirt","T-shirt","Breton top","Vest top","Linen shirt",
+     "Sun shirt","Loose tunic","Camp shirt","Garden apron","Short dungarees","Wax jacket","Fleece","Poncho","Smock","Safari shirt"],DYES,DYES,DYES,DYES,DYES,
     ["Bedroll","Satchel","Light"],DYES,["None","Daisy","Leaf","Badge"],
-    ["Brass","Copper","Nickel","Verdigris","Gunmetal"],["Auto","On head","Around neck"]]
+    ["Brass","Copper","Nickel","Verdigris","Gunmetal"],["Auto","On head","Around neck"],
+    DYES,DYES,["Work trousers","Jeans","Combats","Turn-ups","Breeches","Shorts","Cargo shorts","Loose cotton","Patched knees","Joggers"],
+    ["Neckerchief","No scarf","Wool scarf","Keffiyeh","Bandana"],
+    ["Work gloves","Bare hands","Fingerless","Gauntlets","Mittens"],
+    ["Wellies","Work boots","Hiking boots","Chelsea boots","Riding boots","Snow boots","Trainers","Canvas shoes","Brogues","Espadrilles","Clogs","Sandals","Trail sandals","Flip-flops","Bare feet"],
+    DYES,DYES,["None","Ankle","Crew","Striped","Knee highs"],DYES,DYES,DYES]
 const SWATCH:={SKIN:SKIN_SWATCHES,
     METAL:["edb954","d88250","bdc8ce","5ba595","545d68"],
     EYES:["332523","855126","397055","36658a","637889"],
     HAIR:["513326","241e22","7f4129","b35325","eab85e","9e9892","eee5cf","28545f","903950"],
-    HAT_DYE:PAINT,COAT:PAINT,SCARF:PAINT,PANTS:PAINT,BOOT:PAINT,GLOVE:PAINT,TRIM:PAINT}
-const START:Array[int]=[0,0,0,0,0,0,0,0,0,0,12,0,0,0,0,1,11,2,8,0,8,0,0,0]
+    HAT_DYE:PAINT,COAT:PAINT,SCARF:PAINT,PANTS:PAINT,BOOT:PAINT,GLOVE:PAINT,TRIM:PAINT,
+    SHIRT:PAINT,CUFF:PAINT,SOLE:PAINT,LACES:PAINT,SOCK_DYE:PAINT,PACK_DYE:PAINT,ROLL:PAINT}
+const START:Array[int]=[0,0,0,0,0,0,0,0,0,0,12,0,0,0,0,1,11,2,8,0,8,0,0,0,14,8,0,0,0,0,15,7,0,7,8,1]
 var names:=PackedStringArray()
 var looks:Array[PackedInt32Array]=[]
 var active:=0
@@ -47,14 +64,16 @@ func _init()->void:
 # Hat and eyewear are separate. Auto carries the strap clear of the
 # cap's visor and the wide straw brim. The player can override either.
 static func around_neck(look:PackedInt32Array)->bool:
-    return look[CARRY]==2 or (look[CARRY]==0 and look[HAT] in [1,3])
+    return look[CARRY]==2 or (look[CARRY]==0 and look[HAT] in [1,3,6,7,8,9,10,11])
 
 static func dye(look:PackedInt32Array,key:int)->String:
+    key=dye_source(look,key)
     var colours:Array=SWATCH[key]
     return str(colours[look[key]])
 
 static func caption(look:PackedInt32Array,key:int)->String:
     if key==SKIN:return ""
+    key=dye_source(look,key)
     return str(CHOICES[key][look[key]])
 
 static func valid_name(value:String)->String:
@@ -96,6 +115,12 @@ func setup(folder:String)->void:
             var index:float=fields[k]
             if index!=floorf(index) or index<0 or index>=CHOICES[k].size():return
             parts[i][k]=int(index)
+        # Older saves borrowed neckwear for the shirt and trim for the
+        # wrists. Copy those colours once, then let each part vary freely.
+        if fields.size()<=SHIRT:parts[i][SHIRT]=parts[i][SCARF]
+        if fields.size()<=CUFF:parts[i][CUFF]=parts[i][TRIM]
+        if fields.size()<=PACK_DYE:parts[i][PACK_DYE]=parts[i][TRIM]
+        if fields.size()<=ROLL:parts[i][ROLL]=parts[i][SCARF]
     if loaded[selected].is_empty():return
     active=selected
     names=loaded
@@ -140,3 +165,93 @@ func store(slot:int,title:String,look:PackedInt32Array,erase:bool=false)->bool:
     looks[slot]=look.duplicate()
     warning=""
     return true
+
+# A one-piece garment overrides the visible layers without destroying
+# the saved separates. Changing out of it, undo and reload all restore
+# those choices. Preview, field mesh, climb rig and UI use these rules.
+static func joined(look:PackedInt32Array)->bool:
+    return look[CUT] in [Garment.BIB,Garment.SHORT_BIB,Garment.OVERALLS,Garment.WADERS]
+
+static func layered(look:PackedInt32Array)->bool:
+    return look[CUT] in [Garment.BIB,Garment.SHORT_BIB,Garment.PUFFER,Garment.WADERS,Garment.APRON,Garment.PONCHO]
+
+static func sleeve(look:PackedInt32Array)->int:
+    if look[CUT]==Garment.VEST:return SKIN
+    return SHIRT if layered(look) else COAT
+
+static func short_sleeve(look:PackedInt32Array)->bool:
+    return look[CUT] in [Garment.TEE,Garment.VEST,Garment.CAMP,Garment.SHORT_BIB]
+
+static func legs(look:PackedInt32Array)->int:
+    if look[CUT]==Garment.SHORT_BIB:return Bottom.SHORTS
+    if joined(look):return Bottom.WORK
+    return look[LOWER]
+
+static func footwear(look:PackedInt32Array)->int:
+    return Foot.WELLIES if look[CUT]==Garment.WADERS else look[SHOE]
+
+static func dye_source(look:PackedInt32Array,key:int)->int:
+    if key==PANTS and joined(look):return COAT
+    if key==BOOT:
+        if look[CUT]==Garment.WADERS:return COAT
+        if footwear(look)==Foot.BARE:return SKIN
+    if key==GLOVE and look[HAND]==1:return SKIN
+    return key
+
+static func socks_visible(look:PackedInt32Array)->bool:
+    return footwear(look) not in [Foot.WELLIES,Foot.SNOW,Foot.RIDING,Foot.BARE,Foot.FLIPS] and legs(look) in [Bottom.ROLLED,Bottom.BREECHES,Bottom.SHORTS,Bottom.POCKET_SHORTS]
+
+static func locked(look:PackedInt32Array,key:int)->String:
+    var shoe:=footwear(look)
+    match key:
+        HAT_DYE:
+            if look[HAT]==5:return "No hat"
+        LOWER,PANTS:
+            if joined(look):return "Part of "+caption(look,CUT).to_lower()
+        SHIRT:
+            if not layered(look):return "Single layer"
+        CUFF:
+            if look[CUT]==Garment.VEST:return "Sleeveless"
+        SCARF:
+            if look[NECK]==1:return "No scarf"
+        GLOVE:
+            if look[HAND]==1:return "Bare hands"
+        PACK_DYE:
+            if look[PACK]==2:return "No backpack"
+        ROLL:
+            if look[PACK]!=0:return "No bedroll"
+        SHOE,BOOT:
+            if look[CUT]==Garment.WADERS:return "Built into waders"
+            if key==BOOT and shoe==Foot.BARE:return "Bare feet"
+        SOLE:
+            if shoe==Foot.BARE:return "Bare feet"
+        LACES:
+            if shoe not in [Foot.WORK,Foot.HIKING,Foot.SNOW,Foot.TRAINERS,Foot.CANVAS,Foot.BROGUES]:return "No laces"
+        SOCK,SOCK_DYE:
+            if shoe in [Foot.BARE,Foot.FLIPS]:return "No socks"
+            if not socks_visible(look):return "Covered"
+            if key==SOCK_DYE and look[SOCK]==0:return "No socks"
+    return ""
+
+# Outfit recipes change clothing only. Names, body, hair, face and field
+# optics survive a fitting, which is one undoable change.
+const OUTFITS:Array[String]=["High summer","Oasis grower","Orchard shade","Tropical market","Coastal walk","Dry season","Potting shed","Hill shepherd","Muddy yard","Repair day","Cold snap","Riverside"]
+const DRESS_KEYS:Array[int]=[CUT,COAT,SHIRT,CUFF,LOWER,PANTS,HAT,HAT_DYE,NECK,SCARF,HAND,GLOVE,SHOE,BOOT,SOLE,LACES,SOCK,SOCK_DYE,PACK,PACK_DYE,TRIM,PIN]
+const DRESSING:Array[Array]=[
+    [Garment.LINEN,14,14,7,Bottom.SHORTS,4,7,7,1,1,1,8,Foot.SANDALS,8,8,14,0,14,2,8,8,1],
+    [Garment.TUNIC,7,14,1,Bottom.COTTON,14,6,15,1,7,1,8,Foot.SANDALS,8,15,14,0,14,1,8,8,0],
+    [Garment.SUN,13,14,14,Bottom.ROLLED,2,8,7,4,0,2,8,Foot.TRAIL,2,11,0,0,14,1,8,8,2],
+    [Garment.CAMP,1,14,14,Bottom.POCKET_SHORTS,7,11,7,1,14,1,8,Foot.ESPADRILLES,14,7,14,0,14,2,8,3,0],
+    [Garment.BRETON,4,14,4,Bottom.ROLLED,7,9,4,4,3,1,8,Foot.CANVAS,3,14,14,1,14,2,8,14,0],
+    [Garment.SAFARI,7,14,12,Bottom.CARGO,8,7,7,3,3,1,8,Foot.HIKING,8,15,3,0,14,1,2,8,0],
+    [Garment.BIB,4,7,3,Bottom.JEANS,11,0,12,0,3,0,8,Foot.CLOGS,2,8,7,0,14,2,8,8,1],
+    [Garment.ARAN,7,7,8,Bottom.BREECHES,2,1,8,2,3,2,8,Foot.WORK,8,15,0,3,7,0,8,8,0],
+    [Garment.WAX,2,7,8,Bottom.WORK,8,0,8,0,0,3,8,Foot.WELLIES,2,15,7,0,14,1,8,8,2],
+    [Garment.OVERALLS,4,14,11,Bottom.JEANS,11,5,7,1,0,0,8,Foot.WORK,8,15,7,0,7,2,8,12,3],
+    [Garment.PUFFER,3,11,7,Bottom.JEANS,11,2,3,2,7,4,8,Foot.SNOW,8,15,0,0,14,0,8,8,0],
+    [Garment.WADERS,2,7,11,Bottom.WORK,2,9,7,1,1,0,8,Foot.WELLIES,2,15,7,0,14,1,8,8,0]]
+
+static func outfit(look:PackedInt32Array,index:int)->PackedInt32Array:
+    var result:=look.duplicate()
+    for i:int in DRESS_KEYS.size():result[DRESS_KEYS[i]]=DRESSING[index][i]
+    return result

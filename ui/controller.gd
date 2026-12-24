@@ -126,7 +126,9 @@ func pad_page()->void:
     hud.pointer=pad_cursor
     if not pad_menu():return
     if hud.menu=="Farmers":
-        if hud.fitting_dialog=="name":pad_focus("letter0")
+        if hud.fitting_dialog=="outfits":pad_focus("wear_0")
+        elif hud.fitting_dialog=="options":pad_focus("wear_"+str(hud.outfit_draft[hud.closet_key]))
+        elif hud.fitting_dialog=="name":pad_focus("letter0")
         elif hud.fitting_dialog!="":pad_focus("fit_cancel")
         else:pad_focus("fit_tab"+str(hud.closet_tab))
         return

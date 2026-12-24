@@ -36,9 +36,9 @@ func wardrobe_open()->void:
     menu="Farmers"
     fitting_dialog=""
     load_farmer(farmers.active)
-    closet_tab=0
-    closet_key=Roster.SKIN
     tailor_tick(0.)
+    select_rack(0)
+    portrait.close=false
 
 func load_farmer(index:int)->void:
     slot=index
@@ -63,6 +63,7 @@ func recall(stack:Array[Dictionary],other:Array[Dictionary])->void:
     var change:Dictionary=stack.pop_back()
     draft_name=change.name
     outfit_draft=change.look
+    focus_item()
 
 func changed_look()->void:
     remember(history)
@@ -78,12 +79,46 @@ func name_key(event:InputEventKey)->void:
             if event.unicode>=32 and event.unicode!=127 and typing.length()<Roster.LIMIT:
                 typing+=String.chr(event.unicode)
 
+func select_rack(index:int)->void:
+    closet_tab=index
+    closet_key=Roster.PAGES[closet_tab][0]
+    portrait.shoes=closet_tab==5
+    portrait.close=closet_tab<2 or portrait.shoes
+    portrait.yaw=.58 if portrait.shoes else .24
+
+func focus_item()->void:
+    if Roster.locked(outfit_draft,closet_key)!="":closet_key=Roster.PAGES[closet_tab][0]
+    if closet_key in [Roster.METAL,Roster.CARRY]:
+        portrait.yaw=.24
+        portrait.close=true
+    elif closet_key in [Roster.PACK,Roster.PACK_DYE,Roster.ROLL]:
+        portrait.close=false
+        portrait.yaw=PI-.36
+    elif closet_key!=Roster.TRIM and cos(portrait.yaw)<0.:portrait.yaw=.24
+
+func pick_option(index:int)->void:
+    if Roster.locked(outfit_draft,closet_key)!="":return
+    if index<0 or index>=Roster.CHOICES[closet_key].size():return
+    if outfit_draft[closet_key]!=index:
+        changed_look()
+        outfit_draft[closet_key]=index
+    focus_item()
+
 func fit_action(id:String,force:bool=false)->bool:
     hits.clear()
     if not farmers.blocked:farmers.warning=""
     if fitting_dialog!="":
         if id in ["fit_cancel","fit_back"]:
             fitting_dialog=""
+        elif fitting_dialog in ["outfits","options"]:
+            if id.begins_with("wear_"):
+                var selection:=id.substr(5).to_int()
+                if fitting_dialog=="outfits":
+                    changed_look()
+                    outfit_draft=Roster.outfit(outfit_draft,selection)
+                    select_rack(2)
+                else:pick_option(selection)
+                fitting_dialog=""
         elif fitting_dialog=="name":
             if id=="fit_done" and Roster.valid_name(typing)!="":
                 changed_look()
@@ -112,29 +147,25 @@ func fit_action(id:String,force:bool=false)->bool:
         elif id=="fit_back":menu=farmer_return
         else:load_farmer(id.substr(8).to_int())
     elif id.begins_with("fit_tab"):
-        closet_tab=id.substr(7).to_int()
-        closet_key=Roster.BREAKS[closet_tab]
-        portrait.close=closet_tab<2
-        portrait.yaw=.24
-    elif id.begins_with("less") or id.begins_with("more") or id.begins_with("pick_dye"):
-        var swatch:=id.begins_with("pick_dye")
-        if not swatch:closet_key=id.substr(4).to_int()
-        changed_look()
-        var count:=Roster.CHOICES[closet_key].size()
+        select_rack(id.substr(7).to_int())
+    elif id=="fit_presets":fitting_dialog="outfits"
+    elif id.begins_with("list_"):
+        var key:=id.substr(5).to_int()
+        if Roster.locked(outfit_draft,key)=="":
+            closet_key=key
+            fitting_dialog="options"
+    elif id.begins_with("less") or id.begins_with("more"):
+        var key:=id.substr(4).to_int()
+        if Roster.locked(outfit_draft,key)!="":return false
+        closet_key=key
         var turn:=1 if id.begins_with("more") else -1
-        outfit_draft[closet_key]=id.substr(8).to_int() if swatch else posmod(outfit_draft[closet_key]+turn,count)
-        if closet_key in [Roster.METAL,Roster.CARRY]:
-            portrait.yaw=.24
-            portrait.close=true
-        if closet_key==Roster.PACK:
-            portrait.close=false
-            portrait.yaw=PI-.36
-        elif closet_key!=Roster.TRIM and cos(portrait.yaw)<0.:portrait.yaw=.24
+        pick_option(posmod(outfit_draft[key]+turn,Roster.CHOICES[key].size()))
+    elif id.begins_with("pick_dye"):pick_option(id.substr(8).to_int())
     elif id.begins_with("fabric"):
-        closet_key=id.substr(6).to_int()
-        if closet_key==Roster.METAL:
-            portrait.yaw=.24
-            portrait.close=true
+        var key:=id.substr(6).to_int()
+        if Roster.locked(outfit_draft,key)=="":
+            closet_key=key
+            focus_item()
     else:
         match id:
             "fit_prev":portrait.yaw+=PI/6.
@@ -180,7 +211,8 @@ func fitting_view()->void:
     txt(o+Vector2(37,43),"MOSSBECK     /     OUTFITTER",14,BRASS,caps)
     txt(o+Vector2(35,94),"Your farmers",43,SNOW,display)
     txt(o+Vector2(342,56),"One wardrobe for every mode",23,SNOW,display)
-    txt(o+Vector2(342,87),"Switch farmer any time. Your land and progress stay as you left them.",18,DIM)
+    txt(o+Vector2(342,87),"Choose an outfit or select a garment name to browse.",18,DIM)
+    choice("fit_presets",o+Vector2(941,40),"Outfits",157,true)
     choice("fit_back",o+Vector2(1113,40),"Back   ·   Esc",153)
     draw_line(o+Vector2(35,119),o+Vector2(1268,119),GILT,1.4)
     var a:=o+Vector2(37,148)
@@ -227,18 +259,29 @@ func fitting_view()->void:
     choice("fit_next",b+Vector2(360,512),"→",69)
     draw_string(display,b+Vector2(0,601),draft_name+"  *" if edited() else draft_name,HORIZONTAL_ALIGNMENT_CENTER,429,27,SNOW)
     var c:=o+Vector2(762,148)
-    for i:int in 4:
-        var x:float=[0.,101.,259.,395.][i]
-        var w:float=[93.,150.,128.,110.][i]
-        choice("fit_tab"+str(i),c+Vector2(x,0),Roster.TABS[i],w,i==closet_tab)
-    for k:int in range(Roster.BREAKS[closet_tab],Roster.BREAKS[closet_tab+1]):
-        var pos:=c+Vector2(0,59+55*(k-Roster.BREAKS[closet_tab]))
+    var left:=0.
+    for i:int in [0,1,2,4,5,3]:
+        var w:float=[72.,71.,95.,58.,89.,85.][i]
+        button("fit_tab"+str(i),Rect2(c+Vector2(left,0),Vector2(w,42)),Roster.TABS[i],i==closet_tab,false,16)
+        left+=w+7.
+    var rack:=Roster.PAGES[closet_tab]
+    for j:int in rack.size():
+        var k:int=rack[j]
+        var pos:=c+Vector2(0,59+55*j)
         var id:="fabric"+str(k)
         var label:=Roster.caption(outfit_draft,k)
         var colour:=Roster.SWATCH.has(k)
         var row:=Rect2(pos,Vector2(505,49))
         if k==closet_key:panel(row,Color("284c43"),7,EDGE)
         txt(pos+Vector2(9,31),Roster.LABELS[k],18,BRASS if k==closet_key else PALE,bold)
+        var why:=Roster.locked(outfit_draft,k)
+        if why!="":
+            # Linked rows are explanatory and have no pointer or pad hits.
+            panel(Rect2(pos+Vector2(171,4),Vector2(330,41)),Color("142d2b"),6,EDGE)
+            if k in [Roster.PANTS,Roster.BOOT] and (k==Roster.PANTS or outfit_draft[Roster.CUT]==Roster.Garment.WADERS):
+                draw_circle(pos+Vector2(196,24),10,Color(Roster.dye(outfit_draft,k)),true,-1,true)
+            txt(pos+Vector2(201,30),why,16,DIM,bold,HORIZONTAL_ALIGNMENT_CENTER,272)
+            continue
         button("less"+str(k),Rect2(pos+Vector2(171,3),Vector2(48,43)),"−",false,false,23)
         button("more"+str(k),Rect2(pos+Vector2(453,3),Vector2(48,43)),"+",false,false,23)
         if colour:
@@ -249,21 +292,32 @@ func fitting_view()->void:
                 continue
             draw_circle(pos+Vector2(249,24),13,SNOW,true,-1,true)
             draw_circle(pos+Vector2(249,24),11,Color(Roster.dye(outfit_draft,k)),true,-1,true)
-        txt(pos+Vector2(258 if colour else 223,31),label,18,SNOW,bold,HORIZONTAL_ALIGNMENT_CENTER,181 if colour else 223)
-    if Roster.SWATCH.has(closet_key):
+        else:
+            var box:=Rect2(pos+Vector2(224,2),Vector2(220,45))
+            hits["list_"+str(k)]=box
+            if box.has_point(pointer):panel(box,TILE,5,GILT)
+            var caret:=pos+Vector2(428,25)
+            draw_colored_polygon(PackedVector2Array([caret+Vector2(-4,-2),caret+Vector2(4,-2),caret+Vector2(0,3)]),BRASS)
+        txt(pos+Vector2(258 if colour else 223,31),label,18,SNOW,bold,HORIZONTAL_ALIGNMENT_CENTER,181 if colour else 202)
+    if Roster.locked(outfit_draft,closet_key)!="":
+        txt(c+Vector2(6,421),Roster.locked(outfit_draft,closet_key),17,DIM)
+    elif Roster.SWATCH.has(closet_key):
         var samples:Array=Roster.SWATCH[closet_key]
         for k:int in samples.size():
-            var pos:=c+Vector2(k*36+17,415)
-            var rect:=Rect2(pos-Vector2(17,17),Vector2(34,34))
+            var spacing:=minf(39.,505./samples.size())
+            var pos:=c+Vector2((k+.5)*spacing,415)
+            var rect:=Rect2(pos-Vector2(spacing*.5,17),Vector2(spacing,34))
             hits["pick_dye"+str(k)]=rect
             var on:=k==outfit_draft[closet_key]
-            draw_circle(pos,16,BRASS if on else (SNOW if rect.has_point(pointer) else EDGE),true,-1,true)
-            draw_circle(pos,12 if on else 14,Color(str(samples[k])),true,-1,true)
+            draw_circle(pos,minf(16.,spacing*.46),BRASS if on else (SNOW if rect.has_point(pointer) else EDGE),true,-1,true)
+            draw_circle(pos,11 if on else 13,Color(str(samples[k])),true,-1,true)
     else:
         if closet_key==Roster.CARRY:
             var where:="around the neck" if Roster.around_neck(outfit_draft) else "on the head"
             txt(c+Vector2(6,421),"Goggles rest "+where+". Ready for scanning.",17,DIM)
-        else:txt(c+Vector2(6,421),"Use − and + to try each "+Roster.LABELS[closet_key].to_lower()+" style.",17,DIM)
+        elif closet_key==Roster.CUT and Roster.joined(outfit_draft):
+            txt(c+Vector2(6,421),"Legs follow the garment. Your separates are kept.",17,MINT)
+        else:txt(c+Vector2(6,421),"Select a name to browse, or use − and + to cycle.",17,DIM)
     choice("fit_name",c+Vector2(0,454),"Rename",124)
     choice("fit_undo",c+Vector2(132,454),"Undo",91)
     choice("fit_redo",c+Vector2(231,454),"Redo",91)
@@ -277,6 +331,28 @@ func fitting_view()->void:
 func fitting_modal()->void:
     hits.clear()
     draw_rect(Rect2(Vector2.ZERO,size),Color("041615cb"))
+    if fitting_dialog in ["options","outfits"]:
+        var ready:=fitting_dialog=="outfits"
+        var items:Array=Roster.OUTFITS if ready else Roster.CHOICES[closet_key]
+        var cols:=3 if items.size()>14 else 2
+        var rows:=ceili(float(items.size())/cols)
+        var span:=Vector2(278*cols+56,rows*63+159)
+        var start:=(size-span)*.5
+        plate(Rect2(start,span))
+        txt(start+Vector2(32,58),"Outfits" if ready else Roster.LABELS[closet_key],34,SNOW,display)
+        choice("fit_cancel",start+Vector2(span.x-167,26),"Back",132)
+        txt(start+Vector2(34,103),"Change clothing only. Undo restores the previous outfit." if ready else "Choose a style to try it on.",17,PALE)
+        for i:int in items.size():
+            var at:=start+Vector2(32+(i%cols)*278,127+floori(float(i)/cols)*63)
+            var active:=not ready and outfit_draft[closet_key]==i
+            var area:=Rect2(at,Vector2(269,53))
+            button("wear_"+str(i),area,str(items[i]),active)
+            if ready:
+                var set_look:=Roster.outfit(outfit_draft,i)
+                for k:int in 2:
+                    var key:=Roster.COAT if k==0 else Roster.PANTS
+                    draw_circle(at+Vector2(18+k*14,26),9,Color(Roster.dye(set_look,key)),true,-1,true)
+        return
     if fitting_dialog=="name":
         var n:=size*.5-Vector2(364,251)
         plate(Rect2(n,Vector2(728,502)))

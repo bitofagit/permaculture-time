@@ -170,8 +170,15 @@ func sync(farmer:Walker,cam:Cam,grove:Grove,ripe:bool,roots:bool) -> void:
 
 const Wardrobe:=preload("res://sim/farmers.gd")
 func dress(look:PackedInt32Array)->void:
-    var sleeve:=Wardrobe.COAT if look[Wardrobe.CUT]<2 else Wardrobe.SCARF
-    var keys:Array[int]=[sleeve,Wardrobe.TRIM,Wardrobe.PANTS,Wardrobe.BOOT,sleeve,Wardrobe.PANTS,Wardrobe.GLOVE,Wardrobe.BOOT]
+    var sleeve:=Wardrobe.sleeve(look)
+    var lower:=Wardrobe.legs(look)
+    var short:=lower in [Wardrobe.Bottom.SHORTS,Wardrobe.Bottom.POCKET_SHORTS]
+    var shoe:=Wardrobe.footwear(look)
+    var tall:=shoe in [Wardrobe.Foot.WELLIES,Wardrobe.Foot.SNOW,Wardrobe.Foot.RIDING]
+    var wrist:=Wardrobe.SKIN if Wardrobe.short_sleeve(look) or look[Wardrobe.CUT] in [Wardrobe.Garment.LINEN,Wardrobe.Garment.APRON,Wardrobe.Garment.SAFARI,Wardrobe.Garment.CHECK] else Wardrobe.CUFF
+    var shin:=Wardrobe.BOOT if tall else Wardrobe.PANTS
+    if not tall and short:shin=Wardrobe.SOCK_DYE if Wardrobe.socks_visible(look) and look[Wardrobe.SOCK]>1 else Wardrobe.SKIN
+    var keys:Array[int]=[sleeve,wrist,Wardrobe.PANTS,shin,sleeve,Wardrobe.SKIN if short else Wardrobe.PANTS,Wardrobe.GLOVE,Wardrobe.BOOT]
     for i:int in body.get_child_count():
         var item:=body.get_child(i) as MeshInstance3D
         var mat:=item.get_active_material(0) as StandardMaterial3D

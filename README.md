@@ -1,6 +1,8 @@
-# P4S · Mossbeck 0.2.38
+# P4S · Mossbeck 0.2.39
 
-**Farmers → Kit** lets you choose the metal finish and where your field goggles rest. Auto hangs them around the neck for a flat cap or straw brim. You can choose On head or Around neck for any outfit. Press **G** to use them.
+**Farmers → Outfits** offers twelve starting looks. Try High summer for a linen shirt, shorts, sandals and sun hat, or Oasis grower for a loose tunic, cotton trousers and checked keffiyeh. Select a garment name for the whole list. Clothes, Layers and Shoes let you adjust the pieces before choosing **Save & use**. Clothing has no effect on temperature or stamina.
+
+**Farmers → Kit** lets you choose the metal finish and where your field goggles rest. Auto hangs them around the neck with a flat cap, straw brim, keffiyeh or summer hat. You can choose On head or Around neck for any outfit. Press **G** to use them.
 
 Open **Farmers** on the title screen, in **Other modes** or in the pause menu. Save up to eight named looks. **Save & use** takes your farmer into the next game, an existing save or an Inspector visit. Press **V** on the farm and look down to see your own gloves and boots.
 

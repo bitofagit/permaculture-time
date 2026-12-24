@@ -1,12 +1,8 @@
-extends "res://render_3d/joinery.gd"
+extends "res://render_3d/clothes.gd"
 ## A fitting changes the six painted parts and separate field goggles. Pivots
 ## match tools/craft.py so climbing, tools and previews share one rig.
-const F:=preload("res://sim/farmers.gd")
 const Mount:=preload("res://render_3d/goggle_mount.gd")
-const GOLD:="edb954"
-const DARK:="352a24"
 const PARTS:Array[String]=["Head","Coat","Leg0","Leg1","Arm0","Arm1","FieldGoggles"]
-var look:PackedInt32Array
 var piece:=0
 
 static func sew(pattern:PackedInt32Array)->Dictionary[String,Mesh]:
@@ -33,29 +29,6 @@ static func wear(rig:Node3D,clothes:Dictionary[String,Mesh])->void:
                 mount.name=key
             mount.fit(rig,clothes[key])
         elif part:part.mesh=clothes[key]
-
-func dye(k:int)->String:return F.dye(look,k)
-
-func tint(shade:String,amount:float)->String:
-    return Color(shade).darkened(amount).to_html(false)
-
-# Rings allow a slightly squarer jaw, without altering the eye sockets.
-func oval(p:Vector3,r:Vector3,col:String,n:int=12,jaw:bool=false)->void:
-    var prev:=PackedVector3Array()
-    var bands:=maxi(4,floori(n*.5))
-    for i:int in bands+1:
-        var t:=PI*(float(i)/bands-.5)
-        var w:=cos(t)
-        if jaw and t<0. and look[F.SHAPE]==3:w=pow(maxf(0.,w),.59)
-        var row:=PackedVector3Array()
-        for j:int in n+1:
-            var a:=TAU*j/n
-            var v:=p+r*Vector3(w*cos(a),sin(t),cos(t)*sin(a))
-            row.append(v)
-            if i>0 and j>0:
-                tri(prev[j-1],prev[j],v,col)
-                tri(prev[j-1],v,row[j-1],col)
-        prev=row
 
 func face()->void:
     var skin:=dye(F.SKIN)
@@ -113,7 +86,7 @@ func hairdo(hair:String,width:float,tall:float)->void:
     var style:=look[F.STYLE]
     var hat:=look[F.HAT]
     var felt:=dye(F.HAT_DYE)
-    if style!=6:
+    if style!=6 and hat!=6:
         hair_cap(hair,width,tall,style)
         for i:int in 11:
             var a:=PI*i/10.
@@ -144,8 +117,11 @@ func hairdo(hair:String,width:float,tall:float)->void:
                 for i:int in 6:
                     var p:=Vector3((.191+.014*sin(4.*i))*s,.174-i*.059,.124-.05*i)
                     oval(p,Vector3(.052,.067,.055),hair)
-                    if i==4:rod(p,p+Vector3.UP*.026,.058,dye(F.SCARF))
+                    if i==4:rod(p,p+Vector3.UP*.026,.058,dye(F.TRIM))
         if style==5:oval(Vector3(0,.283,.253),Vector3(.121,.114,.113),hair)
+    if hat>=6:
+        summer_hat(hat,felt)
+        return
     match hat:
         0,3:
             var straw:=hat==3
@@ -161,7 +137,7 @@ func hairdo(hair:String,width:float,tall:float)->void:
         2:
             oval(Vector3.UP*.395,Vector3(.247,.164,.236),felt,18)
             rod(Vector3.UP*.299,Vector3.UP*.382,.258,tint(felt,.15),22)
-            oval(Vector3.UP*.559,Vector3(.069,.068,.071),dye(F.SCARF))
+            oval(Vector3.UP*.559,Vector3(.069,.068,.071),dye(F.TRIM))
         4:rod(Vector3.UP*.299,Vector3.UP*.349,.243,felt,24)
 
 func build()->void:
@@ -171,72 +147,10 @@ func build()->void:
     if piece==0:
         face()
         return
-    var s:=-1. if piece%2==0 else 1.
-    var coat:=dye(F.COAT)
-    var trim:=dye(F.TRIM)
-    var cloth:=dye(F.PANTS)
-    var leather:=dye(F.GLOVE)
-    var boot:=dye(F.BOOT)
-    var cut:=look[F.CUT]
-    var hem:float=[.61,.69,.64,.69][cut]
-    var girth:float=[1.,.88,1.1,1.13][look[F.BUILD]]
-    var radius:float=[.19,.16,.195,.229][look[F.BUILD]]
-    if piece in [2,3]:
-        cone(Vector3(0,.025,0),Vector3(0,-.395,.024),.111*girth,.082,cloth)
-        rod(Vector3(0,-.316,.023),Vector3(0,-.544,0),.094,boot)
-        rod(Vector3(0,-.306,.023),Vector3(0,-.343,.023),.101,trim)
-        oval(Vector3(0,-.57,-.062),Vector3(.104,.102,.166),boot)
-        box(Vector3(0,-.618,-.05),Vector3(.198,.077,.286),DARK)
-        return
-    if piece>=4:
-        var sleeve:=coat if cut<2 else dye(F.SCARF)
-        var elbow:=Vector3(.072*s,-.304,-.04)
-        cone(Vector3(0,-.016,0),elbow,.103,.084,sleeve)
-        oval(Vector3(0,-.01,0),Vector3(.101,.122,.107),sleeve)
-        cone(elbow+Vector3.UP*.016,Vector3(.06*s,-.376,-.119),.085,.076,trim)
-        oval(Vector3(.06*s,-.407,-.12),Vector3(.074,.10,.075),leather)
-        oval(Vector3(.007*s,-.396,-.163),Vector3(.042,.061,.046),leather,8)
-        return
-    var waist:=Vector3.UP*1.01
-    cone(Vector3.UP*hem,waist,radius+.034,radius,coat,18)
-    cone(waist,Vector3.UP*1.18,radius,radius+.017,coat if cut!=2 else dye(F.SCARF),18)
-    cone(Vector3.UP*1.18,Vector3.UP*1.263,radius+.017,.155,coat if cut!=2 else dye(F.SCARF),18)
-    if cut==3:
-        for i:int in 4:
-            var band:=Vector3.UP*(.715+i*.112)
-            cone(band,band+Vector3.UP*.103,radius+.033,radius+.042,coat,18)
-    if cut==2:
-        box(Vector3(0,1.045,-radius),Vector3(.237,.206,.049),coat)
-        for side:float in [-1.,1.]:
-            rod(Vector3(.103*side,1.11,-radius),Vector3(.151*side,1.24,-.09),.03,coat)
-    else:
-        for j:int in 4:
-            var z:=radius+.038*absf(j-2.15)*.5+(.04 if cut==3 else .0)
-            rod(Vector3(0,.8+.109*j,-z+.014),Vector3(0,.8+.109*j,-z-.009),.017,GOLD,9)
-    for side:float in [-1.,1.]:
-        box(Vector3(.118*side,.811,-radius+.028),Vector3(.117,.127,.044),tint(coat,.12))
-        box(Vector3(.118*side,.867,-radius+.002),Vector3(.125,.034,.014),trim)
-    oval(Vector3(0,1.267,0),Vector3(.191,.078,.189),dye(F.SCARF),18)
-    var pin:=Vector3(-.117,1.11,-radius-.02)
-    match look[F.PIN]:
-        1:
-            for k:int in 7:
-                var a:=k*TAU/7.
-                oval(pin+Vector3(cos(a),sin(a),0)*.024,Vector3(.017,.017,.008),"fff0d5",7)
-            oval(pin+Vector3.FORWARD*.006,Vector3(.021,.021,.01),GOLD,8)
-        2:
-            cone(pin-Vector3.UP*.032,pin+Vector3(.017,.04,0),.028,.002,"85ba66")
-        3:rod(pin,pin+Vector3.FORWARD*.014,.032,GOLD)
-    if look[F.PACK]==2:return
-    for side:float in [-1.,1.]:
-        rod(Vector3(.164*side,1.218,.042),Vector3(.157*side,.807,.19),.035,trim)
-    box(Vector3(0,.998,.212),Vector3(.333,.324,.19),trim)
-    box(Vector3(0,1.083,.304),Vector3(.35,.143,.055),tint(trim,.21))
-    box(Vector3(0,1.013,.341),Vector3(.06,.055,.019),GOLD)
-    if look[F.PACK]==0:
-        rod(Vector3(-.204,1.21,.261),Vector3(.204,1.21,.261),.061,dye(F.SCARF),12)
-        for side:float in [-1.,1.]:
-            rod(Vector3(.11*side,1.21,.261),Vector3(.14*side,1.21,.261),.066,trim,12)
+    var side:=-1. if piece%2==0 else 1.
+    if piece in [2,3]:leg(side)
+    elif piece>=4:arm(side)
+    else:body()
 
 # A single continuous shell follows the selected face. In particular its
 # pole sits ABOVE the true crown even with a long face. Fringes add detail
@@ -276,10 +190,14 @@ func hair_cap(hair:String,width:float,tall:float,style:int)->void:
 # jacket when carried. Hat-specific offsets keep barrels clear of brims.
 func bridge()->Vector3:
     if F.around_neck(look):
-        return Vector3(0,1.062,-.252-(.037 if look[F.CUT]==3 else 0.)-(.032 if look[F.BUILD]==3 else 0.))
+        var bulky:=look[F.CUT] in [G.PUFFER,G.PONCHO,G.HOODIE,G.APRON,G.BIB,G.SHORT_BIB,G.WADERS]
+        var depth:=.252+(.042 if bulky else 0.)+(.035 if look[F.BUILD]==3 else 0.)
+        if look[F.CUT]==G.PONCHO:depth=.339
+        if look[F.NECK] in [2,3]:depth+=.033
+        return Vector3(0,1.024 if look[F.NECK]==3 else 1.062,-depth)
     var hat:=look[F.HAT]
-    var h:float=[.411,.407,.371,.418,.367,.368][hat]
-    var depth:float=[.24,.251,.254,.24,.231,.191][hat]
+    var h:float=[.411,.407,.371,.418,.367,.368,.395,.429,.424,.421,.427,.413][hat]
+    var depth:float=[.24,.251,.254,.24,.231,.191,.279,.249,.238,.248,.23,.24][hat]
     if hat==5:
         if look[F.STYLE]==6:depth=.155
         if look[F.STYLE]==3:depth=.245
@@ -311,6 +229,7 @@ func field_goggles()->void:
         else:
             # Follow the contour of the hat with a leather half loop.
             var r:=.258 if look[F.HAT] in [1,2,4] else .238
+            if look[F.HAT]==6:r=.274
             if look[F.HAT]==5:r=.216 if look[F.STYLE]!=6 else .182
             var prev:=lug
             for i:int in 17:

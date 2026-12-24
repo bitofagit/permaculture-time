@@ -84,6 +84,37 @@ func run()->void:
     await choose("more22")
     await choose("less23")
     check(h.outfit_draft[People.METAL]==1 and People.around_neck(h.outfit_draft),"edit goggles and hang round neck")
+    await choose("fit_presets")
+    await choose("wear_1")
+    check(h.outfit_draft[People.HAT]==6 and h.outfit_draft[People.SHOE]==People.Foot.SANDALS and h.outfit_draft[People.METAL]==1,"hot weather outfit preserves optics")
+    await choose("list_13")
+    await choose("wear_2")
+    var draft:=h.outfit_draft.duplicate()
+    check(not h.hits.has("more16") and not h.hits.has("list_26"),"leg controls lock for dungarees")
+    game.command("more16")
+    await see()
+    check(h.outfit_draft==draft,"no hidden dye change")
+    await choose("more14")
+    check(People.dye(h.outfit_draft,People.COAT)==People.dye(h.outfit_draft,People.PANTS),"bib matches legs")
+    await choose("list_13")
+    await choose("wear_13")
+    check(h.hits.has("more16") and h.outfit_draft[People.PANTS]==draft[People.PANTS] and People.legs(h.outfit_draft)==People.Bottom.COTTON,"separates return with previous colour")
+    await choose("fit_tab4")
+    var neck:=h.outfit_draft[People.SCARF]
+    var cuff:=h.outfit_draft[People.CUFF]
+    await choose("more25")
+    check(h.outfit_draft[People.CUFF]!=cuff and h.outfit_draft[People.SCARF]==neck,"cuff dye independent of scarf")
+    await choose("fit_tab5")
+    await choose("list_29")
+    await choose("wear_6")
+    check(h.hits.has("more"+str(People.LACES)) and h.portrait.shoes and h.portrait.close,"trainers have laces and a close up")
+    await choose("fit_tab2")
+    await choose("list_13")
+    await choose("wear_5")
+    await choose("fit_tab5")
+    check(not h.hits.has("list_29") and not h.hits.has("more17"),"waders include boots")
+    await choose("fit_undo")
+    check(h.hits.has("list_29") and People.footwear(h.outfit_draft)==People.Foot.TRAINERS,"undo waders restores footwear")
     await choose("fit_remove")
     await choose("fit_confirm")
     check(h.farmers.names[2]=="" and h.farmers.active==0,"delete active profile")
@@ -111,12 +142,13 @@ func run()->void:
     await see()
     await choose("fit_confirm")
     check(h.menu=="Walk" and h.farmers.active==1 and h.farmers.looks[1]==read.looks[1],"discard from pause")
-    for i:int in 14:
+    wardrobe_cases()
+    for i:int in 24:
         var pattern:=PackedInt32Array(People.START)
         for k:int in pattern.size():pattern[k]=i%People.CHOICES[k].size()
         var kit:=Tailor.sew(pattern)
         check(kit.size()==7 and kit.Head.get_aabb().size.y>.35,"bake variant "+str(i))
-    for hat:int in 6:
+    for hat:int in People.CHOICES[People.HAT].size():
         for carry:int in 3:
             var pattern:=PackedInt32Array(People.START)
             pattern[People.HAT]=hat
@@ -124,7 +156,7 @@ func run()->void:
             var kit:=Tailor.sew(pattern)
             Tailor.wear(game.farmer.rig,kit)
             Tailor.wear(game.boots_view,kit)
-            var on_neck:=carry==2 or (carry==0 and hat in [1,3])
+            var on_neck:=carry==2 or (carry==0 and hat in [1,3,6,7,8,9,10,11])
             var parent:="Coat" if on_neck else "Head"
             for rig:Node3D in [game.farmer.rig,game.boots_view]:
                 var glasses:=rig.find_child("FieldGoggles",true,false) as Tailor.Mount
@@ -136,3 +168,41 @@ func run()->void:
     shelter()
     print("OUTFITTER ",checks," checks, failed=",failed)
     game.finish(int(failed))
+
+func wardrobe_cases()->void:
+    var original:=PackedInt32Array(People.START)
+    original[People.EYES]=2
+    original[People.SKIN]=5
+    original[People.METAL]=4
+    original[People.BUILD]=3
+    for i:int in People.OUTFITS.size():
+        var sample:=People.outfit(original,i)
+        var good:=true
+        for k:int in sample.size():
+            if sample[k]<0 or sample[k]>=People.CHOICES[k].size():good=false
+        check(good and sample[People.EYES]==2 and sample[People.SKIN]==5 and sample[People.METAL]==4 and sample[People.BUILD]==3,"recipe "+str(i))
+        check(Tailor.sew(sample).size()==7,"complete outfit "+str(i))
+    var shape:=original.duplicate()
+    for cut:int in People.CHOICES[People.CUT].size():
+        shape[People.CUT]=cut
+        var joined:=cut in [2,4,5,18]
+        check((People.locked(shape,People.LOWER)!="")==joined and (People.locked(shape,People.PANTS)!="")==joined,"linked leg style and dye "+str(cut))
+        if joined:
+            check(People.dye(shape,People.PANTS)==People.dye(shape,People.COAT),"joined leg material")
+    shape[People.CUT]=People.Garment.BIB
+    var initial:=Tailor.sew(shape)
+    shape[People.SCARF]=8
+    var scarf:=Tailor.sew(shape)
+    shape[People.CUFF]=5
+    var changed:=Tailor.sew(shape)
+    var sleeves:PackedColorArray=initial.Arm0.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+    var scarf_colours:PackedColorArray=scarf.Arm0.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+    var cuff_colours:PackedColorArray=changed.Arm0.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+    check(sleeves==scarf_colours,"scarf leaves actual sleeve untouched")
+    check(sleeves!=cuff_colours,"cuff dye changes wrist mesh")
+    shape[People.CUT]=People.Garment.TEE
+    shape[People.LOWER]=People.Bottom.SHORTS
+    for shoe:int in People.CHOICES[People.SHOE].size():
+        shape[People.SHOE]=shoe
+        var leg:=Tailor.sew(shape).Leg0 as Mesh
+        check(absf(leg.get_aabb().position.y+.665)<.012,"sole meets ground "+str(shoe))

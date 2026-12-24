@@ -1,10 +1,21 @@
-# Mossbeck 0.2.38 • Designing a living farm
+# Mossbeck 0.2.39 • Designing a living farm
+
+## Dressing for a sunny day
+
+**Farmers → Outfits** has six warm-weather starting points. High summer pairs a linen shirt with shorts and sandals. Oasis grower includes a draped keffiyeh. Orchard shade adds a sun cap with a neck flap. Try Tropical market for espadrilles, Coastal walk for canvas shoes or Dry season for a folded keffiyeh. Outfits keep your face, hair, build and goggle settings. Undo reverses the whole change.
+
+* **Hair → Headwear** has the draped keffiyeh. Choose **Layers → Neckwear** for a folded one with a hat of your choice. Their colours come from Hat colour and Scarf colour respectively.
+* **Clothes** has 24 garment cuts and 10 bottoms. Dungarees, short dungarees, boiler suits and chest waders include their own legs. Main colour dyes the whole piece. Waders include boots. Pick a separate top to return to the bottoms and shoes you had before.
+* **Layers → Cuffs** dyes the sleeve ends independently. For a shirt under dungarees use **Clothes → Shirt colour**. Choose bare hands to see the wrists more clearly.
+* **Shoes** zooms in on 15 footwear choices. Try shorts to reveal sock options. Only laced shoes offer a lace colour.
+
+Select the name of a piece to see all the options. Clothing is cosmetic, so dress as you like in any region.
 
 ## Where did I put my goggles?
 
-Open **Farmers → Kit**. Pick a frame finish under **Goggles** and a resting position under **Carry**. Auto hangs them at the collar for a flat cap or a broad straw brim. Choose **Around neck** to do this with any hat. Choose **On head** to keep them raised.
+Open **Farmers → Kit**. Pick a frame finish under **Goggles** and a resting position under **Carry**. Auto hangs them at the collar with a flat cap, straw brim, keffiyeh or summer hat. Choose **Around neck** to do this with any hat. Choose **On head** to keep them raised.
 
-Press **G** on the farm to bring the goggles to your eyes and again to return them. The frame finish carries into Inspector Gardener too. All nine lenses work with every finish. The optional spectacles under Hair & hats are separate.
+Press **G** on the farm to bring the goggles to your eyes and again to return them. The frame finish carries into Inspector Gardener too. All nine lenses work with every finish. The optional spectacles under Hair are separate.
 
 ## A farmer of your own
 
