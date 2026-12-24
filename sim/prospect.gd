@@ -42,6 +42,7 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
     if garden:
         multiplier=garden.rules.speed(card.is_tree,card.perennial)*(1.+.1*garden.rules.help_count)
         wind_factor=garden.rules.wind()
+    var wind_screen:=1.
     var health:=1.
     if garden and index>=0:
         initial_age=garden.ages[index]
@@ -60,6 +61,11 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
         local_farm=garden
         planted=where
         boundary=garden.margin(where,index)
+        var shelter:=garden.shelter_at(where,card,first,index)
+        var holding:=water.patch.holding
+        wind_screen=shelter.factor(water.climate.at(now,water.weather_seed).wind)
+        if holding.contains(i):wind_screen*=garden.screen(holding.cover)
+        wind_factor*=wind_screen
         var near:=garden.profile(card,where,index,false)
         multiplier*=1.+.01*near.change
         # Freeze present blooms and measured flight for the pod interval.
@@ -74,7 +80,7 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
     bed_name=site.bed_name(i,treatment)
     young_rate=site.bed_rate(i,treatment,card,true)
     settled_rate=site.bed_rate(i,treatment,card,false)
-    location="%s  ·  %s  ·  %s"%[site.texture(i),site.light(i),site.breeze(i)]
+    location="%s  ·  %s  ·  %s"%[site.texture(i),site.light(i),site.breeze(i) if wind_screen>.94 else "Wind −%d%%"%roundi(100.*(1.-wind_screen))]
     roots="Roots %.1f mm  ·  %s drainage"%[water.absorbed[i]*.001,site.drain_label(drain).to_lower()]
     var current:=water.climate.at(now,water.weather_seed)
     if index>=0 and garden.frost[index]>0:advice="Frost injury  ·  waiting for warmth"
@@ -85,7 +91,7 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
     elif S.factor(card.season,now)==0:advice="Cold spell  ·  growth on hold"
     elif drain<80:advice="Slow drainage  ·  try a raised spot"
     elif site.sun[i]<.62:advice="Shade  ·  compare a brighter site"
-    elif site.wind[i]>.65:advice="Wind  ·  look for shelter"
+    elif site.wind[i]*wind_screen>.65:advice="Wind  ·  look for shelter"
     else:advice="Roots moist  ·  watch for dry spells"
     # Integrate the two root phases once, in equivalent growth ticks.
     # Later steps can skip whole months without charging the stronger
@@ -99,7 +105,7 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
         budget.append(ceili(cumulative))
     early=project(water,i,card,potential,1)
     late=project(water,i,card,potential,-1)
-    lean=site.wind[i]*.14
+    lean=site.wind[i]*wind_screen*.14
     var start_water:=site.moisture(water.absorbed[i],water.surface[i],card)
     for k:int in 6:
         # An early shortage has a greater effect on shoots than on the final plant.

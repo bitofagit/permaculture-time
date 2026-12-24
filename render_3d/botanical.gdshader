@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://render_3d/wind.gdshaderinc"
 uniform vec2 breeze;
 uniform float gusts;
 uniform float air_time;
@@ -7,21 +8,34 @@ uniform vec4 season; // autumn, winter, spring, settled snow
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 instance uniform float exposure=0.;
 instance uniform float damage=0.;
+instance uniform vec4 crown_origin=vec4(0.);
+instance uniform vec4 habit=vec4(0.,0.,0.,1.); // light gap, moisture stress, flexibility
 varying vec3 local;
 void vertex(){
-    local=VERTEX;
-    // Shared wave fronts move downwind. Deflection rises with distance
-    // from the anchored stem. Leaf tips flutter faster than the stem.
-    vec2 centre=MODEL_MATRIX[3].xz;
-    float phase=air_time*2.37-dot(centre,breeze)*1.15;
-    float h=clamp(VERTEX.y,0.,1.3);
-    float bend=h*h*(.107+.051*sin(phase)+.032*cos(phase*1.73+centre.x));
-    float tip=UV.y*h*.022*gusts*sin(air_time*7.1+phase+VERTEX.z*5.);
-    vec2 sway=exposure*(breeze*bend+vec2(breeze.y,-breeze.x)*tip);
-    VERTEX.xz+=vec2(dot(normalize(MODEL_MATRIX[0].xyz).xz,sway),dot(normalize(MODEL_MATRIX[2].xyz).xz,sway));
-    VERTEX.y-=dot(sway,sway)*.48;
+    vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    vec3 axes=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
+    axes=max(axes,vec3(.0001));
+    bool planted=crown_origin.w>.0001;
+    float size=planted ? crown_origin.w : axes.y;
+    vec3 root=planted ? crown_origin.xyz : MODEL_MATRIX[3].xyz;
+    local=(world-root)/size;
+    float h=clamp(local.y,0.,1.27);
+    float wave=front(root.xz,breeze,air_time,gusts);
+    // All submeshes share the same flex curve. Fine ripples start
+    // partway up the blade, leaving petioles and pod joints attached.
+    float tip=smoothstep(.07,.95,UV.y);
+    float flick=sin(air_time*7.1+local.z*7.+local.x*8.+root.x);
+    float bend=exposure*habit.w;
+    vec2 sway=h*h*(habit.xy+breeze*.139*wave*bend);
+    sway+=vec2(-breeze.y,breeze.x)*bend*tip*.028*flick*gusts;
+    float droop=tip*(.088*habit.z+.047*damage+.015*bend*gusts*flick);
+    vec3 displacement=vec3(sway.x,-dot(sway,sway)*.43-droop,sway.y)*size;
+    // Inverse of the orthogonal rotated/scaled pivot, including pieces
+    // still unfolding at a much smaller scale than the parent.
+    VERTEX+=(displacement*mat3(MODEL_MATRIX))/(axes*axes);
 }
 void fragment(){
+    if(!FRONT_FACING) NORMAL=-NORMAL;
     vec3 pigment=COLOR.rgb;
     // Fine variations stay fixed on the plant as the viewer turns it.
     float speckle=sin(local.x*492.+sin(local.z*417.))*sin(local.z*398.+local.y*630.);
@@ -34,10 +48,11 @@ void fragment(){
         float curve=t*7.5-x*1.18+sin(3.*x)*.154;
         float dist=abs(fract(curve)-.5);
         float rib=(1.-smoothstep(.012,.032+feather,dist))*(1.-x*x);
-        float fine=.042*sin(103.*curve)*(1.-smoothstep(.01,.06,feather));
+        float fine=.045*sin(103.*curve)*(1.-smoothstep(.005,.028,fwidth(curve)));
         pigment*=.87+.18*t+.14*x+fine;
         pigment=mix(pigment,vec3(.54,.65,.25),.34*midrib*(1.-t*.68)+.13*rib);
-        BACKLIGHT=pigment*.36;
+        pigment=mix(pigment,pigment*vec3(1.19,.94,.74),habit.z);
+        BACKLIGHT=pigment*.46;
         ROUGHNESS=.71;
     }else{
         // Retain the cream folds of petals in hard sunlight.

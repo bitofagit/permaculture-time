@@ -105,6 +105,9 @@ var basket:=PackedInt32Array()
 var journal:=0
 # A disposable cache. Rebuild on emergence, canopy closure, harvest and
 # restore. O(n²) on those changes, O(1) per plant in each growing minute.
+const Shelter:=preload("res://sim/windbreak.gd")
+const HEIGHT_FRACTION:Array[float]=[0.,.12,.35,.67,.90,1.]
+var shelters:Array[Shelter]=[]
 var structure:=PackedInt32Array()
 var margins:=PackedByteArray()
 var flower_edge:=PackedByteArray()
@@ -177,12 +180,32 @@ func profile(c:Card,p:Vector2,skip:int=-1,future:bool=true)->Profile:
     elif plan.mask==7 and plan.covered and c.id in EDGE_CROPS:plan.change=5
     return plan
 
+func shelter_at(p:Vector2,c:Card,phase:int,skip:int=-1)->Shelter:
+    var lee:=Shelter.new()
+    var h:=maxf(.045,c.height*float(HEIGHT_FRACTION[phase]))
+    # Index 0 is already in the permanent terrain wind map. Never count
+    # its crown twice. Stage heights keep the cache valid between events.
+    for i:int in sites.size():
+        if i==skip or (i==0 and kinds[i]==0 and sites[i]==V.TREE):continue
+        var age:=stage(i)
+        if age==0:continue
+        var other:=card(i)
+        var top:=other.height*float(HEIGHT_FRACTION[age])
+        lee.include(p-sites[i],h,top,other.radius*float(HEIGHT_FRACTION[age])+.3*c.radius)
+    lee.opening=lee.opening.limit_length(.14)
+    return lee
+
+static func screen(cover:int)->float:
+    return .15 if cover==2 else (.75 if cover==1 else 1.)
+
 func refresh_structure()->void:
+    shelters.resize(sites.size())
     margins.resize(sites.size())
     structure.resize(sites.size())
     flower_edge.resize(sites.size())
     for i:int in sites.size():
         var near:=profile(card(i),sites[i],i,false)
+        shelters[i]=shelter_at(sites[i],card(i),stage(i),i)
         margins[i]=margin(sites[i],i)
         structure[i]=near.change
         flower_edge[i]=int(near.flowers!="")
@@ -351,7 +374,7 @@ func response(i:int,water:Field,minute:int) -> float:
     var cover:=site.holding.cover if site.holding.contains(cell) else 0
     if cover==1:temp-=maxf(0.,air.temp-20.)*.6
     if cover==2:temp+=2.
-    var climate:=water.climate.growth(card(i).season,temp,air.gust*site.wind[cell]*rules.wind(),air.cloud)
+    var climate:=water.climate.growth(card(i).season,temp,air.gust*site.wind[cell]*rules.wind()*screen(cover)*shelters[i].factor(air.wind),air.cloud)
     var recovery:=1.-.42*frost[i]/1440.
     var growth:=minf(1.,base*roots*climate*recovery*site.realised(water.weather_seed,cell,minute))
     var pressure:=1.+local_effect(sites[i],card(i).id,phase,minute,water,temp,margins[i])
@@ -440,7 +463,6 @@ func advance_today(water:Field,start:int,minutes:int)->void:
     var update:=false
     for i:int in sites.size():
         var was:=stage(i)
-        if was==5:continue
         var condition_now:=condition(i,water)
         if condition_now!=DAMP:
             strain[i]=mini(360,strain[i]+minutes)
@@ -448,10 +470,11 @@ func advance_today(water:Field,start:int,minutes:int)->void:
         else:
             if strain[i]>=30:journal|=1<<9
             strain[i]=maxi(0,strain[i]-2*minutes)
+        if was==5:continue
         develop(i,water,start,minutes)
         if stage(i)!=was:
             journal|=1<<10
-            if was==0 or (was<2 and stage(i)>=2 and card(i).id in ["rosemary","water_mint"]) or (was<4 and stage(i)>=4 and card(i).band==0) or (was<3 and stage(i)>=3 and card(i).id in Web.HERBS):update=true
+            update=true
     if update:refresh()
 
 func pack() -> Array:return [kinds,sites,ages,strain,guild,basket,journal,remainder,vigour,planted_at,frost]

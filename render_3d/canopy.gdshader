@@ -1,7 +1,9 @@
 shader_type spatial;
+#include "res://render_3d/wind.gdshaderinc"
 render_mode cull_disabled;
 
 uniform vec2 breeze;
+uniform float gusts;
 uniform float air_time;
 uniform float rime;
 uniform vec4 season; // autumn, winter, spring, settled snow
@@ -66,7 +68,9 @@ void vertex() {
     if (nursery) shade=mix(shade,vec3(.27,.117,.034),damage*.36*translucent);
     world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     float crown=nursery ? .40*exposure*smoothstep(.06,1.,VERTEX.y) : smoothstep(1.2,6.,VERTEX.y);
-    vec2 sway=breeze*crown*(.105+.073*sin(air_time*1.8-dot(world.xz,breeze)+world.y*.68));
+    float wave=front(world.xz,breeze,air_time,gusts);
+    float rustle=translucent*.014*sin(air_time*7.6+world.x*3.5+world.z*4.9);
+    vec2 sway=breeze*crown*(.137*wave+rustle*gusts);
     VERTEX.xz+=vec2(dot(normalize(MODEL_MATRIX[0].xyz).xz,sway),dot(normalize(MODEL_MATRIX[2].xyz).xz,sway));
 }
 

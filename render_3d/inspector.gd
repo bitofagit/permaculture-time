@@ -20,6 +20,7 @@ var speaking_time:=0.
 var screen:=FIELD
 var eye:=Camera3D.new()
 var pilot:=Walker.new()
+var boots_view:=preload("res://render_3d/first_person.gd").new()
 var silk:=Node3D.new()
 var silk_mesh:MeshInstance3D
 var cords:MeshInstance3D
@@ -71,6 +72,8 @@ func open(which:int,full:bool,easy:bool,follow_up:bool=false,choose_evidence:boo
     eye.make_current()
     add_child(pilot)
     pilot.setup(false)
+    add_child(boots_view)
+    boots_view.setup(pilot.rig)
     add_child(silk)
     parachute()
     fly(0.,Vector2.ZERO)
@@ -323,6 +326,7 @@ func change(to:int)->void:
     stop_scan()
     diagram=false
     if to!=FIELD:
+        boots_view.hide()
         trail.tracks.hide()
         trail.traces.hide()
     if talking() and to not in INTERVIEW:
@@ -411,7 +415,10 @@ func tick(dt:float,move:Vector2,run:bool)->bool:
     var stride:=5.45 if run else 3.38
     if held:stride*=.39
     speed=speed.lerp(move.rotated(-yaw)*stride,1.-exp(-dt*18.))
+    var prior:=feet
     feet=walk_step(feet,speed*dt)
+    if glass>.05:boots_view.hide()
+    else:boots_view.pose(Vector3(feet.x,0.,feet.y),yaw,pitch,(feet-prior)/maxf(dt,.00001),dt)
     # Sample by actual displacement. Waiting for a hint or leaving the
     # book open does not fill this short, per-visit tail of pencilled steps.
     if track.is_empty() or track[-1].distance_squared_to(feet)>.49:

@@ -119,7 +119,7 @@ func modal() -> void:
     var o:=size*.5-Vector2(476,302)
     plate(Rect2(o,Vector2(952,604)),22)
     txt(o+Vector2(32,59),"Mossbeck",39,SNOW,display)
-    txt(o+Vector2(273,53),"FIELD GUIDE    /    "+W.MODES[state.mode].to_upper(),16,BRASS,caps)
+    choice("farmers",o+Vector2(268,25),"Farmers",221)
     choice("almanac",o+Vector2(514,25),"Journal   Q",164)
     var dev:=state.mode==W.Mode.DEV
     button("dev",Rect2(o+Vector2(702,24),Vector2(216,45)),"Trial in progress" if clock.testing else ("Dev mode   ·   On" if dev else "Dev mode   ·   Off"),dev and not clock.testing,clock.testing)

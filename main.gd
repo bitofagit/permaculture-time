@@ -33,6 +33,7 @@ func fit_window() -> void:
     window.position=area.position+Vector2i((area.size-target)*.5)
     print("Launch window ",window.size," in ",area.size)
 
+
 func _ready() -> void:
     fit_window()
     get_tree().auto_accept_quit=false
@@ -49,6 +50,8 @@ func _ready() -> void:
     wildlife.setup(grove)
     add_child(stock)
     farmer.setup(false)
+    add_child(boots_view)
+    boots_view.setup(farmer.rig)
     add_child(climbing_rig)
     climbing_rig.setup(farmer,grove)
     weather.surfaces.assign([crops.nursery,lane.cloth,land.ground,land.fells,grove.powder,grove.meadow_mat,climbing_rig.apple_mat,climbing_rig.foliage,preload("res://render_3d/botanical.tres")])
@@ -323,6 +326,12 @@ func present(dt:float) -> void:
     lane.idle(dt,state)
     for person:Node3D in lane.people:person.visible=state.garden.rules.neighbours()
     picking.update_pick(dt,farmer,cam)
+    # Only an eye-level walk has a body. A short chase boom, microscope,
+    # tree grip or overhead transition should never sprout a second rig.
+    if cam.hidden and (cam.first or cam.indoors) and cam.kind==Cam.Kind.WALK and cam.lens<.03 and cam.lift<.02 and not cut and cam.clamber==0. and cam.feet.pull<=0.:
+        boots_view.pose(farmer.position,cam.yaw,cam.pitch,state.pace,dt,state.held,cam.feet.airborne,sin(equipment.swing*PI))
+        if equipment.lever.visible and state.held>0:boots_view.grip(equipment.lever,state.held)
+    else:boots_view.hide()
     # Draw the selected sky even after mouse-up. Rain and soil can take
     # several frames to replay, but the sun must never jump backwards.
     var display_time:=clock.display_time()
@@ -352,6 +361,7 @@ func present(dt:float) -> void:
     stock.sync(state,dt if hud.menu=="" and not clock.waiting else 0.,cam.overhead())
     wildlife.herding=stock.gather
     wildlife.sync(motion,sky_rain,cam.view,cam.position,state.garden,state.sun_direction().y)
+    grove.meadow_mat.set_shader_parameter("feet",state.player)
     grove.meadow_mat.set_shader_parameter("farm_time",motion.weather)
     land.ground.set_shader_parameter("farm_time",motion.weather)
     land.water.set_shader_parameter("farm_time",motion.weather)

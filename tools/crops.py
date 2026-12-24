@@ -14,7 +14,9 @@ def finish(name,pivot=(0,0,0)):
     finish_part(name,pivot)
     mesh=bpy.data.objects[name].data
     uv=mesh.uv_layers.new(name='Leaf')
-    uv.data.foreach_set('uv',[c for loop in mesh.loops for c in coords[loop.vertex_index]])
+    # glTF flips the V axis. Encode zero at a stem, .05 at a leaf heel,
+    # .95 at its tip. The field shader uses this for veins and flutter.
+    uv.data.foreach_set('uv',[c for loop in mesh.loops for c in (coords[loop.vertex_index][0],1.-coords[loop.vertex_index][1])])
     uv_by_point.clear()
     bm=bmesh.new()
     bm.from_mesh(mesh)
@@ -44,7 +46,8 @@ def blade(p,a,length,width,lift=.42,hanging=.1,lobes=0):
     broad=kind=='broad_bean'
     teeth=kind in ('nettle','water_mint','alpine_strawberry','bramble','lettuce','hazel','hawthorn')
     thin=width<.022 or kind in ('grass','reed','bracken','rosemary','heather','sweetcorn','willow')
-    count=16 if teeth else (10 if not thin else 7)
+    count=18 if teeth else (12 if not thin else 8)
+    if kind in ('lettuce','winter_cabbage','yorkshire_rhubarb'):count=23
     last=None
     def point(t,j):
         arch=lift*t+(hanging+.055)*sin(t*pi)-.055*t*t*t
@@ -53,6 +56,10 @@ def blade(p,a,length,width,lift=.42,hanging=.1,lobes=0):
         if kind in ('nettle','water_mint','sweetcorn','tomato','squash'):shape*=1.43-.95*t
         if kind in ('lettuce','daikon','winter_cabbage','yorkshire_rhubarb'):shape*=.29+1.22*t
         if kind in ('grass','reed'):shape=(1.-t)**.58
+        if kind=='white_clover':shape=(.13+1.16*t)*max(0.,sin(pi*t))**.39
+        if kind=='dandelion':shape*=.58+.39*cos(10.*pi*t+j*1.7)
+        if kind=='wild_garlic':shape=sin(pi*t)**.6*(.9+.12*sin(t*6.))
+        if kind=='sweetcorn':shape=.29*(1.-t)+sin(pi*t)**.54
         if teeth:shape*=1.+(.095 if kind=='water_mint' else .155)*cos(8*pi*t)*abs(j)
         elif lobes:shape*=1.+.25*cos(8*pi*t)*abs(j)
         if kind=='squash':shape*=1.+.20*sin(5*pi*t)
@@ -231,7 +238,34 @@ def flower(p,size,colour):
         oval(q,(size*.47,size*.26,size*.47),colour,5,3)
     oval(p+UP*.012,(size*.4,size*.31,size*.4),'fec44c',6,3)
 def detail(p,t=.028):
-    if kind in ('hawthorn','alder'):
+    if kind=='dandelion':
+        # Three tiers of narrow folded rays give a ragged outline.
+        for j in range(49):
+            a=2.39996*j
+            f,s=axis(a),axis(a+pi*.5)
+            h=j/49.
+            q=p+t*(f*(1.-.65*h)+UP*(.23+h*.18))
+            m=p.lerp(q,.52)-UP*.013
+            for x,y in ((p,m),(m,q)):
+                face((x-s*t*.052,y-s*t*.084,y+s*t*.084,x+s*t*.052),color('ffd340',r(.73,1.27)),p-UP*.06)
+        oval(p+UP*t*.27,(t*.3,t*.23,t*.3),'f9ab24')
+    elif kind=='wild_garlic':
+        for n in range(12):
+            f=axis(n*2.39996)
+            q=p+f*t*r(.38,.9)+UP*t*r(.35,1.04)
+            bar(p,q,.003,.002,'8c9e46',4)
+            for j in range(6):
+                a=j*pi/3.
+                side=axis(a+pi/2)*.009
+                end=q+axis(a)*.041+UP*.02
+                face((q,q.lerp(end,.63)-side,end,q.lerp(end,.63)+side),'fffaec',q-UP*.11)
+    elif kind=='white_clover':
+        for j in range(26):
+            f=axis(2.39996*j)
+            y=j/13.-1.
+            q=p+t*(f*(1.-y*y)**.5+UP*y)
+            oval(q,(.031,.045,.031),'eac5b5' if y<-.39 else 'fff2e5',5,3)
+    elif kind in ('hawthorn','alder'):
         for i in range(4):
             q=p+axis(2.4*i)*t*.75
             oval(q,(.005,.007,.005),accent if kind=='hawthorn' else '593729',6,4)
@@ -242,8 +276,9 @@ def detail(p,t=.028):
             for i in range(4):
                 q=p+axis(2.4*i)*t*.66-UP*t*.52*i
                 bar(p,q+UP*t*.36,.0018,.0014,leaf,5)
-                oval(q,(t*.43,t*.42,t*.43),color(accent,1.15-.125*i),10,7,.015,.025)
-                for j in range(4):blade(q+UP*t*.40,j*pi*.5,.012,.003,-.34,.076)
+                shade=['b7371c','de4829','fb8133','b3bd59'][(i+int(p.y*4.))%4]
+                oval(q,(t*.47,t*.45,t*.47),shade,12,8,.018,.045)
+                for j in range(5):blade(q+UP*t*.41,j*2*pi/5,t*.38,t*.07,-.35,.078)
         else:oval(p,(t,t*.96,t),accent,11,7,.021,.04)
         bar(p,p+UP*t*1.28,t*.14,t*.07,'67432b')
     else:flower(p,t,accent)
@@ -304,6 +339,39 @@ def woody():
                     bar(end,q,.0017,.0013,'705334',5)
                     buds.append((q,.019 if kind=='apple' else .012))
 
+def maize():
+    # Keep ears within their husks. Silk and tassels bend with the shoot.
+    stem=-UP*.018
+    for n in range(1,14):
+        t=n/13.
+        q=UP*(.895*t)+axis(.55)*(.015*sin(7*t))
+        bar(stem,q,.011-.005*t,.011-.005*t,'749340',7)
+        bar(q-UP*.006,q,.012-.005*t,.012-.005*t,'9fb553',7)
+        stem=q
+        if n<2:continue
+        a=.35+n*pi+.08*n+r(-.23,.23)
+        blade(q,a,r(.34,.46)*(1.18-.54*t),r(.018,.032),-.45+1.15*t,.185)
+    finish('Foliage')
+    for n in (5,8):
+        a=n*pi+1.
+        p=UP*(.895*n/13.)
+        f=axis(a)
+        q=p+f*.044+UP*.174
+        bar(p,q,.031,.019,'a8b33a',9)
+        for k in range(5):
+            blade(p,a+k*1.257,.047,.022,3.32,.06)
+        for k in range(12):
+            v=q+axis(k*2.4)*r(.008,.021)
+            bar(v,v+axis(k*2.4)*.016+UP*r(.014,.042),.002,.0006,'c27c34',4)
+    for k in range(9):
+        f=axis(k*2.4)
+        end=stem+f*(.014+.007*k)+UP*(.12-k*.007)
+        bar(stem,end,.002,.001,'b99754',4)
+        for j in range(6):
+            v=stem.lerp(end,.36+.10*j)
+            bar(v,v+axis(k+j*2.4)*.007+UP*.009,.002,.001,'e4c47a',4)
+    finish('Display')
+
 def herb():
     stems=3 if kind not in ('sweetcorn','climbing_bean','tomato') else 1
     if shape=='vine' and kind!="bramble":bar(-UP*.035,UP*1.08,.014,.011,'94714b')
@@ -328,12 +396,14 @@ def herb():
             elif kind=="sweetcorn":
                 blade(p,n*pi+.28,.31,.029,.06+n*.05,.131)
             elif kind in ('tomato','potato'):
-                tip=p+axis(a)*.164+UP*.036
+                length=.235*(1.-.44*(n/9)**4) if kind=='tomato' else .164
+                tip=p+axis(a)*length+UP*(.056-.081*cos(a))
                 bar(p,tip,.0048,.0024,leaf,5)
                 for s in (-1,1):
                     for k in range(3):
-                        blade(p.lerp(tip,.33+.23*k),a+s*1.13,.077,.029,.17,.082,1)
-                blade(tip,a,.086,.039,.02,.065,1)
+                        extent=(.148-.024*k) if kind=='tomato' else .077
+                        blade(p.lerp(tip,.29+.25*k),a+s*(1.39-.21*k),extent,.43*extent,r(-.35,.36),.135,1)
+                blade(tip,a,.136,.059,-.22,.102,1)
             else:
                 for s in range(2):blade(p,a+pi*s,r(.14,.24),.09,.38,.08,kind in ('nettle','bracken','potato','tomato'))
             if n>4 and n%2 and kind!="bracken":
@@ -355,6 +425,11 @@ def low():
                 bar(tip,q,.012,.01,leaf)
                 loft(q,[(-.265,.03,.03),(-.092,.145,.145),(-.01,.142,.142),(.02,.035,.035)],accent,9,.088)
                 for i in range(5):blade(q,1.26*i,.16,.045,-.14,.03)
+                for k2 in range(32):
+                    h=r(.04,.89)
+                    rad=.146 if h<.35 else .144-.113*(h-.35)/.65
+                    pip=q-UP*.264*h+axis(2.4*k2)*rad
+                    oval(pip,(.008,.012,.008),'efd377',4,2,.0)
             if k%4==1:
                 flower(p+UP*.084,.117,"fff2d5")
         return
@@ -365,15 +440,50 @@ def low():
             bar(-UP*.045,tip,.05,.022,accent)
             blade(tip,a,.56,.38,-.24,.16,1)
         return
-    if kind=="winter_cabbage":
-        oval(UP*.49,(.52,.49,.52),"a5c976",11,7,.13)
-        for j in range(18):blade(UP*.11,2.4*j,.66,.36,r(.32,1.),-.12)
+    if kind in ('winter_cabbage','lettuce'):
+        heading=kind=='winter_cabbage'
+        bar(-.06*UP,.44*UP,.08,.055,'99b459',6)
+        # Golden-angle overlap. Each outer leaf cups the next. The short,
+        # pale inner leaves close over the heart instead of a solid globe.
+        for n in range(22):
+            a=n*2.39996
+            u=n/21.
+            f,side=axis(a),axis(a+pi*.5)
+            pigment=color(('3d7460' if heading else '4e913b') if n<8 else ('86af67' if heading else '87b942'),.81+u*.58)
+            prev=None
+            for i in range(23):
+                t=i/22.
+                spread=(.94-.61*u)*(.05+.95*sin(t*pi*(.53+.42*min(1.,u*1.65))))
+                if not heading:spread=(1.-.64*u)*(.04+t*.86+.19*sin(t*pi))
+                h=.042+.31*u+(.24+.76*min(1.,u*2.6)-.35*u)*t
+                if heading:
+                    # Break up the silhouette and let a few flared margins
+                    # rise above the tightly overlapping leaves inside.
+                    spread+=t*t*(.064+.077*sin(n*1.83))
+                    h+=.096*t*t*cos(n*1.42)+.055*sin(t*pi*1.5+n)*t
+                width=(.48-.22*u)*sin(t*pi*.98)**.55*(.46+.91*t)
+                ring=[]
+                for j in (-1.,-.75,-.44,-.10,0.,.10,.44,.75,1.):
+                    rib=.04*sin(t*19.+u*2.+abs(j)*2.9)
+                    frill=(.05 if heading else .123)*sin(t*47.+j*3.+a)*abs(j)**3
+                    frill+=.09*sin(14.*t+j*4.+n)*abs(j)**2
+                    wrap=(.28+.20*u)*j*j
+                    p=f*(spread-width*(wrap-rib*abs(j)))+side*(j*width+.04*t*t*sin(a))+UP*(h+width*(.31*j*j+frill-.04*abs(j)))
+                    ring.append(p)
+                    uv_by_point[tuple(p)]=(.5+.5*j,.05+.9*t)
+                if prev:
+                    for k in range(8):
+                        tone=color('d1dc8c',.81+.14*t) if k in (3,4) and t<.66 else color(pigment,(.63+.52*t)*(.9+.075*(k%3)))
+                        face((prev[k],ring[k],ring[k+1],prev[k+1]),tone,ring[k]+f*.26-UP*.6)
+                prev=ring
         return
     if kind=='daikon':
         loft((0,0,0),[(-.15,.05,.05),(.08,.136,.136),(.24,.09,.09)],'fcf4cd')
     for i in range(21):
         a=i*2.4
-        if kind=='carrot':
+        if kind=='wild_garlic':
+            blade(UP*.018,a,r(.33,.73),r(.072,.121),r(.57,1.12),.23)
+        elif kind=='carrot':
             tip=axis(a)*r(.21,.61)+UP*r(.32,.87)
             bar(-UP*.044,tip,.012,.005,leaf)
             for j in range(4):
@@ -389,7 +499,10 @@ def low():
                 point=axis(a)*.73+UP*.235
                 bar(UP*.015,point,.018,.011,leaf,5)
                 buds.append((point,.27))
-            elif kind!='squash' and i%2==0:buds.append((q+UP*.04,.088))
+            elif kind!='squash' and i%3==0:
+                b=q+UP*.20
+                bar(q,b,.009,.006,leaf,4)
+                buds.append((b,.096))
         else:
             root=UP*(.22 if kind=='daikon' else .005)
             L=.68-i*.023
@@ -404,6 +517,13 @@ for ix,row in enumerate(json.loads(Path(OUT,'../../data/plant_book.json').read_t
     R.seed(190+ix)
     kind,shape,leaf,accent=[row[k] for k in ('id','shape','leaf','accent')]
     buds=[]
+    # The five woody nursery assemblies are authored by crowns.py. Never
+    # replace them with a single summer mesh when rebuilding vegetables.
+    if kind in ('apple','damson','alder','willow','hawthorn'):continue
+    if kind=='sweetcorn':
+        maize()
+        save(kind)
+        continue
     if kind in ('broad_bean','water_mint','nettle','climbing_bean'):
         if kind=='broad_bean':broad_bean()
         elif kind=='climbing_bean':climbing_bean()

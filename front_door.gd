@@ -1,9 +1,18 @@
 extends "res://farm_session.gd"
 ## Presentation and scenario selection. The running farm is still frozen
 ## until the player explicitly commits to a route out of the front door.
+var boots_view:=preload("res://render_3d/first_person.gd").new()
 var vista:Camera3D
 var vista_time:=0.
 var home_root:=""
+
+func dress_farmer()->void:
+    var look:=hud.farmers.looks[hud.farmers.active]
+    hud.outfit=hud.Tailor.sew(look)
+    hud.Tailor.wear(farmer.rig,hud.outfit)
+    hud.Tailor.wear(boots_view,hud.outfit)
+    hud.Tailor.wear(lane.driver.rig,hud.outfit)
+    climbing_rig.dress(look)
 
 func front_open() -> void:
     if not vista:
@@ -15,6 +24,10 @@ func front_open() -> void:
     hud.menu="Start"
     hud.front="home"
     hud.career.setup(files.folder)
+    if not captured and not checking:
+        hud.farmers=hud.Roster.new()
+        hud.farmers.setup(files.folder)
+        dress_farmer()
     if not captured and not checking:hud.course.setup(files.folder)
     hud.hits.clear()
     field_light(-1)
@@ -252,6 +265,8 @@ func inspector_action(id:String)->void:
         hud.visit=hud.Visit.new()
         add_child(hud.visit)
         hud.visit.open(c.selected,hud.high,hud.easy_visit,revisit,hud.self_directed)
+        hud.Tailor.wear(hud.visit.pilot.rig,hud.outfit)
+        hud.Tailor.wear(hud.visit.boots_view,hud.outfit)
         return
     if not v:return
     match id:
@@ -356,6 +371,8 @@ func ramble_open() -> void:
     hud.ramble=hud.Ramble.new()
     add_child(hud.ramble)
     hud.ramble.setup(state,climbing_rig.foliage,grove.meadow_mat,hud.high)
+    hud.Tailor.wear(hud.ramble.walker.rig,hud.outfit)
+    hud.Tailor.wear(hud.ramble.boots_view,hud.outfit)
     sound.rill.volume_db=-60.
     sound.sync(0.,0.,0.,0.,1,true,false,0.)
 

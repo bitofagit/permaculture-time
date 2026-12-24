@@ -1,4 +1,4 @@
-extends "res://ui/legacy.gd"
+extends "res://ui/outfitter.gd"
 const Rules:=preload("res://sim/scenario.gd")
 const LINKS:Array[String]=["https://www.permaculture.org.uk/land","https://www.opensourceecology.org/gvcs/","https://www.fao.org/agroecology/overview/the-10-elements-of-agroecology/en"]
 var front:="home"
@@ -111,6 +111,7 @@ func home_view() -> void:
     mute_button()
     button("quit",Rect2(256,size.y-74,105,44),"Quit")
     txt(Vector2(383,size.y-46),"v"+str(ProjectSettings.get_setting("application/config/version")),16,DIM)
+    choice("farmers",size-Vector2(398,179),"Farmers   ·   "+farmers.names[farmers.active],346)
     var badge:=Rect2(size-Vector2(398,120),Vector2(346,80))
     hits["biomes"]=badge
     casing(badge)
@@ -120,6 +121,7 @@ func home_view() -> void:
 
 func modes_view() -> void:
     var o:=sheet("Other modes","MOSSBECK    /    CHOOSE A LIFE")
+    choice("farmers",o+Vector2(532,39),"Farmer   ·   "+farmers.names[farmers.active],290)
     for i:int in INDEX.size():
         button("pick"+str(i),Rect2(o+Vector2(42,162+54*i),Vector2(334,48)),INDEX[i],mode_index==i)
     var p:=o+Vector2(425,215)
@@ -202,6 +204,7 @@ const Board:=preload("res://render_3d/valley_drill.gd")
 var board:Board
 
 func update_drill(dt:float) -> void:
+    tailor_tick(dt)
     legacy_tick(dt)
     museum_tick(dt)
     if menu!="Start" or front!="survival":
@@ -212,6 +215,7 @@ func update_drill(dt:float) -> void:
     if not board:
         board=Board.new()
         add_child(board)
+        Tailor.wear(board.person.rig,outfit)
     drill.tick(dt)
     board.show_step(drill)
 

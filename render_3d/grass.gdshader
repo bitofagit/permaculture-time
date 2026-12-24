@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://render_3d/wind.gdshaderinc"
 uniform vec2 breeze;
 uniform float gusts;
 uniform float air_time;
@@ -7,6 +8,7 @@ uniform vec4 growth;
 uniform vec4 season; // autumn, winter, spring, settled snow
 render_mode cull_disabled;
 uniform float farm_time;
+uniform vec2 feet=vec2(-999.);
 uniform vec2 preview_site = vec2(-999.);
 uniform float storm;
 uniform sampler2D tracks: filter_linear, repeat_disable;
@@ -33,8 +35,11 @@ void vertex(){
    VERTEX.y*=1.-cut;
    VERTEX.y-=cut*.16;
    tip*=1.-cut;
-   float gust=sin(p.x*.73+farm_time*1.7+p.z*.34)*.63+sin(farm_time*3.0+p.x*1.96+p.z*.74)*.37;
-   vec2 push=breeze*(.104+(.10+.06*gusts)*gust);
+   float gust=front(root.xz,breeze,air_time,gusts);
+   vec2 gap=root.xz-feet;
+   float brush=1.-smoothstep(.08,.44,length(gap));
+   vec2 push=breeze*(.14*gust)+gap*brush*.69;
+   VERTEX.y*=1.-.65*brush;
    VERTEX.xz+=tip*vec2(dot(MODEL_MATRIX[0].xz,push),dot(MODEL_MATRIX[2].xz,push));
    VERTEX.y*=1.-.65*season.w;
    VERTEX.y-=tip*aerial*.25;

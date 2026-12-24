@@ -137,7 +137,7 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
             lever.rotation=Vector3((.73 if cam.hidden else .56)+.026*beat,cam.yaw,.019*sin(cam.stride))
             for arm:Node3D in farmer.arms:arm.rotation.x=1.02+.12*beat
         elif cam.hidden and absf(cam.look_offset)<.01:
-            lever.position=cam.position+cam.basis*Vector3(.34,-.43,-.71)
+            lever.position=farmer.position+Basis(Vector3.UP,cam.yaw)*Vector3(.315,1.-.19*beat,-.34-.16*beat)
             lever.rotation=Vector3(.7+.41*beat,cam.yaw,-.21)
     elif (working and not planting) or carrying:
         var plunge:=sin(PI*w.stroke_time/1.16) if w.live_actor else .5+.5*sin(elapsed*9.)

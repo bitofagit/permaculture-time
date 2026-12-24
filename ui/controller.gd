@@ -93,6 +93,7 @@ func pad_menu()->bool:
     return hud.menu!="" or clock.confirm or cam.free_pointer or cam.hud_hold
 
 func panel_key()->String:
+    if hud.menu=="Farmers":return "farmers/"+str(hud.closet_tab)+"/"+hud.fitting_dialog
     if hud.linking:return "paired gardens"
     if hud.visit:return "case/"+str(hud.visit.screen)+"/"+str(hud.visit.diagram)
     if hud.menu=="Bindings":return "bindings"+str(hud.bindings.tab)+"/"+str(hud.bindings.page)
@@ -124,6 +125,11 @@ func pad_page()->void:
     if not hud.pad_pointer:return
     hud.pointer=pad_cursor
     if not pad_menu():return
+    if hud.menu=="Farmers":
+        if hud.fitting_dialog=="name":pad_focus("letter0")
+        elif hud.fitting_dialog!="":pad_focus("fit_cancel")
+        else:pad_focus("fit_tab"+str(hud.closet_tab))
+        return
     if hud.menu=="Bindings":
         for id:String in hud.hits:
             if id.begins_with("bind_main"):
@@ -363,7 +369,9 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
         JOY_BUTTON_DPAD_LEFT:direction=Vector2.LEFT
         JOY_BUTTON_DPAD_RIGHT:direction=Vector2.RIGHT
     if pad_menu():
-        if button==JOY_BUTTON_RIGHT_STICK:
+        if hud.menu=="Farmers" and hud.fitting_dialog=="" and button in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+            command("fit_prev" if button==JOY_BUTTON_LEFT_SHOULDER else "fit_next")
+        elif button==JOY_BUTTON_RIGHT_STICK:
             pad_turn=true
         elif button==back or button==JOY_BUTTON_START:
             if hud.menu=="Valley":
@@ -489,6 +497,9 @@ func listen_for_binding(event:InputEvent)->void:
 
 func _unhandled_input(event:InputEvent)->void:
     if closing or away:return
+    if hud.menu=="Farmers" and hud.fitting_dialog=="name" and event is InputEventKey:
+        hud.name_key(event as InputEventKey)
+        return
     if hud.bindings.pending>=0:
         listen_for_binding(event)
         return

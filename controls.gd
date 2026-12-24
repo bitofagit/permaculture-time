@@ -9,6 +9,13 @@ func select_lens(index:int) -> void:
 
 func finish(_code:int=0) -> void:pass
 func action(key:Key) -> void:
+    if hud.menu=="Farmers":
+        if key==KEY_ESCAPE:command("fit_back")
+        elif hud.fitting_dialog=="":
+            if key==KEY_LEFT:command("fit_prev")
+            if key==KEY_RIGHT:command("fit_next")
+            if key==KEY_ENTER:command("fit_save")
+        return
     if hud.menu=="Holding":
         if key in [KEY_ESCAPE,KEY_F9]:household("front_back")
         return
@@ -316,6 +323,12 @@ func scrub(x:float,fine:bool) -> void:
 func command(id:String) -> void:
     if id=="quick_mute":id="sound"
     if id=="block" or id=="":return
+    if hud.menu=="Farmers":
+        if hud.fit_action(id):dress_farmer()
+        return
+    if id=="farmers":
+        hud.wardrobe_open()
+        return
     if hud.menu=="Holding":
         household(id)
         return

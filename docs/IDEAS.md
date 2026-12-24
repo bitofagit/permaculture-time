@@ -1,5 +1,16 @@
 # Mossbeck • 24 December playtest list
 
+## New in 0.2.36
+
+| Try this | Where | What to look for |
+| --- | --- | --- |
+| Make two farmers | Farmers → New farmer → Rename | Type a name or use the letter board. Copy one saved look and alter the copy. |
+| Watch them walk | Below the portrait | Rotate, switch scale and cycle through Idle, Walk and Wave. |
+| Take a favourite out | Save & use → Other modes | Check the same coat on a parachute visit or a community survival exercise. |
+| Look down | V on the main farm | Walk, jump and take the rotavator out. The gloves should grip its bar. |
+| Plant a windbreak | Creative → sweetcorn and broad bean | Compare the two sides in a breeze. Cut down the corn and repeat. |
+| Open the editable game | Mossbeck Workshop 0.2.36 → F5 | The wardrobe and plant meshes are live in this copy. It has its own save area. |
+
 ## New in 0.2.35
 
 | Your idea | Where to try it | What to look for |

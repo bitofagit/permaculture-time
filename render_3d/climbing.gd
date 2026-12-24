@@ -167,3 +167,12 @@ func sync(farmer:Walker,cam:Cam,grove:Grove,ripe:bool,roots:bool) -> void:
     leader.scale.y=fork.position.y/5.
     fork.visible=not eyes
     animate(farmer,cam)
+
+const Wardrobe:=preload("res://sim/farmers.gd")
+func dress(look:PackedInt32Array)->void:
+    var sleeve:=Wardrobe.COAT if look[Wardrobe.CUT]<2 else Wardrobe.SCARF
+    var keys:Array[int]=[sleeve,Wardrobe.TRIM,Wardrobe.PANTS,Wardrobe.BOOT,sleeve,Wardrobe.PANTS,Wardrobe.GLOVE,Wardrobe.BOOT]
+    for i:int in body.get_child_count():
+        var item:=body.get_child(i) as MeshInstance3D
+        var mat:=item.get_active_material(0) as StandardMaterial3D
+        mat.albedo_color=Color(Wardrobe.dye(look,keys[i%8]))

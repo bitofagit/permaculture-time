@@ -15,6 +15,7 @@ var actors:Array[Guest]=[]
 var shrubs:Array[Node3D]=[]
 var eye:=Camera3D.new()
 var walker:=Walker.new()
+var boots_view:=preload("res://render_3d/first_person.gd").new()
 var pos:=Vector2(0,34)
 var yaw:=0.
 var pitch:=-.215
@@ -137,6 +138,8 @@ func setup(s:W,foliage:ShaderMaterial,meadow:ShaderMaterial,high:bool=true)->voi
         actors.append(animal)
     add_child(walker)
     walker.setup(false)
+    add_child(boots_view)
+    boots_view.setup(walker.rig)
     walker.hide()
     eye.fov=69.
     update(0.,Vector2.ZERO)
@@ -199,6 +202,7 @@ func update(dt:float,motion:Vector2,sprint:bool=false)->void:
     if journal:return
     elapsed+=dt
     duration-=dt
+    var last_pos:=pos
     if seated:
         quiet+=dt
         if quiet>=4. and quiet-dt<4.:
@@ -218,6 +222,8 @@ func update(dt:float,motion:Vector2,sprint:bool=false)->void:
     eye.position=point(pos,1.61)
     eye.rotation=Vector3(pitch,yaw,0.)
     eye.fov=zoom if binoculars else 69.
+    if seated or binoculars:boots_view.hide()
+    else:boots_view.pose(point(pos),yaw,pitch,(pos-last_pos)/maxf(dt,.00001),dt,kit)
     if seated:
         eye.position+=Vector3(sin(yaw+.62)*3.3,1.12,cos(yaw+.62)*3.3)
         eye.look_at(global_position+point(pos,.86))

@@ -1,4 +1,8 @@
-# P4S · Mossbeck 0.2.35
+# P4S · Mossbeck 0.2.36
+
+Open **Farmers** on the title screen, in **Other modes** or in the pause menu. Save up to eight named looks. **Save & use** takes your farmer into the next game, an existing save or an Inspector visit. Press **V** on the farm and look down to see your own gloves and boots.
+
+Try a tall sweetcorn plant next to a young broad bean. Hold **Z** behind the corn, then in front. In a breeze the sheltered side can show a smaller wind reading. **X** keeps the ideal comparison. The effect depends on wind direction and the size of both plants.
 
 Use **Mute** in the bottom left of the title screen, pause menu or Inspector’s casebook. **Unmute** brings back the same mix. The shortcut is **M** by default. This preference stays on this device between sessions.
 

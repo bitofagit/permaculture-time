@@ -1,4 +1,20 @@
-# Mossbeck 0.2.35 • Designing a living farm
+# Mossbeck 0.2.36 • Designing a living farm
+
+## A farmer of your own
+
+Open **Farmers** from the title screen or pause menu. Rowan wears the original yellow coat. Select an empty slot and give your new farmer a name. You can type or use the letter board with the controller. Select a colour row to open the swatches. Use the minus and plus buttons to try every option.
+
+Look at the back before choosing your pack. Use the arrows under the portrait, the keyboard arrows or the controller shoulders to turn. Switch between a close-up and a full-length view. Press **Idle** to see a walk, then a wave. **Surprise me** rolls a whole look. **Undo** and **Redo** let you keep experimenting.
+
+**Save & use** sets the farmer for this device. You can use one farmer in several modes or switch on a single farm. **Copy** starts a separate draft in the first empty slot. Deleting a saved look asks for confirmation and keeps your farms intact. There must always be at least one farmer.
+
+Press **V** on the farm to switch perspective. Look down to see your coat, gloves and wellies. Try a spade or walk the rotavator over uneven ground. The valley and Inspector walks have a first-person body too. The view clears when you magnify a plant or use the Inspector lens.
+
+## Which side of the corn?
+
+In Creative, put a mature sweetcorn plant on an open stretch. Hold a broad bean seed and compare two legal planting spots on opposite sides, about a stride from the corn. Hold **Z** over each. Look for a wind reduction on the sheltered side. Try it again after the wind turns, or after harvesting the corn.
+
+Shelter and crowding can happen together. Shelter helps with strong gusts, while poor light, competing roots or wet feet can still hold a bean back. The Z estimate uses the neighbours that are there today. **X** gives the ideal comparison. In a time trial the plants grow and the weather changes. The percentages describe the game's wind estimate, not the odds of a successful crop.
 
 ## Whose garden is it?
 

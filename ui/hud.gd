@@ -33,6 +33,9 @@ func draw_content() -> void:
     hits.clear()
     blocks.clear()
     track=Rect2()
+    if menu=="Farmers":
+        fitting_view()
+        return
     if linking:
         field_pair()
         return

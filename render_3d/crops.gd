@@ -50,6 +50,8 @@ func _ready() -> void:
 func tend(w:W) -> void:
     var g:=w.garden
     var kernels:=0
+    var wind:=w.air().wind
+    var holding:=w.water.patch.holding
     # The established apple is already modelled by the orchard.
     while models.size()>g.sites.size()-1:
         var gone:Node3D=models.pop_back()
@@ -65,15 +67,7 @@ func tend(w:W) -> void:
             models[i-1]=plant
             add_child(plant)
         plant.position=V.point(p,w.water.offset(p)-.008)
-        plant.rotation=Vector3(.22*g.strain[i]/360.+.16*g.frost[i]/1440.,p.x*4.+p.y,.0)
-        if plant.get_meta("location",Vector2.INF)!=p or plant.get_meta("cold",-1)!=g.frost[i]:
-            plant.set_meta("location",p)
-            plant.set_meta("cold",g.frost[i])
-            for part:Node in plant.get_children():
-                if part is MeshInstance3D:
-                    var piece:=part as MeshInstance3D
-                    piece.set_instance_shader_parameter("exposure",.18+.82*w.water.patch.wind[V.cell(p)])
-                    piece.set_instance_shader_parameter("damage",g.frost[i]/1440.)
+        plant.rotation=Vector3(0.,p.x*4.+p.y,0.)
         var phase:=g.stage(i)
         var h:=g.card(i).height
         var growth:=g.card(i).phase(g.ages[i])
@@ -94,6 +88,27 @@ func tend(w:W) -> void:
         if g.card(i).is_tree and phase>0:
             var seasons:=Age.seasons(w.minute)-Age.seasons(g.planted_at[i])
             plant.scale*=Age.growth(g.card(i).id,0,seasons)
+        # One shared world-space root for every GLB submesh including
+        # flowers and pods with their own growth pivots. Only upload a
+        # changed set of per-instance parameters, never rebuild geometry.
+        var cell:=V.cell(p)
+        var lee:=g.shelters[i]
+        var exposed:=w.water.patch.wind[cell]*lee.factor(wind)
+        if holding.contains(cell):exposed*=G.screen(holding.cover)
+        var root:=Vector4(p.x,plant.position.y,p.y,plant.scale.y)
+        var air:=Vector4(exposed,g.frost[i]/1440.,g.strain[i]/360.,.58 if h<.48 else 1.)
+        if plant.get_meta("root",Vector4.ZERO)!=root or plant.get_meta("air",Vector4.ZERO)!=air or plant.get_meta("opening",Vector2.INF)!=lee.opening:
+            plant.set_meta("root",root)
+            plant.set_meta("air",air)
+            plant.set_meta("opening",lee.opening)
+            for part:Node in plant.get_children():
+                if part is MeshInstance3D:
+                    var piece:=part as MeshInstance3D
+                    piece.set_instance_shader_parameter("exposure",exposed)
+                    piece.set_instance_shader_parameter("damage",air.y)
+                    if not g.card(i).is_tree:
+                        piece.set_instance_shader_parameter("crown_origin",root)
+                        piece.set_instance_shader_parameter("habit",Vector4(lee.opening.x,lee.opening.y,air.z,air.w))
         Form.parts(plant,growth)
 
     for j:int in range(kernels,seeds.size()):seeds[j].visible=false
