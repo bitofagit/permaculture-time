@@ -139,5 +139,12 @@ void fragment(){
     col=mix(col,hyd*(.66+.47*fleck),.91*lens*edge);
     if(layer==3)col*=.42;
     EMISSION=(line*vec3(1.,.69,.197)+lens*vec3(.02,.38,.48)*flow*.45*surveyed);
-  ALBEDO=col;
+  // Let the verge meet the outer pasture. Never draw over a survey,
+  // cultivated soil or the water itself.
+  float rim=smoothstep(36.5,40.,max(abs(p.x),abs(p.y)));
+  vec3 pasture_edge=mix(base,track,path)*(.83+.34*noise(p*.029+vec2(.18,.7)));
+  pasture_edge*=mix(vec3(1.),vec3(1.33,.89,.74),season.x)*vec3(1.,1.+.17*season.z,1.);
+  pasture_edge=mix(pasture_edge,vec3(.188,.16,.11)*(.75+fleck*.45),season.y*.42);
+  pasture_edge=mix(pasture_edge,blanket,powder*(1.-path*.38));
+  ALBEDO=mix(col,pasture_edge,rim*(1.-worked)*(1.-stream)*(1.-lens)*smoothstep(.0,.65,1.-soil+path));
 }

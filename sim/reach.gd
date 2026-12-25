@@ -12,6 +12,7 @@ const HOUSE_Y:=19.5
 const FIELDS:=Vector2(-81,-159)
 const FIELD_Y:=-2.
 const BRIDGE:=Vector2(6,-64)
+const BYRE:=Vector2(-111,8)
 const MILL:=Vector2(-3.6,-85)
 const PARK:=Vector2(-76,-70)
 const TAIL:=Vector2(-161,-262)
@@ -47,20 +48,38 @@ static func towpath(z:float)->float:
 
 static func lane_distance(p:Vector2)->float:
     var a:=absf(p.y-28.) if p.x<0. and p.x> -111. else 999.
-    if p.y>=-161. and p.y<29.:a=minf(a,absf(p.x-track(p.y)))
+    if p.y>=-255. and p.y<29.:a=minf(a,absf(p.x-track(p.y)))
+    if p.x>=-163. and p.x<=-3.:a=minf(a,absf(p.y+159.))
+    if p.x>39. and p.x<103.:a=minf(a,absf(p.y-east_lane(p.x)))
+    if p.y> -86. and p.y< -63.:a=minf(a,absf(p.x-60.))
+    if p.x< -100. and p.x> -112. and p.y>9. and p.y<29.:a=minf(a,absf(p.x+106.))
+    if p.x< -73. and p.x> -111.:a=minf(a,absf(p.y-28.-3.*sin((p.x+73.)*.12)))
     if p.y<=-39. and p.y>=-87.:a=minf(a,absf(p.x-towpath(p.y)))
     if p.x> -86. and p.x<74.:a=minf(a,absf(p.y+64.))
-    if p.y< -248. and p.y> -265. and p.x<0.:a=minf(a,absf(p.y+257.))
+    if p.x>=-164. and p.x< -80.:a=minf(a,absf(p.y+254.))
+    if p.y< -253. and p.y>=-275.:a=minf(a,absf(p.x+161.))
     return a
+
+static func east_lane(x:float)->float:
+    return 28.62+.95*sin((x-9.)*.19)+10.*smoothstep(41.,98.,x)
+
+# Long glacial undulations, gentler towards the beck. The grade is shared
+# by soil, tractor, walking feet and restored vegetation. Keep the old
+# parcel coordinates for saved contracts, and ease off under the silos.
+static func rolls(x:float,z:float)->float:
+    var fold:=.87*sin(x*.058+z*.018)+.46*cos(z*.071+.028*x)+.18*sin(z*.16-.02*x)
+    var west:=smoothstep(4.,134.,-x)
+    return (1.4*west+fold)*smoothstep(16.,48.,-x)*smoothstep(66.,97.,-z)*(1.-smoothstep(224.,244.,-z))
 
 static func water(z:float)->float:
     return -.14-1.33*smoothstep(40.,63.,-z)-1.01*smoothstep(64.,92.,-z)-.55*smoothstep(90.,262.,-z)
 
 static func bank_x(z:float)->float:
-    return 6.-1.35*smoothstep(-56.,-40.,z)
+    var slack:=smoothstep(96.,139.,-z)*(1.-smoothstep(228.,261.,-z))
+    return 6.-1.35*smoothstep(-56.,-40.,z)+(3.9+3.2*sin(.087*z)+.85*cos(.183*z))*slack
 
 static func width(z:float)->float:
-    return 1.32+2.98*smoothstep(40.,63.,-z)
+    return 1.32+2.98*smoothstep(40.,63.,-z)+.69*sin(.106*z)*smoothstep(92.,111.,-z)
 
 static func terrain(p:Vector2,edge:float,margin:float)->float:
     var rim:=apron(p)
@@ -70,12 +89,29 @@ static func terrain(p:Vector2,edge:float,margin:float)->float:
     var x:=p.x
     var z:=p.y
     var d:=p-FIELDS
-    var plain:=maxf(absf(d.x)-100.,absf(d.y)-101.)
+    var plain:=maxf(absf(d.x)-82.,absf(d.y)-90.)
+    # Round the shoulders of the old enclosure. The road falls steadily
+    # down to the headland instead of tipping off a rectangular shelf.
+    var bank:=Vector2(maxf(absf(d.x)-72.,0.),maxf(absf(d.y)-81.,0.)).length()-13.
     var h:=9.+.214*z+minf(absf(x)*.114,12.)+3.*sin(.072*x)*cos(.075*z)
     h+=6.*smoothstep(62.,105.,absf(x))*sin(.08*z+.043*x)
     h=maxf(h,2.+5.*sin(.051*x)*cos(z*.048)+3.*cos(.09*z))
-    h=lerpf(FIELD_Y-.085,h,smoothstep(0.,27.,plain))
+    var apron_mix:=smoothstep(0.,39.,maxf(bank,plain-2.)+1.5*sin(x*.056+z*.092))
+    h=lerpf(FIELD_Y+rolls(x,z),h,apron_mix)
     h=lerpf(h,edge,1.-smoothstep(0.,16.,margin))
+    if z> -68. and z<30.:
+        var lane:=absf(x-track(z))
+        var drive:=lerpf(-1.9,19.45,smoothstep(-67.,32.,z))
+        # Ease into the fixed orchard edge without touching its catchment.
+        var shoulder:=(1.-smoothstep(2.6,12.,lane))*smoothstep(0.,4.6,margin)
+        h=lerpf(h,drive,shoulder*smoothstep(-68.,-62.,z)*(1.-smoothstep(24.,30.,z)))
+    if x< -71. and z> -26.:
+        var close:=maxf(absf(x-BYRE.x)-5.7,absf(z-BYRE.y)-5.)
+        h=lerpf(17.65,h,smoothstep(0.,24.,close))
+    if x< -70. and x> -136. and z> -10. and z<60.:
+        var side:=maxf(absf(x+91.)-18.,absf(z-24.)-9.)
+        var height:=lerpf(17.65,HOUSE_Y-.055,smoothstep(-106.,-72.,x))
+        h=lerpf(h,height,(1.-smoothstep(0.,20.,side))*smoothstep(-136.,-117.,x))
     var pad:=maxf(absf(x-HOUSE.x)-11.,absf(z-HOUSE.y)-8.5)
     h=lerpf(HOUSE_Y-.055,h,smoothstep(0.,8.,pad))
     if z<=-40. and z>=-264.:
@@ -88,7 +124,10 @@ static func terrain(p:Vector2,edge:float,margin:float)->float:
         h=lerpf(h,T.cut_bank(p-ORIGIN,h-DROP)+DROP,1.-smoothstep(6.,10.,x))
     var ruin_pad:=maxf(absf(x-RUIN.x)-5.4,absf(z-RUIN.y)-4.6)
     if ruin_pad<19.:h=lerpf(6.8,h,smoothstep(0.,19.,ruin_pad))
-    if rim<18.:h=lerpf(T.deck(p-ORIGIN)+DROP,h,smoothstep(0.,18.,rim))
+    # Blend along a wide irregular collar on the high side. Near the
+    # Ings, slope towards the water instead of lifting the farm buildings.
+    var feather:=lerpf(18.,53.+8.*sin(z*.06+x*.07),smoothstep(2.,48.,plain))
+    if rim<feather:h=lerpf(T.deck(p-ORIGIN)+DROP,h,smoothstep(0.,feather,rim))
     if z< -249. and z> -278. and absf(x+161.)<17.:
         # Flatten both bridgeheads. Cut a channel under the clear span.
         var side:=absf(x+161.)
@@ -101,5 +140,4 @@ static func deck(p:Vector2,h:float)->float:
     if absf(p.x+161.)<=1.9 and absf(p.y+262.)<=6.:return -2.08
     if indoors(p):return HOUSE_Y
     if absf(p.y+64.)<=1.9 and absf(p.x-6.)<=6.:return -.96
-    if in_field(p)>=0:return FIELD_Y+.045
     return h

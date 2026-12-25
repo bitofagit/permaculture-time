@@ -64,10 +64,24 @@ static func path(z:float)->float:
 static func arm_y(x:float)->float:
     return lerpf(water_y(88.),.97,clampf((x-channel(88.))/(310.-channel(88.)),0.,1.))
 
+# Keep the river mouth and bridge piers fixed. Elsewhere follow low
+# hollows, widening and narrowing instead of slicing a straight ditch.
+static func market_path(x:float)->float:
+    var z:=56.*smoothstep(18.,108.,x)+6.*sin((x-18.)*.0698)
+    return z-6.5*smoothstep(88.,99.,x)*(1.-smoothstep(101.,108.,x))
+
+static func arm_z(x:float)->float:
+    var bends:=sin((x-12.)*.058)*4.4+sin(x*.143)*1.23
+    var west:=smoothstep(16.,41.,x)*(1.-smoothstep(112.,138.,x))
+    var east:=smoothstep(151.,188.,x)*(1.-smoothstep(278.,306.,x))
+    return 88.+bends*west-(2.4+sin(.111*x)*1.9)*east
+
 static func cut_bank(p:Vector2,h:float)->float:
-    if p.x<channel(88.) or absf(p.y-88.)>13.:return h
-    var edge:=absf(p.y-88.)
-    return lerpf(arm_y(p.x)-.54+smoothstep(1.6,3.7,edge),h,smoothstep(3.7,13.,edge))
+    if p.x<channel(88.) or absf(p.y-88.)>55.:return h
+    var edge:=absf(p.y-arm_z(p.x))
+    var shoulder:=lerpf(13.,41.+5.*sin(.065*p.x),smoothstep(7.,31.,arm_z(p.x)-p.y+14.))
+    shoulder=lerpf(13.,shoulder,smoothstep(6.,42.,p.x-channel(88.)))
+    return lerpf(arm_y(p.x)-.54+smoothstep(1.6,3.7,edge),h,smoothstep(3.7,shoulder,edge))
 
 static func terrain(p:Vector2)->float:
     return cut_bank(p,uncut(p))
@@ -82,6 +96,11 @@ static func uncut(p:Vector2)->float:
     var ridge:=25.*smoothstep(167.,370.,-p.x)*smoothstep(98.,320.,p.y)
     var outer_land:=waves+ridge+8.*sin(.011*p.x-.015*p.y)+.009*p.y
     var valley:=lerpf(field,outer_land,outer)+hill
+    var rim:=maxf(absf(p.y)+13.*sin(.027*p.x),absf(p.x)+16.*cos(.034*p.y))
+    if rim>394.:
+        var crest:=31.+9.*sin(.023*p.x+.016*p.y)+6.*cos(.036*p.y-.02*p.x)
+        valley+=crest*smoothstep(394.,522.,rim)*(1.-smoothstep(522.,711.,rim))
+        valley+=smoothstep(594.,786.,rim)*(59.+24.*cos(.013*p.x-.012*p.y)+14.*sin(.032*p.x+.027*p.y))
     var bed:=water_y(p.y)
     var low:=absf(p.x-channel(p.y))
     var bank:=lerpf(bed-.23,maxf(bed+.35,valley),smoothstep(1.5,17.+14.*outer,low))

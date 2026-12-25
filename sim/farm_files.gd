@@ -9,9 +9,9 @@ const Trace:=preload("res://sim/soil_trace.gd")
 const MAGIC:=0x46533450
 const VERSION:=1
 const LIMIT:=16*1024*1024
-const KEYS:Array[String]=["resume","before","after","one","two","three"]
-const TITLES:Array[String]=["Autosave","Before hop","After hop","Farm 1","Farm 2","Farm 3"]
-const GROUPS:Array[String]=["resume","hop","one","two","three"]
+const KEYS:Array[String]=["resume","before","after","one","two","three","keepsake"]
+const TITLES:Array[String]=["Autosave","Before hop","After hop","Farm 1","Farm 2","Farm 3","Before story"]
+const GROUPS:Array[String]=["resume","hop","one","two","three","keepsake"]
 var folder:=""
 var schema:Dictionary={}
 var view_schema:Dictionary={}
@@ -279,7 +279,7 @@ func scan() -> void:
             var stamp:="%s:%02d"%[W.stamp(minute),floori(part*60.+Clock.EPS)]
             var label:="Year %d   ·   %s   ·   %s   ·   %d p"%[1+floori(minute/Clock.YEAR),stamp,"Story" if snapshot.has("beck") else W.MODES[snapshot.walk.mode],snapshot.trade.pennies]
             rows[key]={"label":label,"saved":data.saved,"recovered":data.recovered,"serial":serial}
-            if key!="before" and serial>high:
+            if key not in ["before","keepsake"] and serial>high:
                 high=serial
                 latest=key
 
@@ -292,6 +292,18 @@ func open_record(key:String) -> Dictionary:
     var row:Dictionary=rows.get(key,{})
     if data.serial!=row.get("serial",-1):return {}
     return data.records[key]
+
+# A single rolling return point, separate from manual slots and time hops.
+# Save the last readable autosave only when the player actually takes the
+# goggles. Never let this safety copy become the target of Continue.
+func keep_autosave()->bool:
+    scan()
+    if not rows.has("resume"):return true
+    var prior:=open_record("resume")
+    if prior.is_empty():return false
+    if not write("keepsake",{"keepsake":prior}):return false
+    scan()
+    return not open_record("keepsake").is_empty()
 
 func write(group:String,records:Dictionary) -> bool:
     message="Couldn’t save. Check free space and that the save folder is writable."

@@ -46,8 +46,8 @@ func farms_view() -> void:
     if file_action!="":
         file_choice()
         return
-    var o:=size*.5-Vector2(532,362)
-    plate(Rect2(o,Vector2(1064,724)),26)
+    var o:=size*.5-Vector2(532,392)
+    plate(Rect2(o,Vector2(1064,784)),26)
     txt(o+Vector2(39,51),"MOSSBECK    /    SAVED FARMS",16,MINT,caps)
     txt(o+Vector2(36,103),"Welcome back" if welcome else "Save & load",42,SNOW,display)
     if welcome:
@@ -58,12 +58,13 @@ func farms_view() -> void:
         txt(o+Vector2(496,98),"%s     /     %d p"%[clock.stamp(),state.trade.pennies],23,SNOW,bold,HORIZONTAL_ALIGNMENT_RIGHT,528)
     txt(o+Vector2(41,148),"AUTOMATIC",15,BRASS,caps)
     txt(o+Vector2(320,148),"Every five minutes, on exit, at the pin and when you hop",17,PALE)
-    txt(o+Vector2(41,405),"MANUAL",15,BRASS,caps)
-    txt(o+Vector2(320,405),"Only you can replace these saves.",17,PALE)
+    txt(o+Vector2(41,468),"MANUAL",15,BRASS,caps)
+    txt(o+Vector2(320,468),"Only you can replace these saves.",17,PALE)
     for i:int in Files.KEYS.size():
         var key:=Files.KEYS[i]
         var row:Dictionary=files.rows.get(key,{})
-        var y:=164.+i*70.+(47. if i>=3 else 0.)
+        var manual:=key in ["one","two","three"]
+        var y:=164.+(i+1 if manual else (3 if key=="keepsake" else i))*69.+(47. if manual else 0.)
         var p:=o+Vector2(34,y)
         var newest:=files.latest==key
         panel(Rect2(p,Vector2(996,63)),TILE if newest else INK,12,BRASS if newest else EDGE)
@@ -76,16 +77,16 @@ func farms_view() -> void:
             txt(p+Vector2(192,50),note,15,BRASS if row.recovered or newest else DIM)
             button("load_"+key,Rect2(p+Vector2(850,10),Vector2(132,43)),"Load")
         else:
-            var empty:="Empty slot" if i>=3 else ("No autosave yet" if i==0 else "No time hop yet")
+            var empty:="Empty slot" if manual else ("No previous story start" if key=="keepsake" else ("No autosave yet" if i==0 else "No time hop yet"))
             txt(p+Vector2(192,39),str(row.get("error",empty)),18,BRASS if row.has("error") else MUTED)
-        if i>=3 and not welcome:
+        if manual and not welcome:
             button("write_"+key,Rect2(p+Vector2(702,10),Vector2(135,43)),"Save here",row.is_empty())
     if welcome:
-        choice("back_file",o+Vector2(36,650),"Back   ·   Esc",207)
-        choice("new_farm",o+Vector2(848,650),"New farm",180)
+        choice("back_file",o+Vector2(36,710),"Back   ·   Esc",207)
+        choice("new_farm",o+Vector2(848,710),"New farm",180)
     else:
-        choice("back_file",o+Vector2(36,650),"Back   ·   Esc",207)
-        choice("resume_now",o+Vector2(848,650),"Resume",180)
+        choice("back_file",o+Vector2(36,710),"Back   ·   Esc",207)
+        choice("resume_now",o+Vector2(848,710),"Resume",180)
     var hint:="The clock stops while you’re away." if welcome else "To keep a moment for later, save it in a manual slot."
     var line:=file_notice if file_notice!="" else hint
-    draw_multiline_string(ui,o+Vector2(269,668 if line.length()>60 else 677),line,HORIZONTAL_ALIGNMENT_LEFT,556,17,2,BRASS if file_notice!="" else PALE)
+    draw_multiline_string(ui,o+Vector2(269,728 if line.length()>60 else 737),line,HORIZONTAL_ALIGNMENT_LEFT,556,17,2,BRASS if file_notice!="" else PALE)

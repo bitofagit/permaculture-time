@@ -1,11 +1,13 @@
-# Permaculture Time 0.2.47
+# Permaculture Time 0.2.48
 ## The spare key
 
 [Walking routes, the Beck walk and Workshop scenes](docs/WALKING_MOSSBECK.md)
 
 Dad has left you the deed to Mossbeck, six pennies and enough paperwork to keep a small fire going. Nell is looking after him. Professor Lint has come down from the tops with a spare pair of goggles.
 
-Choose **New story** on the title screen. If there’s a farm in the autosave slot, save it in a manual slot first if you want to keep it. Starting a new story asks before replacing an existing autosave. **Continue** resumes the latest save. **Quick start** and existing farms keep their own finances and can still visit the house.
+Choose **Stories → Inheritance**. Turn the three pages or skip to the orchard. If there’s an autosave, the game keeps a copy under **Load farm → Before story** when you finish or skip the introduction. The next Inheritance start replaces that one safety copy. Use a manual slot for anything you want to keep permanently. **Continue** resumes the latest playable save. **Quick start** and existing farms keep their own finances and can still visit the house.
+
+The other books take you to **Wormfood**, a haunted croft with a memorial orchard, **Inspector Gardener**, Professor Lint’s casebook, and **The Consultant**, a career that grows by referral. Choose a book with the mouse, the D-pad, or the arrow keys and Enter.
 
 ### A first walk
 

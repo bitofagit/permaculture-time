@@ -372,7 +372,7 @@ func obstructed(q:Vector3,soft_yard:bool=false) -> bool:
     if h<.31:return true
     if outer_clear.is_valid() and not V.Reach.plot(p):
         if V.Reach.indoors(p) and h>3.13:return true
-        return not (outer_clear.call(p,.14)==true)
+        return not (outer_clear.call(p,.14,h)==true)
     if p.y>26. and ((V.loading_bay(p) and h<5.4) or (V.cart_body(p) and h<2.32)):return true
     # The gate is a rigid model on one foundation, even where the hill falls away.
     if not soft_yard and absf(p.y-V.GATE)<3.7 and q.y<V.height(0,V.GATE)+2.05:

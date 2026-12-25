@@ -45,6 +45,7 @@ func _ready() -> void:
     grove.setup(assets(["apple.glb"]),state)
     lane.setup(grove)
     add_child(estate)
+    estate.pasture=land.fells
     estate.setup(state,climbing_rig.foliage,grove.meadow_mat,hud.high)
     grove.outer_clear=estate.passable
     cam.make_current()

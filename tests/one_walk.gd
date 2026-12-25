@@ -97,6 +97,11 @@ func run()->void:
     if game.hud.ramble:game.ramble_close()
     check(s.player.distance_to(R.PLACES[7])<1. and c.current,"Leave field glasses in town")
     check(trip.country.cells.size()<=49,"Bound tile population")
+    for j:int in range(1,24):
+        var x:=maxf(18.,108.-j*4.)
+        leg(R.ORIGIN+Vector2(x,R.T.market_path(x)),"Market to reserve "+str(j))
+    leg(R.ORIGIN+Vector2(9.,0.),"Upstream packhorse bridge")
+    leg(R.ORIGIN+R.T.HOME,"Nature reserve without teleporting")
     game.command("estate_map")
     game.command("estate_beck_walk")
     check(game.hud.goal_pin== -2 and game.hud.menu=="","Follow the Beck walk on the map")

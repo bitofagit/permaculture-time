@@ -22,6 +22,8 @@ var beds:=-1
 var budget:=0.
 var lights:Array[OmniLight3D]=[]
 var high:=true
+var pasture:ShaderMaterial
+var intakes:=preload("res://render_3d/intakes.gd").new()
 var current:=-1
 var section:=-1
 var clockwork:=0.
@@ -76,20 +78,34 @@ func setup(w:W,leaves:ShaderMaterial,grass:ShaderMaterial,full:bool)->void:
     parked.position=V.point(R.PARK,.07)
     iron.free()
     refreshments(w,true)
+    intakes.name="Intakes and hay meadows"
+    add_child(intakes)
+    intakes.raise_walls()
+    solid(R.BYRE,Vector2(8.2,6.1))
     roadside()
     skyline()
 
 func solid(p:Vector2,span:Vector2)->void:
     obstacles.append(Rect2(p-span*.5,span))
 
-func passable(p:Vector2,gap:float)->bool:
-    if not R.bounded(p):return false
+func passable(p:Vector2,gap:float,clearance:float=0.)->bool:
+    if not R.bounded(p) or (clearance<1.24 and intakes.blocks_path(p,gap)):return false
     if R.indoors(p,1.) and not house.free_at(p-R.HOUSE,gap):return false
     if absf(p.x+161.)>1.52 and absf(p.x+161.)<2.2 and absf(p.y+262.)<5.9:return false
     if absf(p.y+64.)>1.52 and absf(p.y+64.)<2.2 and absf(p.x-6.)<5.9:return false
     for rect:Rect2 in obstacles:
         if rect.grow(gap).has_point(p):return false
     return true
+
+func safe_return(p:Vector2)->Vector2:
+    # Old saves know nothing of the new intakes. Move only occupied
+    # positions, searching outward for the nearest clear half metre.
+    if R.plot(p) or (not intakes.blocks_path(p,.29) and not Rect2(R.BYRE-Vector2(4.4,3.35),Vector2(8.8,6.7)).has_point(p)):return p
+    for radius:int in range(1,13):
+        for k:int in 24:
+            var q:=p+Vector2.from_angle(k*TAU/24.)*(.5*radius)
+            if not R.plot(q) and passable(q,.36):return q
+    return p
 
 func place(make:Callable,p:Vector2,angle:=0.,rise:=0.)->MeshInstance3D:
     var key:=str(make.get_method())
@@ -118,7 +134,7 @@ func watercourse()->void:
             for k:int in [a-2,a-1,a,a,a-1,a+1]:st.add_index(k)
     for i:int in 305:
         var x:=8.-i
-        for side:float in [-1.,1.]:st.add_vertex(Vector3(x,R.T.arm_y(x+304.)+R.DROP,-262.+side*2.6))
+        for side:float in [-1.,1.]:st.add_vertex(Vector3(x,R.T.arm_y(x+304.)+R.DROP,R.T.arm_z(x+304.)+R.ORIGIN.y+side*2.6))
         if i>0:
             var a:=448+i*2
             for k:int in [a-2,a-1,a,a,a-1,a+1]:st.add_index(k)
@@ -147,6 +163,7 @@ func refreshments(w:W,immediate:=false)->void:
     fields.position=Vector3(R.FIELDS.x,R.FIELD_Y,R.FIELDS.y)
     fields.detailed=high
     fields.build_fields(b,day)
+    if pasture:pasture.set_shader_parameter("recovery",fields.recovery)
     add_child(fields)
 
 func quality(full:bool)->void:
@@ -188,24 +205,72 @@ func update(w:W,p:Vector2,look:Vector2,over:bool,dt:float,halted:bool)->void:
     refreshments(w)
     nature(dt)
 
+# The hills are always present. Stream only small props, grass and near
+# woodland. The old depressed backdrop exposed the unloaded tile edges.
+# Chunk borders use the same vertex positions, including every second
+# metre along the farm seam. Beyond the watershed the pitch can widen.
 func skyline()->void:
-    # The reserve window has a low-resolution underlay to keep distant
-    # ridgelines visible when the planning camera is well above the farm.
+    var coords:=PackedInt32Array([-1152,-888,-648])
+    for i:int in range(-504,505,144):coords.append(i)
+    coords.append_array(PackedInt32Array([648,888,1152]))
+    # These cuts are the actual edges of the farm insert in reserve space.
+    for bound:int in [120,456]:
+        coords.insert(coords.bsearch(bound),bound)
+    for i:int in coords.size()-1:
+        for k:int in coords.size()-1:
+            var a:=Vector2i(coords[i],coords[k])
+            var b:=Vector2i(coords[i+1],coords[k+1])
+            if a.x>=120 and b.x<=456 and a.y>=72 and b.y<=456:continue
+            landscape_chunk(a,b)
+    # Low Beck continues under the main bridge and out of sight. The
+    # surface used to be clipped to the moving window of scenery tiles.
+    var river:=SurfaceTool.new()
+    river.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for i:int in 1661:
+        var z:=float(i-830)
+        for side:float in [-1.,1.]:
+            river.add_vertex(Vector3(R.T.channel(z)+side*2.45+R.ORIGIN.x,R.T.water_y(z)+R.DROP,z+R.ORIGIN.y))
+        if i:
+            var j:=i*2
+            for n:int in [j-2,j-1,j+1,j-2,j+1,j]:river.add_index(n)
+    river.generate_normals()
+    var water:=MeshInstance3D.new()
+    water.name="Low Beck"
+    water.mesh=river.commit()
+    water.material_override=becks
+    water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(water)
+
+func landscape_chunk(a:Vector2i,b:Vector2i)->void:
+    var step_x:=2 if a.x>=-504 and b.x<=504 else 12
+    var step_z:=2 if a.y>=-504 and b.y<=504 else 12
+    var cols:=1+floori(float(b.x-a.x)/step_x)
     var st:=SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
-    for j:int in 101:
-        for i:int in 101:
-            var q:=Vector2((i-50)*12,(j-50)*12)
-            var h:=R.T.terrain(q)
-            st.set_color(Color("466646").lerp(Color("938365"),smoothstep(5.,40.,h)).srgb_to_linear())
-            st.add_vertex(Vector3(q.x-304,h-9.,q.y-350))
-            if j and i and not (q.x>120. and q.x<=456. and q.y>72. and q.y<=456.):
-                var a:=j*101+i
-                for n:int in [a-102,a-101,a,a-102,a,a-1]:st.add_index(n)
+    var idx:=0
+    for z:int in range(a.y,b.y+1,step_z):
+        var bed:=R.T.channel(z)
+        for x:int in range(a.x,b.x+1,step_x):
+            var q:=Vector2(x,z)
+            var h:=R.T.countryside(q)+R.DROP
+            var heather:=maxf(smoothstep(10.,57.,h),smoothstep(64.,151.,-z))
+            var tint:=Color("799843").lerp(Color("896550"),heather)
+            if absf(x-bed)<3.:tint=Color("796b56")
+            st.set_color(tint.srgb_to_linear())
+            st.add_vertex(Vector3(x+R.ORIGIN.x,h,z+R.ORIGIN.y))
+            if x>a.x and z>a.y:
+                st.add_index(idx-cols-1)
+                st.add_index(idx-cols)
+                st.add_index(idx)
+                st.add_index(idx-cols-1)
+                st.add_index(idx)
+                st.add_index(idx-1)
+            idx+=1
     st.generate_normals()
     var back:=MeshInstance3D.new()
+    back.name="Moor %d %d"%[a.x,a.y]
     back.mesh=st.commit()
-    back.material_override=trail.country.ground
+    back.material_override=pasture
     back.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(back)
 
@@ -227,6 +292,8 @@ func stop(model:Callable,p:Vector2,tag:String,story:String,angle:=0.)->void:
     tales.append(story)
 
 func roadside()->void:
+    place(intakes.cowhouse,R.BYRE)
+    stop(Waymarks.milestone,R.BYRE+Vector2(4.65,3.85),"Hay mew","Hay upstairs, cattle below. Dad said the best thing about this barn was all the cart journeys it saved.")
     stop(Dairy.dairy,Vector2(-44,24),"Milk stand","Two dozen churns went out each dawn. Dad kept these two for the roses.")
     stop(Way.trough,Vector2(-52,17.6),"Stone trough","Look at the overflow. Where could the water pool before it runs downhill?")
     stop(Bee.apiary,Vector2(-48.7,7),"Hives","When the fruit trees finish flowering, what will the bees visit next?")
@@ -254,7 +321,6 @@ func roadside()->void:
     for i:int in 5:ducks.append(place(Fowl.mallard if i==0 else Fowl.duckling,Vector2.ZERO))
     var rng:=RandomNumberGenerator.new()
     rng.seed=6092
-    var walls:Array[Transform3D]=[]
     var hedge:Array[Transform3D]=[]
     var flowers:Array[Transform3D]=[]
     var reeds:Array[Transform3D]=[]
@@ -266,11 +332,10 @@ func roadside()->void:
         var rotation_y:=-atan2(tangent.y,tangent.x)
         for side:float in [-1.,1.]:
             var offset:=tangent.orthogonal()*side
-            var a:=p+offset*3.15
+            var a:=p+offset*3.6
             if i%6<4 and absf(z+13.)>3. and absf(z-7.)>2.:
                 var t:=Transform3D(Basis(Vector3.UP,rotation_y),V.point(a,-.12))
-                if side>0.:walls.append(t)
-                else:hedge.append(t)
+                if side>0. and z< -26. and z> -53.:hedge.append(t)
             for j:int in 2:
                 var b:=p+offset*rng.randf_range(2.2,2.9)+tangent*rng.randf_range(-1.8,1.8)
                 flowers.append(Transform3D(Basis(Vector3.UP,TAU*rng.randf()).scaled(Vector3.ONE*rng.randf_range(.58,1.09)),V.point(b,-.08)))
@@ -281,7 +346,19 @@ func roadside()->void:
         reeds.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU),V.point(p,-.11)))
         var q:=Vector2(rng.randf_range(22.,83.),rng.randf_range(-130.,-45.))
         if R.lane_distance(q)>3.:heath.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU),V.point(q,-.07)))
-    batch(Verge.wall,walls)
+    # Hawthorn breaks along the still-exposed field boundary. Leave
+    # open bays at each gate and stagger the bushes away from the track.
+    for j:int in 39:
+        var z:=-80.-4.1*j
+        if absf(z+159.)<6. or j%11==3:continue
+        var p:=Vector2(-162.5+.85*sin(z*.12),z)
+        hedge.append(Transform3D(Basis(Vector3.UP,PI*.5+.04*sin(z)),V.point(p,-.17)))
+    for j:int in 56:
+        var x:=-282.+j*5.
+        if absf(x+161.)<9.:continue
+        var z:=R.T.arm_z(x+304.)+R.ORIGIN.y
+        var p:=Vector2(x,z+(-1. if j%2 else 1.)*3.31)
+        reeds.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU),V.point(p,-.12)))
     batch(Verge.hedge,hedge)
     batch(Verge.reeds,reeds)
     batch(Verge.foxgloves,flowers)

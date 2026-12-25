@@ -104,10 +104,14 @@ func action(key:Key) -> void:
     if hud.menu=="Start":
         if key==KEY_ESCAPE:command("front_back")
         elif key==KEY_ENTER:
-            if hud.front=="home":command("continue_farm" if files.latest else "story")
+            if hud.front=="home":command("continue_farm" if files.latest else "stories")
+            elif hud.front=="stories":command(hud.BOOK_KEYS[hud.story_pick])
             elif hud.front=="story":command("story_next")
             elif hud.front=="confirm":command("front_yes")
             elif hud.front=="modes":command("enter_mode")
+        elif hud.front=="stories" and key in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+            hud.story_pick=posmod(hud.story_pick+(-1 if key in [KEY_LEFT,KEY_UP] else 1),hud.BOOK_KEYS.size())
+            hud.pointer=Vector2(-300,-300)
         elif key==KEY_F11:command("screen")
         elif key==KEY_M:command("sound")
         return

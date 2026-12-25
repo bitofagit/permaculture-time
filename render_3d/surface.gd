@@ -48,34 +48,7 @@ func lens(amount:float) -> void:
     for mat: ShaderMaterial in [ground,water]:
         mat.set_shader_parameter("lens",amount)
 
-# Distant woods share one draw call with the hills. The skirts overlap
-# below the crown and extend underground on steep slopes.
-func fir(mesh:SurfaceTool,foot:Vector3,rnd:RandomNumberGenerator,reserved:bool) -> void:
-    var size:=rnd.randf_range(3.8,9.6)
-    var phase:=rnd.randf()*TAU
-    var needle:=Color("0b2731").lerp(Color("234d49"),rnd.randf())
-    # Preserve the seeded layout of the surrounding evergreen woods.
-    if reserved:return
-    for tier:int in 3:
-        var radius:=size*(.25-.062*tier)
-        var tip:=foot+Vector3.UP*size*(.56+.22*tier)
-        var base:=foot+Vector3.UP*(size*.275*tier-(1.4 if tier==0 else 0.))
-        for i:int in 5:
-            var a:=phase+i*TAU/5.
-            var b:=a+TAU/5.
-            mesh.set_color(needle.lightened(.024*tier))
-            mesh.set_uv(Vector2.ONE)
-            mesh.add_vertex(tip)
-            mesh.set_uv(Vector2.RIGHT)
-            mesh.add_vertex(base+Vector3(cos(a),0,sin(a))*radius)
-            mesh.add_vertex(base+Vector3(cos(b),0,sin(b))*radius)
-
-# Small groups of ash on the lower slopes. Coordinates are vertices of
-# the two-metre skirt, so roots start at its actual terrain elevation.
-const COPSES:Array[Vector2i]=[
-    Vector2i(-46,-58),Vector2i(-20,-66),Vector2i(8,-54),Vector2i(36,-68),
-    Vector2i(64,-70),Vector2i(62,-14),Vector2i(76,32),Vector2i(46,58),
-    Vector2i(6,60),Vector2i(-24,76),Vector2i(-56,80),Vector2i(-80,12),Vector2i(-64,-30)]
+# Small groups of ash in sheltered folds, fewer trees on the tops.
 var ashes:=MultiMesh.new()
 
 func plant_ashes(sites:Array[Vector3],foliage:ShaderMaterial) -> void:
@@ -134,22 +107,48 @@ func horizon(foliage:ShaderMaterial) -> void:
     hills.material_override=fells
     hills.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(hills)
-    var needles:=SurfaceTool.new()
-    needles.begin(Mesh.PRIMITIVE_TRIANGLES)
-    for k:int in 1680:
-        var p:=Vector2(rng.randi_range(-90,74)*2,rng.randi_range(-137,50)*2)
-        if maxf(absf(p.x),absf(p.y))<43. or V.Reach.indoors(p,5.) or V.Reach.lane_distance(p)<4.5:continue
-        if p.distance_to(V.Reach.RUIN)<10.:continue
-        if p.x<18. and p.y< -49. and p.y> -265.:continue
-        if p.y< -255. and p.x<18.:continue
-        if sin(.09*p.x+.06*p.y)+sin(p.y*.18)<.31:continue
-        var v:=V.point(p,-.18)
-        if k%3==0:sites.append(v)
-        else:fir(needles,v,rng,false)
-    needles.generate_normals()
-    var wood:=MeshInstance3D.new()
-    wood.mesh=needles.commit()
-    wood.material_override=fells
+    var pine:=MultiMesh.new()
+    var branches:=preload("res://art/fir.glb").instantiate()
+    pine.mesh=(branches.get_child(0) as MeshInstance3D).mesh
+    branches.free()
+    pine.transform_format=MultiMesh.TRANSFORM_3D
+    var poses:Array[Transform3D]=[]
+    # Scatter round seeds instead of along rows. Keep the old parcels
+    # open all year and leave a clear turning circle on both bridgeheads.
+    for centre:Vector2 in [Vector2(-88,46),Vector2(-97,-23),Vector2(-158,12),Vector2(-131,-51),Vector2(-118,71),Vector2(-174,-167),Vector2(25,-110),Vector2(28,-151),Vector2(14,-218),Vector2(32,-235),Vector2(75,-48),Vector2(59,5),Vector2(-42,51),Vector2(-30,-50),Vector2(59,64),Vector2(110,-76),Vector2(127,-156),Vector2(-16,72),Vector2(-82,14),Vector2(85,-197),Vector2(-133,-246),Vector2(-20,-254)]:
+        for k:int in rng.randi_range(6,19):
+            var p:=centre+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(2.,17.)
+            if maxf(absf(p.x),absf(p.y))<43. or V.Reach.apron(p)<.1:continue
+            if V.Reach.lane_distance(p)<4.1 or V.Reach.indoors(p,3.):continue
+            if p.distance_to(V.Reach.RUIN)<10. or p.distance_to(V.Reach.BYRE)<8.:continue
+            if p.y< -59. and p.x> -168. and p.x<12.:continue
+            if absf(p.y+262.)<6. or (p.x>0. and p.y< -53. and absf(p.x-V.Reach.bank_x(p.y))<V.Reach.width(p.y)+1.4):continue
+            var v:=V.point(p,-.25)
+            if k%4==0 or (p.x<5. and k%3!=0):sites.append(v)
+            else:poses.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.62,1.14)),v))
+    # Sheltered clumps pick out the water meadows and field gates even
+    # before the grass and denser woodland have streamed in. Keep all
+    # stems off the towpath, the causeway and the beck itself.
+    for anchor:Vector2 in [Vector2(-237,-288),Vector2(-222,-312),Vector2(-263,-323),Vector2(-211,-273),Vector2(-181,-307),Vector2(-195,-233),Vector2(-205,-126),Vector2(-153,-68),Vector2(-146,-257),Vector2(-62,-253),Vector2(-101,-268),Vector2(-41,-269),Vector2(-214,-156),Vector2(-163,-205),Vector2(-162,-105),Vector2(-87,-70),Vector2(-123,32),Vector2(-51,48),Vector2(-78,37),Vector2(67,-117),Vector2(30,-55),Vector2(66,46),Vector2(100,32)]:
+        for k:int in rng.randi_range(4,9):
+            var p:=anchor+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(1.,7.7)
+            var q:=p-V.Reach.ORIGIN
+            if V.Reach.lane_distance(p)<3.4 or V.Reach.in_field(p)>=0:continue
+            if V.Reach.indoors(p,3.) or V.Reach.BYRE.distance_to(p)<8.:continue
+            if absf(q.y-V.Reach.T.arm_z(q.x))<4.2:continue
+            if q.x>=16. and q.x<108. and absf(q.y-V.Reach.T.market_path(q.x))<4.:continue
+            if p.y< -267. and p.x< -155. and absf(p.y+275.-(p.x+161.)*19./35.)<5.:continue
+            if p.y< -279. and p.distance_to(Vector2(-196,-294))<16.:continue
+            if p.x< -108. and p.x> -158. and p.y< -240. and p.y> -253.:continue
+            if p.x< -70. and p.x> -86. and p.y< -60. and p.y> -77.:continue
+            if maxf(absf(p.x),absf(p.y))<43.:continue
+            sites.append(V.point(p,-.27))
+    pine.instance_count=poses.size()
+    for i:int in poses.size():pine.set_instance_transform(i,poses[i])
+    var wood:=MultiMeshInstance3D.new()
+    wood.multimesh=pine
+    wood.material_override=foliage
+    wood.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(wood)
     plant_ashes(sites,foliage)
 

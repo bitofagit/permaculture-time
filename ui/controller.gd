@@ -184,7 +184,7 @@ func pad_page()->void:
         pad_focus("mix_pick0")
         return
     # Give destructive confirmation dialogs a safe default on entry.
-    for id:String in ["case_resume","case_report","case_revise","case_fly","case_trial","case_start","case_lead","case_rethink","no","cancel","stay","continue_farm","story","story_next","quick","enter_mode","custom_start","walk_more","carry","leaf0","close","front_back"]:
+    for id:String in ["case_resume","case_report","case_revise","case_fly","case_trial","case_start","case_lead","case_rethink","no","cancel","stay","continue_farm","stories","story","story_next","quick","enter_mode","custom_start","walk_more","carry","leaf0","close","front_back"]:
         if hud.hits.has(id) and not (id=="front_back" and hud.hits.size()>1):
             pad_focus(id)
             return

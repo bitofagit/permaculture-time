@@ -22,6 +22,7 @@ func front_open() -> void:
     hud.welcome=true
     hud.menu="Start"
     hud.front="home"
+    hud.story_parent="modes"
     hud.career.setup(files.folder)
     if not captured and not checking:
         hud.farmers=hud.Roster.new()
@@ -74,7 +75,7 @@ func front_return() -> void:
     hud.hits.clear()
     if hud.front=="story":
         if hud.intro_leaf>0:hud.intro_leaf-=1
-        else:hud.front="home"
+        else:hud.front="stories"
         return
     if hud.front=="legacy":
         if hud.inheritance.ask!="":hud.inheritance.action("no")
@@ -103,15 +104,21 @@ func front_return() -> void:
     elif hud.front=="career":
         if hud.career.page in ["course","proposal"]:hud.career.action("visit")
         elif hud.career.page!="office":hud.career.action("office")
-        else:hud.front="modes"
+        else:hud.front=hud.story_parent
     elif hud.front=="confirm":
-        hud.front="home" if hud.pending in ["quick","story"] else ("custom" if hud.pending=="custom" else "modes")
+        hud.front="home" if hud.pending=="quick" else ("custom" if hud.pending=="custom" else "modes")
     elif hud.front=="biomes":hud.front=hud.case_parent
-    elif hud.front in ["custom","survival","detective","course"]:hud.front="modes"
+    elif hud.front in ["course","detective"]:hud.front=hud.story_parent
+    elif hud.front in ["custom","survival"]:hud.front="modes"
     else:hud.front="home"
 
 func front_start(route:String,confirmed:bool=false) -> void:
-    if not confirmed and not files.rows.is_empty():
+    if route=="story":
+        if not files.keep_autosave():
+            hud.front="stories"
+            hud.file_notice="Couldn’t keep your autosave. Check Load farm and free space before trying again."
+            return
+    elif not confirmed and not files.rows.is_empty():
         hud.pending=route
         hud.front="confirm"
         return
@@ -170,6 +177,18 @@ func front_action(id:String) -> void:
     elif id=="choose_file":farm_menu(true)
     elif id=="continue_farm" and files.latest!="":
         load_present(files.latest)
+    elif id=="stories":
+        hud.front="stories"
+        hud.file_notice=""
+        hud.story_pick=0
+    elif hud.front=="stories" and id=="wormfood":enter_garden(4)
+    elif hud.front=="stories" and id=="inquiries":
+        hud.story_parent="stories"
+        inspector_action("atlas")
+    elif hud.front=="stories" and id=="referrals":
+        hud.story_parent="stories"
+        hud.front="career"
+        hud.career.action("office")
     elif id=="story":
         hud.intro_leaf=0
         hud.front="story"
@@ -197,6 +216,7 @@ func front_action(id:String) -> void:
         if link in range(hud.LINKS.size()):OS.shell_open(hud.LINKS[link])
     elif id.begins_with("pick"):hud.mode_index=clampi(id.trim_prefix("pick").to_int(),0,hud.INDEX.size()-1)
     elif id=="enter_mode":
+        hud.story_parent="modes"
         var route:=hud.INDEX[hud.mode_index].to_lower()
         match route:
             "inspector gardener":
@@ -273,7 +293,7 @@ func inspector_action(id:String)->void:
             hud.visit=null
         if id in ["leave","atlas"]:
             if v:field_light(-1)
-            hud.front="modes" if id=="leave" else "course"
+            hud.front=hud.story_parent if id=="leave" else "course"
             return
         field_light(c.selected)
         hud.front="detective"

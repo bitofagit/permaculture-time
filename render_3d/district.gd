@@ -62,36 +62,23 @@ func route(job:int)->PackedVector2Array:
 
 func build_fields(book:Ledger,day:int)->void:
     var m:=J.new()
-    m.box(Vector3(0,-.055,0),Vector3(163,.12,6),"BB9664")
-    m.box(Vector3(0,-.055,0),Vector3(6,.12,184),"B0895A")
+    # Soil and wheelings are part of the ground material. Props no longer
+    # sit on four floating slabs or a second, perfectly level road.
     var quarter:=Seasons.quarter(day*1440)
-    for k:int in 30:
-        var x:=-80.+k*5.5
-        if absf(x)<7. or absf(x-78.)<6.:continue
-        Hedgerow.oak(m,Vector3(x,-.25,95.+6.*sin(k)),k,quarter)
-        Hedgerow.oak(m,Vector3(98.+3.*cos(k),-.2,x),30+k,quarter)
-        if k%2==0:Hedgerow.oak(m,Vector3(-92.,-.25,x),50+k,quarter)
-        if x> -44.:Hedgerow.oak(m,Vector3(x,-.5,-94.+4.*cos(k)),k+1,quarter)
-    for k:int in 30:
-        Hedgerow.reeds(m,Vector3(82.3,0.,k*5.4-76.))
-        Hedgerow.reeds(m,Vector3(91.4,0.,k*5.6-79.))
     for i:int in 4:
         var land:Vector2=LANDS[i]
         var ratio:=book.progress(i,day)
-        var tone:String=["668344","707E40","83A448","517F48"][i]
-        var recovered:=Color(tone)
-        if quarter==0:recovered=recovered.lerp(Color("8C7957"),.55)
-        var tint:=Color("976341").lerp(recovered,ratio)
+        recovery[i]=ratio
         cover(land,i,ratio,quarter)
-        var base:=Vector3(land.x,-.035,land.y)
-        m.box(base,Vector3(72,.1,80),tint.to_html(false))
-        for strip:int in 44:
-            var x:=float(strip)*1.61-34.8
-            m.box(base+Vector3(x,.065,0),Vector3(1.13,.06,79.7),tint.darkened((.13+sin(x)*.05)*(1.-ratio*.83)).to_html(false))
-            for j:int in 21:
+        var stubble:=J.new()
+        for strip:int in 37:
+            var x:=float(strip)*1.75-31.5
+            for j:int in 18:
                 if (strip*29+j)%100<ratio*100.:continue
-                var pos:=base+Vector3(x+.23*sin(j),.1,-38.+j*3.74+.88*sin(x*3.+j))
-                m.cone(pos,pos+Vector3(.036,.08+.057*cos(x*3.+j),.012),.16,.08,"73442B" if j%3 else "C59151",4)
+                var a:=land+Vector2(x+.4*sin(j*.36),-34.+j*3.87+.88*sin(x*3.+j))
+                var pos:=Vector3(a.x,grade(a)-.025,a.y)
+                stubble.cone(pos,pos+Vector3(.036,.14+.057*cos(x*3.+j),.012),.13,.05,"68432B" if j%3 else "AB804D",4)
+        if ratio<1.:mesh_at(self,stubble).name="Stubble "+str(i+1)
         if i==1 or i==3:
             for k:int in 25:
                 var p:=Vector3(80,0,land.y-39.+k*3.13)
@@ -104,27 +91,26 @@ func build_fields(book:Ledger,day:int)->void:
                         if quarter!=0:
                             m.cone(end-Vector3.UP*amount*.31,end+Vector3.UP*amount*.57,amount*.68,.13,"7A963C" if branch%2 else "527837",6)
                             m.cone(end-Vector3.UP*amount*1.32,end-Vector3.UP*amount*.29,.06,amount*.69,"557B3A",6)
-    if detailed:Detailed.shed(m,Vector3(-68,0,-89))
-    else:Iron.shed(m,Vector3(-68,0,-89))
+    var shed:=J.new()
+    if detailed:Detailed.shed(shed,Vector3.ZERO)
+    else:Iron.shed(shed,Vector3.ZERO)
+    var store:=mesh_at(self,shed)
+    store.name="Machinery shed"
+    store.position=Vector3(-68,0,-89)
+    var drum:=J.new()
+    if detailed:Detailed.silo(drum,Vector3.ZERO)
+    else:Iron.silo(drum,Vector3.ZERO)
     for x:int in 3:
         var pos:=Vector3(-53.+x*10.,0,-88)
-        if detailed:Detailed.silo(m,pos)
-        else:Iron.silo(m,pos)
-    var stone:=J.new()
-    Hedgerow.wall(stone,Vector3.ZERO)
-    for i:int in 33:
-        var span:=mesh_at(self,stone)
-        span.position=Vector3(-82.,0.,-80.+i*5.)
-        span.rotation.y=PI*.5
-        if i>16:
-            var edge:=mesh_at(self,stone)
-            edge.position=Vector3(-80.+i*5.,0.,-85.)
-    for i:int in 70:
-        var p:=Vector3(-83.+(i%35)*4.86,0,-85. if i<35 else 85.)
-        if absf(p.x+2.43)<4.9:continue
-        m.box(p+Vector3.UP*.65,Vector3(.17,1.3,.17),"694E2C")
-        m.box(p+Vector3(2.43,.94,0),Vector3(4.88,.18,.1),"8E7143")
-    mesh_at(self,m)
+        var tank:=mesh_at(self,drum)
+        tank.name="Silo "+str(x+1)
+        tank.position=pos
+    mesh_at(self,m).name="Willow bank"
+
+var recovery:=Vector4.ZERO
+
+static func grade(p:Vector2)->float:
+    return R.rolls(p.x+R.FIELDS.x,p.y+R.FIELDS.y)
 
 func course()->void:
     track=route(field_job)
@@ -148,7 +134,7 @@ func course()->void:
             bale.box(Vector3(d*3.,1.6,0.),Vector3(.48,.37,.04),"B6382E" if field_job<3 else "8ADE77")
     for p:Vector2 in track:
         var target:=mesh_at(self,bale)
-        target.position=Vector3(p.x,0,p.y)
+        target.position=Vector3(p.x,grade(p),p.y)
         bales.append(target)
 
 func align_vehicle()->void:
@@ -182,11 +168,11 @@ func drive(dt:float,motion:Vector2)->void:
             stage+=1
             finished=stage==track.size()
             if finished:speed=0.
-    machine.position=Vector3(point.x,.09,point.y)
+    machine.position=Vector3(point.x,grade(point)+.065,point.y)
     machine.rotation.y=yaw
     marker.visible=not finished
     if not finished:
-        marker.position=Vector3(track[stage].x,0,track[stage].y)
+        marker.position=Vector3(track[stage].x,grade(track[stage]),track[stage].y)
         marker.rotation.y+=dt
     eye.position=machine.position+Vector3(0,5.9,9.5).rotated(Vector3.UP,yaw+orbit)
     eye.rotation=Vector3(pitch-.17,yaw+orbit,0)
@@ -224,7 +210,8 @@ func cover(at:Vector2,kind:int,fraction:float,quarter:int)->void:
     copies.mesh=sprig.bake()
     copies.instance_count=ceili(fraction*(1000 if detailed else 360))
     for i:int in copies.instance_count:
-        var p:=Vector3(at.x+rng.randf_range(-35.,35.),.075,at.y+rng.randf_range(-39.,39.))
+        var p:=Vector3(at.x+rng.randf_range(-32.,32.),0.,at.y+rng.randf_range(-36.,36.))
+        p.y=grade(Vector2(p.x,p.z))-.03
         var rotation_y:=Basis(Vector3.UP,rng.randf_range(0.,TAU))
         copies.set_instance_transform(i,Transform3D(rotation_y.scaled(Vector3.ONE*rng.randf_range(.72,1.49)),p))
     var flowers:=MultiMeshInstance3D.new()

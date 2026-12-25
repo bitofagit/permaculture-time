@@ -30,6 +30,7 @@ func front_view() -> void:
         return
     draw_rect(Rect2(Vector2.ZERO,size),Color("031a1a91"))
     match front:
+        "stories":stories_view()
         "modes":modes_view()
         "custom":scenario_view()
         "career":consultant_view()
@@ -90,8 +91,8 @@ func home_view() -> void:
     if resume:sub=str(files.rows[files.latest].label)
     txt(o+Vector2(3,211),sub,18,PALE)
     for i:int in 5:
-        var key:String=["continue_farm","story","quick","modes","choose_file"][i]
-        var label:String=["Continue","New story","Quick start","Other modes","Load farm"][i]
+        var key:String=["continue_farm","stories","quick","modes","choose_file"][i]
+        var label:String=["Continue","Stories","Quick start","Other modes","Load farm"][i]
         var r:=Rect2(o+Vector2(0,237+i*63),Vector2(445,55))
         var enabled:=(i!=0 or resume) and (i!=4 or not files.rows.is_empty())
         var bright:=i==(0 if resume else 1)
@@ -100,7 +101,7 @@ func home_view() -> void:
         enamel(r,bright,over,not enabled)
         var col:=INK if bright else (SNOW if enabled else MUTED)
         txt(r.position+Vector2(24,36),label,25,col,display)
-        if i==1:txt(r.position+Vector2(200,34),"The inheritance",17,col)
+        if i==1:txt(r.position+Vector2(200,34),"Choose a tale",17,col)
         if enabled:txt(r.position+Vector2(390,36),"→",28,col)
         elif i==0:txt(r.position+Vector2(261,40),"No saved farm",17,MUTED)
     for i:int in 3:
@@ -635,3 +636,90 @@ func course_page()->void:
     if self_directed:footer="Independent    ·    %d / 12 seals earned    ·    Pick two clues and defend your reasoning."%c.independent.size()
     if c.warning:footer=c.warning
     txt(o+Vector2(46,632),footer,17,BRASS,ui)
+
+# Each cover leads to its existing campaign and its own persistence rules.
+const BOOK_KEYS:Array[String]=["story","wormfood","inquiries","referrals"]
+const BOOK_NAMES:Array[String]=["Inheritance","Wormfood","Inspector Gardener","The Consultant"]
+const BOOK_COPY:Array[String]=[
+    "Dad’s left you the keys, a stack of bills and one good orchard. Follow an owl down to the sick beck.",
+    "The residents of a haunted croft have one last request. Give their memories a home among the fruit trees.",
+    "Parachute into twelve troubled gardens. Follow the clues and talk through each case with Professor Lint.",
+    "Your first client has a struggling market garden. Earn a referral and see where the next letter takes you."
+]
+var story_parent:="modes"
+var story_pick:=0
+
+func stories_view()->void:
+    var o:=(size*.5-Vector2(585,321)).round()
+    plate(Rect2(o,Vector2(1170,642)),25)
+    txt(o+Vector2(42,50),"MOSSBECK    /    THE LIBRARY",15,BRASS,caps)
+    txt(o+Vector2(39,111),"Stories",52,SNOW,display)
+    choice("front_back",o+Vector2(952,57),"Back",172)
+    for i:int in BOOK_KEYS.size():
+        var q:=o+Vector2(40+275*i,144)
+        var r:=Rect2(q,Vector2(263,421))
+        hits[BOOK_KEYS[i]]=r
+        if r.has_point(pointer):story_pick=i
+    for i:int in BOOK_KEYS.size():
+        var r:=hits[BOOK_KEYS[i]]
+        var selected:=i==story_pick
+        var q:=r.position
+        var dye:Color=[Color("814532"),Color("353451"),Color("225248"),Color("385268")][i]
+        panel(r.grow(3),BRASS if selected else BRONZE,10)
+        panel(r,LINEN,8)
+        panel(Rect2(q,Vector2(263,168)),dye,7)
+        draw_rect(Rect2(q+Vector2(0,157),Vector2(263,11)),dye)
+        bookplate(q+Vector2(132,84),i,dye)
+        txt(q+Vector2(18,211),BOOK_NAMES[i],23 if i==2 else 27,INK,display)
+        note(q+Vector2(19,246),BOOK_COPY[i],225,INK,17)
+        var tab:=Rect2(q+Vector2(12,361),Vector2(239,48))
+        panel(tab,dye if selected else Color("ddc89f"),6,BRONZE)
+        centre(tab.get_center()+Vector2(0,7),str(["Read Dad’s letter","Visit the croft","Open casebook","Open office"][i]),18,SNOW if selected else INK)
+    var hint:="Your farm, casebook and consultancy each keep their own progress."
+    if files.rows.has("resume"):hint="Inheritance keeps one previous autosave in Load farm under “Before story”. Manual saves stay in place."
+    txt(o+Vector2(34,611),file_notice if file_notice!="" else hint,17,BRASS if file_notice!="" else PALE,ui,HORIZONTAL_ALIGNMENT_CENTER,1102)
+
+# Small two-ink bookplates, drawn at canvas resolution so the fine lines
+# scale with the engraved UI and don't require a separate texture atlas.
+func bookplate(p:Vector2,i:int,dye:Color)->void:
+    for radius:float in [65.,69.]:draw_arc(p,radius,0.,TAU,96,BRASS,1.6,true)
+    for sign_x:float in [-1.,1.]:
+        var end:=p+Vector2(sign_x*107.,0.)
+        draw_line(p+Vector2(sign_x*69.,0.),end,BRASS,2.,true)
+        draw_circle(end,3.,BRASS)
+        for j:int in 3:
+            var root:=end-Vector2(sign_x*(11+9*j),0.)
+            for side:float in [-1.,1.]:
+                draw_line(root,root+Vector2(sign_x*8.,side*(8+j*4)),BRASS,3.,true)
+    match i:
+        0:
+            draw_arc(p-Vector2(19,19),18.,0.,TAU,48,BRASS,7.,true)
+            draw_circle(p-Vector2(19,19),5.,SNOW)
+            draw_line(p-Vector2(7,7),p+Vector2(35,35),BRASS,8.,true)
+            for j:int in 2:
+                var a:=p+Vector2.ONE*(15+j*13)
+                draw_line(a,a+Vector2(-13,13),SNOW,7.,true)
+        1:
+            draw_circle(p-Vector2(19,20),20.,SNOW)
+            draw_circle(p-Vector2(11,27),19.,dye)
+            for j:int in 6:
+                draw_circle(p+Vector2(34*sin(j*2.3),-14.-26.*absf(cos(j*1.3))),2.,BRASS)
+            for j:int in 3:
+                var a:=p+Vector2(-31+29*j,23+6*sin(j*2.5))
+                draw_line(a,a-Vector2(1,18),SNOW,5.,true)
+                draw_arc(a-Vector2(0,15),12.,PI,TAU,30,BRASS,8.,true)
+                draw_line(a+Vector2(-12,-14),a+Vector2(12,-14),BRASS,3.,true)
+            draw_arc(p+Vector2(1,86),57.,-2.3,-.84,32,BRASS,2.,true)
+        2:
+            draw_arc(p-Vector2(12,12),28.,0.,TAU,48,BRASS,6.,true)
+            draw_line(p+Vector2.ONE*9,p+Vector2.ONE*37,BRASS,10.,true)
+            draw_arc(p-Vector2(12,12),16.,PI,4.6,15,SNOW,3.,true)
+            draw_line(p-Vector2(12,0),p+Vector2(1,-22),MINT,3.,true)
+            draw_circle(p-Vector2(12,15),5.,MINT)
+        3:
+            panel(Rect2(p-Vector2(43,27),Vector2(86,55)),SNOW,3,BRASS)
+            for side:float in [-1.,1.]:
+                draw_line(p+Vector2(42*side,-25),p+Vector2(0,6),dye,3.,true)
+                draw_line(p+Vector2(42*side,26),p+Vector2(12*side,-2),dye,2.,true)
+            draw_circle(p+Vector2(0,4),10.,WINE)
+            draw_circle(p+Vector2(0,4),4.,BRASS)

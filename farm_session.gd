@@ -117,7 +117,10 @@ func load_present(key:String) -> bool:
     var moved_yard:bool=world.get("fold",0)<2
     var old_gate:=not world.has("fold") and state.player.y>19. and state.player.x< -2. and absf(state.player.y-V.GATE)<1.
     var old_shed:=V.shed(state.player-Vector2(0,3)) or state.player.distance_to(V.BUTT+Vector2(0,3))<.7
-    if old_gate or (moved_yard and (world.walk.player!=state.player or old_shed)):
+    var restored:=estate.safe_return(state.player)
+    var moved_wall:=restored!=state.player
+    if moved_wall:state.player=restored
+    if moved_wall or old_gate or (moved_yard and (world.walk.player!=state.player or old_shed)):
         cam.feet=Cam.Travel.new()
         cam.climbing=false
         cam.clamber=0.

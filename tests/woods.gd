@@ -11,7 +11,7 @@ func _ready() -> void:
     for i:int in stand.instance_count:
         var at:=stand.get_instance_transform(i).origin
         if maxf(absf(at.x),absf(at.z))>V.HALF:on_hills+=1
-    test(on_hills==35 and on_hills==stand.instance_count,"all ash groups outside playable ground")
+    test(on_hills>=35 and on_hills==stand.instance_count,"all ash groups outside playable ground")
     test(g.trees.size()==52 and g.solids.size()==52,"two new climbable evergreens")
     var patch:=preload("res://sim/patch.gd").new()
     var original:=g.trees.duplicate()

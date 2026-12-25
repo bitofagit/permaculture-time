@@ -166,7 +166,7 @@ func estate_view()->void:
             var place:String=District.Rooms[District.RoomOf[i]]
             button("estate_at"+str(i),Rect2(q,Vector2(268,47)),place+"   /   "+District.At[i]+tag,false,false,16)
             txt(q+Vector2(282,30),task_label(i),17,PALE)
-        var footer:="A brass dot marks a keepsake you’ve read. Use Homestead to walk inside." if b.active else "The inheritance, family letters and lower valley contracts are part of New story."
+        var footer:="A brass dot marks a keepsake you’ve read. Use Homestead to walk inside." if b.active else "The inheritance, family letters and lower valley contracts are part of Inheritance."
         txt(p+Vector2(0,354),footer,17,MINT)
     var status:="Forecast only    •    Return to the present to run the farm." if clock.testing else message_line
     if status=="" and pad_active:status=back_label()+"   Back     /     "+accept_label()+"   Select     /     Use the shoulders to change tabs"
