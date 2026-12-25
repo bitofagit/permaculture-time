@@ -7,6 +7,7 @@ varying vec3 point;
 varying float slope;
 
 uniform vec4 recovery;
+uniform sampler2D wheat : filter_linear, repeat_disable;
 float hash(vec2 p){
   vec3 q=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
   q+=dot(q,q.yzx+19.19);
@@ -78,6 +79,41 @@ void fragment(){
         if(q.x>0.)herbs*=vec3(.78,1.,1.13);
         float regrowth=smoothstep(.06,1.,crop+.46*(variation-.5)+.14*(rough-.5));
         tint=mix(tint,mix(loam,herbs,regrowth),fill);
+    }
+    // Street plan and field ledger are in metres in the same coordinates
+    // as the drystone walls. Town setts replace the outer farmland.
+    if(z< -252. && z> -514. && x<332. && x> -279.){
+        if(x> -138. && x< -42. && z> -470. && z< -350.){
+            vec2 uv=(p-vec2(-138.,-470.))/vec2(96.,120.);
+            vec2 states=texture(wheat,uv).rg;
+            tint=mix(vec3(.31,.172,.069),vec3(.73,.437,.081),states.r);
+            tint=mix(tint,vec3(.135,.31,.049),states.g);
+            tint*=.79+.38*fleck+.083*sin(x*5.);
+        }
+        if(z< -297. && z> -452. && x< -171. && x> -275.){
+            float st=min(abs(x+230.),abs(x+176.));
+            st=min(st,min(abs(z+425.),abs(z+381.)));
+            st=min(st,min(abs(z+350.),abs(x+267.)));
+            st=min(st,min(abs(z+325.),abs(x+198.)));
+            vec2 block=p*vec2(1.48,2.56);
+            block.x+=.46*mod(floor(block.y),2.);
+            float joint=step(.085,min(fract(block.x),fract(block.y)));
+            vec3 stone=vec3(.26,.23,.184)*(.65+.18*joint+.34*rough);
+            tint=mix(tint,stone,1.-smoothstep(3.8,4.5,st));
+        }
+        float way=400.;
+        if(z> -330.)way=min(way,abs(x+81.));
+        if(x< -26. && x> -155.)way=min(way,min(abs(z+310.),abs(z+489.)));
+        if(z< -314. && z> -490.)way=min(way,min(abs(x+154.),abs(x+28.)));
+        if(z> -341. && z< -254.)way=min(way,abs(x+96.));
+        if(x< -25. && x> -178.)way=min(way,abs(z+330.));
+        if(x> -35. && x<313.){
+            way=min(way,abs(z+436.-8.*sin(max(0.,x-253.)*.043)));
+            way=min(way,abs(z+391.-9.*sin(x*.026)));
+        }
+        if(x> -181. && x< -152.)way=min(way,abs(z+425.));
+        if(z< -382. && z> -430.)way=min(way,abs(x-311.));
+        d=min(d,way*.67);
     }
     // Footpaths continue over the dale and up to the village square.
     vec2 fell=p+vec2(304.,350.);

@@ -1,5 +1,5 @@
 # A walk through Mossbeck
-## Permaculture Time 0.2.48
+## Permaculture Time 0.2.49
 
 **Pick Walking map** on the HUD, or open the Farm book with F10 and use Walking map beside the title. On a pad, use Select → Journal → Farm book. Pick a place to see the direction and distance from your boots. Pick it again to put the compass away. The arrow points straight at the destination, so use the paths and bridges to get there.
 
@@ -29,7 +29,7 @@ The farm is fictional. The arrangement of the hay meadows, outlying barn and wal
 
 ### Scope
 
-The walking area measures 960 by 960 metres. Detailed planting, tools and the water ledger still belong to the original garden. The four lower parcels respond to restoration and time at field scale. The wider landscape supports exploration and existing reserve activities. The mill wheel is scenery. Menus, tractor work and the special reserve controls hold the clock. Regular walking uses the normal farm clock.
+The walking area measures 1,440 by 1,440 metres. Detailed planting, tools and the water ledger still belong to the original garden. The four lower parcels respond to restoration and time at field scale. The wider landscape supports exploration and existing reserve activities. The mill wheel is scenery. Menus, tractor work and the special reserve controls hold the clock. Regular walking uses the normal farm clock.
 
 The map is a route diagram. It marks the main destinations and omits much of the outer moor. Sparse objects such as plants and small decorations can be walked through. The bridges and longhouse have defined walking surfaces. Special activities and other scenarios retain their own rules.
 

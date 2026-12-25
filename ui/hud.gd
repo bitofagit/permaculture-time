@@ -14,6 +14,7 @@ func _draw()->void:
         table_view()
         return
     draw_content()
+    if menu in ["","Riding"] and not clean:boundary_view()
     if not clean and not clock.waiting and turn_left>0. and menu=="" and dial<0 and not clock.confirm:
         var roots:=cam.kind==Camera.Kind.PLAN and not plain and layer==2
         var width:=minf(538.,size.x-907.) if roots else 584.
@@ -22,7 +23,7 @@ func _draw()->void:
         txt(centre+Vector2(20,29),turn_text.get_slice("   •   ",0)+"    /    Professor Lint",21,BRASS,bold)
         note(centre+Vector2(20,57),turn_text.get_slice("   •   ",1),width-40.,SNOW,17 if roots else 18)
     if dial>=0:wheel_view()
-    elif not surveying() and menu!="District":
+    elif not surveying() and menu not in ["District","Riding","Chase"]:
         pad_overlay()
         if pad_active and pad_pointer and (visit or (menu=="Start" and front=="course")):
             var item:=clicked(pointer)
@@ -43,6 +44,12 @@ func draw_content() -> void:
         return
     if menu=="Estate":
         estate_view()
+        return
+    if menu=="Chase":
+        chase_view()
+        return
+    if menu=="Riding":
+        ride_view()
         return
     if menu=="District":
         district_view()
@@ -337,6 +344,8 @@ func bottom() -> void:
         sub=summary[1]
     if not V.Reach.plot(state.player) and not cam.overhead() and cam.kind==Camera.Kind.WALK:
         title="Mossbeck    /    "+("Longhouse" if Site.indoors(state.player) else ("Footpath" if Site.apron(state.player)>0 else "Reserve"))
+        if Ings.town(state.player):title="Mossbeck    /    "+("Old Chapel" if state.player.distance_to(Ings.CHAPEL)<10. else "High Street")
+        elif Ings.cell(state.player)>=0:title="Mossbeck    /    Lower Ings"
         sub="F10    Farm book     Hold Ctrl   Pointer"
     elif climb_hint.begins_with("E    "):
         title=climb_hint

@@ -48,6 +48,13 @@ func _ready() -> void:
     estate.pasture=land.fells
     estate.setup(state,climbing_rig.foliage,grove.meadow_mat,hud.high)
     grove.outer_clear=estate.passable
+    grove.outer_lip=estate.hold_at
+    add_child(rides)
+    rides.build()
+    hud.rides=rides
+    add_child(kennel)
+    kennel.build()
+    hud.kennel=kennel
     cam.make_current()
     state.water.patch.trees(grove.trees)
     for i:int in V.COUNT:
@@ -186,6 +193,28 @@ func _process(delta:float) -> void:
             if hud.trip:hud.trip.eye.make_current()
     sync_pointer()
     pad_frame(dt)
+    if hud.menu=="Chase":
+        last_play_usec=0
+        if not away:
+            var run:=kennel.track
+            var was_done:=run.finish
+            kennel.chase(dt,(Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move).limit_length())
+            if not was_done and run.finish and not run.missed:
+                state.ings.wins+=1
+                changed=true
+                sound.play("bloom")
+        hud.queue_redraw()
+        return
+    if hud.menu=="Riding":
+        last_play_usec=0
+        if not away:
+            var drive_input:=Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move
+            rides.tick(state,estate,grove,dt,drive_input.limit_length())
+            if rides.ride_out:ride_end()
+            present(dt)
+            autosave(delta)
+        hud.queue_redraw()
+        return
     if hud.menu=="District":
         last_play_usec=0
         if not away:
@@ -325,6 +354,9 @@ func present(dt:float) -> void:
     var w:=state.water
     var p:=state.player
     time_view(dt)
+    if cam.overhead():
+        if not Walk.Ings.owns(p):cam.change(Cam.Kind.WALK,state)
+        else:cam.focus=Walk.Ings.within(cam.focus)
     grove.age_trees(state,floori(clock.display_time()))
     cam.refresh(state,grove,dt)
     survey.fresh=false
@@ -380,6 +412,10 @@ func present(dt:float) -> void:
     if place!="":
         hud.climb_hint="E    "+str(hud.PROMPTS[place])
     if outdoors and not overhead:hud.climb_hint=estate.hint(state)
+    hud.boundary_tick(dt)
+    if not overhead and hud.menu=="" and not clock.testing:
+        var here:=local_hint()
+        if here!="":hud.climb_hint=here
     farmer.visible=not cam.hidden
     farmer.move_to(p,state.pace,0. if state.live_actor==1 and clock.paused else dt)
     if (state.held or trimmer.cutting.tool or state.holding.barrow.pushing) and cam.kind==Cam.Kind.WALK and cam.on_field():
@@ -445,6 +481,7 @@ func present(dt:float) -> void:
             var original:Vector3=animal.get_meta("size")
             animal.scale=original*figure
     stock.visible=not cut
+    stock.in_vehicle=rides.id>=0
     stock.sync(state,dt if hud.menu=="" and not clock.waiting else 0.,cam.overhead())
     wildlife.herding=stock.gather
     wildlife.sync(motion,sky_rain,cam.view,cam.position,state.garden,state.sun_direction().y)
@@ -492,6 +529,13 @@ func present(dt:float) -> void:
     grove.meadow_mat.set_shader_parameter("tracks",land.traces)
     land.parcel.sync(state,cam.focus,cut and cam.view>.4)
     land.water.set_shader_parameter("storm",sky_rain)
+    forecast_errands(0. if away else dt)
+    rides.display(state,farmer,estate)
+    kennel.visible=not cut
+    kennel.everyday(state,grove,dt if hud.menu in ["","Riding"] else 0.,rides.id>=0)
+    if rides.id>=0:
+        boots_view.hide()
+        marks.hide()
 
 func verify_release() -> void:
     await get_tree().process_frame

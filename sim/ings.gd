@@ -2,7 +2,7 @@ extends RefCounted
 ## Parish coordinates, in metres. The new bottom is two linked places,
 ## with the civic streets on the east bank and the farm to their west.
 enum {HORSE,QUAD,COMBINE,TRACTOR}
-const NAMES:Array[String]=["Bracken","Quad bike","Combine","Tractor"]
+const NAMES:Array[String]=["Sorrel","Quad bike","Combine","Tractor"]
 const START:Array[Vector2]=[Vector2(-41,-310),Vector2(-28,-310),Vector2(-122,-341),Vector2(-137,-341)]
 const CENTRE:=Vector2(-90,-410)
 const ORIGIN:=Vector2(-138,-470)
@@ -10,6 +10,9 @@ const COLS:=24
 const ROWS:=30
 const COUNT:=COLS*ROWS
 const ORCHARD:=Vector2(-219,-416)
+const CHAPEL:=Vector2(-207,-390)
+const PANS:Array[int]=[18,22,26]
+const FOLK:Array[String]=["Edie","Sam & Kit","Len & Jean"]
 const GROUP:=Vector2(-215,-357)
 const PATCHES:Array[Vector2]=[Vector2(-209,-356),Vector2(-235,-349),Vector2(-253,-378),Vector2(-187,-392),Vector2(-241,-407),Vector2(-207,-419),Vector2(-183,-348),Vector2(-259,-425)]
 const PLACES:Array[String]=["Library steps","Station railings","Mill courtyard","School gate","Canal bench","Orchard green","Post office","Weavers’ row"]
@@ -41,6 +44,11 @@ var cut:=0
 var sown:=0
 var jumps:=0
 var best:=0
+# Left, centre and right tables plus the player's hand. No money
+# changes hands. Every state is a permutation of the same four items.
+var lids:=PackedInt32Array([26,18,22,0])
+var dogs:=true
+var wins:=0
 var joined:=false
 var plots:=0
 var consent:=0
@@ -143,8 +151,31 @@ func count_plots()->int:
     for i:int in PATCHES.size():total+=(plots>>i)&1
     return total
 
+static func table_near(p:Vector2)->int:
+    var q:=p-CHAPEL
+    if absf(q.y+1.4)>2.7:return -1
+    var i:=roundi(q.x/4.)+1
+    return i if i>=0 and i<3 and absf(q.x-(i-1)*4.)<1.91 else -1
+
+func all_fit()->bool:
+    return lids[0]==18 and lids[1]==22 and lids[2]==26
+
+func exchange(i:int)->String:
+    if i<0 or i>=3:return ""
+    if all_fit():return "Every pan has a lid. Edie’s off to put the soup on."
+    if lids[i]==PANS[i]:return "That one sits snugly. Try the next table."
+    if lids[3]!=0 and lids[3]!=PANS[i]:
+        return "Too small. Try a narrower pan." if lids[3]<PANS[i] else "It rattles on the rim. Try a wider pan."
+    var take:=lids[i]
+    lids[i]=lids[3]
+    lids[3]=take
+    if all_fit():return "Three snug fits! Nobody has to buy a thing. See you at the next swap."
+    if lids[i]==0:return "You’ve picked up the %d cm lid. Who has a pan that size?"%take
+    if take==0:return "A perfect fit. Pick up another spare."
+    return "That fits! You’ve got the spare %d cm lid now."%take
+
 func pack()->Array:
-    return [parks,headings,swaths,covered_on,jumps,best,joined,plots,consent,season,humus]
+    return [parks,headings,swaths,covered_on,jumps,best,joined,plots,consent,season,humus,dogs,wins,lids]
 
 func unpack(a:Array)->void:
     parks=a[0]
@@ -158,13 +189,22 @@ func unpack(a:Array)->void:
     consent=a[8]
     season=a[9]
     humus=a[10]
+    dogs=true if a.size()==11 else a[11]
+    wins=0 if a.size()==11 else a[12]
+    lids=PackedInt32Array([26,18,22,0]) if a.size()<14 else a[13]
     cut=swaths.count(1)+swaths.count(2)
     sown=swaths.count(2)
 
 static func valid(data:Variant,low:Vector2,high:Vector2)->bool:
     if not data is Array:return false
     var a:Array=data
-    if a.size()!=11 or not a[0] is PackedVector2Array or not a[1] is PackedFloat32Array:return false
+    if a.size() not in [11,13,14]:return false
+    if a.size()==14:
+        if not a[13] is PackedInt32Array:return false
+        var spare:PackedInt32Array=a[13]
+        if spare.size()!=4 or not (0 in spare and 18 in spare and 22 in spare and 26 in spare):return false
+    if a.size()>=13 and (not a[11] is bool or not a[12] is int or a[12]<0):return false
+    if not a[0] is PackedVector2Array or not a[1] is PackedFloat32Array:return false
     if not a[2] is PackedByteArray or not a[3] is PackedInt32Array:return false
     var p:PackedVector2Array=a[0]
     var y:PackedFloat32Array=a[1]
@@ -179,3 +219,15 @@ static func valid(data:Variant,low:Vector2,high:Vector2)->bool:
     for i:int in [4,5,7,8,9,10]:
         if not a[i] is int or a[i]<0:return false
     return a[4]<16 and a[7]<256 and a[8]<256 and a[10]<=96
+
+static func ramp(p:Vector2)->int:
+    for i:int in FEET.size():
+        var q:=p-FEET[i]
+        var s:=q.dot(DIR[i])
+        if s>=0. and s<=LENGTH[i] and absf(q.cross(DIR[i]))<=WIDTH[i]:return i
+    return -1
+
+static func lift(p:Vector2)->float:
+    var i:=ramp(p)
+    if i<0:return 0.
+    return RISE[i]*(p-FEET[i]).dot(DIR[i])/LENGTH[i]

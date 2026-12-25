@@ -263,6 +263,12 @@ func clear_position(p:Vector2) -> bool:
     return open_air(p)
 
 var outer_clear:Callable
+var outer_lip:Callable
+
+func hold_at(p:Vector2)->Vector3:
+    if V.Reach.plot(p) or not outer_lip.is_valid():return Vector3.INF
+    var ledge:Vector3=outer_lip.call(p)
+    return ledge
 
 func can_walk(p:Vector2)->bool:
     if V.Reach.plot(p):return open_air(p)

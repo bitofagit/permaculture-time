@@ -54,6 +54,12 @@ func find_hold(w:Walk,g:Grove,dir:Vector2,preview:bool=false) -> int:
     if preview and not airborne:reach+=TAKEOFF*TAKEOFF/(2.*GRAVITY)
     for n:int in range(1,12):
         var q:=p+dir*(n*.10)
+        if not V.Reach.plot(q):
+            var hold:=g.hold_at(q)
+            if not hold.is_finite():continue
+            if hold.y-feet>reach or hold.y-feet< -1.18:continue
+            if not preview:destination=Vector2(hold.x,hold.z)
+            return Steps.OUTSIDE
         if not g.open_air(q):return Steps.NONE
         var id:=Steps.at(q,feet)
         if room:
@@ -73,7 +79,7 @@ func find_hold(w:Walk,g:Grove,dir:Vector2,preview:bool=false) -> int:
         return id
     return Steps.NONE
 
-func mantle(w:Walk,dt:float) -> void:
+func mantle(w:Walk,g:Grove,dt:float) -> void:
     pull=minf(1.,pull+dt/DURATION)
     var rise:=smoothstep(0.,.75,pull)
     var across:=smoothstep(.27,1.,pull)
@@ -82,7 +88,7 @@ func mantle(w:Walk,dt:float) -> void:
         # Draw the boots around the corner before crossing the eaves.
         var corner:=Vector2(destination.x,origin.y)
         w.player=origin.bezier_interpolate(corner,corner,destination,across)
-    var end_y:=Steps.height_at(destination,ledge)
+    var end_y:=g.hold_at(destination).y if ledge==Steps.OUTSIDE else Steps.height_at(destination,ledge)
     var y:=lerpf(origin_y,end_y,rise)+.136*sin(PI*pull)
     if end_y<origin_y:y=lerpf(origin_y,end_y,smoothstep(.05,1.,pull))
     up=y-floor_y(w,w.player)
@@ -94,7 +100,7 @@ func mantle(w:Walk,dt:float) -> void:
 
 func advance(w:Walk,g:Grove,dir:Vector2,dt:float) -> void:
     if pull>0.:
-        mantle(w,dt)
+        mantle(w,g,dt)
         return
     if settle>0.:
         settle-=dt
@@ -109,7 +115,7 @@ func advance(w:Walk,g:Grove,dir:Vector2,dt:float) -> void:
             origin=w.player
             origin_y=floor_y(w,w.player)+up
             w.pace=Vector2.ZERO
-            mantle(w,dt)
+            mantle(w,g,dt)
             return
     # Saves from before the cabinet was fitted can start in its footprint.
     # Move those boots just clear of the doors, never a walker on the roof.
@@ -131,6 +137,10 @@ func move(w:Walk,g:Grove,dt:float) -> void:
         p[axis]+=w.pace[axis]*dt
         var id:=Steps.at(p,feet)
         var lip:=Steps.height_at(p,id)
+        var hold:=g.hold_at(p)
+        if hold.is_finite():
+            id=Steps.OUTSIDE
+            lip=hold.y
         var roof:=id in [Steps.SHED,Steps.HOUSE]
         var under:=roof and feet<lip-1.5
         if under:
@@ -140,11 +150,11 @@ func move(w:Walk,g:Grove,dt:float) -> void:
         # Permit a player who saved inside the formerly decorative bin
         # to step out. A wheelbarrow has a separate wheel clearance probe.
         var bin_wall:=w.holding.in_bin(p) and not w.holding.in_bin(w.player) and up<1.27
-        if bin_wall or w.holding.fields.solid(p) or not g.can_walk(p) or (gap and not airborne and support!=Steps.BEAM):
+        if bin_wall or w.holding.fields.solid(p) or (not hold.is_finite() and not g.can_walk(p)) or (gap and not airborne and support!=Steps.BEAM):
             w.pace[axis]=0.
         elif under and V.blocked(p,false):
             w.pace[axis]=0.
-        elif id and not under and feet<lip-.075 and id!=support:
+        elif id and not under and feet<lip-.075 and (id!=support or (id==Steps.OUTSIDE and lip-feet>.23)):
             w.pace[axis]=0.
         else:
             w.player=p
@@ -165,6 +175,10 @@ func move(w:Walk,g:Grove,dt:float) -> void:
     var floor_height:=floor_y(w,w.player)
     var at:=Steps.at(w.player,feet)
     var top:=Steps.height_at(w.player,at)
+    var outer:=g.hold_at(w.player)
+    if outer.is_finite():
+        at=Steps.OUTSIDE
+        top=outer.y
     # The door and the loft share a footprint. Keep indoor jumps below the beams.
     if at in [Steps.SHED,Steps.HOUSE] and support!=at and feet<top-1.5:
         at=Steps.NONE

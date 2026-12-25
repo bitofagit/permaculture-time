@@ -23,6 +23,7 @@ var budget:=0.
 var lights:Array[OmniLight3D]=[]
 var high:=true
 var pasture:ShaderMaterial
+var precinct:=preload("res://render_3d/precinct.gd").new()
 var intakes:=preload("res://render_3d/intakes.gd").new()
 var current:=-1
 var section:=-1
@@ -81,6 +82,9 @@ func setup(w:W,leaves:ShaderMaterial,grass:ShaderMaterial,full:bool)->void:
     intakes.name="Intakes and hay meadows"
     add_child(intakes)
     intakes.raise_walls()
+    add_child(precinct)
+    precinct.crop.surface=pasture
+    precinct.build()
     solid(R.BYRE,Vector2(8.2,6.1))
     roadside()
     skyline()
@@ -88,8 +92,14 @@ func setup(w:W,leaves:ShaderMaterial,grass:ShaderMaterial,full:bool)->void:
 func solid(p:Vector2,span:Vector2)->void:
     obstacles.append(Rect2(p-span*.5,span))
 
+func hold_at(p:Vector2)->Vector3:
+    var base:=intakes.nearest_stone(p,.55)
+    if base.is_finite():return base
+    return precinct.ledge(p)
+
 func passable(p:Vector2,gap:float,clearance:float=0.)->bool:
     if not R.bounded(p) or (clearance<1.24 and intakes.blocks_path(p,gap)):return false
+    if not precinct.clear_at(p,gap,clearance):return false
     if R.indoors(p,1.) and not house.free_at(p-R.HOUSE,gap):return false
     if absf(p.x+161.)>1.52 and absf(p.x+161.)<2.2 and absf(p.y+262.)<5.9:return false
     if absf(p.y+64.)>1.52 and absf(p.y+64.)<2.2 and absf(p.x-6.)<5.9:return false
@@ -176,6 +186,8 @@ func quality(full:bool)->void:
     if trail.eye.environment:trail.eye.environment.fog_depth_end=trail.eye.far-9.
 
 func update(w:W,p:Vector2,look:Vector2,over:bool,dt:float,halted:bool)->void:
+    precinct.refresh(w.ings,w.day(),dt)
+    precinct.chapel.update(w.ings,p,precinct.t,dt)
     var q:=w.player-R.HOUSE
     trail.world=w
     trail.country.month=D.Seasons.month(w.minute)
@@ -444,9 +456,20 @@ func footpath()->void:
     stop(Bank.bundles,Vector2(-34,-67),"Willow hurdle","The cut rods make hurdles. The living strip slows the water reaching the beck.")
     stop(Bank.nursery,Vector2(-72,-67),"Plug nursery","These are for the Ings. Leave room for the beck to spread out in winter.")
     place(Clough.ruin,R.RUIN)
+    # Broken parapets follow the actual courses in Clough.ruin. The
+    # low eastern end leads to the high gable in reachable steps.
+    var level:=V.point(R.RUIN).y+.07
+    var ends:Array[float]=[5.55,6.05,6.55,7.05,6.85,6.25,5.45,5.15,3.35,2.55,1.85,2.95,3.65,2.15,1.55,2.75]
+    var faces:Array[float]=[5.25,4.85,5.55,4.65,3.95,4.35,4.75,5.15,4.35,3.55,2.85,3.25]
+    for k:int in 16:
+        var p:=R.RUIN+Vector2(-4.76 if k<8 else 4.76,k%8-3.5)
+        precinct.add_slab(p,Vector2(.50,1.),level+ends[k])
+    for k:int in 12:
+        var p:=R.RUIN+Vector2((-4.15 if k%6<3 else 1.85)+k%3*1.15,-3.76 if k<6 else 3.76)
+        precinct.add_slab(p,Vector2(1.12,.5),level+faces[k])
     for side:float in [-1.,1.]:
-        solid(R.RUIN+Vector2(side*4.91,0.),Vector2(.34,8.))
-        for end:float in [-1.,1.]:solid(R.RUIN+Vector2(side*3.12,end*3.88),Vector2(3.72,.34))
+        precinct.add_slab(R.BRIDGE+Vector2(0,1.8*side),Vector2(11.4,.25),V.point(R.BRIDGE).y+.66)
+        precinct.add_slab(R.TAIL+Vector2(1.8*side,0),Vector2(.25,11.4),V.point(R.TAIL).y+.66)
     stop(Waymarks.cairn,Vector2(63,-81),"Clough lookout","Dad’s first map calls this a farmhouse. The next one simply says ‘excellent blackberries’.")
     stop(Waymarks.cairn_seat,Vector2(54,-77),"The high seat","From here, pick out the pale scars where the tractors used to turn.",PI)
     for p:Vector2 in [Vector2(-26,27),Vector2(-48,-24),Vector2(-57,-46),Vector2(-78,-106),Vector2(-84,-185),Vector2(-84,-251),Vector2(-120,-251),Vector2(-158,-254),Vector2(-164,-275),Vector2(-179,-288)]:

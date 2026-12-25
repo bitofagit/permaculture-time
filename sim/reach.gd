@@ -2,6 +2,7 @@ extends RefCounted
 ## Site plan in metres (+Z north). The longhouse, beck and fields have
 ## addresses, not scene IDs. The 48 m walking tiles use an older local
 ## grid. Keep their coordinates and diary bit order intact on disk.
+const Vale:=preload("res://sim/ings.gd")
 const T:=preload("res://sim/trails.gd")
 const ORIGIN:=Vector2(-304,-350)
 const DROP:=-4.
@@ -134,10 +135,16 @@ static func terrain(p:Vector2,edge:float,margin:float)->float:
         var approach:=lerpf(-2.1,T.countryside(Vector2(x+304.,72.))+DROP,smoothstep(270.,278.,-z))
         var bed:=lerpf(-4.64,approach,smoothstep(2.,5.,absf(z+262.)))
         h=lerpf(h,bed,(1.-smoothstep(4.,17.,side))*smoothstep(249.,254.,-z))
+    if x> -110. and x< -70. and z< -243. and z>=-278.:
+        var dist:=absf(z-T.arm_z(x+304.)+350.)
+        var bank_y:=lerpf(T.arm_y(x+304.)+DROP-.72,-2.,smoothstep(2.,4.5,dist))
+        var mix_y:=smoothstep(-110.,-103.,x)*(1.-smoothstep(-77.,-70.,x))
+        h=lerpf(h,bank_y,mix_y*smoothstep(-278.,-272.,z)*(1.-smoothstep(-248.,-243.,z)))
     return h
 
 static func deck(p:Vector2,h:float)->float:
     if absf(p.x+161.)<=1.9 and absf(p.y+262.)<=6.:return -2.08
+    if absf(p.x+81.)<3.72 and absf(p.y+264.)<8.:return -1.86
     if indoors(p):return HOUSE_Y
     if absf(p.y+64.)<=1.9 and absf(p.x-6.)<=6.:return -.96
     return h

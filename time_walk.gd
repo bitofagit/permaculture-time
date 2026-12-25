@@ -46,6 +46,9 @@ func view_state() -> Dictionary:
         "visits":clock.preview_count,"previous":previous_mode,"plain":hud.plain,"follow":hud.following,"facing":farmer.rotation.y}
 
 func begin_time() -> void:
+    if not Walk.Ings.owns(state.player):
+        hud.toast("Time planning belongs on your land. Visit the group on foot.")
+        return
     dragging=""
     previous_tip=Vector2.INF
     # A lens reading can lead straight into a forecast for that bed.
@@ -147,3 +150,85 @@ func after_seek() -> void:
     equipment.swing=0.
     survey.covered=false
     changed=true
+
+# Keep errands out of snapshots. A tea break cannot displace an order,
+# change any needs or spend the player's time points. A forecast can
+# advance months per frame, so compress the gait much less than the clock.
+var errand:=PackedVector2Array()
+var stroll:=0.
+var excursion:=0
+var errand_home:=Vector2.INF
+var away_for:=0.
+var tea_pause:=1.45
+var returning:=false
+
+func choose_errand()->void:
+    errand_home=state.player
+    var start:=Vector2i(errand_home.round())
+    if not state.net.region.has_point(start):
+        # Beyond the detailed garden, pick a clear verge. Use actual
+        # terrain rather than indexing an out-of-bounds garden cell.
+        for j:int in 8:
+            var dir:=Vector2.from_angle((excursion+j)*PI*.25)
+            var stretch:=PackedVector2Array([errand_home])
+            for k:int in range(1,39):
+                var p:=errand_home+dir*k
+                if not grove.can_walk(p) or rides.water(p) or not Walk.Ings.owns(p):break
+                stretch.append(p)
+            if stretch.size()>11:
+                errand=stretch
+                excursion+=1
+                break
+        return
+    if state.net.is_point_solid(start):return
+    # The doorstep, shed and upper lane share the workers' navigation grid.
+    var stops:Array[Vector2i]=[Vector2i(-14,23),Vector2i(0,37),Vector2i(-6,14),Vector2i(0,35)]
+    for j:int in stops.size():
+        var goal:=stops[(j+excursion)%stops.size()]
+        if state.net.is_point_solid(goal) or start.distance_to(goal)<6.:continue
+        var path:=state.net.get_point_path(start,goal)
+        if path.size()<5:continue
+        errand=path
+        errand[0]=errand_home
+        excursion+=1
+        return
+
+func forecast_errands(dt:float)->void:
+    if not clock.testing or clock.reverse or clock.confirm or not state.orders.is_empty() or state.live_actor or not cam.on_field() or (errand.size() and not errand_home.is_equal_approx(state.player)):
+        errand.clear()
+        tea_pause=1.45
+        returning=false
+        stroll=0.
+        away_for=0.
+        return
+    var tick:=0. if clock.paused or clock.waiting or hud.menu!="" else dt
+    if errand.is_empty():
+        tea_pause-=tick
+        if tea_pause>0.:return
+        choose_errand()
+        tea_pause=2.6
+        if errand.is_empty():return
+    if away_for>0.:
+        away_for-=tick
+        farmer.hide()
+        return
+    var hurry:=clampf(5.3+log(float(clock.speed()))*1.08,5.3,17.)
+    stroll+=tick*hurry*(-1. if returning else 1.)
+    var end:=errand.size()-1
+    if stroll>=end:
+        stroll=float(end)
+        returning=true
+        away_for=2.65+fmod(excursion*1.37,3.8)
+        farmer.hide()
+        return
+    if returning and stroll<=0.:
+        errand.clear()
+        returning=false
+        stroll=0.
+        return
+    var a:=mini(end-1,floori(stroll))
+    var point:=errand[a].lerp(errand[a+1],stroll-a)
+    var facing:=errand[a].direction_to(errand[a+1])*(-1. if returning else 1.)
+    farmer.move_to(point,facing*5.3,tick*1.37)
+    farmer.rotation.y=atan2(-facing.x,-facing.y)
+    if returning and excursion%2==1:farmer.arms[0].rotation.x=1.17

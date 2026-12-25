@@ -55,11 +55,14 @@ func build()->void:
     gather(g.land,section("Contours"))
     gather(g.grove,farm)
     gather(g.lane,farm)
+    gather(g.rides.fleet,section("Rides"))
+    gather(g.estate.precinct,section("High Street and Lower Ings"))
+    gather(g.kennel,section("Dogs"))
     gather(g.estate.house,structure)
     gather(g.estate.fields,fields)
     gather(g.estate.intakes,section("Drystone walls"))
     for item:Node in g.estate.get_children():
-        if item not in [g.estate.house,g.estate.fields,g.estate.trail,g.estate.intakes]:gather(item,paths)
+        if item not in [g.estate.house,g.estate.fields,g.estate.trail,g.estate.intakes,g.estate.precinct]:gather(item,paths)
     var country:=g.estate.trail.country
     country.move(country.TOWN,true)
     for i:int in 48:country.move(country.TOWN)

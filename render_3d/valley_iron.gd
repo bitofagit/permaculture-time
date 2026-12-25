@@ -34,7 +34,7 @@ const C_SAGE: String = "5A7256"
 const C_HAY: String = "BA8E4A"
 
 
-static func tractor(m:Joinery) -> void:
+static func tractor(m:Joinery,occupied:=true) -> void:
 	# Chassis, sump, engine block, brass fuel bowl and front counterweights
 	m.box(Vector3(0.0, 0.56, -0.25), Vector3(0.46, 0.22, 2.82), C_IRON)
 	m.box(Vector3(0.0, 0.40, -0.72), Vector3(0.36, 0.14, 0.84), C_IRON)
@@ -110,13 +110,14 @@ static func tractor(m:Joinery) -> void:
 	m.box(Vector3(0.0, 2.32, -0.02), Vector3(1.02, 0.04, 0.12), C_CHERRY_DK)
 
 	# Friendly Yorkshire farmer driver seated facing -Z
-	m.box(Vector3(0.0, 1.41, 0.73), Vector3(0.36, 0.42, 0.24), C_TWEED)
-	m.box(Vector3(0.0, 1.40, 0.605), Vector3(0.24, 0.36, 0.03), C_VEST)
-	m.cone(Vector3(0.0, 1.63, 0.71), Vector3(0.0, 1.85, 0.69), 0.095, 0.105, C_SKIN, 12)
-	m.cone(Vector3(0.0, 1.75, 0.60), Vector3(0.0, 1.74, 0.56), 0.026, 0.016, C_SKIN, 8)
-	m.rod(Vector3(-0.055, 1.71, 0.585), Vector3(0.055, 1.71, 0.585), 0.020, C_HAIR, 7)
-	m.cone(Vector3(0.0, 1.83, 0.70), Vector3(0.0, 1.90, 0.67), 0.122, 0.105, C_TWEED, 12)
-	m.box(Vector3(0.0, 1.84, 0.57), Vector3(0.18, 0.025, 0.12), C_TWEED_DK)
+	if occupied:
+		m.box(Vector3(0.0, 1.41, 0.73), Vector3(0.36, 0.42, 0.24), C_TWEED)
+		m.box(Vector3(0.0, 1.40, 0.605), Vector3(0.24, 0.36, 0.03), C_VEST)
+		m.cone(Vector3(0.0, 1.63, 0.71), Vector3(0.0, 1.85, 0.69), 0.095, 0.105, C_SKIN, 12)
+		m.cone(Vector3(0.0, 1.75, 0.60), Vector3(0.0, 1.74, 0.56), 0.026, 0.016, C_SKIN, 8)
+		m.rod(Vector3(-0.055, 1.71, 0.585), Vector3(0.055, 1.71, 0.585), 0.020, C_HAIR, 7)
+		m.cone(Vector3(0.0, 1.83, 0.70), Vector3(0.0, 1.90, 0.67), 0.122, 0.105, C_TWEED, 12)
+		m.box(Vector3(0.0, 1.84, 0.57), Vector3(0.18, 0.025, 0.12), C_TWEED_DK)
 
 	# Rear differential at z = 1.0, y = 0.78, PTO, drawbar and central top link
 	m.box(Vector3(0.0, 0.78, 1.02), Vector3(0.46, 0.36, 0.42), C_IRON)
@@ -168,12 +169,13 @@ static func tractor(m:Joinery) -> void:
 		m.box(Vector3(sx * 0.68, 1.95, 0.00), Vector3(0.03, 0.16, 0.10), C_IRON)
 
 		# Driver limbs and hands gripping steering wheel
-		m.box(Vector3(sx * 0.15, 0.78, 0.34), Vector3(0.11, 0.10, 0.22), C_LEATHER)
-		m.rod(Vector3(sx * 0.15, 0.82, 0.38), Vector3(sx * 0.14, 1.12, 0.46), 0.062, C_TWEED_DK, 8)
-		m.rod(Vector3(sx * 0.14, 1.12, 0.46), Vector3(sx * 0.12, 1.20, 0.73), 0.072, C_TWEED_DK, 8)
-		m.rod(Vector3(sx * 0.20, 1.55, 0.71), Vector3(sx * 0.23, 1.41, 0.49), 0.055, C_TWEED, 8)
-		m.rod(Vector3(sx * 0.23, 1.41, 0.49), Vector3(sx * 0.18, 1.45, 0.28), 0.048, C_TWEED, 8)
-		m.cone(Vector3(sx * 0.18, 1.45, 0.28), Vector3(sx * 0.16, 1.46, 0.23), 0.042, 0.036, C_SKIN, 8)
+		if occupied:
+			m.box(Vector3(sx * 0.15, 0.78, 0.34), Vector3(0.11, 0.10, 0.22), C_LEATHER)
+			m.rod(Vector3(sx * 0.15, 0.82, 0.38), Vector3(sx * 0.14, 1.12, 0.46), 0.062, C_TWEED_DK, 8)
+			m.rod(Vector3(sx * 0.14, 1.12, 0.46), Vector3(sx * 0.12, 1.20, 0.73), 0.072, C_TWEED_DK, 8)
+			m.rod(Vector3(sx * 0.20, 1.55, 0.71), Vector3(sx * 0.23, 1.41, 0.49), 0.055, C_TWEED, 8)
+			m.rod(Vector3(sx * 0.23, 1.41, 0.49), Vector3(sx * 0.18, 1.45, 0.28), 0.048, C_TWEED, 8)
+			m.cone(Vector3(sx * 0.18, 1.45, 0.28), Vector3(sx * 0.16, 1.46, 0.23), 0.042, 0.036, C_SKIN, 8)
 
 		# Rear axle trumpets and three-point hitch arms reaching z = 1.90
 		m.cone(Vector3(sx * 0.22, 0.78, 1.00), Vector3(sx * 0.76, 0.78, 1.00), 0.14, 0.095, C_IRON, 12)

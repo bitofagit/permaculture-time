@@ -2,8 +2,8 @@ class_name Footholds
 extends RefCounted
 ## The same footprints block ground movement and support the walker's boots.
 const V:=preload("res://sim/valley.gd")
-enum { NONE, FENCE, LEAF, STONE, BUTT, CASK, LOGS, SHED, HOUSE, RIM, BEAM, TABLE, BED, STACK }
-const NAMES:Array[String]=["","fence","gate","wall","barrel","barrel","log stack","shed roof","house roof","well rim","well beam","table","bed","chimney cap"]
+enum { NONE, FENCE, LEAF, STONE, BUTT, CASK, LOGS, SHED, HOUSE, RIM, BEAM, TABLE, BED, STACK, OUTSIDE }
+const NAMES:Array[String]=["","fence","gate","wall","barrel","barrel","log stack","shed roof","house roof","well rim","well beam","table","bed","chimney cap","wall or ledge"]
 const WALLS:Array[float]=[V.GATE,-20.,8.,-32.]
 const LOG_STORE:=V.BARN+Vector2(-5.16,.55)
 const BARREL:=V.BARN+Vector2(-6.58,.55)

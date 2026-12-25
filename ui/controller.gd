@@ -89,7 +89,7 @@ static func stick(x:float,y:float)->Vector2:
     return v.normalized()*length
 
 func pad_menu()->bool:
-    if hud.menu=="District":return false
+    if hud.menu in ["District","Riding","Chase"]:return false
     if hud.visit:return not hud.surveying()
     if hud.menu=="Valley":return hud.ramble.journal
     return hud.menu!="" or clock.confirm or cam.free_pointer or cam.hud_hold
@@ -121,7 +121,7 @@ func pad_focus(id:String)->void:
 
 func pad_page()->void:
     var key:=panel_key()
-    hud.pad_pointer=pad_menu() or (cam.overhead() and hud.menu not in ["Valley","District"])
+    hud.pad_pointer=pad_menu() or (cam.overhead() and hud.menu not in ["Valley","District","Riding","Chase"])
     if last_panel==key:return
     if hud.pad_pointer and hud.hits.is_empty():return # wait for first draw
     last_panel=key
@@ -131,7 +131,7 @@ func pad_page()->void:
     hud.pointer=pad_cursor
     if not pad_menu():return
     if hud.menu=="Estate":
-        pad_focus("estate_pin0" if hud.estate_tab==5 else "estate_tab"+str(hud.estate_tab))
+        pad_focus("estate_ride_0" if hud.estate_tab==6 else "estate_pin0" if hud.estate_tab==5 else "estate_tab"+str(hud.estate_tab))
         return
     if hud.sky_site:
         pad_focus("pen_right")
@@ -256,6 +256,12 @@ func pad_frame(dt:float)->void:
     var right:=stick(pad_axes[2],pad_axes[3])
     hud.pad_left=left
     hud.pad_right=right
+    if hud.menu in ["Riding","Chase"]:
+        pad_move=left
+        var pedals:=trigger_pressure(Bindings.LT)-trigger_pressure(Bindings.RT)
+        if absf(pedals)>.12:pad_move.y=pedals
+        if right.length()>.01:rides.turn(right*right.length()*dt*754.*cam.look_gain)
+        return
     if hud.menu=="District":
         pad_move=left
         hud.trip.turn(right*right.length()*dt*754.*cam.look_gain)
@@ -298,6 +304,7 @@ func pad_frame(dt:float)->void:
         cam.zoom(z*dt*8.*hud.GAINS[hud.zoom_gain])
 
 func pad_trigger(axis_id:int,down:bool)->void:
+    if hud.menu in ["Riding","Chase"]:return
     if hud.visit:return # Triggers adjust the inspector optics continuously.
     if not down:
         if axis_id==5 and pad_work:
@@ -333,6 +340,14 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
         var consumed:=pending_wheel>=0 or pad_preview!=KEY_NONE
         pad_release()
         if not consumed:step_back()
+        return
+    if hud.menu in ["Riding","Chase"]:
+        if down:
+            match button:
+                JOY_BUTTON_A:action(KEY_SPACE)
+                JOY_BUTTON_X:action(KEY_V)
+                JOY_BUTTON_Y:action(KEY_R)
+                JOY_BUTTON_START:action(KEY_Q)
         return
     if hud.menu=="District":
         if down:
@@ -471,7 +486,7 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
     elif button==side_button:action(KEY_B if cam.overhead() else KEY_G)
     elif button==ok:
         if cam.overhead():pad_click(true)
-        elif estate.current>=0 and V.Reach.indoors(state.player):action(KEY_E)
+        elif local_target()>=0 or (estate.current>=0 and V.Reach.indoors(state.player)):action(KEY_E)
         else:action(KEY_SPACE)
     elif button==JOY_BUTTON_LEFT_STICK:
         if cam.overhead():action(KEY_O)
@@ -494,7 +509,7 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
 
 func pad_scope()->int:
     if hud.visit:return Bindings.MAP
-    return Bindings.MAP if pad_menu() or cam.overhead() or hud.menu in ["Valley","District"] else Bindings.WALK
+    return Bindings.MAP if pad_menu() or cam.overhead() or hud.menu in ["Valley","District","Riding","Chase"] else Bindings.WALK
 
 func trigger_pressure(slot:int)->float:
     var value:=0.

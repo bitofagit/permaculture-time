@@ -1,4 +1,6 @@
-# Permaculture Time 0.2.48
+# Permaculture Time 0.2.49
+[New in this playtest · The pan lid swap, rat run, rides and town gardens](docs/THE_INGS.md)
+
 ## The spare key
 
 [Walking routes, the Beck walk and Workshop scenes](docs/WALKING_MOSSBECK.md)

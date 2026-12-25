@@ -130,6 +130,22 @@ func raise_walls()->void:
     run([-242,-290,-243,-287])
     gate(Vector2(-243,-287),Vector2(-245,-283))
     run([-245,-283,-247,-279,-262,-274,-271,-289,-252,-310])
+    # The field headlands stay open for a full header. The old wall and
+    # mill yard have both a low shortcut and a cart-sized way round.
+    run([-157,-327,-157,-305,-117,-295,-105,-295])
+    run([-88,-295,-87,-300])
+    run([-157,-344,-148,-344])
+    run([-110,-344,-88,-344])
+    run([-71,-344,-56,-344])
+    run([-39,-344,-14,-344,-12,-381])
+    run([-12,-402,-12,-466,-21,-481])
+    run([-165,-353,-166,-418,-158,-466])
+    run([-148,-499,-89,-503,-47,-499,-18,-487])
+    run([-249,-389,-220,-389])
+    run([222,-454,222,-423])
+    run([49,-405,86,-394,137,-404,183,-389])
+    run([43,-451,96,-460,161,-472,201,-461])
+    run([255,-457,288,-459,317,-428,305,-387,270,-368,255,-367])
     finish()
 
 func run(points:Array[float])->void:
@@ -278,3 +294,16 @@ static func cowhouse(m:J)->void:
         m.box(Vector3(-2.76+j*.97,.43,3.66),Vector3(.94,.84,1.19),"C19847")
         for side:float in [-1.,1.]:
             m.box(Vector3(-2.76+j*.97+side*.24,.43,3.66),Vector3(.046,.86,1.21),"856135")
+
+func nearest_stone(p:Vector2,gap:float)->Vector3:
+    var key:=Vector2i((p/8.).floor())
+    if not lines.has(key):return Vector3.INF
+    var data:PackedVector2Array=lines[key]
+    var score:=gap*gap
+    var best:=Vector3.INF
+    for i:int in range(0,data.size(),2):
+        var q:=Geometry2D.get_closest_point_to_segment(p,data[i],data[i+1])
+        if q.distance_squared_to(p)>=score:continue
+        score=q.distance_squared_to(p)
+        best=V.point(q,1.045)
+    return best

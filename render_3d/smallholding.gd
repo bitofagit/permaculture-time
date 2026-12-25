@@ -54,6 +54,11 @@ var cover_id:=-1
 var cover_cell:=-1
 var trail:=Vector2.ZERO
 var dog_yaw:=0.
+var dog_idle:=0.
+var dog_at:=Vector2.INF
+var dog_heading:=Vector2.UP
+var dog_activity:="heel"
+var in_vehicle:=false
 var gather:=0.
 var duck_progress:=0.
 var wakes:Array[MeshInstance3D]=[]
@@ -272,16 +277,38 @@ func sync(w:W,dt:float,overhead:bool)->void:
         var moving:=.4
         var floating:=0.
         if j==0:
-            var goal:=w.player+Vector2(1.28,.86)
-            if h.herd:goal=Vector2(17,-4)+Vector2(cos(t*.69),sin(t*.69))*(9.-4.*gather)
+            if dog_at.distance_to(w.player)>.006:
+                if dog_at.is_finite():dog_heading=dog_at.direction_to(w.player)
+                dog_idle=0.
+            else:dog_idle+=dt
+            dog_at=w.player
+            var goal:=w.player-dog_heading*1.63-dog_heading.orthogonal()*1.04
+            dog_activity="heel"
+            if h.herd:
+                dog_activity="work"
+                goal=Vector2(17,-4)+Vector2(cos(t*.69),sin(t*.69))*(9.-4.*gather)
+            elif in_vehicle:
+                goal=Vector2(5.,17.)
+                dog_activity="lie"
+            elif w.player.distance_to(W.Ings.ORCHARD)<10. and dog_idle>1.2:
+                dog_activity="greet"
+                goal=W.Ings.ORCHARD+Vector2(cos(t*.37)*4.31,sin(t*.37)*3.11)
+            elif W.Ings.town(w.player) or V.Reach.indoors(w.player):
+                if dog_idle>.74:dog_activity="sit"
+            elif dog_idle>10.:dog_activity="lie"
+            elif dog_idle>2.:
+                dog_activity="play"
+                goal=w.player+Vector2(cos(t*1.4)*3.3,sin(t*1.4)*2.53)
             if trail.is_zero_approx() or trail.distance_to(goal)>40.:trail=goal
             var v:=goal-trail
             if v.length()>.05:dog_yaw=atan2(v.x,v.y)
             trail=trail.move_toward(goal,dt*7.)
             p=trail
+            if v.length()<.1:dog_yaw=atan2(w.player.x-trail.x,w.player.y-trail.y)
             n.rotation.y=dog_yaw
             moving=clampf(v.length()*4.,0.,1.)
-            tail.rotation.y=.49*sin(u*8.)
+            n.rotation.x=move_toward(n.rotation.x,-.31 if dog_activity=="sit" else (.21 if dog_activity in ["greet","play"] else 0.),dt*2.)
+            tail.rotation.y=(.04 if dog_activity=="lie" else .49)*sin(u*(13. if dog_activity in ["greet","play"] else 8.))
         elif j<4:
             p=h.RUNS[h.hens]+Vector2(cos(u*.66)*.77,.53+sin(u*.78)*.52)
             necks[j].rotation.x=.23+1.73*pow(maxf(0.,sin(u*3.21)),2.)
@@ -318,6 +345,9 @@ func sync(w:W,dt:float,overhead:bool)->void:
             necks[j].rotation.x=.56+.31*sin(u*3.4)
             necks[j].rotation.y=.26*cos(u*4.)
         n.position=V.point(p,.028+.021*absf(sin(u*8.))*moving)
+        if j==0:
+            if dog_activity=="lie":n.position.y-=.24
+            if dog_activity=="sit":n.position.y-=.085
         if floating>0.:
             n.position.y=lerpf(n.position.y,pond_y-.066+.021*sin(u*4.),floating)
         var feet:Array=legs[j]
@@ -325,3 +355,4 @@ func sync(w:W,dt:float,overhead:bool)->void:
             var leg:MeshInstance3D=feet[k]
             leg.visible=floating<.93
             leg.rotation.x=(1. if k in [0,3] else -1.)*.54*moving*sin(u*11.)
+            if j==0 and (dog_activity=="lie" or (dog_activity=="sit" and k>=2)):leg.rotation.x=1.31 if k>=2 else -1.31

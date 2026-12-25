@@ -95,6 +95,7 @@ func target(w:Walk) -> Vector2:
 func change(next:int,w:Walk) -> void:
     end_glance()
     free_pointer=false
+    if next>=Kind.PLAN and not V.Reach.Vale.owns(w.player):return
     if next>=Kind.PLAN and not overhead():
         focus=(w.player+forward()*6.).clamp(V.Reach.MIN,V.Reach.MAX)
         pose=(pose+1)%3
@@ -306,10 +307,12 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
         # The open gate runs beside the well. Pass on its clear side.
         var well_side:=(1.-smoothstep(1.44,3.25,p.distance_to(V.WELL)))*smoothstep(-1.10,-.26,p.x-V.WELL.x)
         lateral-=2.74*well_side*smoothstep(.19,.92,-front.y)
-    if V.Reach.indoors(p,1.):lateral=.55
+    var hall:=(p-V.Reach.Vale.CHAPEL).abs()
+    var in_hall:=hall.x<7.68 and hall.y<6.53
+    if V.Reach.indoors(p,1.) or in_hall:lateral=.55
     var desired:=third-behind*follow_distance+side*lateral
-    var ratio:=1.
-    var stop:=1.
+    var ratio:=.59 if in_hall else 1.
+    var stop:=ratio
     if close<.99 and view<.99:
         # Reduce the margin when the boom points away from the eaves.
         # The hard contact limit still applies at every angle.
@@ -335,7 +338,7 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     var ideal:=ratio*follow_distance
     var speed:=12. if ideal<distance else 7.
     distance=minf(stop*follow_distance,move_toward(distance,ideal,dt*speed))
-    if (yard or V.Reach.indoors(p,7.)) and not first:close=maxf(close,1.-smoothstep(.18,.93,distance))
+    if (in_hall or yard or V.Reach.indoors(p,7.)) and not first:close=maxf(close,1.-smoothstep(.18,.93,distance))
     var extra:=atan2(lateral*distance/follow_distance,reach(w)+cos(boom)*distance)
     var near_pos:=third.lerp(desired,distance/follow_distance).lerp(eye,close)
     near_pos.y=maxf(near_pos.y,V.height(near_pos.x,near_pos.z)+.39)

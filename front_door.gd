@@ -556,6 +556,9 @@ func trail_action(id:String)->void:
                     r.report="Everyone turns the heap. Two portions of compost come home with you."
 
 func yard_open(tab:int=0)->void:
+    if not Walk.Ings.owns(state.player):
+        hud.toast("Return to the farm to manage your holding.")
+        return
     if clock.testing or clock.confirm or hud.resting or hud.growing:
         hud.toast("Manage the household in the present")
         return

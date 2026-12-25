@@ -57,7 +57,7 @@ const Reach:=preload("res://sim/reach.gd")
 
 static func height(x:float,z:float)->float:
     if absf(x)<=40. and absf(z)<=40.:return orchard(x,z)
-    return Reach.deck(Vector2(x,z),ground(x,z))
+    return Reach.deck(Vector2(x,z),ground(x,z))+Reach.Vale.lift(Vector2(x,z))
 
 static func ground(x:float,z:float)->float:
     var margin:=maxf(absf(x),absf(z))-40.

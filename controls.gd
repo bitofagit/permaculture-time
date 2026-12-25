@@ -19,6 +19,16 @@ func finish(_code:int=0) -> void:pass
 func step_back() -> void:
     dragging=""
     hud.scan_down=false
+    if hud.menu=="Chase":
+        kennel.end()
+        hud.menu=""
+        cam.make_current()
+        present(0.)
+        return
+    if hud.menu=="Riding":
+        rides.key(state,KEY_Q)
+        ride_end()
+        return
     if hud.menu in ["District","Estate"]:estate_back()
     elif hud.table:finish_table()
     elif hud.growing:end_growth()
@@ -57,6 +67,16 @@ func step_back() -> void:
 func action(key:Key) -> void:
     if key==KEY_Q:
         step_back()
+        return
+    if hud.menu=="Chase":
+        if key==KEY_ESCAPE:step_back()
+        elif key==KEY_R or (kennel.track.finish and key in [KEY_SPACE,KEY_ENTER]):
+            if not kennel.begin(state,grove,estate,true):step_back()
+        elif key==KEY_SPACE:kennel.track.leap()
+        return
+    if hud.menu=="Riding":
+        rides.key(state,key)
+        if rides.ride_out:ride_end()
         return
     if hud.menu=="District":
         district_key(key)
@@ -253,6 +273,7 @@ func interact() -> void:
         elif hud.site_valid:paint(hud.aim_point)
         return
     if cam.overhead() or not cam.on_field():return
+    if not clock.testing and local_use():return
     if cam.kind==Cam.Kind.WALK and barrow_use():return
     if not V.Reach.plot(state.player):
         if estate.current>=0:open_station(estate.current)
@@ -479,6 +500,9 @@ func command(id:String) -> void:
         household(id)
         return
     if id=="yard":
+        if not Walk.Ings.owns(state.player):
+            hud.toast("Return to your own land to manage the farm.")
+            return
         yard_open()
         return
     if id=="bed_method":
@@ -698,6 +722,9 @@ func command(id:String) -> void:
                 hud.menu=""
                 clock.paused=false
         "lens","plan","bird":
+            if id!="lens" and not Walk.Ings.owns(state.player):
+                hud.toast("Beyond the farm   ·   Walk and talk here. Plan on your own land.")
+                return
             var next:=Cam.Kind.LENS if id=="lens" else (Cam.Kind.PLAN if id=="plan" else Cam.Kind.BIRD)
             if cam.kind==next:next=Cam.Kind.WALK
             dragging=""
@@ -714,7 +741,7 @@ func estate_open()->void:
     hud.station=-1
     hud.message_line=""
     hud.room_history.clear()
-    hud.estate_tab=0 if state.story.active else 4
+    hud.estate_tab=(0 if state.story.active else 4) if Walk.Ings.owns(state.player) else 6
     hud.hits.clear()
     hud.scan_down=false
     dragging=""
@@ -785,7 +812,7 @@ func estate_back()->void:
     elif hud.trip:
         hud.menu="District"
         hud.station=-1
-    elif hud.estate_tab==5 or (hud.station>=0 and V.Reach.indoors(state.player)):district_end()
+    elif hud.estate_tab in [5,6] or (hud.station>=0 and V.Reach.indoors(state.player)):district_end()
     elif hud.estate_tab!=0 and state.story.active:
         hud.estate_tab=0
         hud.station=-1
@@ -849,6 +876,47 @@ func estate_action(id:String)->void:
     hud.hits.clear()
     hud.message_line=""
     var code:=id.trim_prefix("estate_")
+    if code=="rides":
+        hud.estate_tab=6
+        hud.station=-1
+        return
+    if code=="dogs" and not clock.testing:
+        state.ings.dogs=not state.ings.dogs
+        changed=true
+        return
+    if code=="chase" and not clock.testing:
+        if not Walk.Ings.owns(state.player):
+            hud.message_line="The rat run starts on your land."
+            return
+        if kennel.begin(state,grove,estate):
+            district_end()
+            kennel.visible=true
+            kennel.eye.make_current()
+            hud.menu="Chase"
+            marks.hide()
+            boots_view.hide()
+            equipment.hide()
+        else:hud.message_line="Pip needs a clearer run. Try the courtyard."
+        return
+    if code=="chapel" and not clock.testing:
+        district_end()
+        hud.tip_left=0.
+        travel(Walk.Ings.CHAPEL+Vector2(0,16.))
+        cam.pitch=-.15
+        fresh_load=true
+        return
+    if code=="townwalk" and not clock.testing:
+        district_end()
+        hud.tip_left=0.
+        travel(Walk.Ings.GROUP+Vector2(0,2))
+        fresh_load=true
+        return
+    if code.begins_with("ride_") and not clock.testing:
+        ride_start(code.substr(5).to_int())
+        return
+    if not Walk.Ings.owns(state.player) and not (code in ["back","beck_walk"] or code.begins_with("pin")):
+        hud.message_line="Out on common ground. Head home to manage your holding."
+        return
     var b:=state.story
     if not b.active and (code in ["patch","pay","clear","pack"] or code.begins_with("job")):return
     if code=="beck_walk":
@@ -951,3 +1019,91 @@ func estate_action(id:String)->void:
             clock.rate=clock.RATES.size()-1
             clock.paused=false
     changed=true
+
+func ride_start(which:int)->void:
+    if clock.testing or which<0 or which>=4 or rides.id>=0:return
+    district_end()
+    travel(state.ings.parks[which])
+    choose(0)
+    hud.tip_left=0.
+    cam.lift=0.
+    hud.menu="Riding"
+    hud.hits.clear()
+    rides.start(state,which)
+    fresh_load=false
+    changed=true
+
+func ride_end()->void:
+    if rides.id<0 or not rides.dismount(state,estate,grove):return
+    rides.fleet.stand(farmer)
+    cam.make_current()
+    cam.yaw=rides.yaw
+    cam.pitch=-.27
+    cam.distance=cam.follow_distance
+    hud.menu=""
+    fresh_load=true
+    changed=true
+
+# Vehicle IDs 0–3, group 4, then the eight little gardens.
+func local_target()->int:
+    var which:=rides.nearest(state)
+    if which>=0:return which
+    var table:=Walk.Ings.table_near(state.player)
+    if table>=0:return table+13
+    if state.player.distance_to(Walk.Ings.GROUP)<3.55:return 4
+    for i:int in Walk.Ings.PATCHES.size():
+        if state.player.distance_to(Walk.Ings.PATCHES[i])<3.35:return 5+i
+    return -1
+
+func local_hint()->String:
+    var k:=local_target()
+    var use:=(hud.accept_label() if hud.pad_active else "E")+"    "
+    if k<0:
+        if state.player.distance_to(Walk.Ings.CHAPEL)<11.:return "Pan lid swap   •   Walk up to a table" if not state.ings.all_fit() else "Old Chapel   •   Everyone’s got a lid"
+        if Walk.Ings.cell(state.player)>=0:return "Lower Ings   ·   Soil %d / 100   ·   Cut wheat, then drill cover"%state.ings.quality(floori(state.minute/1440.))
+        return ""
+    if k<4:return use+"Ride "+Walk.Ings.NAMES[k]
+    if k>=13:
+        var n:=k-13
+        var label:="%s   •   %d cm pan"%[Walk.Ings.FOLK[n],Walk.Ings.PANS[n]]
+        if state.ings.all_fit():return "Everyone’s got a lid!"
+        return use+label+("   •   Try lid" if state.ings.lids[3] else "   •   %d cm spare"%state.ings.lids[n])
+    if k==4:return use+"Meet Incredible Edible"
+    var i:=k-5
+    var label:=Walk.Ings.PLACES[i]
+    if state.ings.plots&(1<<i):return use+label+"   •   Growing together"
+    if not state.ings.joined:return use+label+"   •   Find the group"
+    return use+("Plant together" if state.ings.consent&(1<<i) else "Ask the neighbours")+"   ·   "+label
+
+func local_use()->bool:
+    var k:=local_target()
+    if k<0:return false
+    if k<4:
+        ride_start(k)
+        return true
+    var b:=state.ings
+    if k>=13:
+        var i:=k-13
+        var before:=b.all_fit()
+        var reply:=b.exchange(i)
+        hud.neighbour("Pan lid swap    /    "+Walk.Ings.FOLK[i],reply)
+        if not before and b.all_fit():sound.play("bloom")
+    elif k==4:
+        b.joined=true
+        hud.neighbour("Jo   /   Incredible Edible","We share the harvest. Ask at each bed first, then lend a hand. The library’s just along the square.")
+    elif not b.joined:
+        hud.neighbour("A little patch of common ground","Meet Jo by the clock first. Look for the gold marker or open Rides & dogs in the farm book.")
+    else:
+        var i:=k-5
+        var bit:=1<<i
+        if b.plots&bit:
+            hud.neighbour(Walk.Ings.PLACES[i],"Help yourself. Leave a little for whoever walks past next.")
+        elif not b.consent&bit:
+            b.consent|=bit
+            hud.neighbour(Walk.Ings.PLACES[i],Walk.Ings.REQUESTS[i])
+        else:
+            b.plots|=bit
+            hud.neighbour("Incredible Edible   /   %d of 8"%b.count_plots(),"Every bed is growing. Eight little gardens, one very long lunch." if b.plots==255 else "Together you tuck the plants in and give them a drink. Follow the green dots to the next bed.")
+            sound.play("bloom")
+    changed=true
+    return true
