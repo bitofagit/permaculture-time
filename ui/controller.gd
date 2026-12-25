@@ -131,7 +131,7 @@ func pad_page()->void:
     hud.pointer=pad_cursor
     if not pad_menu():return
     if hud.menu=="Estate":
-        pad_focus("estate_tab"+str(hud.estate_tab))
+        pad_focus("estate_pin0" if hud.estate_tab==5 else "estate_tab"+str(hud.estate_tab))
         return
     if hud.sky_site:
         pad_focus("pen_right")
@@ -471,6 +471,7 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
     elif button==side_button:action(KEY_B if cam.overhead() else KEY_G)
     elif button==ok:
         if cam.overhead():pad_click(true)
+        elif estate.current>=0 and V.Reach.indoors(state.player):action(KEY_E)
         else:action(KEY_SPACE)
     elif button==JOY_BUTTON_LEFT_STICK:
         if cam.overhead():action(KEY_O)

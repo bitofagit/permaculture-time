@@ -25,8 +25,8 @@ func run()->void:
     await see()
     await choose("estate")
     await choose("estate_enter")
-    check(h.trip and h.menu=="District","Long house from journal")
-    if not h.trip:
+    check(game.cam.current and game.state.player==game.V.Reach.HOUSE and h.menu=="","Long house from journal")
+    if not game.cam.current:
         game.finish(2)
         return
     axis(JOY_AXIS_LEFT_Y,-1.)
@@ -38,10 +38,11 @@ func run()->void:
     check(h.station==0 and h.menu=="Estate","Kitchen interaction")
     tap(BACK)
     await see()
-    check(h.menu=="District","B leaves recipe")
-    tap(BACK)
+    check(h.menu=="" and game.V.Reach.indoors(game.state.player),"B leaves recipe by the range")
+    tap(JOY_BUTTON_BACK)
     await see()
-    check(h.menu=="Estate","B leaves the house")
+    await choose("estate")
+    check(h.menu=="Estate","Reopen the book indoors")
     for id:String in ["estate_tab4","estate_at3","estate_build","estate_tab2","estate_job0"]:await choose(id)
     check(h.menu=="District","Enter tractor")
     tap(OKAY)

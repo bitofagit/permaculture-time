@@ -24,6 +24,7 @@ static func wall_at(line:int,x:float) -> bool:
 # A roof, a room and its furniture can occupy the same point on the plan.
 # An omitted height queries the outside surface for cameras and map geometry.
 static func at(p:Vector2,feet:float=INF) -> int:
+    if absf(p.x)>40. or absf(p.y)>40.:return NONE
     if absf(p.y-V.GATE)<.54 and absf(p.x)>1.39:
         if wall_at(0,p.x):return STONE
         if p.x> -2.19:return FENCE

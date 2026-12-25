@@ -22,17 +22,14 @@ var cache:Dictionary[String,ArrayMesh]={}
 var trees:Dictionary[String,Mesh]={}
 var water:=StandardMaterial3D.new()
 var ground:=StandardMaterial3D.new()
+var shared_site:=false
 var built:=0
 var worst:=0
 
 static func tile(p:Vector2)->Vector2i:return Vector2i(((p+Vector2.ONE*24.)/48.).floor())
 static func centre(k:Vector2i)->Vector2:return Vector2(k)*48.
 static func level(p:Vector2)->float:
-    # Stability for broad landmarks on slopes. The bridge spans an open bed.
-    var h:=T.terrain(p)
-    if absf(p.x-TOWN.x)<20. and absf(p.y-TOWN.y)<20.:
-        h=lerpf(h,T.terrain(TOWN),1.-smoothstep(11.,20.,maxf(absf(p.x-108.),absf(p.y-55.))))
-    return h
+    return T.countryside(p)
 
 func init(high:bool,shade:ShaderMaterial,grass_mat:ShaderMaterial,m:int,settled:float)->void:
     radius=3 if high else 2
@@ -116,6 +113,9 @@ func build(k:Vector2i)->void:
     cells[k]=node
     built+=1
     var base:=centre(k)-Vector2.ONE*24.
+    # Seven by eight tiles are supplied by the farm. Leave the seam
+    # vertices on both sides. Neither side draws a face inside the other.
+    if shared_site and k.x>=3 and k.x<=9 and k.y>=2 and k.y<=9:return
     var rnd:=RandomNumberGenerator.new()
     rnd.seed=hash(Vector3i(k.x,k.y,22431))
     var st:=SurfaceTool.new()
@@ -136,6 +136,7 @@ func build(k:Vector2i)->void:
             if z< -90. or (z>130. and x< -125.):tone=Color("73534b").lerp(Color("b79075") if month!=8 else Color("9a6786"),blend)
             if absf(x-bed)<3.:tone=Color("796b56")
             elif absf(x-trail)<1.2 or p.distance_to(TOWN)<12.:tone=Color("bd9465")
+            if shared_site and x>=108. and x<=144. and absf(z-56.-(x-108.)*19./35.)<2.:tone=Color("B6956D")
             if winter:tone=tone.lerp(Color("dce6e7"),maxf(snow,.19 if h<20. else .57))
             st.set_color(tone.srgb_to_linear()*(.94+.055*sin(x*1.73+z)))
             st.add_vertex(Vector3(x,h,z))
@@ -170,6 +171,7 @@ func build(k:Vector2i)->void:
     var trees_here:=22 if woodland else (2 if moor else 9)
     for i:int in (960 if radius==3 else 440):
         var p:=base+Vector2(rnd.randf(),rnd.randf())*48.
+        if shared_site and p.x>=108. and p.x<=144. and absf(p.y-56.-(p.x-108.)*19./35.)<4.:continue
         var gap:=absf(p.x-T.channel(p.y))
         if gap<2.6 or absf(p.x-T.path(p.y))<1.2 or p.distance_to(TOWN)<12. or p.distance_to(T.CIRCLE)<6.:continue
         var tree:=i<trees_here

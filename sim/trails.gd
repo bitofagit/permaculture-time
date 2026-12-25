@@ -17,7 +17,7 @@ const SITES:Array[Vector2]=[Vector2(3,24),Vector2(14,0),Vector2(29,-68),Vector2(
     Vector2(-45,108),Vector2(-86,174),Vector2(-21,229),Vector2(63,294),Vector2(96,365),
     Vector2(-97,22),Vector2(-158,-34),Vector2(-235,31),Vector2(-312,7),Vector2(-391,82),
     Vector2(-67,-118),Vector2(-103,-195),Vector2(-59,-267),Vector2(29,-329),Vector2(86,-414),
-    Vector2(96,45),Vector2(146,96),Vector2(205,52),Vector2(259,1),Vector2(341,-55),
+    Vector2(96,45),Vector2(102,122),Vector2(205,52),Vector2(259,1),Vector2(341,-55),
     Vector2(-165,228),Vector2(-207,283),Vector2(-263,314),Vector2(-307,353),Vector2(-394,408)]
 const HINTS:Array[String]=[
     "Fungi break down fallen wood. Look under the bark.",
@@ -59,7 +59,20 @@ static func channel(z:float)->float:
 static func path(z:float)->float:
     return -smoothstep(-28.,36.,-z)*31.+2.7*sin(z*.104)
 
+# Water from the south parcels bends into Low Beck at local Z 88.
+# Both meshes sample this same cut through the shoulder of the hill.
+static func arm_y(x:float)->float:
+    return lerpf(water_y(88.),.97,clampf((x-channel(88.))/(310.-channel(88.)),0.,1.))
+
+static func cut_bank(p:Vector2,h:float)->float:
+    if p.x<channel(88.) or absf(p.y-88.)>13.:return h
+    var edge:=absf(p.y-88.)
+    return lerpf(arm_y(p.x)-.54+smoothstep(1.6,3.7,edge),h,smoothstep(3.7,13.,edge))
+
 static func terrain(p:Vector2)->float:
+    return cut_bank(p,uncut(p))
+
+static func uncut(p:Vector2)->float:
     # A single continuous height function drives landmarks, actor feet,
     # visibility and both sides of every mesh seam. No noise state to save.
     var outer:=smoothstep(74.,149.,p.length())
@@ -77,10 +90,25 @@ static func terrain(p:Vector2)->float:
     return lerpf(bank,bed-.23+1.23*smoothstep(1.7,4.45,absf(p.x-14.)),bridge*(1.-smoothstep(4.7,12.,absf(p.x-14.))))
 
 static func water_y(z:float)->float:return .6+.028*(34.-z)
+static func countryside(p:Vector2)->float:
+    var h:=terrain(p)
+    var town:=Vector2(108,56)
+    # Leave a broad shoulder either side of the road. Taper the
+    # approach before the tributary, so the water stays in its bed.
+    if p.x>71. and p.x<184. and p.y>15. and p.y<87.:
+        var t:=smoothstep(120.,144.,p.x)
+        var dz:=absf(p.y-(56.+clampf((p.x-108.)/35.,0.,1.)*19.))
+        var path_y:=lerpf(terrain(town),1.86,t)
+        var width:=(1.-smoothstep(6.,33.,dz))*smoothstep(71.,96.,p.x)*(1.-smoothstep(148.,184.,p.x))
+        h=lerpf(h,path_y,width*smoothstep(15.,31.,p.y)*(1.-smoothstep(77.,87.,p.y)))
+        var square:=maxf(absf(p.x-town.x),absf(p.y-town.y))
+        h=lerpf(terrain(town),h,smoothstep(13.,24.,square))
+    return h
+
 static func deck(p:Vector2)->float:
     var d:=absf(p.x-14.)
     if d<=4.6 and absf(p.y)<=1.35:return water_y(0.)+1.+.65*(1.-(d/4.6)*(d/4.6))
-    return terrain(p)
+    return countryside(p)
 
 static func bearing(delta:Vector2)->String:
     var i:=posmod(roundi(atan2(-delta.x,delta.y)*4./PI),8)

@@ -11,6 +11,29 @@ const FUEL:Array[int]=[3,5,6]
 const BILL:=8
 const CENTRE:=Vector2(6.7,18.5)
 var active:=false
+# Optional foot survey. Stable bit order is independent of prop creation.
+const SURVEY:Array[String]=["Soil window","Willow hurdle","Beck samples","Plug nursery"]
+const TESTS:Array[Vector2]=[Vector2(-48,-8),Vector2(-34,-67),Vector2(-1,-72),Vector2(-72,-67)]
+var samples:=0
+func next_sample()->int:
+    for i:int in SURVEY.size():
+        if not samples&(1<<i):return i
+    return -1
+
+func record(tag:String)->String:
+    var i:=SURVEY.find(tag)
+    if not active or i<0 or samples&(1<<i):return ""
+    samples|=1<<i
+    if next_sample()==-1:
+        bundles+=1
+        return "Four notes! Nell leaves a seed kit at the nursery.   +1 kit"
+    return "Beck walk   ·   %d / 4   ·   %s"%[count_notes(),tag]
+
+func count_notes()->int:
+    var result:=0
+    for i:int in SURVEY.size():result+=1 if samples&(1<<i) else 0
+    return result
+
 var inspected:=false
 var sown:=false
 var pages:=0
@@ -88,16 +111,21 @@ func pack()->PackedInt64Array:
     a.append_array(orders)
     a.append_array(start)
     a.append_array(passes)
+    # Write the previous form until a player actually records a sample.
+    if samples>0:
+        a[0]=2
+        a.append(samples)
     return a
 
 static func valid(raw:Variant)->bool:
     if not raw is PackedInt64Array:return false
     var a:PackedInt64Array=raw
-    if a.size()!=31 or a[0]!=1 or a[1]>1 or a[2]>1 or a[3]>=1024 or a[4]>96 or a[5]<1:return false
+    if not ((a.size()==31 and a[0]==1) or (a.size()==32 and a[0]==2 and a[31]<=15)):return false
+    if a[1]>1 or a[2]>1 or a[3]>=1024 or a[4]>96 or a[5]<1:return false
     for i:int in a.size():
         if a[i]<(-1 if i>=20 and i<24 else 0) or a[i]>2147483647:return false
         if i>=14 and i<=16 and a[i]>100:return false
-        if i>=24 and a[i]>=6:return false
+        if i>=24 and i<31 and a[i]>=6:return false
     return true
 
 func restore(a:PackedInt64Array)->void:
@@ -120,4 +148,5 @@ func restore(a:PackedInt64Array)->void:
     residues=a[16]
     orders=a.slice(17,20)
     start=a.slice(20,24)
-    passes=a.slice(24)
+    passes=a.slice(24,31)
+    samples=a[31] if a.size()==32 else 0

@@ -99,77 +99,68 @@ func plant_ashes(sites:Array[Vector3],foliage:ShaderMaterial) -> void:
 
 func horizon(foliage:ShaderMaterial) -> void:
     fells.shader=preload("res://render_3d/fells.gdshader")
-    var outer := SurfaceTool.new()
+    var outer:=SurfaceTool.new()
     outer.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var rnd := RandomNumberGenerator.new()
-    rnd.seed=11888
-    var trees:=RandomNumberGenerator.new()
-    trees.seed=78284
+    var rng:=RandomNumberGenerator.new()
+    rng.seed=11888
     var sites:Array[Vector3]=[]
-    var broadleaf:Dictionary[Vector2i,bool]={}
-    for k:int in COPSES.size():
-        var centre:=COPSES[k]
-        broadleaf[centre]=true
-        broadleaf[centre+Vector2i(4,4 if k%2 else -4)]=true
-        if k%3!=1:broadleaf[centre+Vector2i(-6,2)]=true
-    # Keep the nearest firs out of each crown and shade the ground at the
-    # roots. Bake the footprint once. Leaf cover sets its strength at draw time.
-    var shelter:Dictionary[Vector2i,float]={}
-    for root:Vector2i in broadleaf:
-        for dx:int in range(-4,5,2):
-            for dz:int in range(-4,5,2):
-                var vertex:=root+Vector2i(dx,dz)
-                var previous:float=shelter.get(vertex,0.)
-                var density:=1.-smoothstep(0.,4.8,Vector2(dx,dz).length())
-                shelter[vertex]=maxf(previous,density)
-    for ring: int in 3:
-        var step:Array[int] = [2,6,14]
-        var inc: int = int(step[ring])
-        var end:Array[int] = [100,220,460]
-        var limit: int=int(end[ring])
-        for i: int in range(-limit,limit,inc):
-            for j: int in range(-limit,limit,inc):
-                var reach := maxi(absi(i),absi(j))
-                if reach<38: continue
-                if ring==1 and reach<94: continue
-                if ring==2 and reach<211: continue
-                var points: Array[Vector3]=[]
-                for d: Vector2i in [Vector2i.ZERO,Vector2i(inc,0),Vector2i(inc,inc),Vector2i(0,inc)]:
-                    var x:=float(i+d.x)
-                    var z:=float(j+d.y)
-                    var distance:=maxf(absf(x),absf(z))
-                    var h:=7.0+7.1*sin(x*.053+z*.04)+3.55*cos(z*.097+x*.025)+2.0*sin(x*.237+z*.1)
-                    h+=smoothstep(68,184,distance)*(13.+8.*sin(x*.02+z*.018)+7.*cos(z*.044))
-                    h+=smoothstep(180,360,distance)*(18.+14.*sin(x*.024-z*.012))
-                    var original:=V.height(clampf(x,-40,40),clampf(z,-40,40))-.03
-                    h=lerpf(original,h,smoothstep(40,74,distance))
-                    if distance<40: h-=2.
-                    points.append(Vector3(x,h,z))
-                var mix:=.5+.24*sin(i*.039+j*.04)+.24*cos(j*.1+i*.02)
-                var c:=Color("365941").lerp(Color("94a442"),mix).lightened(rnd.randf_range(0,.035))
-                c=c.lerp(Color("395b72"),smoothstep(72,224,reach))
-                var ash:=ring==0 and Vector2i(i,j) in broadleaf
-                if ash:sites.append(points[0])
-                if reach>48 and reach<202:
-                    var cover:=.46*sin(i*.11+j*.061)+.31*cos(j*.19-i*.027)+.23*cos(i*.215+j*.162)
-                    if cover>.20 and trees.randf()<(.36 if ring==0 else .93):
-                        var density:float=shelter.get(Vector2i(i,j),0.)
-                        fir(outer,points[0],trees,density>.24)
-                outer.set_uv(Vector2.ZERO)
-                for idx: int in [0,1,2,0,2,3]:
-                    var pt:=points[idx]
-                    if ring==0:
-                        var density:float=shelter.get(Vector2i(pt.x,pt.z),0.)
-                        outer.set_uv(Vector2(0.,density))
-                    outer.set_color(c)
-                    outer.add_vertex(pt)
+    # Nested grids. Match the half-metre farm boundary with a fan of
+    # triangles, and the two-metre reserve boundary vertex for vertex.
+    for z:int in range(-278,106,2):
+        for x:int in range(-184,152,2):
+            if x>=-40 and x<40 and z>=-40 and z<40:continue
+            var p:=Vector2(x,z)
+            var ring:=PackedVector2Array([p,p+Vector2(2,0),p+Vector2(2,2),p+Vector2(0,2)])
+            var edge:=-1
+            if x>=-40 and x<40:
+                if z==40:edge=0
+                if z== -42:edge=2
+            if z>=-40 and z<40:
+                if x== -42:edge=1
+                if x==40:edge=3
+            if edge<0:
+                for i:int in [0,1,2,2,3,0]:soil_vertex(outer,ring[i])
+            else:
+                for i:int in 4:
+                    var count:=4 if i==edge else 1
+                    for j:int in count:
+                        soil_vertex(outer,p+Vector2.ONE)
+                        soil_vertex(outer,ring[i].lerp(ring[(i+1)%4],float(j)/count))
+                        soil_vertex(outer,ring[i].lerp(ring[(i+1)%4],float(j+1)/count))
+    outer.index()
     outer.generate_normals()
     var hills:=MeshInstance3D.new()
     hills.mesh=outer.commit()
     hills.material_override=fells
     hills.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(hills)
+    var needles:=SurfaceTool.new()
+    needles.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for k:int in 1680:
+        var p:=Vector2(rng.randi_range(-90,74)*2,rng.randi_range(-137,50)*2)
+        if maxf(absf(p.x),absf(p.y))<43. or V.Reach.indoors(p,5.) or V.Reach.lane_distance(p)<4.5:continue
+        if p.distance_to(V.Reach.RUIN)<10.:continue
+        if p.x<18. and p.y< -49. and p.y> -265.:continue
+        if p.y< -255. and p.x<18.:continue
+        if sin(.09*p.x+.06*p.y)+sin(p.y*.18)<.31:continue
+        var v:=V.point(p,-.18)
+        if k%3==0:sites.append(v)
+        else:fir(needles,v,rng,false)
+    needles.generate_normals()
+    var wood:=MeshInstance3D.new()
+    wood.mesh=needles.commit()
+    wood.material_override=fells
+    add_child(wood)
     plant_ashes(sites,foliage)
+
+func soil_vertex(st:SurfaceTool,p:Vector2)->void:
+    var h:=V.ground(p.x,p.y)
+    var green:=.48+.26*sin(.158*p.x+.083*p.y)+.18*sin(.19*p.y)
+    var tint:=Color("567340").lerp(Color("A6AA52"),green)
+    if p.y< -40. and absf(p.x-V.Reach.bank_x(p.y))<V.Reach.width(p.y)+.9:tint=Color("746349")
+
+    st.set_color(tint.srgb_to_linear()*(.98+.061*sin(2.2*p.x+p.y)))
+    st.add_vertex(Vector3(p.x,h,p.y))
 
 var edits:=Image.create(V.N,V.N,false,Image.FORMAT_RGBAH)
 var mask:=ImageTexture.new()

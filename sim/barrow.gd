@@ -131,7 +131,7 @@ static func valid(data:Variant,stock:Variant)->bool:
     if not data[0] is Vector2 or not data[1] is float:return false
     var p:Vector2=data[0]
     var angle:float=data[1]
-    if not p.is_finite() or maxf(absf(p.x),absf(p.y))>40. or not is_finite(angle) or absf(angle)>TAU:return false
+    if not V.Reach.bounded(p) or not is_finite(angle) or absf(angle)>TAU:return false
     if not data[2] is PackedInt64Array or not data[3] is PackedInt64Array:return false
     var flags:PackedInt64Array=data[2]
     var counts:PackedInt64Array=data[3]
@@ -142,7 +142,7 @@ static func valid(data:Variant,stock:Variant)->bool:
         if not data[4] is int or data[4]<0 or data[4]>MAX_HEADS or (data[4] and (flags[1] or flags[2])):return false
         if not data[5] is PackedVector2Array or len(data[5])>MAX_DROPS:return false
         for q:Vector2 in data[5]:
-            if not q.is_finite() or maxf(absf(q.x),absf(q.y))>40.:return false
+            if not V.Reach.bounded(q):return false
         if not data[6] is float:return false
         var amount:float=data[6]
         if not is_finite(amount) or amount<0. or amount>1.:return false

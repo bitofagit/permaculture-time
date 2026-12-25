@@ -236,13 +236,13 @@ func run()->void:
     check(not c.pad_sprint,"opening the menu cancels sprint")
     axis(JOY_AXIS_LEFT_Y,0.)
     tap(back)
-    game.state.player=Vector2(37.49,1)
+    game.state.player=Vector2(game.V.Reach.MAX.x-.01,1)
     game.state.pace=Vector2.ZERO
     c.yaw=0.
     axis(JOY_AXIS_LEFT_X,1.)
     tap(JOY_BUTTON_LEFT_STICK)
     await see()
-    check(not c.pad_sprint and game.state.player.x<=37.5,"contact stops sprint with stick still held")
+    check(not c.pad_sprint and game.state.player.x<=game.V.Reach.MAX.x,"contact stops sprint with stick still held")
     # Use the gate spawn facing the field, outside any conversation.
     axis(JOY_AXIS_LEFT_X,0.)
     game.travel(origin)

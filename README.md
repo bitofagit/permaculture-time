@@ -1,5 +1,7 @@
-# Permaculture Time 0.2.46
+# Permaculture Time 0.2.47
 ## The spare key
+
+[Walking routes, the Beck walk and Workshop scenes](docs/WALKING_MOSSBECK.md)
 
 Dad has left you the deed to Mossbeck, six pennies and enough paperwork to keep a small fire going. Nell is looking after him. Professor Lint has come down from the tops with a spare pair of goggles.
 
@@ -9,10 +11,10 @@ Choose **New story** on the title screen. If there’s a farm in the autosave sl
 
 1. Press **G**, then **3**. Keep the reticle steady on the little orchard’s soil and hold **E** until the ring fills. Look for the little lights in the grass. The Farm book’s **Return to orchard** shortcut also puts the right lens in your hands.
 2. Open **Farm book** with **F10** or from the Journal. Choose **Take white clover**. Plant with **E** or a click in a clear gap between the herbs. Any species planted in the patch counts. If you were above the farm, this picks up a planning brush.
-3. Choose **Homestead → Walk through the house**, or step through the front door in the yard and press **E**. Turn around in the passage to see all six doors. **V** changes between first and third person. Walk up to a brass glint and press **E**. **Q** steps back one level.
+3. Take the cart lane east past the milk stand to the six-room house, or choose **Homestead → Go to the longhouse**. **V** changes between first and third person. Approach a brass glint and press **E**. **Q** steps back one level.
 4. Find the dairy bell, the little orchard sign and the clock above the bills. At the desk, pay an instalment and look at the pile again. At the wireless, choose a tractor job. Finish six markers for your pay and a board. Fuel is already deducted.
 5. Turn a board into two crates at the workbench. Take one crate to the seed trays for two field kits. A spare crate and an apple from your basket make a sale at the range.
-6. In **Land & water**, pick a repair you can afford. Take the tractor across the parcel. Then try **Walk the lower fields**. Visit the water on the edge of the two riverside fields. Use **V** to see the whole area around you.
+6. In **Land & water**, pick a repair you can afford. Drive the tractor across the parcel. Choose **Go to lower fields** or walk downhill from the milk stand. Press **B** for the whole landscape and **V** to change perspective on foot.
 7. Back on the home farm, press **T**, move at least four weeks ahead and check the Farm book. Slide back to the pin to compare. The book is read-only while forecasting. Press **T** again and confirm to keep a chosen present. Once all four parcels have established and the bills are clear, revisit the settle.
 
 ### Where things live
@@ -38,7 +40,7 @@ The field and stream readings are game indices. Lower is better. Establishment m
 
 ### Playtest boundaries
 
-The farmhouse interior and four lower fields load for visits. The existing courtyard and detailed growing plot keep their original footprint. The farm clock pauses on visits and in menus. Come back to the home farm to let days pass or to enter a forecast. A save restores the home farm and your work, including the last marker of an unfinished job. It does not restore a particular room or the exact tractor position.
+Walk from the yard through the longhouse and downhill into the valley without opening a menu. The planting grid remains in the garden. The four larger fields respond to restoration at parcel scale. Regular walking keeps time moving. Menus, driving and reserve survey controls hold the clock. A manual save keeps your position on foot and the latest completed tractor marker.
 
 ## The way through the yard
 

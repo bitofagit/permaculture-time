@@ -136,6 +136,9 @@ func _ready() -> void:
     click("dev")
     await photo("dev")
     test(s.mode==s.Mode.DEV,"direct Dev toggle")
+    if h.menu=="":
+        key(KEY_ESCAPE)
+        await frames(4)
     click("page6")
     await photo("settings")
     click("rain_mix")
@@ -172,6 +175,7 @@ func _ready() -> void:
     await photo("water",12)
     test(c.overlay()==1 and c.sample_hit and h.readings()[1].ends_with("L/min"),"live water lens")
     key(KEY_4)
+    await frames(2)
     mouse(Vector2(600,320),true)
     mouse(Vector2(600,320),false)
     await photo("soil",12)

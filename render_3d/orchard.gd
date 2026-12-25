@@ -262,8 +262,14 @@ func clear_position(p:Vector2) -> bool:
     if Steps.at(p) not in [Steps.NONE,Steps.SHED,Steps.HOUSE]:return false
     return open_air(p)
 
+var outer_clear:Callable
+
+func can_walk(p:Vector2)->bool:
+    if V.Reach.plot(p):return open_air(p)
+    return outer_clear.is_valid() and (outer_clear.call(p,.29)==true)
+
 func open_air(p:Vector2) -> bool:
-    if absf(p.x)>37.5 or absf(p.y)>37.5:return false
+    if not V.Reach.plot(p):return false
     # Foot movement and mantle probes both call open_air, while the path
     # planner calls clear_position. Neither may cut through the loading bay.
     if p.y>24. and V.blocked(p):return false
@@ -280,7 +286,8 @@ func tool_clear(from:Vector2,tip:Vector2,wide:bool) -> bool:
     var end:=span+(1.2 if wide else 0.)
     var steps:=ceili(end/.21)
     for k:int in range(1,steps+1):
-        if not clear_position(from+front*(end*k/steps)):return false
+        var sample:=from+front*(end*k/steps)
+        if not (clear_position(sample) if V.Reach.plot(sample) else can_walk(sample)):return false
     if wide:
         for k:int in 10:
             if not clear_position(tip+Vector2.from_angle(k*TAU/10.)*1.14):return false
@@ -363,6 +370,9 @@ func obstructed(q:Vector3,soft_yard:bool=false) -> bool:
     var p:=Vector2(q.x,q.z)
     var h:=q.y-V.height(q.x,q.z)
     if h<.31:return true
+    if outer_clear.is_valid() and not V.Reach.plot(p):
+        if V.Reach.indoors(p) and h>3.13:return true
+        return not (outer_clear.call(p,.14)==true)
     if p.y>26. and ((V.loading_bay(p) and h<5.4) or (V.cart_body(p) and h<2.32)):return true
     # The gate is a rigid model on one foundation, even where the hill falls away.
     if not soft_yard and absf(p.y-V.GATE)<3.7 and q.y<V.height(0,V.GATE)+2.05:

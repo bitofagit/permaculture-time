@@ -1,6 +1,6 @@
 extends SceneTree
 ## Bake an inspection copy of the furnished house. The live scene is still
-## assembled by District.begin() so the post can respond to actual bills.
+## assembled by EstateWalk.setup() so the post can respond to actual bills.
 const House:=preload("res://render_3d/longhouse.gd")
 
 func _initialize()->void:
@@ -17,6 +17,7 @@ func _initialize()->void:
         node.owner=scene
         count+=1
         if node is Label3D:node.name=(node as Label3D).text+" sign"
+        elif node==src.roof_node:node.name="Slate roof"
         elif node==src.bills:node.name="Overdue bills"
         elif count<=12 and count%2==0:node.name=House.Rooms[floori(count/2.)-1]+" details"
         elif count==13:node.name="Beams floors and partitions"

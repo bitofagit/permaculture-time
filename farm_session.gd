@@ -96,6 +96,7 @@ func load_present(key:String) -> bool:
     sound.month_seen=-1
     sound.announced=-1
     hud.turn_left=0.
+    hud.goal_pin=-1
     hud.scan_down=false
     hud.sparkle=0.
     hud.offset=0

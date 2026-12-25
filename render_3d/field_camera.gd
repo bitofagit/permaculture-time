@@ -96,7 +96,7 @@ func change(next:int,w:Walk) -> void:
     end_glance()
     free_pointer=false
     if next>=Kind.PLAN and not overhead():
-        focus=(w.player+forward()*6.).clamp(Vector2(-36,-36),Vector2(36,36))
+        focus=(w.player+forward()*6.).clamp(V.Reach.MIN,V.Reach.MAX)
         pose=(pose+1)%3
     if next==Kind.LENS:
         mag=1.
@@ -124,7 +124,7 @@ func overlay() -> int:
     return -1
 
 func zoom(by:float) -> void:
-    if overhead():altitude=clampf(altitude*pow(1.13,by),5.5,104.)
+    if overhead():altitude=clampf(altitude*pow(1.13,by),5.5,222.)
     elif kind==Kind.LENS:mag=clampf(mag*pow(1.32,-by),1.,12.)
     else:follow_distance=clampf(follow_distance+by*.46,3.,7.)
 
@@ -137,7 +137,7 @@ func drag(delta:Vector2,rotate:bool,tilting:bool) -> void:
         else:
             var units:=altitude/get_viewport().get_visible_rect().size.y
             focus+=(forward()*delta.y/sin(maxf(angle,LOW_ORBIT))-right()*delta.x)*units
-            focus=focus.clamp(Vector2(-38,-38),Vector2(38,38))
+            focus=focus.clamp(V.Reach.MIN,V.Reach.MAX)
         return
     if not rotate:delta*=look_gain
     var damping:=maxf(1.,mag*.71) if kind==Kind.LENS else 1.
@@ -192,14 +192,14 @@ func jump(w:Walk,g:Grove) -> void:
 func align_cart(w:Walk)->void:
     var c:=w.holding.barrow
     c.yaw=wrapf(yaw,-PI,PI)
-    c.location=w.player+forward()*c.REACH
+    c.location=(w.player+forward()*c.REACH).clamp(V.Reach.MIN,V.Reach.MAX)
 
 func cart_clear(w:Walk,g:Grove,at:Vector2)->bool:
     # Probe the wheel and both edges of the tray. Backing away and
     # turning the camera remain possible even against a wall.
     for local:Vector2 in [Vector2(0,-1.74),Vector2(.34,-1.25),Vector2(-.34,-1.25)]:
         var p:=at+local.rotated(-yaw)
-        if w.holding.in_bin(p) or not g.clear_position(p) or w.holding.fields.solid(p):return false
+        if w.holding.in_bin(p) or not (g.clear_position(p) if V.Reach.plot(p) else g.can_walk(p)) or w.holding.fields.solid(p):return false
     return true
 
 func step(w:Walk,g:Grove,dt:float) -> void:
@@ -207,7 +207,7 @@ func step(w:Walk,g:Grove,dt:float) -> void:
     var d:=movement.rotated(-yaw)
     if overhead():
         w.pace=Vector2.ZERO
-        focus=(focus+d*clampf(altitude*.39,4.,32.)*dt).clamp(Vector2(-38,-38),Vector2(38,38))
+        focus=(focus+d*clampf(altitude*.39,4.,32.)*dt).clamp(V.Reach.MIN,V.Reach.MAX)
         return
     if climbing or clamber>0.:
         pad_sprint=false
@@ -306,6 +306,7 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
         # The open gate runs beside the well. Pass on its clear side.
         var well_side:=(1.-smoothstep(1.44,3.25,p.distance_to(V.WELL)))*smoothstep(-1.10,-.26,p.x-V.WELL.x)
         lateral-=2.74*well_side*smoothstep(.19,.92,-front.y)
+    if V.Reach.indoors(p,1.):lateral=.55
     var desired:=third-behind*follow_distance+side*lateral
     var ratio:=1.
     var stop:=1.
@@ -313,7 +314,7 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
         # Reduce the margin when the boom points away from the eaves.
         # The hard contact limit still applies at every angle.
         var outward:=smoothstep(.55,.93,-front.y)*smoothstep(.6,1.5,p.y-V.SHED.y)
-        var count:=44 if yard else 16
+        var count:=44 if yard or V.Reach.indoors(p,7.) else 16
         for i:int in range(1,count+1):
             var along:=float(i)/count
             if along>maxf(ratio,distance/follow_distance)+.08:break
@@ -334,7 +335,7 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     var ideal:=ratio*follow_distance
     var speed:=12. if ideal<distance else 7.
     distance=minf(stop*follow_distance,move_toward(distance,ideal,dt*speed))
-    if yard and not first:close=maxf(close,1.-smoothstep(.18,.93,distance))
+    if (yard or V.Reach.indoors(p,7.)) and not first:close=maxf(close,1.-smoothstep(.18,.93,distance))
     var extra:=atan2(lateral*distance/follow_distance,reach(w)+cos(boom)*distance)
     var near_pos:=third.lerp(desired,distance/follow_distance).lerp(eye,close)
     near_pos.y=maxf(near_pos.y,V.height(near_pos.x,near_pos.z)+.39)
@@ -395,5 +396,5 @@ func pick(pixel:Vector2,w:Walk) -> Vector2:
             if absf(p.x)>38. or absf(p.y)>38.:return Vector2.INF
             return p
         t+=clampf(diff*.65,.04,.12 if kind==Kind.LENS and t<3.6 else 2.4)
-        if t>190.:break
+        if t>340.:break
     return Vector2.INF

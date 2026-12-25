@@ -250,6 +250,32 @@ func interact() -> void:
         return
     if cam.overhead() or not cam.on_field():return
     if cam.kind==Cam.Kind.WALK and barrow_use():return
+    if not V.Reach.plot(state.player):
+        if estate.current>=0:open_station(estate.current)
+        elif V.Reach.apron(state.player)<=0.:
+            ramble_open()
+            if hud.ramble and (hud.ramble.near_town or hud.ramble.on_hill or hud.ramble.monument>=0):
+                hud.ramble.interact()
+        elif state.player.distance_to(V.Reach.PARK)<4. and state.story.active:
+            estate_open()
+            hud.estate_tab=2
+        elif estate.section>=0 and state.story.active:
+            estate_open()
+            hud.estate_tab=3
+        else:
+            var note:=estate.read(state)
+            if note!="":
+                var i:=estate.nearest(state.player)
+                var credit:=state.story.record(estate.tags[i]) if not clock.testing else ""
+                if credit!="":
+                    changed=true
+                    sound.play("bloom")
+                    if state.story.next_sample()<0:hud.goal_pin=-1
+                hud.toast(credit if credit!="" and state.story.next_sample()<0 else note)
+            else:
+                estate_open()
+                hud.estate_tab=5
+        return
     if hud.at_wardrobe():
         hud.wardrobe_open(true)
         return
@@ -271,7 +297,7 @@ func interact() -> void:
         else:hud.toast("Aim at a tool or the list on the right wall")
     elif hud.context=="water":command("water")
     elif hud.context=="house" and (state.story.active or state.player.y>V.BARN.y+1.95) and not clock.testing:
-        district_begin(-1,false)
+        district_begin(-1)
     elif hud.context=="house":
         if not state.home_read:hud.toast("Field atlas studied   ·   +2 hours")
         state.home_read=true
@@ -285,6 +311,7 @@ func interact() -> void:
         hud.toast("Measuring here   ·   Rain follows the weather")
         sound.play("stake")
 func work() -> void:
+    if not V.Reach.plot(state.player):return
     if not clock.editable():return
     var tool:=state.held
     if tool==0 or not cam.on_field() or cam.kind!=Cam.Kind.WALK or hud.context!="":
@@ -313,6 +340,7 @@ func work() -> void:
         hud.toast(Walk.TOOLS[tool]+" brush unlocked   ·   P to plan")
         sound.play("bloom")
 func paint(q:Vector2) -> void:
+    if not V.Reach.plot(q):return
     if not q.is_finite() or hud.brush<=0:return
     var id:=V.cell(q)
     if id==last_tile and dragging=="paint":return
@@ -689,6 +717,14 @@ func estate_open()->void:
 
 func district_end()->void:
     if hud.trip:
+        var stop:=hud.trip.point+V.Reach.FIELDS
+        var bearing:=hud.trip.yaw
+        if not cam.overhead():
+            travel(stop)
+            cam.yaw=bearing
+        else:cam.focus=stop
+        estate.parked.show()
+        farmer.show()
         hud.trip.queue_free()
         hud.trip=null
         cam.make_current()
@@ -700,33 +736,38 @@ func district_end()->void:
     hud.room_history.clear()
     changed=true
 
-func district_begin(job:int,from_book:bool=true)->void:
+func district_begin(job:int)->void:
     if clock.testing or (job>=0 and not state.story.active) or clock.confirm:return
     var day:=floori(state.minute/1440.)
     if job>=0 and job!=7 and not state.story.ready(job,day,state.trade.pennies):return
     if state.holding.barrow.pushing:park_cart(false)
-    if job<0 and hud.trip and hud.trip.field_job<0:
-        hud.menu="District"
-        hud.station=-1
-        hud.hits.clear()
-        return
     district_end()
-    hud.at_home=from_book
+    if job<0 or job==7:
+        var bird:=cam.overhead()
+        var stop:=V.Reach.HOUSE if job<0 else V.Reach.FIELDS+Vector2(4,13)
+        travel(stop)
+        if bird and job==7:
+            cam.change(Cam.Kind.BIRD,state)
+            cam.focus=stop
+            cam.altitude=109.
+        changed=true
+        fresh_load=true
+        return
+    estate.parked.hide()
+    farmer.hide()
+    boots_view.hide()
     hud.trip=hud.District.new()
     add_child(hud.trip)
     hud.trip.detailed=hud.high
     hud.trip.begin(job,state.story,day)
-    if job<0 or job==7:
-        hud.Tailor.wear(hud.trip.actor.rig,hud.outfit)
-        hud.trip.alternate=cam.overhead() if job==7 else cam.first
-    elif cam.overhead():hud.trip.alternate=true
+    if cam.overhead():hud.trip.alternate=true
     hud.menu="District"
 
 func estate_back()->void:
     hud.message_line=""
     hud.hits.clear()
     if hud.menu=="District":
-        var tab:=(-1 if not hud.at_home else 0) if hud.trip.field_job<0 else (2 if hud.trip.field_job<3 else 3)
+        var tab:=2 if hud.trip.field_job<3 else 3
         district_end()
         if tab>=0:
             estate_open()
@@ -740,6 +781,7 @@ func estate_back()->void:
     elif hud.trip:
         hud.menu="District"
         hud.station=-1
+    elif hud.estate_tab==5 or (hud.station>=0 and V.Reach.indoors(state.player)):district_end()
     elif hud.estate_tab!=0 and state.story.active:
         hud.estate_tab=0
         hud.station=-1
@@ -764,24 +806,21 @@ func district_key(key:Key)->void:
     match key:
         KEY_ESCAPE,KEY_Q:estate_back()
         KEY_E,KEY_ENTER:
-            if h.field_job<0:open_station(h.current)
-            elif h.surveying_land:estate_back()
-            elif h.finished:estate_back()
+            if h.finished:estate_back()
             else:h.follow_pass=not h.follow_pass
         KEY_V:h.alternate=not h.alternate
         KEY_R:
-            if h.field_job>=0 and not h.surveying_land:
-                h.follow_pass=false
-                h.align_vehicle()
-        KEY_F10:
-            if h.field_job<0:estate_open()
-            else:estate_back()
+            h.follow_pass=false
+            h.orbit=0.
+            h.pitch=-.19
+            if not h.finished:h.align_vehicle()
+        KEY_F10:estate_back()
 
 func district_tick(dt:float,motion:Vector2)->void:
     var h:=hud.trip
     h.tick(dt,motion)
     var j:=h.field_job
-    if j<0 or h.surveying_land or h.result!="":return
+    if h.result!="":return
     var b:=state.story
     if not h.finished:
         if b.passes[j]!=h.stage:
@@ -795,6 +834,10 @@ func district_tick(dt:float,motion:Vector2)->void:
     changed=true
 
 func estate_action(id:String)->void:
+    if id=="estate_map" and hud.menu in ["","Almanac","Estate"]:
+        estate_open()
+        if hud.menu=="Estate":hud.estate_tab=5
+        return
     if id=="estate" and hud.menu in ["","Almanac"]:
         estate_open()
         return
@@ -804,13 +847,26 @@ func estate_action(id:String)->void:
     var code:=id.trim_prefix("estate_")
     var b:=state.story
     if not b.active and (code in ["patch","pay","clear","pack"] or code.begins_with("job")):return
+    if code=="beck_walk":
+        if b.active and b.next_sample()>=0:
+            hud.goal_pin=-2
+            hud.tip_left=0.
+            district_end()
+        return
+    if code.begins_with("pin"):
+        var pin:=code.substr(3).to_int()
+        if pin>=0 and pin<V.Reach.PLACES.size():
+            hud.goal_pin=-1 if hud.goal_pin==pin else pin
+            hud.tip_left=0.
+            district_end()
+        return
     if code=="back":
         estate_back()
         return
     if code.begins_with("tab"):
         hud.room_history.clear()
         if hud.station>=0:
-            if not hud.trip:hud.room_history.append(14)
+            if not V.Reach.indoors(state.player):hud.room_history.append(14)
             hud.room_history.append(hud.station)
         hud.estate_tab=clampi(code.substr(3).to_int(),0,4) if b.active else 4
         hud.station=-1

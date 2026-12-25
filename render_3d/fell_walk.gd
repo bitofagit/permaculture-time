@@ -90,7 +90,7 @@ func focus_area()->void:
 
 func setup(s:W,foliage:ShaderMaterial,meadow:ShaderMaterial,high:bool=true)->void:
     world=s
-    position.x=4900.
+    if not country.shared_site:position.x=4900.
     add_child(eye)
     set_range()
     eye.far=153. if high else 102.

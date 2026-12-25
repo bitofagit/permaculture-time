@@ -25,7 +25,9 @@ const WAGON:=Vector2(4.5,28.62)
 # Matched by hill.gdshader. The lane follows the existing surface, preserving
 # the terrain samples used by runoff and infiltration.
 static func lane(x:float) -> float:
-    return 28.62+.95*sin(maxf(absf(x)-9.,0.)*.19)
+    var bend:=smoothstep(-28.,-25.,x)+smoothstep(36.,40.,-x)
+    var lane_z:=28.62+.95*sin(maxf(absf(x)-9.,0.)*.19)
+    return lerpf(30.,lane_z,bend) if x< -25. else lane_z
 
 # Distance to the nearest edge of the three runs of stone flags.
 # The same metre dimensions drive hill.gdshader, vegetation and the hoe.
@@ -51,7 +53,19 @@ static func path(z: float) -> float:
 static func bell(x: float, z: float, width: float, depth: float) -> float:
     return exp(-x*x/(width*width) - z*z/(depth*depth))
 
-static func height(x: float, z: float) -> float:
+const Reach:=preload("res://sim/reach.gd")
+
+static func height(x:float,z:float)->float:
+    if absf(x)<=40. and absf(z)<=40.:return orchard(x,z)
+    return Reach.deck(Vector2(x,z),ground(x,z))
+
+static func ground(x:float,z:float)->float:
+    var margin:=maxf(absf(x),absf(z))-40.
+    if margin<=0.:return orchard(x,z)
+    var edge:=orchard(clampf(x,-40.,40.),clampf(z,-40.,40.)) if margin<16. else 0.
+    return Reach.terrain(Vector2(x,z),edge,margin)
+
+static func orchard(x: float, z: float) -> float:
     var h := 7.5 + 0.179*z + 0.0046*x*x
     h += 0.56*sin(x*0.22+z*0.08) + 0.38*sin(z*0.35-x*0.12)
     h += 1.2*bell(x+13,z-7,9,9) - 2.35*bell(x-4,z+4,7,6)

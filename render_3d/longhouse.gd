@@ -12,6 +12,8 @@ const At:Array[String]=["The range","Dad’s desk","Seed trays","Workbench","The
 const RoomOf:=[1,2,3,0,4,5,0,4,5,2]
 const Across:Array[float]=[0.,-.95,0.,-.96,-1.,1.65,1.64,1.54,-1.19,1.62]
 const Walls:Array[String]=["396865","7F493E","344F59","4C6741","8C543B","405572"]
+const Shell:=preload("res://render_3d/longhouse_stone.gd")
+var roof_node:MeshInstance3D
 var solids:Array[Rect2]=[]
 var stations:Array[Vector2]=[]
 var bobbers:Array[Node3D]=[]
@@ -54,9 +56,14 @@ func build_house()->void:
     for i:int in 80:
         var wood:String=["9E6946","AC7651","A8714B","AB7248","966140"][i%5]
         m.box(Vector3(0,-.04,-7.9+i*.2),Vector3(21.1,.08,.198),wood)
-    m.box(Vector3(0,3.48,0),Vector3(21.2,.2,16.2),"E6C69E")
+    Shell.facade(m)
+    var roof:=J.new()
+    Shell.roof(roof)
+    roof.box(Vector3(0,3.48,0),Vector3(21.2,.2,16.2),"E6C69E")
     for sign_x:float in [-1.,1.]:
-        wall(m,Vector2(sign_x*10.5,0.),Vector2(.18,16.),"425953")
+        m.box(Vector3(sign_x*10.5,3.05,0),Vector3(.24,.7,2.2),"593525")
+        for s:float in [-1.,1.]:
+            wall(m,Vector2(sign_x*10.5,s*4.55),Vector2(.18,6.9),"425953")
         for sign_z:float in [-1.,1.]:
             wall(m,Vector2(sign_x*3.5,sign_z*4.75),Vector2(.17,6.5),"425953")
     rug(m,Vector3.ZERO,Vector2(19.8,1.95),"823C33")
@@ -142,6 +149,8 @@ func build_house()->void:
         var spark:=mesh_at(self,tag)
         spark.position=Vector3(p.x,1.5,p.y-s*(1.18 if i==8 else .7))
         bobbers.append(spark)
+    roof_node=mesh_at(self,roof)
+    roof_node.name="Slate roof"
 
 func rug(m:J,p:Vector3,d:Vector2,tone:String)->void:
     m.box(p+Vector3.UP*.006,Vector3(d.x,.01,d.y),tone)

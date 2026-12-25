@@ -205,8 +205,10 @@ func work(i:int,tool:int) -> bool:
     return true
 
 func offset(q:Vector2) -> float:
+    if absf(q.x)>40. or absf(q.y)>40.:return 0.
     var i:=V.cell(q)
     return (grade[i]-base_grade[i])*.000001
 
 func depth(q:Vector2) -> float:
+    if absf(q.x)>40. or absf(q.y)>40.:return 0.
     return surface[V.cell(q)]*.000001

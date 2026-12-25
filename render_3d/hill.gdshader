@@ -59,7 +59,9 @@ void fragment(){
   // The lane and the cart share the same centre line. A tufted crown
   // survives between worn wheel tracks outside the stone loading yard.
   float bend=.13*sin(p.x*1.35)+.13*(rough-.5);
-  float lane=abs(p.y-28.62-.95*sin(max(abs(p.x)-9.,0.)*.19)+bend);
+  float centre=28.62+.95*sin(max(abs(p.x)-9.,0.)*.19);
+  if(p.x< -25.)centre=mix(30.,centre,smoothstep(-28.,-25.,p.x)+smoothstep(36.,40.,-p.x));
+  float lane=abs(p.y-centre+bend);
   float path=1.-smoothstep(.97,1.67,lane+.47*(rough-.5)+.23*(grit-.5));
   float ruts=1.-smoothstep(.077,.29,abs(lane-.755)+.105*(fleck-.5));
   float crown=(1.-smoothstep(.12,.58,lane))*(.32+.65*smoothstep(6.,12.,abs(p.x)));

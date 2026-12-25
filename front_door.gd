@@ -9,7 +9,6 @@ func dress_farmer()->void:
     var look:=hud.farmers.looks[hud.farmers.active]
     hud.outfit=hud.Tailor.sew(look)
     hud.Tailor.wear(farmer.rig,hud.outfit)
-    if hud.trip and hud.trip.field_job<0:hud.Tailor.wear(hud.trip.actor.rig,hud.outfit)
     hud.Tailor.wear(boots_view,hud.outfit)
     hud.Tailor.wear(lane.driver.rig,hud.outfit)
     climbing_rig.dress(look)
@@ -384,9 +383,26 @@ func ramble_open() -> void:
     hud.hits.clear()
     cam.pad_sprint=false
     hud.menu="Valley"
-    hud.ramble=hud.Ramble.new()
-    add_child(hud.ramble)
-    hud.ramble.setup(state,climbing_rig.foliage,grove.meadow_mat,hud.high)
+    if state.holding.barrow.pushing:park_cart(false)
+    estate.quality(hud.high)
+    hud.ramble=estate.trail
+    hud.ramble.world=state
+    var nearby:=V.Reach.apron(state.player)<=0.
+    hud.ramble.pos=state.player-V.Reach.ORIGIN if nearby else V.Reach.T.HOME
+    hud.ramble.pitch=cam.pitch if nearby else -.215
+    hud.ramble.yaw=cam.yaw if nearby else 0.
+    hud.ramble.seated=false
+    hud.ramble.journal=false
+    hud.ramble.town=false
+    hud.ramble.atlas=false
+    hud.ramble.binoculars=false
+    hud.ramble.walker.hide()
+    hud.ramble.equip(0)
+    hud.ramble.country.move(hud.ramble.pos,true)
+    hud.ramble.update(0.,Vector2.ZERO)
+    hud.ramble.eye.make_current()
+    farmer.hide()
+    boots_view.hide()
     hud.Tailor.wear(hud.ramble.walker.rig,hud.outfit)
     hud.Tailor.wear(hud.ramble.boots_view,hud.outfit)
     sound.rill.volume_db=-60.
@@ -394,14 +410,25 @@ func ramble_open() -> void:
 
 func ramble_close() -> void:
     cam.pad_sprint=false
-    hud.ramble.queue_free()
+    if V.Reach.apron(state.player)<=0. or V.Reach.apron(hud.ramble.pos+V.Reach.ORIGIN)>=0.:
+        state.player=hud.ramble.pos+V.Reach.ORIGIN
+        state.pace=Vector2.ZERO
+        cam.yaw=hud.ramble.yaw
+        cam.pitch=hud.ramble.pitch
+    hud.ramble.journal=false
+    hud.ramble.seated=false
+    hud.ramble.binoculars=false
+    hud.ramble.equip(0)
+    hud.ramble.walker.hide()
+    hud.ramble.boots_view.hide()
+    estate.detail_anchor=hud.ramble.pos
     hud.ramble=null
     hud.hits.clear()
     hud.menu=""
     cam.make_current()
     changed=true
     fresh_load=true
-    hud.toast("Back at Mossbeck   ·   "+str(state.diary.count())+" wildlife records")
+    hud.toast("Field glasses away   ·   "+str(state.diary.count())+" wildlife records")
 
 func rambler_input(event:InputEvent) -> void:
     var trail:=hud.ramble

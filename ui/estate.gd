@@ -22,7 +22,6 @@ const MEMORIES:Array[String]=[
 var intro_leaf:=0
 var estate_tab:=0
 var station:=-1
-var at_home:=false
 var message_line:=""
 var trip:District
 var return_to_desk:=false
@@ -98,9 +97,10 @@ func estate_view()->void:
     txt(o+Vector2(40,105),"The farm book",45,SNOW,display)
     var balance:="%d p in hand    ·    %d p owing"%[state.trade.pennies,b.arrears] if b.active else "%d p in hand    ·    %d crates"%[state.trade.pennies,b.crates]
     txt(o+Vector2(638,92),balance,20,BRASS,bold)
+    choice("estate_map",o+Vector2(414,55),"Walking map",179,estate_tab==5)
     choice("estate_back",o+Vector2(935,55),"Back",118)
     if not b.active:
-        estate_button("enter",o+Vector2(40,132),"Walk through the house",269,true,true)
+        estate_button("enter",o+Vector2(40,132),"Go to the longhouse",269,true,true)
         estate_button("network",o+Vector2(324,132),"Village network",213)
         estate_button("yard",o+Vector2(551,132),"Farm & crew",213)
     for i:int in 5:
@@ -110,6 +110,7 @@ func estate_view()->void:
     var p:=o+Vector2(43,221)
     if station>=0:
         station_card(p,day)
+    elif estate_tab==5:walking_sheet(p)
     elif estate_tab==0:
         txt(p,"From Professor Lint",29,BRASS,display)
         note(p+Vector2(0,42),next_task(),530,SNOW,21)
@@ -117,8 +118,8 @@ func estate_view()->void:
         estate_button("patch",p+Vector2(0,236),"Return to orchard",236)
         estate_button("seed",p+Vector2(251,236),"Take white clover",246,true,true)
         txt(p+Vector2(559,0),"The long house",29,BRASS,display)
-        note(p+Vector2(559,42),"Six rooms. Ten things Dad left behind. Walk in, or use Rooms to run the place from above.",429,PALE,20)
-        estate_button("enter",p+Vector2(559,147),"Walk through the house",414,true,true)
+        note(p+Vector2(559,42),"Follow the cart lane east to the longhouse. At the milk stand, turn downhill for the lower fields.",429,PALE,20)
+        estate_button("enter",p+Vector2(559,147),"Go to the longhouse",414,true,true)
         estate_button("yard",p+Vector2(559,202),"Farm & crew",201)
         estate_button("network",p+Vector2(771,202),"Village network",202)
         estate_button("atlas",p+Vector2(559,257),"Field atlas",201)
@@ -157,7 +158,7 @@ func estate_view()->void:
             estate_button("job"+str(i+3),q+Vector2(721,0),label,244,b.ready(i+3,day,state.trade.pennies),true)
         var hint:="You have %d kits. Make more at the seed trays. These are game indices."%b.bundles if b.inspected and b.sown else "First scan nutrients and plant in the orchard. See Homestead."
         txt(p+Vector2(0,356),hint,17,MINT)
-        estate_button("job7",p+Vector2(721,322),"Walk the lower fields",244)
+        estate_button("job7",p+Vector2(721,322),"Go to lower fields",244)
     elif estate_tab==4:
         for i:int in 10:
             var q:=p+Vector2(505*(i%2),floori(i/2.)*68.-16)
@@ -238,48 +239,125 @@ func district_view()->void:
     var move:="Left stick" if pad_active else "WASD"
     var title:=""
     var tip:=""
-    if h.surveying_land:
-        var b:=state.story
-        var i:=h.section
-        var rate:=roundi(100.*b.progress(i,floori(state.minute/1440.)))
-        title=Deed.FIELDS[i]+("    /    %d%%"%rate if b.start[i]>=0 else "    /    Worn")
-        tip=move+"   Walk      "+view+"   "+("Follow" if h.alternate else "From above")+"      "+back+"   Farm book"
-        plate(Rect2(30,128,393,87))
-        txt(Vector2(53,160),"Beck stress   %d   /   100"%b.pressure,18,BRASS)
-        txt(Vector2(53,193),Deed.FIX[i] if b.start[i]<0 else ("Established" if rate==100 else "Roots are settling in"),18,SNOW)
-    elif h.field_job<0:
-        title=h.room(h.point)
-        tip=move+"   Walk      "+view+"   "+("Third person" if h.alternate else "First person")+"      "+back+"   Leave house"
-        if h.current>=0:
-            var name_tag:String=District.At[h.current]
-            plate(Rect2(p+Vector2(-223,-163),Vector2(446,54)))
-            centre(p+Vector2(0,-129),go+"    "+name_tag+"    /    "+task_label(h.current),19,BRASS)
-        draw_circle(size*.5,4.,INK)
-        draw_circle(size*.5,2.6,SNOW)
+    title=Deed.WORK[h.field_job] if h.field_job<3 else Deed.FIX[h.field_job-3]
+    tip=move+"   Drive      "+reset+"   Line up      "+view+"   View      "+back+"   Farm book"
+    if not h.finished:
+        var msg:="Take the wheel" if h.follow_pass else "Follow route"
+        plate(Rect2(p+Vector2(-158,-156),Vector2(316,51)))
+        centre(p+Vector2(0,-123),go+"    "+msg,18,BRASS)
+    if h.finished:
+        tip=h.result+"      "+back+"   Farm book"
     else:
-        title=Deed.WORK[h.field_job] if h.field_job<3 else Deed.FIX[h.field_job-3]
-        tip=move+"   Drive      "+reset+"   Line up      "+view+"   View      "+back+"   Farm book"
-        if not h.finished:
-            var msg:="Take the wheel" if h.follow_pass else "Follow route"
-            plate(Rect2(p+Vector2(-158,-156),Vector2(316,51)))
-            centre(p+Vector2(0,-123),go+"    "+msg,18,BRASS)
-        if h.finished:
-            tip=h.result+"      "+back+"   Farm book"
-        else:
-            var towards:=h.track[h.stage]-h.point
-            var direction:=towards.normalized().rotated(h.yaw)
-            var c:=Vector2(size.x-109,103)
-            plate(Rect2(c-Vector2(80,78),Vector2(160,171)))
-            draw_arc(c,49,0,TAU,48,GILT,2.)
-            var arrow:=c+direction*38.
-            draw_colored_polygon(PackedVector2Array([arrow,arrow-direction.rotated(.46)*37,arrow-direction.rotated(-.46)*37]),BRASS)
-            centre(c+Vector2(0,76),"%d m   •   %d / 6"%[roundi(towards.length()),h.stage],18,SNOW)
-            if h.alternate:
-                var curve:=PackedVector2Array()
-                for pt:Vector2 in h.track:curve.append(h.eye.unproject_position(h.to_global(Vector3(pt.x,.35,pt.y))))
-                draw_polyline(curve,Color("FFE39998"),3.,true)
+        var towards:=h.track[h.stage]-h.point
+        var direction:=towards.normalized().rotated(0. if h.alternate else h.yaw+h.orbit)
+        var c:=Vector2(size.x-109,103)
+        plate(Rect2(c-Vector2(80,78),Vector2(160,171)))
+        draw_arc(c,49,0,TAU,48,GILT,2.)
+        var arrow:=c+direction*38.
+        draw_colored_polygon(PackedVector2Array([arrow,arrow-direction.rotated(.46)*37,arrow-direction.rotated(-.46)*37]),BRASS)
+        centre(c+Vector2(0,76),"%d m   •   %d / 6"%[roundi(towards.length()),h.stage],18,SNOW)
+        if h.alternate:
+            var curve:=PackedVector2Array()
+            for pt:Vector2 in h.track:curve.append(h.eye.unproject_position(h.to_global(Vector3(pt.x,.35,pt.y))))
+            draw_polyline(curve,Color("FFE39998"),3.,true)
     plate(Rect2(Vector2(30,30),Vector2(393,89)))
-    txt(Vector2(54,61),"MOSSBECK    /    "+("FARMHOUSE" if h.field_job<0 else "LOWER VALLEY"),14,BRASS,caps)
+    txt(Vector2(54,61),"MOSSBECK    /    "+"LOWER VALLEY",14,BRASS,caps)
     txt(Vector2(52,97),title,27,SNOW,display)
     plate(Rect2(p+Vector2(-381,-92),Vector2(762,58)))
     txt(p+Vector2(-375,-55),tip,19,SNOW,bold,HORIZONTAL_ALIGNMENT_CENTER,750)
+
+# North up. The map is a diagram of the footpaths, not an image of the
+# current viewport. The red arrow is always the real player's position.
+const Site:=V.Reach
+var goal_pin:=-1
+func chart_point(sheet:Vector2,q:Vector2)->Vector2:
+    return sheet+Vector2(112,63)-q*.78
+
+func walking_sheet(p:Vector2)->void:
+    var sheet:=p+Vector2(0,-20)
+    var paper:=Rect2(sheet,Vector2(512,406))
+    var ink:=Color("33483A")
+    var brick:=Color("984829")
+    draw_rect(paper,Color("E7D6A7"))
+    draw_rect(paper.grow(-7.),Color("967845"),false,1.5)
+    for i:int in 28:
+        var line:=PackedVector2Array()
+        for j:int in 47:
+            var x:=j*10.+19
+            var y:=22.+i*13.+6.*sin(.056*x+i*.45)+4.*sin(.09*x-i*.3)
+            line.append(sheet+Vector2(x,y))
+        draw_polyline(line,Color("98623130"),1.,true)
+    for i:int in 4:
+        var a:=Site.FIELDS+District.LANDS[i]
+        var field:=Rect2(chart_point(sheet,a+Vector2(36,40)),Vector2(56.16,62.4))
+        var level:=state.story.progress(i,floori(state.minute/1440.))
+        draw_rect(field,Color("BF8656").lerp(Color("7A9848"),level))
+        draw_rect(field,ink,false,1.)
+        for j:int in 6:draw_line(field.position+Vector2(j*9+5,1),field.position+Vector2(j*9+5,63),Color("FEF9C444"),2.)
+    var blue:=Color("427E80")
+    for path:Array in [[Vector2(3,41),Vector2(6,-262),Vector2(-295,-262)],[Vector2(-292,36),Vector2(-296,-200),Vector2(-290,-393)],[Vector2(0,28),Site.HOUSE],[Site.CORNER,Vector2(-45,-28),Vector2(-81,-70),Vector2(-81,-254),Vector2(-161,-254),Vector2(-161,-275),Site.PLACES[7],Site.PLACES[6],Site.PLACES[8]],[Vector2(-81,-64),Site.BRIDGE,Vector2(60,-64),Site.RUIN],[Vector2(0,19),Vector2(-15,-40),Vector2(-5,-64),Site.MILL]]:
+        var points:=PackedVector2Array()
+        for point_in:Vector2 in path:points.append(chart_point(sheet,point_in))
+        if path.size()==3:draw_polyline(points,blue,5.,true)
+        else:
+            draw_polyline(points,ink,4.5,true)
+            draw_polyline(points,Color("FFEDC1"),2.4,true)
+    for i:int in 64:
+        var v:=sheet+Vector2(280.+sin(i*1.9)*63.,133.+i*2.45)
+        if i%3==0:v=sheet+Vector2(145.+i*3.1,338.+cos(i*2.1)*22.)
+        var leaf:=Color("698154") if i%2 else Color("406340")
+        draw_colored_polygon(PackedVector2Array([v+Vector2(0,-11),v+Vector2(-5,1),v+Vector2(5,1)]),leaf)
+        draw_line(v+Vector2(0,-3),v+Vector2(0,5),ink,1.)
+    centre(sheet+Vector2(306,46),"Mossbeck",31,ink,display)
+    centre(sheet+Vector2(305,73),"PARISH FOOTPATHS",14,brick,caps)
+    centre(sheet+Vector2(194,255),"Low fields",16,ink)
+    centre(sheet+Vector2(306,177),"Birch Wood",17,ink,display)
+    var pole:=sheet+Vector2(463,62)
+    draw_circle(pole,22.,ink,false,1.5,true)
+    draw_colored_polygon(PackedVector2Array([pole+Vector2(0,-21),pole+Vector2(-6,12),pole+Vector2(0,6),pole+Vector2(6,12)]),brick)
+    centre(pole+Vector2(0,-25),"N",15,ink)
+    var rule:=sheet+Vector2(23,375)
+    draw_line(rule,rule+Vector2(78,0),ink,3.)
+    centre(rule+Vector2(40,-8),"100 m",15,ink)
+    for i:int in Site.PLACES.size():
+        var real:=chart_point(sheet,Site.PLACES[i])
+        var a:=real
+        if i==4:
+            a+=Vector2(13,6)
+            draw_line(real,a,ink,1.8)
+        draw_circle(a,11.,brick if goal_pin==i else ink,true,-1.,true)
+        centre(a+Vector2(0,5),str(i+1),15,SNOW)
+    var here:=chart_point(sheet,state.player)
+    var dot:=here.clamp(sheet+Vector2.ONE*12.,paper.end-Vector2.ONE*12.)
+    var dir:=-cam.forward() if here==dot else dot.direction_to(here)
+    draw_circle(dot,7.,Color("FCE739"))
+    draw_colored_polygon(PackedVector2Array([dot+dir*17.,dot-dir*5.+dir.orthogonal()*6.,dot-dir*5.-dir.orthogonal()*6.]),Color("C13325"))
+    var list:=p+Vector2(548,0)
+    txt(list,"Choose a bearing",26,BRASS,display)
+    for i:int in Site.PLACES.size():
+        var q:=Site.PLACES[i]-state.player
+        var y:=list+Vector2(0,14+i*32)
+        button("estate_pin"+str(i),Rect2(y,Vector2(243,30)),str(i+1)+"    "+Site.LABELS[i],goal_pin==i,false,16)
+        txt(y+Vector2(263,23),"%s    %d m"%[Site.T.bearing(q),roundi(q.length())],17,PALE)
+    if state.story.active and state.story.next_sample()>=0:
+        button("estate_beck_walk",Rect2(list+Vector2(0,340),Vector2(429,37)),"Beck walk    •    %d / 4 notes    •    Earn a seed kit"%state.story.count_notes(),true,false,16)
+    else:txt(list+Vector2(0,361),"Choose the same place again to clear the pin.",16,MINT)
+
+func wayfinding()->void:
+    var walk:=goal_pin== -2 and state.story.active and state.story.next_sample()>=0
+    if goal_pin<0 and not walk:return
+    var target:=state.story.next_sample() if walk else goal_pin
+    var v:=(Deed.TESTS[target] if walk else Site.PLACES[target])-state.player
+    var place:=(str(state.story.count_notes()+1)+"/4   "+Deed.SURVEY[target]) if walk else Site.LABELS[target]
+    var a:=Vector2(size.x*.5,161.)
+    var label:=place+"   ·   "+("%d m   %s"%[roundi(v.length()),Site.T.bearing(v)] if v.length()>4. else "Arrived")
+    var width:=bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+78.
+    var start:=a-Vector2(width*.5,19.)
+    panel(Rect2(start,Vector2(width,38)),NIGHT,18)
+    var dir:=Vector2(v.dot(cam.right()),-v.dot(cam.forward())).normalized()
+    var at:=start+Vector2(23,19)
+    draw_circle(at,13.,BRASS,false,1.3,true)
+    if v.length()>4.:
+        draw_colored_polygon(PackedVector2Array([at+dir*11.,at-dir*6.+dir.orthogonal()*6.,at-dir*3.,at-dir*6.-dir.orthogonal()*6.]),BRASS)
+    else:draw_circle(at,6.,MINT)
+    txt(start+Vector2(46,25),label,17,SNOW,bold)

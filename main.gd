@@ -44,6 +44,9 @@ func _ready() -> void:
     land.horizon(climbing_rig.foliage)
     grove.setup(assets(["apple.glb"]),state)
     lane.setup(grove)
+    add_child(estate)
+    estate.setup(state,climbing_rig.foliage,grove.meadow_mat,hud.high)
+    grove.outer_clear=estate.passable
     cam.make_current()
     state.water.patch.trees(grove.trees)
     for i:int in V.COUNT:
@@ -232,6 +235,9 @@ func _process(delta:float) -> void:
             var motion_input:=(Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move).limit_length()
             hud.ramble.update(dt,motion_input,cam.pad_sprint or hud.bindings.pressed(KEY_SHIFT))
             if hud.ramble.edge_contact:cam.pad_sprint=false
+            if V.Reach.apron(hud.ramble.pos+V.Reach.ORIGIN)>=0.:
+                ramble_close()
+                return
             if not hud.ramble.journal:autosave(delta)
         hud.queue_redraw()
         return
@@ -272,7 +278,7 @@ func _process(delta:float) -> void:
         var live:=not clock.testing and cam.overhead() and pending>0
         if live:
             if not clock.paused:
-                state.work_frame(dt,not state.holding.barrow.pushing and cam.on_field() and state.practicable(V.cell(state.player)))
+                state.work_frame(dt,not state.holding.barrow.pushing and cam.on_field() and V.Reach.plot(state.player) and state.practicable(V.cell(state.player)))
                 if pending!=state.orders.size():changed=true
         elif not clock.testing and state.live_actor:state.end_work()
         var escapes:=state.holding.fields.escaped()
@@ -321,7 +327,8 @@ func present(dt:float) -> void:
     grove.age_trees(state,floori(clock.display_time()))
     cam.refresh(state,grove,dt)
     survey.fresh=false
-    if not clock.testing:survey.scan(cam,state,grove,dt)
+    var outdoors:=not V.Reach.plot(p)
+    if not clock.testing and (not outdoors or cam.sample_hit):survey.scan(cam,state,grove,dt)
     if survey.covered:cam.sample_hit=false
     if hud.scan_tick(dt):sound.play("bloom")
     var overhead:=cam.overhead()
@@ -329,6 +336,9 @@ func present(dt:float) -> void:
     var lens:=cam.kind==Cam.Kind.LENS
     var cut:=planning and not hud.plain and hud.layer==3
     hud.site_valid=false
+    var centre:=cam.focus if overhead else p
+    estate.quality(hud.high)
+    estate.update(state,centre,cam.forward(),overhead,dt,clock.paused)
     var subject:=cam.aim
     if hud.packet>=0 and cam.kind==Cam.Kind.WALK and cam.view<.02:
         var spot:=cam.pick(get_viewport().get_visible_rect().size*.5,state)
@@ -368,6 +378,7 @@ func present(dt:float) -> void:
     var place:=destination()
     if place!="":
         hud.climb_hint="E    "+str(hud.PROMPTS[place])
+    if outdoors and not overhead:hud.climb_hint=estate.hint(state)
     farmer.visible=not cam.hidden
     farmer.move_to(p,state.pace,0. if state.live_actor==1 and clock.paused else dt)
     if (state.held or trimmer.cutting.tool or state.holding.barrow.pushing) and cam.kind==Cam.Kind.WALK and cam.on_field():
@@ -458,7 +469,7 @@ func present(dt:float) -> void:
     wildlife.visible=not cut and hud.context!="shed"
     marks.visible=not cut
     rills.visible=not cut
-    marks.sync(state,subject,cam.view,frame_elapsed,not hud.clean and not lens and not cam.indoors and (cam.on_field() or overhead) and cam.kind!=Cam.Kind.BIRD)
+    marks.sync(state,subject,cam.view,frame_elapsed,V.Reach.plot(centre) and not hud.clean and not lens and not cam.indoors and (cam.on_field() or overhead) and cam.kind!=Cam.Kind.BIRD)
     if (trimmer.cutting.tool or state.held==4 or hud.packet>=0 or state.holding.barrow.pushing) and not overhead:marks.cursor.visible=false
     if planning and (hud.brush>=6 or hud.following):marks.cursor.visible=false
     marks.flows.visible=not hud.clean and ((planning and cam.view>.62 and hud.layer<2) or filter_layer==1)

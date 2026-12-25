@@ -103,6 +103,7 @@ func draw_content() -> void:
     planting_overlay()
     if cam.lens>0.:glass()
     header()
+    if tip_left<=0. and turn_left<=0. and not clock.testing:wayfinding()
     bottom()
     if clock.testing:line_of_time()
     if cam.overhead():
@@ -158,7 +159,7 @@ func header() -> void:
     button("plants",Rect2(507,31,110,40),"Plants   K",packet>=0 or (brush>=6 and brush!=G.SPREAD and cam.kind==Camera.Kind.PLAN))
     var yard_y:=89 if cam.kind==Camera.Kind.PLAN and not plain else 92
     button("yard",Rect2(41,yard_y,193,36),"Compost   F9" if clock.testing else "Farm & crew  F9",false,false,16)
-    if state.story.active or context=="house" or cam.overhead():
+    if state.story.active or context=="house" or cam.overhead() or not V.Reach.plot(state.player):
         button("estate",Rect2(449,yard_y,169,36),"Farm book   F10",false,false,16)
     var back_action:=""
     if readout or kit or cam.free_pointer:back_action="Back"
@@ -168,6 +169,7 @@ func header() -> void:
     elif state.held or (cut_kit and cut_kit.tool):back_action="Stow tool"
     elif packet>=0:back_action="Put seeds away"
     elif cam.climbing:back_action="Climb down"
+    if back_action=="" and not clock.testing:button("estate_map",Rect2(250,yard_y,190,36),"Walking map",goal_pin>=0,false,16)
     if back_action!="":
         var key:=cap(JOY_BUTTON_B) if pad_active else "Q"
         button("step_back",Rect2(250,yard_y,190,36),key+"   "+back_action,false,false,16)
@@ -333,7 +335,10 @@ func bottom() -> void:
         var summary:=plant_summary()
         title=summary[0]
         sub=summary[1]
-    if climb_hint.begins_with("E    "):
+    if not V.Reach.plot(state.player) and not cam.overhead() and cam.kind==Camera.Kind.WALK:
+        title="Mossbeck    /    "+("Longhouse" if Site.indoors(state.player) else ("Footpath" if Site.apron(state.player)>0 else "Reserve"))
+        sub="F10    Farm book     Hold Ctrl   Pointer"
+    elif climb_hint.begins_with("E    "):
         title=climb_hint
         sub="F2   Neighbours     Hold Ctrl   Pointer"
     if cam.clamber>0.:
@@ -406,7 +411,7 @@ func bottom() -> void:
     var jobs:="Nell    %d queued    ·    %d done    ·    %d stamina"%[state.orders.size(),state.finished,state.stamina]
     if not state.orders.is_empty() and cam.overhead():
         var tool:=floori(float(state.orders[0])/V.COUNT)
-        var farmer:=not clock.testing and not state.holding.barrow.pushing and tool<6 and cam.on_field() and state.practicable(V.cell(state.player))
+        var farmer:=not clock.testing and not state.holding.barrow.pushing and tool<6 and cam.on_field() and V.Reach.plot(state.player) and state.practicable(V.cell(state.player))
         var action:="Compost" if tool==G.SPREAD else ("Plant" if tool>=6 else W.TOOLS[tool])
         var step:="Press Play" if clock.paused else ("Working" if state.duty else "Walking")
         if state.live_actor:farmer=state.live_actor==1
@@ -582,6 +587,17 @@ func layers() -> void:
     plate(Rect2(24,131,246,351),16)
     txt(Vector2(44,160),"Plan layers",25,SNOW,display)
     for i:int in 4:button("map"+str(i),Rect2(42,170+46*i,209,38),LAYERS[i],layer==i)
+    if not V.Reach.plot(cam.focus) and not site_valid:
+        var plot:=V.Reach.in_field(cam.focus)
+        txt(Vector2(44,384),"Outside the garden",17,BRASS,bold)
+        if plot>=0 and state.story.active:
+            var ratio:=state.story.progress(plot,floori(state.minute/1440.))
+            txt(Vector2(44,418),Deed.FIELDS[plot],18,SNOW,bold)
+            txt(Vector2(44,450),"Cover   %d%%"%roundi(ratio*100.),17,MINT)
+        else:
+            txt(Vector2(44,418),"Soil grid ends here",17,SNOW)
+            txt(Vector2(44,450),"F10    Farm book",17,MINT)
+        return
     var id:=V.cell(aim_point if brush or layer==2 else cam.aim)
     if layer==2 and watch_cell>=0 and (brush==G.SPREAD or clock.testing):id=watch_cell
     var level:=state.survey[id] if state.mode==W.Mode.FARM else 3

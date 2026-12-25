@@ -140,8 +140,10 @@ func valid_world(raw:PackedByteArray) -> bool:
     if walk.flag< -1 or walk.flag>=V.COUNT or len(walk.experience)!=6:return false
     if len(walk.survey)!=V.COUNT or not known_layout(data):return false
     if walk.tree_species!=schema.walk.tree_species or walk.tree_years_at_start!=schema.walk.tree_years_at_start:return false
-    for point:Vector2 in [walk.player,walk.helper]:
-        if not point.is_finite() or maxf(absf(point.x),absf(point.y))>40.:return false
+    var boots:Vector2=walk.player
+    if not V.Reach.bounded(boots):return false
+    var helper:Vector2=walk.helper
+    if not helper.is_finite() or maxf(absf(helper.x),absf(helper.y))>40.:return false
     if len(walk.orders)>120:return false
     for code:int in walk.orders:
         if code<V.COUNT or code>=G.JOB_END*V.COUNT:return false

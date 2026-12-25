@@ -140,7 +140,7 @@ func move(w:Walk,g:Grove,dt:float) -> void:
         # Permit a player who saved inside the formerly decorative bin
         # to step out. A wheelbarrow has a separate wheel clearance probe.
         var bin_wall:=w.holding.in_bin(p) and not w.holding.in_bin(w.player) and up<1.27
-        if bin_wall or w.holding.fields.solid(p) or not g.open_air(p) or (gap and not airborne and support!=Steps.BEAM):
+        if bin_wall or w.holding.fields.solid(p) or not g.can_walk(p) or (gap and not airborne and support!=Steps.BEAM):
             w.pace[axis]=0.
         elif under and V.blocked(p,false):
             w.pace[axis]=0.

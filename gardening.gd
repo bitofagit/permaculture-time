@@ -209,6 +209,7 @@ func growth_frame(dt:float) -> void:
         crops.preview.coil_at(state.garden,hud.aim_point,phase,vigour)
 
 func tend_by_hand() -> void:
+    if not V.Reach.plot(state.player):return
     var g:=state.garden
     var i:=hud.crop_focus
     if i>=0 and hud.packet<0:
@@ -261,7 +262,7 @@ func garden_view(p:Vector2,planning:bool,cut:bool) -> void:
     var g:=state.garden
     var planting:=planning and hud.brush>=6 and hud.brush!=Garden.SPREAD
     var kind:=Garden.species(hud.brush) if planting else hud.packet
-    var walking:=cam.kind==Cam.Kind.WALK and cam.on_field() and hud.context=="" and state.held==0
+    var walking:=cam.kind==Cam.Kind.WALK and V.Reach.plot(state.player) and cam.on_field() and hud.context=="" and state.held==0
     var lens:=cam.kind==Cam.Kind.LENS and cam.sample_hit
     var site:=V.position_of(V.cell(p)) if planting else p
     hud.crop_focus=-1
