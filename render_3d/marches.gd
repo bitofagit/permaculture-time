@@ -134,6 +134,7 @@ func build(k:Vector2i)->void:
         if shared_site and p.x>=108. and p.x<=144. and absf(p.y-56.-(p.x-108.)*19./35.)<4.:continue
         if shared_site and p.x>18. and p.x<108. and absf(p.y-T.market_path(p.x))<2.3:continue
         if shared_site and p.x>8. and absf(p.y-T.arm_z(p.x))<3.7:continue
+        if shared_site and T.Vale.clear_land(p+Vector2(-304,-350)):continue
         var gap:=absf(p.x-T.channel(p.y))
         if gap<2.6 or absf(p.x-T.path(p.y))<1.2 or p.distance_to(TOWN)<12. or p.distance_to(T.CIRCLE)<6.:continue
         var tree:=i<trees_here

@@ -210,9 +210,9 @@ func update(w:W,p:Vector2,look:Vector2,over:bool,dt:float,halted:bool)->void:
 # Chunk borders use the same vertex positions, including every second
 # metre along the farm seam. Beyond the watershed the pitch can widen.
 func skyline()->void:
-    var coords:=PackedInt32Array([-1152,-888,-648])
+    var coords:=PackedInt32Array([-1488,-1080,-744,-624])
     for i:int in range(-504,505,144):coords.append(i)
-    coords.append_array(PackedInt32Array([648,888,1152]))
+    coords.append_array(PackedInt32Array([624,744,1080,1488]))
     # These cuts are the actual edges of the farm insert in reserve space.
     for bound:int in [120,456]:
         coords.insert(coords.bsearch(bound),bound)
@@ -226,8 +226,8 @@ func skyline()->void:
     # surface used to be clipped to the moving window of scenery tiles.
     var river:=SurfaceTool.new()
     river.begin(Mesh.PRIMITIVE_TRIANGLES)
-    for i:int in 1661:
-        var z:=float(i-830)
+    for i:int in 2861:
+        var z:=float(i-1430)
         for side:float in [-1.,1.]:
             river.add_vertex(Vector3(R.T.channel(z)+side*2.45+R.ORIGIN.x,R.T.water_y(z)+R.DROP,z+R.ORIGIN.y))
         if i:
@@ -242,8 +242,8 @@ func skyline()->void:
     add_child(water)
 
 func landscape_chunk(a:Vector2i,b:Vector2i)->void:
-    var step_x:=2 if a.x>=-504 and b.x<=504 else 12
-    var step_z:=2 if a.y>=-504 and b.y<=504 else 12
+    var step_x:=2 if a.x>=-504 and b.x<=504 else (4 if a.x>=-744 and b.x<=744 else 12)
+    var step_z:=2 if a.y>=-504 and b.y<=504 else (4 if a.y>=-744 and b.y<=744 else 12)
     var cols:=1+floori(float(b.x-a.x)/step_x)
     var st:=SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)

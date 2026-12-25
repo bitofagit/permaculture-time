@@ -2,6 +2,8 @@ class_name WalkState
 extends RefCounted
 const Beck:=preload("res://sim/beck.gd")
 var story:=Beck.new()
+const Ings:=preload("res://sim/ings.gd")
+var ings:=Ings.new()
 
 func begin_story()->void:
     story.active=true
@@ -491,6 +493,7 @@ func snapshot() -> PackedByteArray:
     if holding.tasks or holding.rounds or holding.last_task:data["rota"]=holding.rota()
     if not holding.scans.is_empty():data["scans"]=holding.scans
     data["fold"]=2
+    data["ings"]=ings.pack()
     if garden.compost_used:data["compost"]=PackedInt32Array([garden.compost_year,garden.compost_used])
     data["booking"]=trade.booking.pack()
     data["web"]=garden.web.history
@@ -557,6 +560,13 @@ func restore(raw:PackedByteArray) -> void:
     if was_built:mark_yards(false)
     var all:Dictionary=bytes_to_var(raw)
     story=Beck.new()
+    ings=Ings.new()
+    if all.has("ings"):
+        var vale_data:Array=all.ings
+        ings.unpack(vale_data)
+    else:
+        var prior_day:int=all.walk.minute
+        ings.season=floori(prior_day/525600.)
     if all.has("beck"):
         var book:PackedInt64Array=all.beck
         story.restore(book)
@@ -665,6 +675,7 @@ func chores(t:int,minutes:int)->void:
         from_time=dawn
         var d:=floori(dawn/1440.)
         if story.active:trade.pennies=story.dawn(d,trade.pennies)
+        ings.next_crop(d)
         morning_round(dawn)
         var h:=holding
         h.slugs=mini(100,h.slugs+7)

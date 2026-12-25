@@ -1,0 +1,181 @@
+extends RefCounted
+## Parish coordinates, in metres. The new bottom is two linked places,
+## with the civic streets on the east bank and the farm to their west.
+enum {HORSE,QUAD,COMBINE,TRACTOR}
+const NAMES:Array[String]=["Bracken","Quad bike","Combine","Tractor"]
+const START:Array[Vector2]=[Vector2(-41,-310),Vector2(-28,-310),Vector2(-122,-341),Vector2(-137,-341)]
+const CENTRE:=Vector2(-90,-410)
+const ORIGIN:=Vector2(-138,-470)
+const COLS:=24
+const ROWS:=30
+const COUNT:=COLS*ROWS
+const ORCHARD:=Vector2(-219,-416)
+const GROUP:=Vector2(-215,-357)
+const PATCHES:Array[Vector2]=[Vector2(-209,-356),Vector2(-235,-349),Vector2(-253,-378),Vector2(-187,-392),Vector2(-241,-407),Vector2(-207,-419),Vector2(-183,-348),Vector2(-259,-425)]
+const PLACES:Array[String]=["Library steps","Station railings","Mill courtyard","School gate","Canal bench","Orchard green","Post office","Weavers’ row"]
+const REQUESTS:Array[String]=[
+    "Jo • Readers asked for herbs they can pick on the way home. Shall we put chives by the steps?",
+    "Mo • Commuters can water a trough while they wait. We’ve agreed on strawberries.",
+    "Nell • The mill throws shade all afternoon. We’ve a deep tub ready for mint.",
+    "Pip • The school wants to watch peas find their way up a trellis. Give me a hand?",
+    "Kit • This bench gets the afternoon sun. Shall we try thyme in the gravel bed?",
+    "Sal • The old apple has bare feet. Would you help tuck some wild garlic underneath?",
+    "Mabel • We’ve saved a bright spot for runner beans. I’ve brought the poles.",
+    "Idris • The neighbours fancy a barrel of cut-and-come-again salad leaves."
+]
+# Ramp centre at the foot, travel direction, run, rise and half width.
+# Keep approach, physics, visible planks and landing marks in one survey.
+const FEET:Array[Vector2]=[Vector2(-28,-330),Vector2(-96,-281),Vector2(-230,-376),Vector2(208,-436)]
+const DIR:Array[Vector2]=[Vector2.UP,Vector2.DOWN,Vector2.UP,Vector2.RIGHT]
+const LENGTH:Array[float]=[9.,10.,7.,10.]
+const RISE:Array[float]=[1.92,2.45,1.44,2.18]
+const WIDTH:Array[float]=[3.25,3.45,2.7,3.1]
+const RUNS:Array[String]=["Bale leap","Beck flight","Mill steps","Nine arches"]
+const VIADUCT:=Vector2(223,-436)
+const LOOP:Array[Vector2]=[Vector2(-28,-356),Vector2(-28,-461),Vector2(-68,-489),Vector2(-151,-480),Vector2(-154,-399),Vector2(-106,-329),Vector2(-96,-289),Vector2(-96,-252),Vector2(-81,-276),Vector2(-42,-300)]
+var parks:=PackedVector2Array(START)
+var headings:=PackedFloat32Array([0.,0.,0.,0.])
+var swaths:=PackedByteArray()
+var covered_on:=PackedInt32Array()
+var cut:=0
+var sown:=0
+var jumps:=0
+var best:=0
+var joined:=false
+var plots:=0
+var consent:=0
+var changes:=0
+var season:=0
+var humus:=18
+
+func _init()->void:
+    swaths.resize(COUNT)
+    covered_on.resize(COUNT)
+
+static func town(p:Vector2)->bool:
+    return p.x< -169. and p.x> -277. and p.y< -283. and p.y> -454.
+
+# The deed follows the field walls and the neck of land at the bridge.
+# Project the map focus onto the nearest rectangle of the holding.
+const DEED:Array[Rect2]=[Rect2(-132,-62,234,131),Rect2(-166,-255,170,195),Rect2(-106,-295,47,42),Rect2(-161,-501,153,211)]
+static func owns(p:Vector2)->bool:
+    for box:Rect2 in DEED:
+        if box.has_point(p):return true
+    return false
+
+static func within(p:Vector2)->Vector2:
+    var result:=Vector2.ZERO
+    var score:=INF
+    for box:Rect2 in DEED:
+        var q:=p.clamp(box.position,box.end-Vector2.ONE*.01)
+        var d:=p.distance_squared_to(q)
+        if d<score:
+            score=d
+            result=q
+    return result
+
+# Below the market the old river terrace opens onto a broad floodplain.
+# Bound the blend before reaching Low Beck on the east and keep the
+# village approach on the exact old bridgehead.
+static func terrace(p:Vector2,h:float)->float:
+    if p.y> -267. or p.y< -610. or p.x< -286. or p.x>403.:return h
+    var across:=smoothstep(-286.,-267.,p.x)*(1.-smoothstep(291.,403.,p.x))
+    var north:=lerpf(-302.,-267.,smoothstep(-192.,-140.,p.x))
+    var weight:=across*smoothstep(0.,36.,north-p.y)*smoothstep(-610.,-510.,p.y)
+    var undulation:=smoothstep(-12.,120.,p.x)*(.87*sin(p.x*.055)+1.44*cos(p.y*.049))
+    var plain:=-1.92+undulation+smoothstep(-22.,163.,p.x)*4.8
+    # Municipal square is on a slightly higher terrace than the fields.
+    plain+=smoothstep(163.,191.,-p.x)*1.32
+    return lerpf(h,plain,weight)
+
+static func clear_land(p:Vector2)->bool:
+    return (p.x> -272. and p.x< -8. and p.y< -296. and p.y> -506.) or (p.x> -32. and p.x<323. and p.y< -348. and p.y> -481.)
+
+static func cell(p:Vector2)->int:
+    var a:=Vector2i(((p-ORIGIN)*.25).floor())
+    if a.x<0 or a.y<0 or a.x>=COLS or a.y>=ROWS:return -1
+    return a.x+a.y*COLS
+
+static func centre(i:int)->Vector2:
+    return ORIGIN+Vector2(2.+4.*(i%COLS),2.+4.*floorf(float(i)/COLS))
+
+func work(kind:int,p:Vector2,dir:Vector2,day:int)->int:
+    var before:=cut
+    var offset:=2.9 if kind==COMBINE else -1.9
+    # Sample the swept bar. A cell can only be paid once per growing year.
+    for j:int in range(-3,4):
+        var i:=cell(p+dir*offset+dir.orthogonal()*j)
+        if i<0:continue
+        if kind==COMBINE and swaths[i]==0:
+            swaths[i]=1
+            cut+=1
+            changes+=1
+        elif kind==TRACTOR and swaths[i]==1:
+            swaths[i]=2
+            covered_on[i]=day
+            sown+=1
+            changes+=1
+    var rate:=1+floori(humus/45.)
+    return (floori(cut/20.)-floori(before/20.))*rate
+
+func quality(day:int)->int:
+    var settled:=0.
+    if sown:
+        for i:int in COUNT:
+            if swaths[i]==2:settled+=clampf((day-covered_on[i])/42.,0.,1.)
+    return mini(96,humus+roundi(34.*settled/COUNT))
+
+func next_crop(day:int)->void:
+    var year:=floori(day/365.)
+    if year<=season:return
+    # The co-op drills next year's wheat. Living roots improve the next
+    # crop, while repeatedly taking straw off the ground has a cost.
+    humus=clampi(quality(season*365+365)-roundi(6.*(cut-sown)/COUNT),9,96)
+    season=year
+    cut=0
+    sown=0
+    swaths.fill(0)
+    covered_on.fill(0)
+    changes+=1
+
+func count_plots()->int:
+    var total:=0
+    for i:int in PATCHES.size():total+=(plots>>i)&1
+    return total
+
+func pack()->Array:
+    return [parks,headings,swaths,covered_on,jumps,best,joined,plots,consent,season,humus]
+
+func unpack(a:Array)->void:
+    parks=a[0]
+    headings=a[1]
+    swaths=a[2]
+    covered_on=a[3]
+    jumps=a[4]
+    best=a[5]
+    joined=a[6]
+    plots=a[7]
+    consent=a[8]
+    season=a[9]
+    humus=a[10]
+    cut=swaths.count(1)+swaths.count(2)
+    sown=swaths.count(2)
+
+static func valid(data:Variant,low:Vector2,high:Vector2)->bool:
+    if not data is Array:return false
+    var a:Array=data
+    if a.size()!=11 or not a[0] is PackedVector2Array or not a[1] is PackedFloat32Array:return false
+    if not a[2] is PackedByteArray or not a[3] is PackedInt32Array:return false
+    var p:PackedVector2Array=a[0]
+    var y:PackedFloat32Array=a[1]
+    var slots:PackedByteArray=a[2]
+    var dates:PackedInt32Array=a[3]
+    if p.size()!=4 or y.size()!=4 or slots.size()!=COUNT or dates.size()!=COUNT:return false
+    for i:int in 4:
+        if not p[i].is_finite() or p[i]!=p[i].clamp(low,high) or not is_finite(y[i]):return false
+    for i:int in COUNT:
+        if slots[i]>2 or dates[i]<0:return false
+    if not a[6] is bool:return false
+    for i:int in [4,5,7,8,9,10]:
+        if not a[i] is int or a[i]<0:return false
+    return a[4]<16 and a[7]<256 and a[8]<256 and a[10]<=96
