@@ -6,9 +6,36 @@ const I:=preload("res://sim/ings.gd")
 const J:=preload("res://render_3d/joinery.gd")
 const Actor:=preload("res://render_3d/walker.gd")
 const PAINT:Array[String]=["295C59","A14D3F","405876","B47F33","577047","735065"]
-const SHOP:Array[String]=["READING ROOM","PYE & SON","THE SHUTTLE","SEED EXCHANGE","THE SCHOOL","WEST RIDING","BRASS BAND","THE POST","MILL STORES","TEA ROOMS","THE LOOM","THE STATION"]
+# Address order follows terrace() below. Empty shop fronts are people's
+# houses, with a small number plate and boxes of flowers by the windows.
+const SHOP:Array[String]=[
+    "SEED EXCHANGE","LIBRARY","TEA ROOMS","PYE’S BAKERY","THE SHUTTLE","OLD STATION",
+    "MOSSBECK SCHOOL","SCHOOL HALL","THE LOOM","MILL STORES","CLOCKMAKER",
+    "THE ORCHARD INN","","","","","","","POST OFFICE","WEST RIDING",
+    "MARKET HALL","CYCLE REPAIRS","BAND ROOM","THE CO-OP"]
 const STONE:Array[String]=["A48C74","877C68","AE987A","978777","9A836A"]
-const WALKERS:Array[Vector2]=[I.GROUP,Vector2(-204,-317),Vector2(-237,-354),Vector2(-194,-382),Vector2(-251,-424),Vector2(-210,-410),Vector2(-217,-371)]
+# Walk these circuits at ankle height, pausing at windows and stalls.
+# The mill jump stays clear. Different walking speeds let friends cross.
+const WALKS:Array[Array]=[
+    [I.GROUP],
+    [Vector2(-185,-354),Vector2(-199,-354),Vector2(-199,-357),Vector2(-199,-353),Vector2(-185,-351)],
+    [Vector2(-238,-354),Vector2(-236,-351),Vector2(-225,-351),Vector2(-217,-356),Vector2(-225,-353)],
+    [Vector2(-193,-385),Vector2(-189,-391),Vector2(-195,-398),Vector2(-193,-391)],
+    [Vector2(-253,-429),Vector2(-262,-429),Vector2(-262,-423),Vector2(-242,-423),Vector2(-241,-429)],
+    [Vector2(-210,-412),Vector2(-203,-412),Vector2(-203,-420),Vector2(-204,-421),Vector2(-204,-415)],
+    [Vector2(-221,-371),Vector2(-219,-375),Vector2(-205,-375),Vector2(-202,-380),Vector2(-219,-375)]]
+const PEOPLE:Array[String]=["Jo","Iris","Mo","Sid","June","Tariq","Kit"]
+const CHAT:Array[String]=["",
+    "My shift’s up at the club. Look for a red six on the bus stop, just past the tea rooms.",
+    "We take turns watering at the old station. Don’t let me forget the can this time.",
+    "Go round the back of the band room. They’re trying to match pans to lids at the chapel.",
+    "The little houses along Weavers’ Row all share that one apple press. Our turn on Sunday.",
+    "I took enough apples for a crumble. Left the windfalls with the blackbirds.",
+    "See that ramp by the mill? My dad says it’s for deliveries. I’ve seen him on it on a quad."]
+var at:Array[Vector2]=[]
+var next_stop:Array[int]=[]
+var linger:Array[float]=[]
+var hands:Array[MeshInstance3D]=[]
 var spans:Array[Rect2]=[]
 var tops:PackedFloat32Array=[]
 var bins:Dictionary={}
@@ -114,9 +141,21 @@ func terrace(p:Vector2,n:int,reverse:bool=false)->void:
             m.box(c+Vector3(0,.0,.13),Vector3(.07,1.68,.11),"E8C68A")
         m.box(o+Vector3(0,1.,3.88),Vector3(1.21,2.11,.1),"4B3426")
         m.box(o+Vector3(0,1.51,3.96),Vector3(.93,.84,.08),"627E7E")
-        m.box(o+Vector3(0,2.62,3.95),Vector3(7.91,.65,.23),front)
-        lettering(root,o+Vector3(0,2.62,4.08),SHOP[number%SHOP.size()])
-        if number%3!=1:
+        var title:=SHOP[number]
+        if title.is_empty():
+            m.box(o+Vector3(.94,1.6,3.94),Vector3(.44,.28,.08),"343B36")
+            lettering(root,o+Vector3(.94,1.6,3.99),str(number-11),.0054)
+            for s:float in [-1.,1.]:
+                var box:=o+Vector3(2.28*s,.63,4.08)
+                m.box(box,Vector3(2.62,.27,.41),"A95D3D")
+                for j:int in 9:
+                    var base:=box+Vector3((j-4)*.27,.1,0)
+                    m.cone(base,base+Vector3.UP*.31,.2,.082,"668043")
+                    m.rod(base+Vector3.UP*.29,base+Vector3.UP*.39,.105,str(["F4C53F","DC554A","EFE6CC"][j%3]),6)
+        else:
+            m.box(o+Vector3(0,2.62,3.95),Vector3(7.91,.65,.23),front)
+            lettering(root,o+Vector3(0,2.62,4.08),title)
+        if number%3!=1 and not title.is_empty():
             for j:int in 15:
                 var a:=o+Vector3(-3.5+j*.5,2.27,4.)
                 m.prism(a,a+Vector3(0,-.32,1.18),Vector3.RIGHT*.25,Vector3.UP*.047,front if j%2 else "EDD193")
@@ -131,6 +170,8 @@ func terrace(p:Vector2,n:int,reverse:bool=false)->void:
         if i==0:
             for step:int in 5:
                 var at:=Vector3(x-5.33,0.,4.2-step*1.65)
+                # End of the row by the bus. Tuck the steps along its back.
+                if p.x==-187.5:at=Vector3(x+step*1.65,0.,-5.15)
                 var top:=(h+.18)*(step+1)/5.6
                 var world:=root.to_global(at)
                 add_slab(Vector2(world.x,world.z),Vector2(2.29,1.56),root.position.y+top)
@@ -190,7 +231,7 @@ func ramp(i:int)->void:
                 m.box(foot-Vector3.UP*(.14+depth*.5),Vector3(w*.58,depth,1.83),"D2A045")
                 for sign_x:float in [-1.,1.]:m.box(foot+Vector3(.42*sign_x,-.14-depth*.5,0),Vector3(.075,depth+.01,1.86),"856438")
     for side:float in [-1.,1.]:
-        for j:int in 4:
+        for j:int in (1 if i==2 else 4):
             var q:=pos+d*(len_m-2.-j*7.)+right*side*(w+.45)
             var foot:=V.point(q)
             m.rod(foot,foot+Vector3.UP*2.9,.047,"8A643E",6)
@@ -233,6 +274,7 @@ func arches()->void:
 func build()->void:
     name="Mossbeck and the Ings"
     rng.seed=461
+    add_slab(I.Road.CLUB,Vector2(13.,7.4),V.height(I.Road.CLUB.x,I.Road.CLUB.y)+5.5)
     add_child(caps)
     add_child(crop)
     crop.build()
@@ -242,35 +284,38 @@ func build()->void:
     crossing()
     arches()
     for i:int in I.FEET.size():ramp(i)
-    terrace(Vector2(-207,-365),3)
+    terrace(Vector2(-207.5,-365),3)
     terrace(Vector2(-250,-362),3)
     terrace(Vector2(-189,-407),2)
-    terrace(Vector2(-248,-403),3,true)
+    terrace(Vector2(-248,-399),3,true)
     terrace(Vector2(-202,-436),4)
     terrace(Vector2(-247,-436),3)
-    terrace(Vector2(-193,-337),2,true)
+    terrace(Vector2(-193,-339),2,true)
     terrace(Vector2(-248,-339),2,true)
-    terrace(Vector2(-188,-377),2,true)
+    terrace(Vector2(-187.5,-365),2,true)
     for i:int in I.PATCHES.size():bed(I.PATCHES[i],i)
-    for i:int in WALKERS.size():
+    for i:int in WALKS.size():
+        at.append(WALKS[i][0])
+        next_stop.append(1 if i else 0)
+        linger.append(0.)
         var person:=Actor.new()
         add_child(person)
         person.setup(i%2==0)
         var guest:int=[6,1,2,5,0,4,2][i]
         chapel.dress(person,guest)
         villagers.append(person)
-    var marker:=J.new()
-    for side:float in [-1.,1.]:marker.box(Vector3(side*2.25,1.8,0.),Vector3(.16,3.6,.16),"665037")
-    marker.box(Vector3(0,3.47,0),Vector3(4.9,.69,.21),"225B47")
-    var sign_node:=mesh_for(marker,self,V.point(I.GROUP+Vector2(0,-1.4)))
-    lettering(sign_node,Vector3(0,3.48,.15),"INCREDIBLE EDIBLE",.0103)
+    market()
+    for stop:Vector2 in I.Road.STOPS:
+        add_slab(stop-Vector2(1.,0),Vector2(.74,4.56),V.point(stop).y+.55)
     var street:=J.new()
-    for j:int in 6:
-        for x:float in [-267.,-224.,-174.]:
-            var base:=V.point(Vector2(x,-342.-j*15.))
+    for z:float in [-345.,-362.,-380.,-403.,-420.]:
+        for x:float in [-263.5,-224.,-171.]:
+            var base:=V.point(Vector2(x,z))
             street.rod(base,base+Vector3.UP*3.19,.087,"364947",7)
             street.box(base+Vector3.UP*3.31,Vector3(.4,.57,.4),"FAD692")
             street.cone(base+Vector3.UP*3.6,base+Vector3.UP*3.94,.42,.065,"33504C",5)
+    fingerpost(Vector2(-236,-319),["CLOCK MILL   /   SOUTH","MARKET   /   FOOTPATH"])
+    fingerpost(Vector2(-224,-347),["←  OLD STATION","LIBRARY   /   TEA   →"])
     var tower:=V.point(Vector2(-261,-389))
     street.box(tower+Vector3.UP*6.89,Vector3(6.2,14.,6.2),"986B4C")
     street.cone(tower+Vector3.UP*14.,tower+Vector3.UP*18.8,4.92,.31,"46505A",4)
@@ -279,30 +324,118 @@ func build()->void:
         var normal:=Vector3.BACK.rotated(Vector3.UP,j*PI*.5)
         var face:=tower+normal*3.19+Vector3.UP*11.4
         street.rod(face,face+normal*.13,1.74,"F8E3B3",20)
-        street.beam(face+normal*.19,face+normal*.19+Vector3.UP*1.28,.16,"323639")
-        street.beam(face+normal*.19,face+normal*.19+normal.cross(Vector3.UP)*.82,.18,"323639")
+        for k:int in 12:
+            var radial:=Vector3.UP.rotated(normal,k*PI/6.)
+            street.beam(face+normal*.15+radial*1.33,face+normal*.15+radial*1.58,.085,"433525")
+        for k:int in 2:
+            var hand:=J.new()
+            hand.beam(Vector3.ZERO,Vector3.UP*(1.23 if k else .83),.132 if k else .18,"2E3537")
+            hands.append(mesh_for(hand,self,face+normal*(.22+k*.05)))
     mesh_for(street,self).name="Clock square"
 
-func refresh(book:I,day:int,dt:float)->void:
+func refresh(book:I,day:int,dt:float,minute:float=0.)->void:
     t+=dt
     if last_plots!=book.plots:
         last_plots=book.plots
         for i:int in beds.size():beds[i].visible=bool(last_plots&(1<<i))
+    # Absolute farm time makes all four clock faces work in reverse too.
+    for j:int in 4:
+        var normal:=Vector3.BACK.rotated(Vector3.UP,j*PI*.5)
+        hands[j*2].quaternion=Quaternion(normal,-TAU*fmod(minute,720.)/720.)
+        hands[j*2+1].quaternion=Quaternion(normal,-TAU*fmod(minute,60.)/60.)
     for i:int in villagers.size():
-        var p:=WALKERS[i]
-        var v:=Vector2.ZERO
-        if i:
-            p.x+=3.4*sin(t*.43+i)
-            v.x=1.46*cos(t*.43+i)
-        villagers[i].move_to(p,v,dt)
-        if not i:villagers[i].rotation.y=PI
+        var person:=villagers[i]
+        person.visible=i==0 or (fmod(minute,1440.)>=365.+13.*i and fmod(minute,1440.)<1300.-17.*i)
+        if not person.visible:continue
+        var old:=at[i]
+        if i!=0 and linger[i]<=0.:
+            var goal:Vector2=WALKS[i][next_stop[i]]
+            at[i]=old.move_toward(goal,dt*(1.18+.083*i))
+            if at[i]==goal:
+                linger[i]=2.+fmod(2.*i+next_stop[i],4.)
+                next_stop[i]=(next_stop[i]+1)%WALKS[i].size()
+        else:linger[i]-=dt
+        person.move_to(at[i],(at[i]-old)/maxf(.001,dt),dt)
+        if i==0:person.rotation.y=PI
+        if linger[i]>1.:
+            person.arms[1].rotation.x=1.35+.18*sin(t*5.+i)
+            person.head.rotation.y=.41
     crop.restate(book,day)
+
+func market()->void:
+    var m:=J.new()
+    var site:=I.GROUP+Vector2(0,-1.58)
+    for s:float in [-1.,1.]:
+        m.box(Vector3(s*2.97,1.44,0.),Vector3(.14,2.96,.14),"6E5038")
+    for j:int in 21:
+        var a:=Vector3((j-10)*.32,2.96,0)
+        var stripe:="30614B" if j%2 else "F6DC9E"
+        for side:float in [-1.,1.]:
+            var b:=a+Vector3(0,-.46,side*1.06)
+            m.prism(a,b,Vector3.RIGHT*.16,Vector3.UP*.046,stripe)
+            m.box(b-Vector3.UP*.12,Vector3(.32,.26,.07),stripe)
+    m.box(Vector3(0,2.92,.94),Vector3(6.7,.72,.17),"225B47")
+    for y:float in [2.59,3.25]:m.box(Vector3(0,y,1.04),Vector3(6.67,.052,.05),"E7AF5B")
+    var stall:=mesh_for(m,self,V.point(site))
+    lettering(stall,Vector3(0,2.92,1.05),I.GROUP_NAME.to_upper(),.0097)
+    var goods:=J.new()
+    for s:float in [-1.,1.]:
+        var base:=site+Vector2(s*1.91,.9)
+        var pos:=V.point(base)
+        add_slab(base,Vector2(1.94,.94),pos.y+1.)
+        goods.box(pos+Vector3.UP*.39,Vector3(1.94,.8,.94),"906037")
+        for j:int in 4:
+            goods.box(pos+Vector3(0,.17+j*.193,.47),Vector3(1.95,.058,.034),"C49252")
+        for j:int in 2:
+            var crate:=pos+Vector3((j-.5)*.96,.88,0.)
+            goods.box(crate,Vector3(.91,.24,.89),"C28D55")
+            for k:int in 9:
+                var a:=crate+Vector3((k%3-1)*.266,.113,(floorf(k/3.)-1.)*.26)
+                var b:=a+Vector3(.03*sin(k),.15+.049*cos(k),0)
+                goods.cone(a,b,.156,.125,str(["CF4531","8DA13A","DF8B2F","829144"][j+int(s>0)*2]),7)
+                goods.rod(b,b+Vector3(.06,.086,.01),.031,"45643B",5)
+    mesh_for(goods,self).name="Help yourself"
+    # A couple of tea tables leave a clear strip between the counter
+    # and the bus. Their collision matches the height of the tabletops.
+    var cafe:=J.new()
+    for s:float in [-1.,1.]:
+        var foot:=I.BREW+Vector2(2.34*s,1.5)
+        var a:=V.point(foot)
+        cafe.rod(a-Vector3.UP*.08,a+Vector3.UP*.82,.085,"293D3A")
+        cafe.rod(a+Vector3.UP*.81,a+Vector3.UP*.91,.69,"985632",12)
+        add_slab(foot,Vector2(1.16,1.16),a.y+.93)
+        for j:float in [-1.,1.]:
+            var b:=a+Vector3(.29*j,.91,0)
+            cafe.rod(b,b+Vector3.UP*.021,.172,"E6DFCA")
+            cafe.cone(b,b+Vector3.UP*.172,.079,.11,"FDF0D4")
+            cafe.rod(b+Vector3.UP*.172,b+Vector3.UP*.18,.084,"B3743D")
+            var stool:=a+Vector3(.97*j,0,0)
+            cafe.rod(stool,stool+Vector3.UP*.49,.082,"373F38")
+            cafe.rod(stool+Vector3.UP*.49,stool+Vector3.UP*.54,.29,"A97354")
+    mesh_for(cafe,self).name="Tea for two"
+    fingerpost(Vector2(-191,-348),["←  LIBRARY    /    MARKET","MOOR END   •   BUS 6  →"])
+    fingerpost(Vector2(-222,-379),["←  CLOCK MILL","CHAPEL   /   LID SWAP  →"])
+
+func fingerpost(p:Vector2,words:Array[String])->void:
+    var m:=J.new()
+    m.rod(Vector3.DOWN*.17,Vector3.UP*3.13,.093,"233D34")
+    for y:float in [2.73,2.19]:m.box(Vector3(0,y,0),Vector3(4.24,.5,.16),"25483F")
+    var post:=mesh_for(m,self,V.point(p))
+    for i:int in words.size():
+        var h:=2.73-.54*i
+        for face:float in [-1.,1.]:
+            var node:=Node3D.new()
+            post.add_child(node)
+            node.rotation.y=PI if face<0. else 0.
+            var line:=words[i]
+            if face<0.:line=line.replace("←","~").replace("→","←").replace("~","→")
+            lettering(node,Vector3(0,h,.095),line,.0069)
 
 func green()->void:
     # Leave the middle and the mill jump's run-out open for play.
     var m:=J.new()
     for i:int in 5:
-        var centre:=I.ORCHARD+Vector2.from_angle(i*1.28)*8.1
+        var centre:=I.ORCHARD+Vector2.from_angle(i*1.28)*7.35
         var a:=V.point(centre)
         if i in [0,3]:
             m.box(a+Vector3.UP*.52,Vector3(2.85,.16,.76),"9C653E")

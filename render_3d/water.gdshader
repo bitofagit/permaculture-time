@@ -20,6 +20,9 @@ float noise(vec2 p){
   vec2 a=floor(p),b=fract(p); b=b*b*(3.-2.*b);
   return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),mix(hash(a+vec2(0,1)),hash(a+vec2(1)),b.x),b.y);
 }
+// A vertex is a corner of a triangle. Lift these corners to the water level.
+// surface.gd writes one measurement per square metre. The extra half cell
+// aims at the centre of each pixel in that little map of the garden.
 void vertex(){
   grid=(VERTEX.xz+40.5)/81.;
   VERTEX.y+=textureLod(parcels,grid,0.).g;
@@ -34,6 +37,9 @@ void fragment(){
   float surveyed=smoothstep(.0,.28,edit.r);
   if(layer==3 && lens>.5 && max(abs(wp.x-cut.x),abs(wp.z-cut.y))<6.99)discard;
   if(lens>.52 && (surveyed<.15 || layer>1))discard;
+  // Each pixel reads the map sent by surface.gd. Red holds depth scaled
+  // so 1.0 means 1.6 metres. Blue tells us how much is moving. Fading the
+  // current in deeper pools helps the eye tell a stream from a pond.
   float sheet=layers.r*1.6;
   float flow=layers.b;
   vec2 p=wp.xz;
@@ -56,6 +62,8 @@ void fragment(){
   vec2 cell=p*1.85;
   float seed=hash(floor(cell));
   float age=fract(farm_time*1.4+seed*7.);
+  // Each raindrop leaves a widening ring that fades with age. This only
+  // paints the surface. sim/rain_field.gd accounts for the actual rain.
   float ring=abs(length(fract(cell)-.5)-.45*age);
   float ripple=(1.-smoothstep(.003,.033,ring))*(1.-age)*storm*step(.44,seed);
   float fresnel=pow(1.-max(0.,dot(VIEW,NORMAL)),2.);

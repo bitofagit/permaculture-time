@@ -111,6 +111,8 @@ func grip_height(p:Vector2) -> float:
     # of a person hanging alongside the trunk, even on the shortest trees.
     return maxf(2.1,crown_height[p]*trees[p].scale.y-1.74)
 
+## Refresh established crowns when the farm date changes. sim/tree_age.gd computes the
+## size from the original age so a rewind can make the tree small again.
 func age_trees(w:Walk,minute:int) -> void:
     var day:=floori(minute/1440.)
     if day==last_tree_day:return
@@ -257,11 +259,20 @@ func make_walls() -> void:
         colors.append(Color("524737").lerp(Color("c6b48e"),rnd.randf()).srgb_to_linear())
     stones_group=instances(pebbles,stones,colors)
 
-func clear_position(p:Vector2) -> bool:
-    if V.blocked(p):return false
+# The old courtyard reserved just one whole grid cell for the two
+# neighbours. Keep that exact mask for save validation, independently
+# of where either actor starts today. Live movement uses lane_walkers.
+const DELIVERY_TILE:=Vector2(-2,25)
+func clear_position(p:Vector2,saved_layout:bool=false) -> bool:
+    if saved_layout and p==DELIVERY_TILE:return false
+    if V.blocked(p,true,not saved_layout):return false
     if Steps.at(p) not in [Steps.NONE,Steps.SHED,Steps.HOUSE]:return false
-    return open_air(p)
+    return open_air(p,false)
 
+# Never let a passer-by change the saved navigation mask. Only live foot
+# and wheel collision follows the moving neighbours.
+var lane_walkers:=PackedVector2Array([V.MABEL,V.KIT])
+var traffic_clear:Callable
 var outer_clear:Callable
 var outer_lip:Callable
 
@@ -271,14 +282,21 @@ func hold_at(p:Vector2)->Vector3:
     return ledge
 
 func can_walk(p:Vector2)->bool:
+    if traffic_clear.is_valid() and not traffic_clear.call(p):return false
     if V.Reach.plot(p):return open_air(p)
     return outer_clear.is_valid() and (outer_clear.call(p,.29)==true)
 
-func open_air(p:Vector2) -> bool:
+## Can the farmer stand here now? A moving visitor can block the way for a moment.
+## Keep them out of the permanent map used to plan routes.
+func open_air(p:Vector2,moving:bool=true) -> bool:
     if not V.Reach.plot(p):return false
     # Foot movement and mantle probes both call open_air, while the path
     # planner calls clear_position. Neither may cut through the loading bay.
-    if p.y>24. and V.blocked(p):return false
+    if p.y>24.:
+        if V.blocked(p,true,false):return false
+        if moving:
+            for person:Vector2 in lane_walkers:
+                if person.distance_squared_to(p)<.25:return false
     for c:Vector3 in solids:
         if p.distance_squared_to(Vector2(c.x,c.y))<c.z*c.z and not cleared_by.removed(Vector2(c.x,c.y)):return false
     return true

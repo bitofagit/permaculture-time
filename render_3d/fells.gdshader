@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://render_3d/soil_contact.gdshaderinc"
 render_mode cull_disabled;
 uniform vec4 season; // autumn, winter, spring, settled snow on the farm
 uniform float rime;
@@ -6,7 +7,13 @@ uniform vec4 growth;
 varying vec3 point;
 varying float slope;
 
+uniform sampler2D drives : filter_linear, repeat_disable;
+uniform sampler2D street_plan : filter_linear, repeat_disable;
+uniform sampler2D moor_road : filter_linear, repeat_disable;
+uniform float dry_links = 0.;
+uniform sampler2D links : filter_linear, repeat_disable;
 uniform vec4 recovery;
+uniform sampler2D nursing : filter_linear, repeat_disable;
 uniform sampler2D wheat : filter_linear, repeat_disable;
 float hash(vec2 p){
   vec3 q=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
@@ -18,6 +25,7 @@ float noise(vec2 p){
   return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),mix(hash(a+vec2(0,1)),hash(a+vec2(1)),b.x),b.y);
 }
 void vertex(){
+    VERTEX.y-=.046*rut(VERTEX.xz);
     point=VERTEX;
     slope=abs(NORMAL.y);
 }
@@ -49,7 +57,7 @@ void fragment(){
     tint=mix(tint,vec3(.16,.128,.093)*(.65+fleck),1.-smoothstep(.45,.76,slope+.14*rough));
     float d=5000.;
     if(x< -39. && x> -106.)d=abs(z-mix(28.26,28.,smoothstep(40.,50.,-x))-3.*sin(max(-x-73.,0.)*.12));
-    if(x>39.)d=min(d,abs(z-28.62-.95*sin((x-9.)*.19)-10.*smoothstep(41.,98.,x))+.21*max(x-89.,0.));
+    if(x>39.)d=min(d,abs(z-28.62-.95*sin((x-9.)*.19)-10.*smoothstep(41.,98.,x))+.28*max(x-124.,0.));
     if(z>12. && z<28.)d=min(d,abs(x+106.+3.*(1.-smoothstep(12.,22.,z))));
     d=min(d,length((p-vec2(-109.,12.))*vec2(.61,1.))-.25);
     if(z> -254. && z<29.)d=min(d,abs(x-mix(-81.,-45.,smoothstep(-70.,-27.,z))));
@@ -90,29 +98,14 @@ void fragment(){
             tint=mix(tint,vec3(.135,.31,.049),states.g);
             tint*=.79+.38*fleck+.083*sin(x*5.);
         }
-        if(z< -297. && z> -452. && x< -171. && x> -275.){
-            float st=min(abs(x+230.),abs(x+176.));
-            st=min(st,min(abs(z+425.),abs(z+381.)));
-            st=min(st,min(abs(z+350.),abs(x+267.)));
-            st=min(st,min(abs(z+325.),abs(x+198.)));
-            vec2 block=p*vec2(1.48,2.56);
-            block.x+=.46*mod(floor(block.y),2.);
-            float joint=step(.085,min(fract(block.x),fract(block.y)));
-            vec3 stone=vec3(.26,.23,.184)*(.65+.18*joint+.34*rough);
-            tint=mix(tint,stone,1.-smoothstep(3.8,4.5,st));
-        }
         float way=400.;
         if(z> -330.)way=min(way,abs(x+81.));
         if(x< -26. && x> -155.)way=min(way,min(abs(z+310.),abs(z+489.)));
         if(z< -314. && z> -490.)way=min(way,min(abs(x+154.),abs(x+28.)));
         if(z> -341. && z< -254.)way=min(way,abs(x+96.));
         if(x< -25. && x> -178.)way=min(way,abs(z+330.));
-        if(x> -35. && x<313.){
-            way=min(way,abs(z+436.-8.*sin(max(0.,x-253.)*.043)));
-            way=min(way,abs(z+391.-9.*sin(x*.026)));
-        }
-        if(x> -181. && x< -152.)way=min(way,abs(z+425.));
-        if(z< -382. && z> -430.)way=min(way,abs(x-311.));
+        if(z< -366. && z> -454. && x> -184. && x<308.)
+            way=min(way,texture(drives,(p-vec2(-184.,-454.))/vec2(492.,88.)).r*6.);
         d=min(d,way*.67);
     }
     // Footpaths continue over the dale and up to the village square.
@@ -126,6 +119,17 @@ void fragment(){
     float trail=-smoothstep(-28.,36.,-fell.y)*31.+2.7*sin(fell.y*.104);
     d=min(d,abs(fell.x-trail)+.43);
     d=min(d,max(0.,length(fell-vec2(108.,56.))-8.6));
+    // Off the old reserve walk, one branch goes to Gran and the
+    // narrower one continues to the young birches.
+    if(x< -301. && x> -336.)d=min(d,abs(z+323.)+.22);
+    if(z< -322. && z> -351.)d=min(d,abs(x+335.)+.44);
+    if(z< -322. && z> -327.)d=min(d,abs(x+324.)+.16);
+    if(x>23. && x<285. && z> -437. && z< -416.){
+        float drive=min(abs(x-36.),min(abs(x-73.),abs(x-112.)));
+        drive=min(drive,min(abs(x-152.),abs(x-188.)));
+        if(z< -417.)d=min(d,drive*.91);
+        if(z> -431.)d=min(d,abs(x-270.)*.91);
+    }
     d+=.13*sin(x*1.35)+.13*(rough-.5);
   float path=1.-smoothstep(.97,1.67,d+.47*(rough-.5)+.23*(grit-.5));
   float ruts=1.-smoothstep(.077,.29,abs(d-.755)+.105*(fleck-.5));
@@ -133,14 +137,80 @@ void fragment(){
   vec3 gravel=mix(vec3(.143,.085,.045),vec3(.454,.303,.157),fleck);
   vec3 track=mix(gravel,base,crown*(.64+.35*rough));
   track=mix(track,vec3(.164,.096,.049)*(.58+.8*grit),ruts*(.58+.37*rough));
+  // One texel per outfield parcel. Feather a cut into the existing
+  // furrows before applying the winter, mud and path passes.
+  if(x> -166. && x<102. && z> -502. && z<70.){
+    vec2 sample_pos=(p-vec2(-166.,-502.)+vec2(fleck-.5,rough-.5)*.36)/vec2(268.,572.);
+    vec2 care=texture(nursing,sample_pos).rg;
+    tint=mix(tint,vec3(.077,.038,.012)*(.7+fleck),smoothstep(.06,.65,care.r)*.84);
+    tint=mix(tint,vec3(.093,.29,.049)*(.57+.87*fleck),smoothstep(.08,.67,care.g)*.89);
+  }
   tint=mix(tint,track,path);
+  // Keep alleys and the old market square walkable right to the door.
+  // Dark narrow setts for cart traffic, larger flags for the pavements.
+  if(z< -296. && z> -446. && x< -168. && x> -275.){
+      // The signed distance to each kerb comes from sim/streets.gd.
+      float street=6.*texture(street_plan,(p-vec2(-280.,-450.))/vec2(120.,160.)).r;
+      float edge=street;
+      // The chapel, school, clock mill and terraces each face a court.
+      edge=min(edge,max(abs(x+220.)-39.,abs(z+352.)-9.));
+      edge=min(edge,max(abs(x+218.)-40.,abs(z+374.)-5.));
+      edge=min(edge,max(abs(x+198.)-14.,abs(z+390.)-7.));
+      edge=min(edge,max(abs(x+246.)-14.,abs(z+405.)-3.));
+      edge=min(edge,max(abs(x+220.)-36.,abs(z+429.)-3.));
+      edge=min(edge,max(abs(x+197.)-6.,abs(z+416.)-4.));
+      edge=min(edge,max(abs(x+244.)-9.,abs(z+385.)-3.));
+      float way=1.-smoothstep(3.0,3.14,street);
+      float flags=1.-smoothstep(4.66,5.05,edge+.18*rough);
+      vec2 stones=p*mix(vec2(.92,1.52),vec2(2.12,3.72),way);
+      stones.x+=.5*mod(floor(stones.y),2.);
+      float joint=smoothstep(.012,.085,min(fract(stones.x),fract(stones.y)));
+      float lip=1.-smoothstep(.07,.13,abs(street-3.19));
+      vec3 paving=mix(vec3(.304,.251,.192),vec3(.155,.141,.122),way);
+      paving*=.43+.23*joint+.13*rough+.32*hash(floor(stones))+.22*fleck;
+      tint=mix(tint,paving+vec3(.12,.096,.065)*lip,flags);
+      path=max(path,flags);
+  }
+  // Moor End shares the fell surface, including snow, rain and tread.
+  if(x>96. && x<298. && z> -152. && z<64.){
+      vec3 cut=texture(links,(p-vec2(64.,-168.)+.44*vec2(rough-.5,fleck-.5))/256.).rgb;
+      // Moor End waters the short turf. Tall grass outside the sprinklers
+      // turns tawny with the local rain deficit. Feather the estate edge.
+      float edge_dist=min(min(x-102.,298.-x),min(z+152.,64.-z));
+      vec3 straw=vec3(.46,.303,.098)*(.53+.5*fleck+.32*rough);
+      tint=mix(tint,straw,dry_links*.92*smoothstep(0.,13.,edge_dist));
+      float stripe=smoothstep(-.15,.15,sin(.65*x+.35*z));
+      vec3 grass=mix(vec3(.065,.224,.059),vec3(.114,.304,.081),stripe);
+      tint=mix(tint,grass*(.73+.43*fleck+.18*broad),cut.r);
+      tint=mix(tint,vec3(.207,.41,.109)*(.81+.32*rough),cut.g);
+      tint=mix(tint,vec3(.68,.49,.245)*(.65+.65*fleck),cut.b);
+  }
 
+    // A continuous rolled lane across both countryside meshes. The
+    // gravel shoulder frays away into grass, without a separate decal.
+    if(z<43. && z> -365. && x> -184. && x<208.){
+        vec3 road=texture(moor_road,(p-vec2(-288.,-464.)+.18*vec2(fleck,rough))/512.).rgb;
+        vec3 chip=vec3(.129,.128,.117)*(.7+.57*fleck);
+        vec3 verge=mix(vec3(.29,.207,.127),chip,smoothstep(.34,.69,road.r));
+        tint=mix(tint,verge,road.r);
+        tint=mix(tint,vec3(.35,.28,.156)*(.66+fleck*.72),road.g*.86);
+        tint=mix(tint,vec3(.21,.18,.15)*(.66+fleck*.61),road.b);
+        path=max(path,max(road.r,road.b));
+    }
     tint*=mix(vec3(1.),vec3(1.33,.89,.74),season.x);
     tint*=vec3(1.,1.+.17*season.z,1.);
     tint=mix(tint,vec3(.188,.16,.11)*(.75+fleck*.45),season.y*.42);
     snow=max(winter,clamp(season.w*(1.23-.44*rough)+rime*.24*fleck,0.,1.));
     snow*=mix(.23,1.,smoothstep(.59,.91,slope+.18*crag+.055*drift))*(1.-path*.38);
     vec3 powder=mix(vec3(.59,.72,.85),vec3(.92,.96,1.),broad*.64+fleck*.36);
-    ALBEDO=mix(tint,powder,snow);
-    ROUGHNESS=1.;
+    float track_depth=rut(p);
+    float tread=smoothstep(.043,.295,abs(track_depth)*(1.+(fleck-.5)*.49));
+    float bottom=smoothstep(.13,.69,track_depth);
+    vec3 clay=mix(vec3(.117,.057,.021),vec3(.34,.173,.072),fleck);
+    clay*=1.-.51*rain_film+.36*step(track_depth,0.);
+    tint*=1.-.22*rain_film;
+    ALBEDO=mix(mix(tint,powder,snow),clay,tread*.94);
+    NORMAL=normalize(NORMAL-vec3(dFdx(track_depth),dFdy(track_depth),0.)*1.42);
+    ROUGHNESS=mix(.96,.16,bottom*rain_film);
+    SPECULAR=.33+.42*bottom*rain_film;
 }

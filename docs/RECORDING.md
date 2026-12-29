@@ -2,6 +2,12 @@
 
 There are 390 cues here. The 38 marked **Connected** have a trigger in 0.2.45. **Planned** is a wish list for later. The 1541 numbered takes include alternatives. One good take per connected cue is plenty for a first pass.
 
+## Record your footsteps
+
+In 0.2.55 you can also replace the built-in boot sound. This is separate from the original cue checklist. Record one soft step or mouth sound per take. Trim each to 25–600 ms. Use 48 kHz, mono, 16-bit PCM WAV. Name the first file `boot_step_01.wav` and put it in `overrides/sfx` next to the app. The editor uses `user://overrides/sfx`.
+
+Restart and try walking in **Settings → Footsteps → Soft**. Add takes through `boot_step_08.wav` for variety. The game plays them in number order, skips gaps and preserves their original pitch. Remove the files and restart to use the built-in step again. **Faint** and **Off** work with either source.
+
 ## First session at the fold
 
 Start with the six connected handler calls, one low ewe, the single alert bark and a small paw shuffle. Add the two halves of the creaky gate. Give each call a quiet version and one that carries across a field. Leave a little air at both ends. The call that sounds like “kimbay” is **Come-bye**. We use it for a clockwise cast and **Away to me** for the other flank. [Logan Whistles command guide](https://www.thebordercollie.co.uk/pages/sheepdog-whistle-commands/1000)

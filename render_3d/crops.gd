@@ -22,6 +22,8 @@ var seeds:Array[MeshInstance3D]=[]
 # identifying features in leaf so a player can study them in any season.
 var nursery:=ShaderMaterial.new()
 
+## Use the catalogue ID to locate the 3D file. A broad_bean entry needs
+## art/crops/broad_bean.glb. The player-facing name can change independently.
 static func model(kind:int,field:ShaderMaterial=null) -> Node3D:
     var entry:=G.cards[kind]
     var packed:=load("res://art/crops/"+entry.id+".glb") as PackedScene
@@ -49,6 +51,9 @@ func _ready() -> void:
     add_child(trail)
     add_child(preview)
 
+## Match visible plants to the current garden, including after harvest and rewind.
+## Garden entry zero is the existing apple, so the first extra model represents garden
+## entry one.
 func tend(w:W) -> void:
     var g:=w.garden
     tend_ivy(g)
@@ -72,7 +77,7 @@ func tend(w:W) -> void:
             else:plant=model(k,nursery)
             models[i-1]=plant
             add_child(plant)
-        plant.position=V.point(p,w.water.offset(p)-.008)
+        plant.position=V.point(p,w.water.offset(p)+g.flora.lift(p,w.minute)-.008)
         plant.rotation=Vector3(0.,p.x*4.+p.y,0.)
         var phase:=g.stage(i)
         var h:=g.card(i).height

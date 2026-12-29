@@ -1,5 +1,5 @@
 # A walk through Mossbeck
-## Permaculture Time 0.2.49
+## Permaculture Time 0.2.52
 
 **Pick Walking map** on the HUD, or open the Farm book with F10 and use Walking map beside the title. On a pad, use Select → Journal → Farm book. Pick a place to see the direction and distance from your boots. Pick it again to put the compass away. The arrow points straight at the destination, so use the paths and bridges to get there.
 

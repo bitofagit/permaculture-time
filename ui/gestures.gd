@@ -16,6 +16,7 @@ func leave_window() -> void:
     hud.holding_click=false
     if hud.visit:hud.visit.stop_scan()
     hud.scan_down=false
+    if survey_map.visible:survey_map.cancel_drag()
     if away or closing:return
     end_growth()
     hud.slider=-1
@@ -24,7 +25,7 @@ func leave_window() -> void:
     release_pointer()
     if captured or checking:return
     away=true
-    if hud.menu=="" and not cam.overhead() and not cam.free_pointer and not clock.confirm:
+    if not survey_map.visible and hud.menu=="" and not cam.overhead() and not cam.free_pointer and not clock.confirm:
         hud.menu="Walk"
 
 func return_to_window() -> void:
@@ -33,11 +34,12 @@ func return_to_window() -> void:
     # macOS may activate the window without forwarding the mouse-down.
     # Resume on focus itself and consume either half of an activation click.
     activation_frame=Engine.get_process_frames()+1
-    if hud.menu=="Walk" and not cam.overhead() and not cam.free_pointer and not clock.confirm:
+    if not survey_map.visible and hud.menu=="Walk" and not cam.overhead() and not cam.free_pointer and not clock.confirm:
         command("close")
     sync_pointer()
 
 func looking() -> bool:
+    if survey_map.visible:return false
     if hud.visit:return hud.surveying() and not away and not closing and not checking
     if hud.menu in ["District","Riding","Chase"]:return not away and not closing and not checking
     if hud.menu=="Valley":return not away and not hud.ramble.journal and not closing and not checking
@@ -53,6 +55,8 @@ func release_pointer() -> void:
     owns_mouse=false
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
+## Choose whether the mouse moves the view or points at the HUD. Recheck on a focus
+## change so returning from another window does not trap the pointer.
 func sync_pointer() -> void:
     if not looking():
         if owns_mouse:release_pointer()
@@ -120,6 +124,8 @@ func scroll(amount:float) -> void:
         var steps:=amount*hud.GAINS[hud.zoom_gain]
         cam.zoom(clampf(-steps if hud.invert_scroll else steps,-3.,3.))
 
+## This is the parent method called by ui/controller.gd. Follow a click from a hit
+## rectangle to command(), or follow a key to action() in controls.gd.
 func _unhandled_input(event:InputEvent) -> void:
     if closing or away:return
     var back:=event as InputEventKey
@@ -163,6 +169,9 @@ func _unhandled_input(event:InputEvent) -> void:
         return
     if hud.menu in ["Riding","Chase"]:
         if back and back.pressed and not back.echo:action(back.keycode)
+        elif rides.golf.playing and event is InputEventMouseButton:
+            var click:=event as InputEventMouseButton
+            if click.pressed and click.button_index==MOUSE_BUTTON_LEFT:action(KEY_SPACE)
         elif event is InputEventMouseMotion:rides.turn((event as InputEventMouseMotion).relative*cam.look_gain)
         return
     if hud.menu=="District":
@@ -178,6 +187,9 @@ func _unhandled_input(event:InputEvent) -> void:
         sync_pointer()
         return
     var key:=event as InputEventKey
+    if key and key.keycode==KEY_SHIFT and cam.kind==Cam.Kind.LENS and hud.menu=="" and not clock.testing:
+        if key.pressed and not key.echo:cycle_lens(1)
+        return
     if key and key.keycode==KEY_E:
         if not key.pressed:hud.scan_down=false
         if cam.kind==Cam.Kind.LENS and hud.menu=="":
@@ -204,6 +216,9 @@ func _unhandled_input(event:InputEvent) -> void:
                     growth_frame(0.)
         if not key or key.keycode!=KEY_CTRL:return
     if key:
+        if key.keycode==KEY_Z and key.pressed and not key.echo and rides.grace>0. and hud.menu=="" and not clock.testing and not cam.overhead():
+            action(KEY_Z)
+            return
         if key.keycode in [KEY_Z,KEY_X] and key.pressed and not key.echo and hud.menu=="" and not clock.confirm:
             if (seed_selected() or growing_crop()) and not key.ctrl_pressed and not key.meta_pressed:
                 preview_hold(key.keycode)
@@ -268,7 +283,9 @@ func _unhandled_input(event:InputEvent) -> void:
         if looking():
             if b.button_index==MOUSE_BUTTON_LEFT:
                 if cam.kind==Cam.Kind.LENS:
-                    if b.pressed:cycle_lens(1)
+                    if b.pressed:analyse_plant()
+                elif hud.bed_hand>=0:
+                    if b.pressed:place_nursery()
                 elif b.pressed and trimmer.cutting.tool:
                     dragging="trim"
                     trim_frame(0.)

@@ -25,6 +25,8 @@ const Ings:=Road.I
 const Kennel:=preload("res://render_3d/kennel.gd")
 var kennel:Kennel
 var rides:Road
+const ParishBook:=preload("res://sim/neighbours.gd")
+var speaker:=-1
 var estate_tab:=0
 var station:=-1
 var message_line:=""
@@ -102,7 +104,8 @@ func estate_view()->void:
     txt(o+Vector2(40,105),"The farm book",45,SNOW,display)
     var balance:="%d p in hand    ·    %d p owing"%[state.trade.pennies,b.arrears] if b.active else "%d p in hand    ·    %d crates"%[state.trade.pennies,b.crates]
     txt(o+Vector2(760,42),balance,16,BRASS,bold)
-    choice("estate_rides",o+Vector2(608,55),"Rides & dogs",242,estate_tab==6)
+    choice("estate_rides",o+Vector2(600,55),"Rides & dogs",159,estate_tab==6)
+    choice("estate_parish",o+Vector2(766,55),"Neighbours",159,estate_tab==7)
     choice("estate_map",o+Vector2(414,55),"Walking map",179,estate_tab==5)
     choice("estate_back",o+Vector2(935,55),"Back",118)
     var home:=Ings.owns(state.player)
@@ -118,6 +121,8 @@ func estate_view()->void:
     var p:=o+Vector2(43,221)
     if station>=0:
         station_card(p,day)
+    elif estate_tab==8:allotment_sheet(p)
+    elif estate_tab==7:parish_sheet(p,day)
     elif estate_tab==6:ride_sheet(p)
     elif estate_tab==5:walking_sheet(p)
     elif estate_tab==0:
@@ -181,6 +186,60 @@ func estate_view()->void:
     if status=="" and pad_active:status=back_label()+"   Back     /     "+accept_label()+"   Select     /     Use the shoulders to change tabs"
     if status=="":status="Q   Back     /     F10   Close farm book     /     All rooms are also available from above"
     txt(o+Vector2(43,646),status,17,BRASS)
+
+# The same folio opens from a doorstep and the walking map. Only an
+# in-person conversation shows actions, and the simulation checks again.
+func parish_sheet(p:Vector2,day:int)->void:
+    var book:=state.parish
+    var next:=book.need(day)
+    txt(p,"Around the parish",29,SNOW,display)
+    txt(p+Vector2(243,0),"•  Met in person",16,MINT)
+    var order:=[12,0,1,2,3,4,5,6,7,8,9,10,11]
+    for j:int in order.size():
+        var k:int=order[j]
+        var here:=p+Vector2(198*(j%2),19.+floorf(j/2.)*51.)
+        var label:=("•  " if book.heard(k) else "")+ParishBook.PLACES[k]
+        estate_button("call_"+str(k),here,label,189,true,next==k)
+    estate_button("allotments",p+Vector2(198,325),"Thimble End plots",189,true,true)
+    var o:=p+Vector2(414,-24)
+    panel(Rect2(o,Vector2(579,267)),LINEN,8,GILT)
+    txt(o+Vector2(22,34),book.title(day),27,WINE,display)
+    draw_line(o+Vector2(22,47),o+Vector2(556,47),GILT,1.)
+    var there:=ParishBook.near(state.player)
+    var live:=speaker>=0 and there==speaker and book.heard(speaker)
+    var voice:="Letter from Edie"
+    var words:="Spindle Dairy has had a bovine TB breakdown. Len’s neighbours want a badger cull. Hear the farmers, the vet, the doctor and Lint before we meet by the chapel. Come with a plan to keep the badgers safe."
+    if book.future:words=book.outcome(day)
+    elif book.second(day):words="In our story a UN fund wants to buy two disused farms for a bigger reserve. Should we bring wolves back to the moor? Talk to Gran, Kit, Asha and the warden. Look at the young birches."
+    elif book.badgers:words=book.voice(ParishBook.MEETING,day)
+    if live:
+        voice=ParishBook.WHO[speaker]
+        words=book.voice(speaker,day)
+    txt(o+Vector2(22,75),voice,19,WINE,bold)
+    note(o+Vector2(22,107),words,534,INK,19)
+    txt(o+Vector2(22,245),book.next_step(day),18,WINE,bold)
+    var a:=o+Vector2(0,282)
+    if live and speaker==ParishBook.MEETING and next==ParishBook.MEETING:
+        if not book.badgers:
+            estate_button("vote1",a,"Offer timber for more feed space    •    1 log",577,state.holding.logs>0,true)
+            estate_button("vote2",a+Vector2(0,54),"Host a fundraiser for a badger vaccination team",577,true,true)
+        else:
+            estate_button("vote1",a,"Study wolves first",213)
+            estate_button("vote2",a+Vector2(220,0),"Ranger cull & shared venison",357)
+            estate_button("vote3",a+Vector2(0,54),"Protect young trees and leave the deer free",577)
+    elif live and speaker==ParishBook.HOME:
+        estate_button("bedding",a,"Cart a pair of bedding sacks to the heap",577,book.muck_day!=day,true)
+        txt(a+Vector2(0,81),"One load per day    /    Use in Farm & crew",18,PALE)
+    elif live and speaker==ParishBook.BANK and not book.helped:
+        estate_button("lend",a,"Lend Fay the seed drill after work",577,true,true)
+    elif live and speaker==ParishBook.GRAN and book.meals:
+        estate_button("stew",a,"Share venison stew    /    %d meals left"%book.meals,577,true,true)
+    else:
+        var line:="Pick a place to visit. Walk up and press "+(jump_label() if pad_active else "E")+" to talk."
+        if book.badgers and not book.second(day):line="The cull proposal is off. Sleep or let a day pass."
+        if book.future==2 and book.meals:line="Gran has stew on the hob. Drop in for a bowl."
+        note(a+Vector2(0,23),line,570,MINT,18)
+        if live:estate_button("leavevisit",a+Vector2(0,54),"Back to the valley",225)
 
 func station_card(p:Vector2,day:int)->void:
     var b:=state.story
@@ -379,7 +438,8 @@ var civic_left:=0.
 
 func boundary_tick(dt:float)->void:
     var on_land:=int(Ings.owns(state.player))
-    if last_deed>=0 and last_deed!=on_land and menu in ["","Riding"]:deed_left=2.8
+    if rides.bus.riding:deed_left=0.
+    elif last_deed>=0 and last_deed!=on_land and menu in ["","Riding"]:deed_left=2.8
     last_deed=on_land
     deed_left=maxf(0.,deed_left-dt)
     civic_left=maxf(0.,civic_left-dt)
@@ -390,7 +450,7 @@ func neighbour(title:String,line:String)->void:
     civic_left=7.
 
 func boundary_view()->void:
-    if deed_left>0.:
+    if deed_left>0. and cam.kind!=Camera.Kind.LENS and not (menu=="Riding" and rides.cup.running):
         var a:=minf(1.,deed_left*2.)
         var o:=Vector2(size.x-365.,352. if menu=="" else 260.)
         draw_rect(Rect2(o,Vector2(302,36)),Color(INK,.83*a))
@@ -415,16 +475,22 @@ func ride_sheet(p:Vector2)->void:
     var tips:Array[String]=["Canter up to a wall and jump.","Line up the bales. Keep your speed.","Cut wheat. Earn a penny per 20 strips.","Drill cover into the stubble to heal soil."]
     for i:int in 4:
         var q:=p+Vector2(507*(i%2),25+floorf(i/2.)*86)
-        estate_button("ride_"+str(i),q,"Ride "+Ings.NAMES[i],210,true,true)
+        var offer:="Ride "+Ings.NAMES[i]
+        if i==Ings.QUAD and state.trailer.lost:
+            offer="Recover quad"
+            tips[i]="Tow back to the farm with your load."
+        estate_button("ride_"+str(i),q,offer,210,true,true)
         note(q+Vector2(225,16),tips[i],240.,PALE,17)
     var b:=state.ings
     estate_button("chase",p+Vector2(0,314),"Pip’s rat run    •    %d wins"%b.wins,306,Ings.owns(state.player),true)
     estate_button("dogs",p+Vector2(319,314),"Pip    /    "+("Send home" if b.dogs else "Call to heel"),218)
-    note(p+Vector2(558,328),"Start on your land. The course winds round the buildings, trees and parked rides near you.",420.,MINT,16)
+    estate_button("soilbig",p+Vector2(555,314),"Walk to Big Field",205,Ings.owns(state.player))
+    estate_button("soilwheat",p+Vector2(769,314),"Walk to wheat",205,Ings.owns(state.player))
     txt(p+Vector2(0,212),"Wheat cut  %d / 720     ·     Cover  %d     ·     Soil  %d / 100     ·     Miller’s Run   %s"%[b.cut,b.sown,b.quality(state.day()),"no lap yet" if b.best==0 else "%.2f s"%(b.best*.01)],18,BRASS,bold)
-    estate_button("townwalk",p+Vector2(0,242),"Incredible Edible    •    %d / 8"%b.count_plots(),306)
+    estate_button("townwalk",p+Vector2(0,242),Ings.GROUP_NAME+"   %d/8"%b.count_plots(),306)
     estate_button("chapel",p+Vector2(319,242),"Old Chapel    /    Swap",218)
-    note(p+Vector2(558,259),"Plant with Jo, or head down the street for the pan lid swap. Look for the brass square.",420.,SNOW,16)
+    estate_button("cup",p+Vector2(555,242),"Bea’s dare",205,not state.trailer.lost,true)
+    note(p+Vector2(780,257),"Golf course   /   2 laps\n"+("Win a veg box" if not b.cup_best else "Best %.2f s  ·  %d wins"%[b.cup_best*.01,b.cup_wins]),217.,MINT,16)
 
 # Ground-locked strip map, +Z north. The gold arrow is the player.
 func route_map(o:Vector2,zoom:float,bearing:float)->void:
@@ -432,6 +498,41 @@ func route_map(o:Vector2,zoom:float,bearing:float)->void:
     draw_arc(o,84.,0,TAU,72,BRASS,1.6,true)
     var flip:=Vector2(-1,-1)*zoom
     var pos:=state.player
+    # Keep the parish map north-up. Draw only segments inside the bezel.
+    if not rides.cup.running:
+        # Draw only the part of each street inside the brass bezel.
+        for l:Vector4 in Ings.Streets.RUNS:
+            var a:=(Vector2(l.x,l.y)-pos)*flip
+            var b:=(Vector2(l.z,l.w)-pos)*flip
+            var d:=a.direction_to(b)
+            var foot:=-a.dot(d)
+            var mid:=a+d*foot
+            if mid.length_squared()>=78.*78.:continue
+            var span:=sqrt(78.*78.-mid.length_squared())
+            var start:=maxf(0.,foot-span)
+            var end:=minf(a.distance_to(b),foot+span)
+            if start<end:draw_line(o+a+d*start,o+a+d*end,Color("8B8C7E"),3.,true)
+        if pos.distance_squared_to(W.Lots.CENTRE)<85.*85.:
+            var gate:=(W.Lots.GATE-pos)*flip
+            if gate.length()<74.:draw_circle(o+gate,4.,MINT,false,1.7,true)
+            if pos.distance_squared_to(W.Lots.CENTRE)<23.*23.:
+                for i:int in W.Lots.SITE.size():
+                    var dot:=o+(W.Lots.point(i)-pos)*flip
+                    draw_circle(dot,1.8,BRASS if state.lots.next()==i else MINT)
+                    if state.lots.next()==i:draw_circle(dot,4.7,BRASS,false,1.2,true)
+        for i:int in ParishBook.AT.size():
+            var mark:=(ParishBook.AT[i]-pos)*flip
+            if mark.length()<75.:draw_circle(o+mark,3.6,BRASS if state.parish.need(state.day())==i else Color("C78D65"))
+        var road:=rides.bus.route
+        for j:int in range(0,ceili(road.length),6):
+            var a:=(road.at(j)-pos)*flip
+            var b:=(road.at(j+6)-pos)*flip
+            if maxf(a.length(),b.length())<81.:draw_line(o+a,o+b,Color("827353"),2.,true)
+        for stop:Vector2 in Ings.Road.STOPS:
+            var at:=(stop-pos)*flip
+            if at.length()<75.:
+                draw_circle(o+at,8.,Color("ab462c"))
+                txt(o+at+Vector2(-4,5),"6",13,SNOW,bold)
     for i:int in Ings.PATCHES.size():
         var q:=(Ings.PATCHES[i]-pos)*flip
         if q.length()<78:draw_circle(o+q,4.,MINT if not state.ings.plots&(1<<i) else BRONZE)
@@ -444,32 +545,150 @@ func route_map(o:Vector2,zoom:float,bearing:float)->void:
         if q.length()<72:draw_line(o+q,o+q+Ings.DIR[i]*flip*7.,Color("f18c52"),4.)
         q=(state.ings.parks[i]-pos)*flip
         if q.length()<80 and i!=rides.id:draw_circle(o+q,3.,SNOW)
+    if not rides.cup.running:
+        var cart:=(state.trailer.axle-pos)*flip
+        if not state.trailer.hitched:draw_rect(Rect2(o+cart.limit_length(75.)-Vector2(4,4),Vector2(8,8)),BRASS,false,2.)
+        for crossing:Vector2 in Road.R.crossings():
+            var ford:=(crossing-pos)*flip
+            if ford.length()>78.:continue
+            draw_circle(o+ford,5.,Color("65CFE4"),false,1.8,true)
+            draw_line(o+ford-Vector2(3,0),o+ford+Vector2(3,0),SNOW,1.5)
     if rides.step>=0:
         var goal:=(Ings.LOOP[rides.step]-pos)*flip
         draw_circle(o+goal.limit_length(74),6.,Color("ff9b48"))
+    if rides.id==Ings.QUAD:
+        var cup:=rides.cup
+        var track:=cup.map
+        if pos.distance_to(Ings.Links.TEE)<265.:
+            for j:int in range(0,track.points.size()-2,2):
+                var a:=(track.points[j]-pos)*flip
+                var b:=(track.points[j+2]-pos)*flip
+                if maxf(a.length(),b.length())<81.:draw_line(o+a,o+b,Color("c2cd88"),3.,true)
+            for jump:Vector2 in Ings.Links.LIPS:
+                var ramp:=(jump-pos)*flip
+                if ramp.length()<76.:draw_circle(o+ramp,3.4,BRASS)
+        if cup.running:
+            for j:int in cup.FIELD:
+                var bike:=(cup.riders[j]-pos)*flip
+                if bike.length()<79.:draw_circle(o+bike,4.,Color(cup.COATS[j]))
+            draw_circle(o+((cup.target()-pos)*flip).limit_length(75.),6.,Color("ffba3f"))
+        elif rides.step<0:
+            var tee:=(Ings.Road.MEET-pos)*flip
+            if tee.length()<155.:draw_circle(o+tee.limit_length(76.),5.,MINT)
     var ahead:=Vector2(sin(bearing),cos(bearing))
     var side:=ahead.orthogonal()*6.
     draw_colored_polygon(PackedVector2Array([o+ahead*12.,o-ahead*6.+side,o-ahead*3.,o-ahead*6.-side]),SNOW)
     txt(o+Vector2(-6,-91),"N",15,BRASS,bold)
 
+func putting_view()->void:
+    var g:=rides.golf
+    var o:=Vector2((size.x-580.)*.5,size.y-146.)
+    var key:=accept_label() if pad_active else "Space"
+    var back:=back_label() if pad_active else "Q"
+    var count:="1 shot" if g.strokes==1 else "%d shots"%g.strokes
+    var heading:="Moor End   /   %d     •     %d m     •     %s"%[g.Course.ORDER.find(g.hole)+1,ceili(g.lie.distance_to(g.pin)),count]
+    var note:="Stick" if pad_active else "Mouse or A / D"
+    note+=" to aim      "+key+"   Start swing"
+    if g.lost:heading="Out of bounds    ·    Try from the same spot"
+    if g.stage==g.Stage.POWER:note=key+"   Strike at the brass mark"
+    if g.stage in [g.Stage.SWING,g.Stage.FLIGHT]:note="On the green" if g.putting else "Watch it land"
+    if g.stage==g.Stage.HOLED:
+        heading=("Hole in one!" if g.strokes==1 else "Down in %d"%g.strokes)+"    •    %d holes    /    %d shots"%[g.completed,g.total]
+        note=key+("   Finish round" if g.completed>=6 else "   Next tee")
+    plate(Rect2(o,Vector2(580,118)),14)
+    txt(o+Vector2(23,33),heading,22,SNOW,display)
+    if g.stage in [g.Stage.AIM,g.Stage.POWER]:
+        var line:=o+Vector2(25,59)
+        draw_line(line,line+Vector2(530,0),Color("526456"),9.)
+        draw_line(line,line+Vector2(530*g.power,0),MINT,9.)
+        var mark:=line+Vector2(530*g.range_mark,0)
+        draw_line(mark-Vector2(0,11),mark+Vector2(0,11),BRASS,4.)
+    txt(o+Vector2(23,96),note,18,BRASS,bold)
+    txt(o+Vector2(454,96),back+"   Leave",18,SNOW)
+
+func trailer_view()->void:
+    var h:=state.trailer
+    var k:=rides.chosen
+    var q:=Vector2(32,size.y-310)
+    plate(Rect2(q,Vector2(494,276)),17)
+    txt(q+Vector2(20,35),"TAILGATE      /      %d OF %d SPACES"%[h.total(),h.LIMIT],16,BRASS,caps)
+    for i:int in h.LIMIT:
+        draw_rect(Rect2(q+Vector2(21+i*37,50),Vector2(32,8)),BRASS if i<h.total() else BRONZE)
+    txt(q+Vector2(20,99),"‹   "+h.label(k)+"   ›",28,SNOW,display)
+    txt(q+Vector2(20,132),"Available   %d        Aboard   %d"%[rides.stores(state,k),h.items[k]],19,MINT)
+    txt(q+Vector2(20,162),"Basket + barn nearby" if rides.near_barn(state) else "Basket   ·   Barn out of reach",16,PALE)
+    txt(q+Vector2(20,194),rides.message,17,BRASS)
+    var keys:="A / D   Choose        W   Load        S   Unload"
+    if pad_active:keys="D-pad   ◀  ▶   Choose    ▲   Load    ▼   Unload"
+    txt(q+Vector2(20,227),keys,18,SNOW,bold)
+    txt(q+Vector2(20,256),(back_label() if pad_active else "Q")+"   Close tailgate",16,BRASS)
+
 func ride_view()->void:
+    if rides.cargo:
+        trailer_view()
+        return
+    if rides.reversing:
+        var o:=Vector2(size.x*.5-196.,size.y-118.)
+        plate(Rect2(o,Vector2(392,75)),12)
+        var part:=rides.rewind_time/rides.rewind_length
+        txt(o+Vector2(21,33),"◀◀    REWIND      /      − %.1f s"%(rides.rewind_from-rides.tape_time),18,BRASS,caps)
+        draw_rect(Rect2(o+Vector2(21,49),Vector2(350,4)),BRONZE)
+        draw_rect(Rect2(o+Vector2(21,49),Vector2(350.*(1.-part),4)),MINT)
+        return
+    if rides.golf.playing:
+        putting_view()
+        return
+    if rides.bus.riding:
+        var base:=Vector2(30.,size.y-126.)
+        var skip:=accept_label() if pad_active else "E"
+        plate(Rect2(base,Vector2(440,98)),14)
+        txt(base+Vector2(21,38),"6    /    "+Ings.Road.NAMES[rides.bus.destination],25,SNOW,display)
+        txt(base+Vector2(21,73),skip+"    Skip to the stop      ·      "+("Right stick" if pad_active else "Mouse")+"    Look around",17,BRASS)
+        return
     var k:=rides.id
     if k<0:return
     route_map(Vector2(size.x-128,144),.71,rides.yaw)
     var p:=Vector2(30.,size.y-138)
-    plate(Rect2(p,Vector2(756,110)),15)
     var a:=accept_label() if pad_active else "Space"
     var back:=back_label() if pad_active else "Q"
     var view:=bindings.cap(Bindings.MAP,JOY_BUTTON_X) if pad_active else "V"
     var recover:=bindings.cap(Bindings.MAP,JOY_BUTTON_Y) if pad_active else "R"
+    if k==Ings.QUAD:
+        var go:=bindings.cap(Bindings.MAP,JOY_BUTTON_RIGHT_SHOULDER) if pad_active else "G"
+        if rides.cup.running or (rides.cup.done and rides.cup.results>0.):
+            cup_view(go,back,recover)
+            return
+        var near_tee:=Ings.Links.on_grass(state.player)
+        var offer:=("Race again" if rides.cup.done else "Race Bea’s crew") if near_tee else "Ride to Moor End"
+        var bottom:=Vector2(30.,size.y-196)
+        plate(Rect2(bottom,Vector2(756,48)),15)
+        var rewind_key:="D-pad ◀" if pad_active else "Z"
+        txt(bottom+Vector2(563,31),rewind_key+"   Rewind",18,MINT,bold)
+        txt(bottom+Vector2(18,31),go+"    "+offer+"       /       "+handbrake_hint(),18,BRASS,bold)
+    plate(Rect2(p,Vector2(756,110)),15)
     var job:String=["jump","brake","raise header" if rides.working else "lower header","raise drill" if rides.working else "lower drill"][k]
     var summary:="Four jumps    /    Bales, beck, mill and arches"
+    if k==Ings.QUAD and Ings.Links.on_grass(state.player):summary="Three jumps    /    Follow the striped fairway"
     if k>=2:summary="Cut %d    •    Cover %d    •    Soil %d / 100"%[state.ings.cut,state.ings.sown,state.ings.quality(state.day())]
     if rides.step>=0:summary="Miller’s Run   %d / 10   •   %.1f s   •   %.0f m"%[rides.step+1,rides.elapsed,Ings.LOOP[rides.step].distance_to(state.player)]
+    if k==Ings.QUAD:
+        var label:String=rides.Surface.LABEL[rides.ground]
+        if rides.ground==rides.Surface.GRASS and rides.wet>.24:label="Damp grass"
+        if rides.flying:label="In the air"
+        if rides.step<0:summary=label+"    /    "+("Trailer   %d / 12"%state.trailer.total() if state.trailer.hitched else "Trailer   %.0f m"%state.trailer.axle.distance_to(state.player))
+    elif k==Ings.HORSE and rides.float_depth>.1:
+        summary="Swimming" if rides.float_depth>1.14 else "Wading"
     txt(p+Vector2(18,34),"%s    %d km/h"%[Ings.NAMES[k],roundi(absf(rides.speed)*3.6)],24,SNOW,bold)
     txt(p+Vector2(326,33),summary,17,MINT)
     txt(p+Vector2(18,64),("Stick / triggers" if pad_active else "WASD")+"     "+a+"  "+job+"      "+view+"  view      "+recover+"  recover      "+back+"  get off",18,BRASS)
-    txt(p+Vector2(18,92),rides.flash if rides.delay>0. else "Farm book    /    Rides & dogs    •    White dots are parked rides. Orange marks the jumps.",16,PALE)
+    var tip:="Farm book    /    Rides & dogs    •    White dots are parked rides. Orange marks the jumps."
+    if k==Ings.QUAD and Ings.Links.on_grass(state.player):tip="Hit the amber stripes at speed to jump. Sand will slow you down."
+    if k==Ings.QUAD:
+        var hitch:="Unhitch" if state.trailer.hitched else "Hitch"
+        tip=("D-pad ▼" if pad_active else "F")+"   "+hitch+"      "+("D-pad ▲" if pad_active else "C")+"   Cargo     ·     Blue rings mark fords"
+        if rides.float_depth>.33:tip="Deepening water   ·   Turn back or find a blue ring"
+    if k==Ings.HORSE:tip="Turn on the spot with the stick" if pad_active else "A / D    Turn on the spot     ·     Blue rings mark fords"
+    txt(p+Vector2(18,92),rides.flash if rides.delay>0. else tip,16,PALE)
 
 func chase_view()->void:
     var r:=kennel.track
@@ -503,3 +722,102 @@ func chase_view()->void:
     elif r.ttl>0.:
         plate(Rect2(o+Vector2(135,0),Vector2(330,48)))
         txt(o+Vector2(154,31),r.message,20,BRASS,bold)
+
+func handbrake_hint()->String:
+    var bind:=bindings.cap(Bindings.MAP,JOY_BUTTON_LEFT_SHOULDER) if pad_active else bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_SHIFT))
+    return ("Sliding" if absf(rides.slip_angle)>.12 else "Braking") if rides.handbrake else "Hold "+bind+"   handbrake"
+
+## Keep the middle clear for the racing line. The map shows the next
+## gate in amber, even if the rider has spun round to face the wrong way.
+func cup_view(go:String,back:String,recover:String)->void:
+    var run:=rides.cup
+    var count:=Ings.Links.GATES.size()
+    var mid:=size.x*.5
+    var top:=Vector2(32,38)
+    plate(Rect2(top,Vector2(336,121)),16)
+    txt(top+Vector2(19,28),"BEA’S DARE    /    MOOR END",15,BRASS,caps)
+    txt(top+Vector2(19,76),run.PLACES[run.place-1],45,SNOW,display)
+    txt(top+Vector2(123,65),"Lap %d / %d     ·     %.2f s"%[mini(run.LAPS,1+floori(float(run.gate)/count)),run.LAPS,run.elapsed],19,SNOW,bold)
+    txt(top+Vector2(123,93),"Rags   %02d / %02d"%[run.gate,count*run.LAPS],17,MINT)
+    draw_rect(Rect2(top+Vector2(19,104),Vector2(298,4)),BRONZE)
+    draw_rect(Rect2(top+Vector2(19,104),Vector2(298.*run.gate/(count*run.LAPS),4)),BRASS)
+    if run.done:
+        var q:=Vector2(mid,size.y*.26)
+        plate(Rect2(q-Vector2(278,61),Vector2(556,196)),20)
+        centre(q,"Bea’s dare   ·   "+run.PLACES[run.place-1],36,SNOW,display)
+        centre(q+Vector2(0,37),"%.2f s   /   %d jumps   ·   "%[run.elapsed,run.jumps]+("Personal best!" if run.record else "Best %.2f s"%(state.ings.cup_best*.01)),19,MINT)
+        centre(q+Vector2(0,75),run.prize,19,BRASS)
+        centre(q+Vector2(0,110),go+"   Rematch       "+back+"   Get off       or keep riding",16,PALE)
+        return
+    var base:=Vector2(32,size.y-138)
+    plate(Rect2(base,Vector2(459,106)),15)
+    txt(base+Vector2(18,40),"%d km/h"%roundi(absf(rides.speed)*3.6),28,SNOW,bold)
+    txt(base+Vector2(178,30),"BURST" if run.burst>0. else "SLIPSTREAM",14,BRASS,caps)
+    draw_rect(Rect2(base+Vector2(178,40),Vector2(212,6)),BRONZE)
+    draw_rect(Rect2(base+Vector2(178,40),Vector2(212*maxf(run.burst/1.75,run.slip),6)),MINT)
+    txt(base+Vector2(18,82),recover+"  Recover    "+back+"  Retire    "+handbrake_hint(),16,PALE)
+    if run.ready>0. or run.elapsed<.78:
+        var cue:=str(ceili(run.ready)) if run.ready>0. else "GO!"
+        var o:=Vector2(mid,size.y*.23)
+        draw_circle(o,48,NIGHT)
+        draw_arc(o,48,-PI*.5,PI*1.5,60,BRASS,3.,true)
+        centre(o+Vector2(0,18),cue,49,SNOW,display)
+        plate(Rect2(mid-233, size.y-206,466,48),15)
+        centre(Vector2(mid,size.y-175),"Between the rags   ·   First three get the veg",18,BRASS)
+    else:
+        var text:=""
+        if run.wrong or run.line>16.:text="Missed the line?   "+recover+"   Recover"
+        elif run.notice>0.:text=run.note
+        elif Ings.Links.bunker(state.player):text="Bunker   ·   Head for the grass"
+        elif run.line>10.:text="Rough   ·   Back to the stripes"
+        if text!="":
+            plate(Rect2(mid-220,53,440,51),15)
+            centre(Vector2(mid,86),text,19,BRASS)
+
+# The left page holds a permanent record of impressions. The right page
+# is always the person or object the farmer is standing next to.
+func allotment_sheet(p:Vector2)->void:
+    var a:=state.lots
+    var j:=speaker
+    if j<0 or j>=W.Lots.SITE.size():return
+    txt(p,"The Thirteenth Plot",31,SNOW,display)
+    txt(p+Vector2(1,34),"THIMBLE END    /    WITNESSES",15,BRASS,caps)
+    for i:int in 2:
+        var off:=p+Vector2(0,72+i*62)
+        var first:=W.Lots.NAMES[i] if a.known(i) else "?"
+        var second:=W.Lots.NAMES[i+2] if a.known(i+2) else "?"
+        var hue:=MINT if i==0 else BRASS
+        draw_line(off+Vector2(0,-18),off+Vector2(0,25),hue,3.)
+        txt(off+Vector2(14,0),Ings.GROUP_NAME if i==0 else W.Lots.RIVALS,20,hue,bold)
+        txt(off+Vector2(14,23),first+"   /   "+second,17,PALE)
+    txt(p+Vector2(1,202),"RUBBINGS    /    SORT BY AGE",15,BRASS,caps)
+    for i:int in 3:
+        var k:=i+W.Lots.BOOK
+        var xy:=p+Vector2(1,235+36*i)
+        var text:=W.Lots.INSCRIPTIONS[i] if a.known(k) else W.Lots.NAMES[k]+"   ·   Unread"
+        draw_circle(xy+Vector2(6,-6),4.,BRASS,a.known(k),-1. if a.known(k) else 1.5,true)
+        txt(xy+Vector2(20,0),text,19,SNOW if a.known(k) else MINT)
+    estate_button("lot_exit",p+Vector2(0,329),"Back to the plots",345)
+    var o:=p+Vector2(377,-23)
+    panel(Rect2(o,Vector2(626,265)),LINEN,9,GILT)
+    txt(o+Vector2(24,43),W.Lots.NAMES[j] if j!=W.Lots.TAP or a.turns<3 else "The missing tenancy",30,WINE,display)
+    draw_line(o+Vector2(24,59),o+Vector2(601,59),GILT,1.)
+    note(o+Vector2(25,93),a.words(j),569,INK,20)
+    var footer:=a.lead()
+    if j==W.Lots.TAP and a.turns==3 and not a.pact:footer="A decision for both societies"
+    txt(o+Vector2(25,241),footer,18,WINE,bold)
+    var pos:=o+Vector2(0,285)
+    if j==W.Lots.TAP and a.ready(a.heard) and a.pact==0:
+        if a.turns==3:
+            estate_button("lot_box",pos,"Hang it on the open seed box",625)
+            estate_button("lot_rota",pos+Vector2(0,56),"Let the two sides take turns",625)
+        else:
+            var dials:=""
+            for i:int in 3:
+                if i:dials+="    /    "
+                dials+=W.Lots.MARKS[[1,2,0][i]] if i<a.turns else "—"
+            txt(pos+Vector2(2,24),"Seals     "+dials,20,BRASS,bold)
+            for i:int in 3:
+                estate_button(str(["lot_key","lot_spiral","lot_bee"][i]),pos+Vector2(i*211,46),W.Lots.MARKS[i],201)
+    else:
+        note(pos+Vector2(0,17),"Follow the gold ring on the compass. Talk to a grower on each side and find three marks. Try the lock at the far end of the middle path." if not a.pact else "Plot XIII   /   Keys handed over. The bean dispute is settled for this season.",610,PALE,18)

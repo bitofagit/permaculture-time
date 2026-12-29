@@ -28,7 +28,7 @@ const RESULTS:=[
     "This site held too much standing water for half an hour. A pool and a damp root zone behave differently.",
     "Your plant is growing again. The soil now holds enough water and the surface pool is shallow enough.",
     "A plant reached a new stage. Its progress counts minutes with suitable water conditions.",
-    "Nell travelled to the plot and planted for you. Watch her queue and stamina when you plan the next bed."
+    "Nell travelled to the plot and planted for you. Give her a moment to catch her breath between beds."
 ]
 const OUTSIDE:=[
     "Look below a fruit tree. How does the ground cover change between the trunk and the edge of the canopy?",
@@ -92,8 +92,9 @@ func tabs(o:Vector2) -> void:
     draw_rect(Rect2(Vector2.ZERO,size),Color("051918a6"))
     blocks.append(Rect2(Vector2.ZERO,size))
     plate(Rect2(o,Vector2(1070,658)),24)
-    txt(o+Vector2(34,56),"The plant book",38,SNOW,display)
-    button("pages",Rect2(o+Vector2(343,23),Vector2(126,44)),"Plants   ·   33",not log_open and not forest_open)
+    txt(o+Vector2(34,56),"Plant book",31,SNOW,display)
+    button("nursery",Rect2(o+Vector2(209,23),Vector2(123,44)),"Beds",bed_book)
+    button("pages",Rect2(o+Vector2(343,23),Vector2(126,44)),"Plants   ·   33",not log_open and not forest_open and not bed_book)
     button("forest",Rect2(o+Vector2(479,23),Vector2(171,44)),"Forest garden",forest_open)
     button("journal",Rect2(o+Vector2(660,23),Vector2(216,44)),"Field journal   %d / 12"%known_notes(),log_open)
     button("shut",Rect2(o+Vector2(889,23),Vector2(146,44)),"Close   Esc")
@@ -105,6 +106,9 @@ func book_view() -> void:
         return
     var o:=size*.5-Vector2(535,329)
     tabs(o)
+    if bed_book:
+        nursery_page(o)
+        return
     if forest_open:
         forest_guide(o)
         return
@@ -286,6 +290,8 @@ func guild_links()->void:
         panel(r,NIGHT,9,hue)
         centre(r.get_center()+Vector2(0,5),text_value,15,hue,bold)
 
+## Show what the farmer is pointing at before committing a seed. Conditions here are a
+## forecast. The gardener can still walk away without planting.
 func planting_overlay() -> void:
     if not growing and ghost_kind<0:
         if cam.kind==Camera.Kind.LENS and cam.optic==Camera.Optic.GUILD and cam.sample_hit:guild_links()
@@ -336,6 +342,8 @@ func planting_overlay() -> void:
     if not growing:return
     outlook_panel(pt)
 
+## Display stage dates for the preview. To change how the estimate is made, look in
+## sim/prospect.gd.
 func growth_dates() -> String:
     var k:=seed_stage
     var ideal:=preview_key==KEY_X
@@ -576,7 +584,7 @@ func plant_section(pt:Vector2)->void:
     var method:=site.MULCH if no_dig else f.treatment[i]
     var initial:=G.initial_stage(brush) if cam.overhead() else start_stage
     var start_rate:=site.bed_rate(i,method,card,initial<2)
-    var score:=site.potential(i,f.drainage[i],card)*start_rate*(1.+.01*live.change)
+    var score:=site.potential(i,f.intake(i),card)*start_rate*(1.+.01*live.change)
     score*=g.soil.factor(i,card.id)
     var grade:=1+int(score>=.36)+int(score>=.56)+int(score>=.71)+int(score>=.84)
     var tint:=Color("ffab87") if grade<=2 else (BRASS if grade==3 else Color("bde3a2"))
@@ -683,6 +691,8 @@ func set_dial(kind:int)->void:
             slices.append("Plant book")
         3:slices.assign(["Farm & crew","Ponder","Almanac","Time pin","Valley","Weather","Bird’s-eye","No-dig"])
 
+## Draw the radial choices. Selection from the right stick and acceptance on release
+## live in ui/controller.gd.
 func wheel_view()->void:
     var c:=size*.5
     draw_rect(Rect2(Vector2.ZERO,size),Color("0e222180"))
@@ -706,3 +716,62 @@ func wheel_view()->void:
     centre(c+Vector2(0,7),"Aim with RS" if sector<0 else slices[sector],25,SNOW,display)
     centre(c+Vector2(0,43),"Release to cancel" if sector<0 else "Release to choose",16,MINT)
     centre(c+Vector2(0,radius+40),"↑ Lenses      ← Tools      → Plants      ↓ Farm",19,SNOW,bold)
+
+const Flowers:=G.Flora
+var reader:=preload("res://render_3d/plant_reader.gd").new()
+var bed_book:=false
+var bed_choice:=0
+var bed_hand:=-1
+var bed_centre:=Vector2.ZERO
+var bed_problem:=""
+
+func nursery_page(o:Vector2)->void:
+    var f:=state.garden.flora
+    var count:=0
+    for j:int in 12:
+        if f.found&(1<<j):count+=1
+    txt(o+Vector2(35,127),"BUILD   /   FOUR BEDS",17,BRASS,caps)
+    txt(o+Vector2(35,229),"MEADOW PLUGS    /    %d OF 12 STUDIED"%count,17,MINT,caps)
+    for k:int in Flowers.NAMES.size():
+        var title:=Flowers.NAMES[k]
+        if k>=4 and f.found&(1<<(k-4)):title="✓   "+title
+        var y:=146. if k<4 else 243.+floorf((k-4.)/4.)*60.
+        button("nursery_"+str(k),Rect2(o+Vector2(34.+252*(k%4),y),Vector2(239,48)),title,k==bed_choice,false,18)
+    var info:=Flowers.NAMES[bed_choice]
+    if bed_choice>=4:info+="    ·    "+Flowers.window(bed_choice)
+    txt(o+Vector2(38,464),info,28,SNOW,display)
+    draw_multiline_string(ui,o+Vector2(38,507),Flowers.NOTES[bed_choice],HORIZONTAL_ALIGNMENT_LEFT,961,20,3,PALE)
+    var ready:=not clock.testing and not cam.overhead() and not state.holding.barrow.pushing
+    var hint:="Choose a design. Place it on foot, then use Plants for crops." if ready else "Return to walking with free hands to place a bed."
+    txt(o+Vector2(38,610),hint,18,MINT)
+    button("nursery_take",Rect2(o+Vector2(743,573),Vector2(289,54)),"Carry bed" if bed_choice<4 else "Carry flower",true,not ready)
+
+func reading_plate()->void:
+    if bed_hand>=0 and cam.kind==Camera.Kind.WALK:
+        var p:=Vector2(size.x-434.,size.y*.5-94.)
+        plate(Rect2(p,Vector2(406,152)),14)
+        txt(p+Vector2(18,34),Flowers.NAMES[bed_hand],23,SNOW,display)
+        var text:=bed_problem if bed_problem!="" else "Clear ground   ·   Ready to place"
+        draw_multiline_string(ui,p+Vector2(18,72),text,HORIZONTAL_ALIGNMENT_LEFT,370,18,2,Color("ed9469") if bed_problem!="" else MINT)
+        txt(p+Vector2(18,132),accept_label()+"  Place    "+back_label()+"  Stow" if pad_active else "Click or E   Place     Q   Stow",17,BRASS,bold)
+    if cam.kind!=Camera.Kind.LENS or reader.key<0 or cam.hud_hold or cam.free_pointer:return
+    var box:=reader.box.grow(5.*(1.-reader.reveal))
+    for x:int in [-1,1]:
+        for y:int in [-1,1]:
+            var at:=box.get_center()+box.size*.5*Vector2(x,y)
+            for offset:Vector2 in [Vector2(-14*x,0),Vector2(0,-14*y)]:
+                draw_line(at,at+offset,DEEP,5.,true)
+                draw_line(at,at+offset,MINT,2.,true)
+    var w:=minf(392.,size.x*.32)
+    var p:=Vector2(size.x-w-52.,size.y*.5-143.)
+    var full:=reader.recorded
+    plate(Rect2(p,Vector2(w,305 if full else 124)),16)
+    txt(p+Vector2(20,31),"SPECIMEN    /    "+("JOURNAL  +" if full and sparkle>0. else ("FIELD NOTE" if full else "IN SIGHT")),15,BRASS,caps)
+    txt(p+Vector2(20,67),reader.heading,25,SNOW,display)
+    if full:
+        txt(p+Vector2(20,103),reader.live,17,MINT,bold)
+        draw_multiline_string(ui,p+Vector2(20,137),reader.observation,HORIZONTAL_ALIGNMENT_LEFT,w-38.,17,2,BRASS)
+        draw_multiline_string(ui,p+Vector2(20,197),reader.advice,HORIZONTAL_ALIGNMENT_LEFT,w-38.,17,5,PALE)
+    else:
+        var key:=accept_label() if pad_active else "Left click"
+        txt(p+Vector2(20,101),key+"   Analyse",19,MINT,bold)

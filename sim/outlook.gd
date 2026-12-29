@@ -24,6 +24,8 @@ func soil_day(w:Walk) -> void:
     var f:=w.water
     var weather:=weather_day(w,w.minute-DAY)
     var rain:=weather.x
+    f.earth.weather(rain,weather.y)
+    f.patch.root_map(w.garden)
     f.patch.holding.intercept(f.surface,rain)
     f.butt+=w.holding.fields.collect(f.surface,rain,f.BUTT_CAP-f.butt,w.minute-DAY)
     var roof_total:=rain*f.roof.size()
@@ -44,12 +46,16 @@ func soil_day(w:Walk) -> void:
     var room:=f.WELL_CAP-f.aquifer
     for i:int in V.COUNT:
         var available:=rain+f.surface[i]
-        var soak:=mini(available,f.drainage[i]*144)
+        var soak:=mini(available,f.intake(i)*144)
         var soil:=soak+f.absorbed[i]
         var drying:=weather.y
         if w.holding.cover==1 and w.holding.contains(i):drying=roundi(drying*.70)
         if w.holding.groundcover.has(i):drying=roundi(drying*.85)
         var lost:=mini(soil,f.patch.evaporation(f.treatment[i],drying))
+        if f.patch.roots[i]>0.:
+            var draw:=mini(soil-lost,f.patch.demand(i,weather.y))
+            f.earth.uptake+=draw
+            lost+=draw
         soil-=lost
         var deep:=mini(maxi(soil-16000,0),room)
         room-=deep
@@ -78,6 +84,7 @@ func step(w:Walk,minutes:int,age:int) -> void:
         w.home.advance(w.minute+minutes-left,left,w.water.climate,w.water.weather_seed)
         w.pace_helper=Vector2.ZERO
         w.stamina=mini(100,w.stamina+left)
+        w.common.recover(left)
     w.chores(w.minute,minutes)
     w.minute+=minutes
     w.water.tick+=minutes

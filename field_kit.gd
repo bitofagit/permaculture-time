@@ -1,3 +1,7 @@
+# Shared objects used by the Mossbeck node. Follow any of the short names below back
+# to its preload path. For example, V.cell() is defined in sim/valley.gd. A path
+# beginning res:// starts in the folder containing project.godot.
+
 extends Node3D
 var climbing_rig:=preload("res://render_3d/climbing.gd").new()
 const V:=preload("res://sim/valley.gd")
@@ -12,6 +16,9 @@ const Grove:=preload("res://render_3d/orchard.gd")
 const Walker:=preload("res://render_3d/walker.gd")
 const Sound:=preload("res://audio/soundscape.gd")
 const HUD:=preload("res://ui/hud.gd")
+# Walk is a script. Walk.new() makes one farm from it. The := tells Godot to work out
+# the type from the value on the right. Start here to find the garden, water, jobs and
+# stores.
 var state:=Walk.new()
 var weather:=Weather.new()
 var rills:=Rills.new()
@@ -22,19 +29,30 @@ var yard_rig:=preload("res://render_3d/muck_yard.gd").new()
 var stock:=preload("res://render_3d/smallholding.gd").new()
 var land:=Land.new()
 var kennel:=preload("res://render_3d/kennel.gd").new()
+var spray:=preload("res://physics_juice/soil_spray.gd").new()
+const Spadeful:=preload("res://render_3d/spadeful.gd")
+var spadeful:=Spadeful.new()
+var field_cover:=preload("res://render_3d/field_cover.gd").new()
+var contact:=preload("res://render_3d/earth_surface.gd").new()
 var rides:=preload("res://render_3d/rides.gd").new()
 var estate:=preload("res://render_3d/estate_walk.gd").new()
 var grove:=Grove.new()
 var farmer:=Walker.new()
+# Nell and the player use the same kind of body, with separate poses. main.gd calls
+# setup() on each one.
 var mate:=Walker.new()
+var extra_hand:=preload("res://render_3d/farmhand.gd").new()
 var cam:=Cam.new()
 var marks:=Marks.new()
 var hud:=HUD.new()
+var survey_map:=preload("res://ui/survey_map.gd").new()
 var sound:=Sound.new()
 var cloud:=0.
 var flow_time:=.0
 var checking:=false
 var closing:=false
+# The clock operates on the farm we made above. Creating another Walk here would give
+# the timeline a different garden from the one on screen.
 var clock:=preload("res://sim/timeline.gd").new(state)
 var survey:=preload("res://render_3d/survey.gd").new()
 var equipment:=preload("res://render_3d/equipment.gd").new()
@@ -48,6 +66,7 @@ var changed:=true
 var selecting:=false
 var wake:=-1
 var prev_kind:=0
+var last_play_usec:=0
 var last_tile:=-1
 var hold:=.0
 var previous_tip:=Vector2.INF
@@ -62,9 +81,12 @@ func park_cart(announce:bool=true)->void:
     if announce:hud.toast("Barrow parked   ·   Your load stays in it")
     changed=true
 
+## Select a tool for two different views. On foot the farmer can hold it. From above a
+## practised tool becomes a brush for queuing jobs. Zero means empty hands.
 func choose(t:int) -> void:
     if not clock.editable():return
     hud.packet=-1
+    hud.bed_hand=-1
     hud.no_dig=false
     if cam.kind==Cam.Kind.PLAN:
         if not state.learned(t):

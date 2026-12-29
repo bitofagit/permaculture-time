@@ -12,6 +12,8 @@ func sees_yard_point(p:Vector2,reach:float,width:float)->bool:
     if along<.14 or gap.length()>reach or absf(gap.cross(cam.forward()))>width:return false
     return grove.tool_clear(state.player,state.player+gap.normalized()*maxf(.06,gap.length()-.56),false)
 
+## Find what a tool can reach. A target shown in a hint may have moved before the
+## player presses the button, so check it again at the point of use.
 func yard_target()->void:
     var h:=state.holding
     var cart:=h.barrow
@@ -142,6 +144,8 @@ func yard_target()->void:
     if yard_rig.gesture!="":hud.cart_prompt=""
     hud.cart_blocked=barrow_issue!=""
 
+## Handle the barrow before the ordinary tool action. A true result means this button
+## press was used up. Letting it fall through could make the farmer dig as well.
 func barrow_use()->bool:
     yard_target()
     var h:=state.holding
@@ -182,6 +186,7 @@ func barrow_use()->bool:
         match barrow_action:
             "muck":
                 if h.muck_out(barrow_source,state.minute):
+                    state.common.practise(Walk.Common.FARMER)
                     hud.toast("Bedding   %d / 2   ·   "%c.raw+("Take it to the compost bays" if c.raw==2 else "Room for one more"))
             "tip":hud.toast(h.tip_barrow(state.minute))
             "mix":hud.toast(h.mix(state.minute))
@@ -191,7 +196,7 @@ func barrow_use()->bool:
                 var i:=V.cell(barrow_aim)
                 if state.spread_compost(i,true,true):
                     state.note(i,3)
-                    hud.toast("Compost spread   ·   "+state.garden.soil.reading(i)+"   ·   G then 3 to inspect")
+                    hud.toast("Compost spread   ·   G then 3 to inspect the soil")
     dragging=""
     previous_tip=Vector2.INF
     changed=true

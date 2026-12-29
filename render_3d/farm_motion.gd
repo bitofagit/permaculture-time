@@ -12,6 +12,9 @@ var step_time:=0.
 var last_tick:=-1
 var progress:=1.
 
+## Keep background motion lively when farm time accelerates. Counting doublings with a
+## logarithm lets each big jump in clock speed make only a small change to the
+## animation.
 func advance(dt:float,clock:Clock) -> void:
     step_time=0.
     rain_speed=0.
@@ -28,6 +31,7 @@ func advance(dt:float,clock:Clock) -> void:
 
 func helper(mate:Walker,clock:Clock) -> void:
     var w:=clock.state
+    for arm:Node3D in mate.arms:arm.rotation.z=0.
     if w.live_actor==2:
         mate.move_to(w.helper,w.pace_helper,0. if clock.paused else absf(step_time)/gain)
         return

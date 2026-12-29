@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://render_3d/soil_contact.gdshaderinc"
 uniform vec2 breeze;
 uniform float gusts;
 uniform float air_time;
@@ -33,6 +34,7 @@ void vertex(){
   grid=(VERTEX.xz+40.5)/81.;
   VERTEX.y+=textureLod(parcels,grid,0.).g;
 
+  VERTEX.y-=.061*rut(VERTEX.xz);
   land=VERTEX.y;
   wp=VERTEX;
 }
@@ -103,6 +105,12 @@ void fragment(){
   vec3 mulch=mix(vec3(.054,.026,.013),vec3(.20,.107,.041),crumbs);
   mulch+=vec3(.29,.182,.058)*chips;
   col=mix(col,mix(turned,mulch,smoothstep(.89,.98,pass_data.y)),worked);
+  // Bring the surrounding turned soil into focus as the player magnifies
+  // the cut. Skip the extra detail outside a close inspection.
+  if (worked>.01 && fwidth(p.x)+fwidth(p.y)<.003) {
+      float dust=.45*noise(p*86.)+.34*noise(p*338.)+.21*noise(p*731.);
+      col=mix(col,vec3(.165,.079,.039)*(.28+1.22*dust),.8*worked);
+  }
   col*=.67+.57*fleck;
   col*=1.-wetness*(.28+soil*.37);
 
@@ -146,5 +154,17 @@ void fragment(){
   pasture_edge*=mix(vec3(1.),vec3(1.33,.89,.74),season.x)*vec3(1.,1.+.17*season.z,1.);
   pasture_edge=mix(pasture_edge,vec3(.188,.16,.11)*(.75+fleck*.45),season.y*.42);
   pasture_edge=mix(pasture_edge,blanket,powder*(1.-path*.38));
-  ALBEDO=mix(col,pasture_edge,rim*(1.-worked)*(1.-stream)*(1.-lens)*smoothstep(.0,.65,1.-soil+path));
+  col=mix(col,pasture_edge,rim*(1.-worked)*(1.-stream)*(1.-lens)*smoothstep(.0,.65,1.-soil+path));
+  float track_depth=rut(p)*(1.-court)*(1.-lens);
+  float tread=smoothstep(.043,.295,abs(track_depth)*(1.+(fleck-.5)*.49));
+  float bottom=smoothstep(.13,.69,track_depth);
+  vec3 earth=mix(vec3(.14,.063,.028),vec3(.34,.179,.084),fleck);
+  earth*=1.-.46*wetness+.39*step(track_depth,0.);
+  col=mix(col,earth,tread*.91);
+  col=mix(col,vec3(.063,.042,.028)+.045*rough,bottom*wetness*.82);
+  float gloss=bottom*wetness;
+  ROUGHNESS=mix(ROUGHNESS,.16,gloss);
+  SPECULAR=.35+.35*gloss;
+  NORMAL=normalize(NORMAL-vec3(dFdx(track_depth),dFdy(track_depth),0.)*1.42);
+  ALBEDO=col;
 }

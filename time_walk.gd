@@ -26,6 +26,8 @@ func time_view(dt:float) -> void:
     if not clock.testing:return
     refraction.set_shader_parameter("future",not clock.at_pin())
 
+## Capture how the farmer is standing separately from what is growing. Loading a field
+## and putting the camera back are different jobs.
 func posture() -> PackedByteArray:
     var tree:Dictionary={}
     for key:String in CLIMB:tree[key]=cam.get(key)
@@ -45,6 +47,8 @@ func view_state() -> Dictionary:
         "layer":hud.layer,"brush":hud.brush,"stage":hud.start_stage,"free":cam.free_pointer,
         "visits":clock.preview_count,"previous":previous_mode,"plain":hud.plain,"follow":hud.following,"facing":farmer.rotation.y}
 
+## Start the T experiment. This file handles the view and the farmer. The clock in
+## sim/timeline.gd is responsible for which version of the farm we see.
 func begin_time() -> void:
     if not Walk.Ings.owns(state.player):
         hud.toast("Time planning belongs on your land. Visit the group on foot.")
@@ -52,9 +56,11 @@ func begin_time() -> void:
     dragging=""
     previous_tip=Vector2.INF
     # A lens reading can lead straight into a forecast for that bed.
-    var track_roots:=cam.kind==Cam.Kind.LENS and cam.optic==Cam.Optic.NITROGEN and cam.sample_hit
+    var track_roots:=cam.kind==Cam.Kind.LENS and cam.optic==Cam.Optic.NITROGEN and cam.sample_hit and V.Reach.plot(cam.aim)
     if track_roots:hud.watch_cell=hud.nutrient_cell()
     elif not cam.overhead() or hud.brush!=hud.G.SPREAD:hud.watch_cell=-1
+    var soil_target:=cam.aim if cam.kind==Cam.Kind.LENS and cam.sample_hit else state.player+cam.forward()*2.15
+    var from_soil:=cam.kind==Cam.Kind.LENS and cam.sample_hit and cam.optic in [Cam.Optic.SOIL,Cam.Optic.CLOSE,Cam.Optic.LIFE]
     prev_kind=cam.kind
     pin_view=view_state()
     hud.hop_error=""
@@ -86,6 +92,12 @@ func begin_time() -> void:
         cam.yaw=0.
         hud.brush=0
         hud.plain=true
+    hud.show_life=from_soil or state.outer.at(cam.focus)>=0 or (state.held==1 and not state.water.life.recent(soil_target,state.minute,.34).is_empty())
+    if hud.show_life:
+        if prev_kind<Cam.Kind.PLAN:cam.focus=Walk.Ings.within(soil_target)
+        hud.brush=0
+        hud.plain=true
+        cam.altitude=clampf(cam.altitude,18.,66.)
     hud.following=false
     hud.hits.clear()
     hud.clean=false
@@ -132,7 +144,21 @@ func walk_frame(dt:float) -> void:
             state.pace=Vector2.ZERO
             return
         var before:=cart.fallen.size()
+        var was:=state.player
+        var grounded:=cam.on_field() and not cam.overhead()
         cam.step(state,grove,dt)
+        var here:=state.player
+        var earth:=state.water.earth
+        if grounded and cam.on_field() and V.river_depth(here)<.08 and here.distance_squared_to(was)>.000001:
+            var push:=minf(1.,state.pace.length()/6.)
+            earth.roll(was,here,earth.BOOT,was.direction_to(here),state.water.damp(here),push)
+            if cart.pushing:
+                var wheel:=cart.location
+                if earth.rolling<=0.:
+                    earth.imprint(wheel,cam.forward(),earth.BARROW,state.water.damp(wheel),.53,earth.soles)
+                    earth.rolling=.18
+                earth.rolling-=was.distance_to(here)
+        elif not grounded:earth.reset_stride()
         if cart.fallen.size()>before:
             hud.toast("There goes a cabbage!   ·   Look down and pick it up")
             changed=true
@@ -141,6 +167,8 @@ func walk_frame(dt:float) -> void:
     cam.step(state,grove,dt)
     state.pace=keep
 
+## A seek moves the clock to a chosen moment. Update the visible actor after replay
+## has restored the world.
 func after_seek() -> void:
     if not clock.events.relocated:return
     clock.events.relocated=false
@@ -193,6 +221,9 @@ func choose_errand()->void:
         excursion+=1
         return
 
+## Give the farmer something to do during long waits. Keep these passing movements
+## separate from real orders, which must still take effect when the player skips
+## ahead.
 func forecast_errands(dt:float)->void:
     if not clock.testing or clock.reverse or clock.confirm or not state.orders.is_empty() or state.live_actor or not cam.on_field() or (errand.size() and not errand_home.is_equal_approx(state.player)):
         errand.clear()

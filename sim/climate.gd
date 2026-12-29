@@ -43,9 +43,14 @@ var front_start:=0
 var duration:=0
 var intensity:=0
 
+## Pick a repeatable number for one weather period. The seed identifies the farm's
+## weather, the block identifies the period, and the channel separates one effect from
+## another. Rewinding to the same inputs gives the same result.
 static func roll(seed_value:int,block:int,channel:int) -> float:
     return float(posmod(hash(Vector3i(seed_value,block,channel)),65536))/65535.
 
+## Blend nearby weather values gradually. smoothstep eases into and out of the change,
+## then lerpf mixes the two numbers.
 static func drift(seed_value:int,t:int,span:int,channel:int) -> float:
     var block:=floori(float(t)/span)
     var u:=smoothstep(0.,1.,float(posmod(t,span))/span)
@@ -92,6 +97,8 @@ func hour_total(t:int,minutes:int,seed_value:int,forced:int) -> int:
     for j:int in minutes:total+=precip(t+j,seed_value,forced)
     return total
 
+## Return the air conditions for a farm hour. Many plants ask about the same hour, so
+## we remember the last answer. Treat the returned object as shared.
 func at(minute:int,seed_value:int) -> Air:
     var hour:=floori(minute/60.)
     if cached_hour==hour and cached_seed==seed_value:return current

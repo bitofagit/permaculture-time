@@ -243,9 +243,18 @@ func run()->void:
     tap(JOY_BUTTON_LEFT_STICK)
     await see()
     check(not c.pad_sprint and game.state.player.x<=game.V.Reach.MAX.x,"contact stops sprint with stick still held")
-    # Use the gate spawn facing the field, outside any conversation.
+    # The same button mounts while looking at the quad and jumps on
+    # open ground. Check both from the original gate spawn.
     axis(JOY_AXIS_LEFT_X,0.)
     game.travel(origin)
+    await see()
+    check(h.climb_hint==h.jump_label()+"    Ride Quad bike","show the right cap beside the quad")
+    tap(ok)
+    check(h.menu=="Riding" and game.rides.id==game.state.ings.QUAD,"Nintendo A mounts at the gate")
+    tap(back)
+    check(h.menu=="" and game.rides.id<0,"Nintendo B dismounts at the gate")
+    game.travel(origin)
+    c.yaw=PI
     await see()
     tap(JOY_BUTTON_DPAD_DOWN)
     check(game.state.flag>=0 and not c.feet.airborne,"D-pad down interacts on foot")
@@ -309,7 +318,10 @@ func run()->void:
     tap(JOY_BUTTON_BACK)
     check(not h.log_open,"Select returns to plants")
     tap(back)
-    tap(JOY_BUTTON_LEFT_SHOULDER)
+    game.pad_button(JOY_BUTTON_LEFT_SHOULDER,true)
+    game.pad_button(JOY_BUTTON_X,true)
+    game.pad_button(JOY_BUTTON_X,false)
+    game.pad_button(JOY_BUTTON_LEFT_SHOULDER,false)
     await see()
     check(c.overhead(),"Ponder")
     var paused:=game.clock.paused

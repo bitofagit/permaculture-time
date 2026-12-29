@@ -143,6 +143,8 @@ func batch_days(t:int)->int:
     if heap<0:return -1
     return maxi(0,ceili((heap-t)/1440.))
 
+## Start a compost batch and remember its finish time in farm minutes. This lets the
+## heap keep maturing even if nobody is watching it.
 func mix(t:int)->String:
     if heap>=0:return "Already breaking down. Give the heap time."
     if green<1 or brown<1:return "Gather greens and dry leaves on a valley walk."
@@ -175,7 +177,11 @@ func daily(t:int,pennies:int)->int:
         if paid:
             pennies-=3
             money_paid+=3
-        spirit=clampi(spirit+(-14 if worker==2 and not paid else (-1 if paid else -4))+(-5 if not warm else 0),0,100)
+        # Warm lodgings and fair wages let the household look after itself.
+        # Volunteers tire faster. Cold nights and missed wages still matter.
+        var change:=-14 if worker==2 and not paid else (-1 if paid else -4)
+        if warm and (worker==1 or paid):change+=1 if paid else 3
+        spirit=clampi(spirit+change+(-5 if not warm else 0),0,100)
         if spirit<(12 if worker==2 else 30):worker=0
     return pennies
 
@@ -362,6 +368,9 @@ func take_bedding()->bool:
 
 # A tipped half-load waits under the left-hand slats. A full pair starts
 # a free heap. Later pairs stay bagged rather than restarting its clock.
+## Count forkfuls delivered. A single forkful waits. A pair can feed a new batch or be
+## saved while the current batch finishes. Follow mix() to see how winter affects the
+## wait.
 func tip_barrow(t:int)->String:
     if not barrow.raw:return ""
     barrow.waiting+=barrow.raw

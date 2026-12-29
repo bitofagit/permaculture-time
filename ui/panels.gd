@@ -22,6 +22,7 @@ var ultra:=false
 var muted:=false
 const RAIN_LEVELS:Array[String]=["Soft","Faint","Off"]
 var rain_level:=0
+var step_level:=0
 var analogue:=true
 var invert_scroll:=false
 var gain:=1
@@ -49,6 +50,8 @@ func toast(s:String) -> void:
     tip=s
     tip_left=3.8
 
+## Return the button ID at a screen position. The special result block means a panel
+## caught the click. An empty result lets the click pass through to the farm.
 func clicked(p:Vector2) -> String:
     for key:String in hits:
         if hits[key].has_point(p):return key
@@ -60,6 +63,8 @@ func plate(r:Rect2,rad:int=13) -> void:
     casing(r,mini(rad,12))
     blocks.append(r)
 
+## Draw the button and remember its clickable rectangle. id is the internal action, s
+## is the visible text. A locked look still needs a check in the action handler.
 func button(id:String,r:Rect2,s:String,hot:bool=false,locked:bool=false,px:int=18) -> void:
     hits[id]=r
     var hover:=r.has_point(pointer) and not locked
@@ -74,6 +79,7 @@ func para(p:Vector2,s:String,width:float=595.,tone:Color=PALE) -> void:
 
 # The footer stays in one place on the title, farm guide and field book.
 # It has its own hit region because Settings also draws a Sound control.
+var current_piece:=""
 func mute_button() -> void:
     var r:=Rect2(80,size.y-74,146,44)
     hits["quick_mute"]=r
@@ -90,6 +96,12 @@ func mute_button() -> void:
         for radius:float in [6.,11.]:
             draw_arc(p,radius,-.81,.81,16,tone,2.,true)
     centre(p+Vector2(61,6),"Unmute" if muted else "Mute",18,INK if muted else SNOW)
+    if current_piece!="":
+        var area:=Rect2(476,size.y-74,minf(525,size.x-893),44)
+        if area.size.x>219:
+            enamel(area,false,false,false)
+            txt(area.position+Vector2(16,28),current_piece,16,SNOW,ui,HORIZONTAL_ALIGNMENT_LEFT,area.size.x-129.)
+            button("next_piece",Rect2(area.end-Vector2(107,44),Vector2(107,44)),"Next  ›",false,false,18)
 
 func modal() -> void:
     hits.clear()
@@ -119,7 +131,8 @@ func modal() -> void:
     var o:=size*.5-Vector2(476,302)
     plate(Rect2(o,Vector2(952,604)),22)
     txt(o+Vector2(32,59),"Permaculture Time",24,SNOW,display)
-    choice("farmers",o+Vector2(268,25),"Farmers",221)
+    choice("farmers",o+Vector2(278,25),"Farmers",108)
+    choice("survey_map",o+Vector2(396,25),"Map" if menu=="Settings" else "Map   M",106)
     choice("almanac",o+Vector2(514,25),"Journal   J",164)
     var dev:=state.mode==W.Mode.DEV
     button("dev",Rect2(o+Vector2(702,24),Vector2(216,45)),"Trial in progress" if clock.testing else ("Dev mode   ·   On" if dev else "Dev mode   ·   Off"),dev and not clock.testing,clock.testing)
@@ -147,7 +160,7 @@ func modal() -> void:
             para(b+Vector2(0,261),"Try climbing the water barrel beside the shed, then the roof. At the farmhouse, climb the barrel and log stack or go inside to study and rest.",599.,BRASS)
         "Survey":
             txt(a,"Learn by looking",33,SNOW,display)
-            para(b,"G puts on goggles. Move the mouse to look and scroll to zoom. X or click cycles lenses. Hold Ctrl to click the HUD. Tab keeps the pointer free.")
+            para(b,"G puts on goggles. Move the mouse to look and scroll to zoom. Shift cycles lenses. Left click analyses a plant. Hold Ctrl to click the HUD. Tab keeps the pointer free.")
             para(b+Vector2(0,134),"Use 1–9 for lenses. Hold E to file a note. J opens your journal and the Almanac. P opens your survey map. Inspect nearby soil to learn more. B shows a plain aerial view.")
             para(b+Vector2(0,260),"Drag to pan. Slide a finger up or down to zoom. Shift-drag tilts and rotates. Click the compass for a north-facing view uphill. Right-drag pans with a brush.",595.,BRASS)
         "Equipment":
@@ -187,14 +200,15 @@ func modal() -> void:
         "Settings":
             txt(a,"Settings",33,SNOW,display)
             choice("clock",b,"Clock    ·    "+("Analogue" if analogue else "Digital"),300.)
-            choice("quality",b+Vector2(0,65),"Graphics    ·    "+("Ultra" if ultra else ("Full" if high else "Light")),300.)
-            choice("sound",b+Vector2(0,130),"Sound    ·    "+("Muted" if muted else "On"),300.)
-            choice("screen",b+Vector2(0,195),"Toggle full screen",300.)
+            choice("quality",b+Vector2(0,52),"Graphics    ·    "+("Ultra" if ultra else ("Full" if high else "Light")),300.)
+            choice("sound",b+Vector2(0,104),"Sound    ·    "+("Muted" if muted else "On"),300.)
+            choice("screen",b+Vector2(0,156),"Toggle full screen",300.)
             choice("gain",b+Vector2(316,0),"Mouse look   ·   "+FEEL[gain],292.)
-            choice("invert",b+Vector2(316,65),"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),292.)
-            choice("zoom_gain",b+Vector2(316,130),"Zoom speed   ·   "+FEEL[zoom_gain],292.)
-            choice("rain_mix",b+Vector2(316,195),"Rain   ·   "+RAIN_LEVELS[rain_level],292.)
-            pad_settings(b+Vector2(0,259),605.)
+            choice("invert",b+Vector2(316,52),"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),292.)
+            choice("zoom_gain",b+Vector2(316,104),"Zoom speed   ·   "+FEEL[zoom_gain],292.)
+            choice("rain_mix",b+Vector2(316,156),"Rain   ·   "+RAIN_LEVELS[rain_level],292.)
+            choice("step_mix",b+Vector2(316,208),"Footsteps   ·   "+Soundscape.STEP_NAMES[step_level],292.)
+            pad_settings(b+Vector2(0,269),605.)
 
 func grade_slope(p:Vector2) -> float:
     var g:=state.water.grade
@@ -202,13 +216,57 @@ func grade_slope(p:Vector2) -> float:
     var dz:=g[V.cell(p+Vector2.DOWN)]-g[V.cell(p+Vector2.UP)]
     return rad_to_deg(atan(Vector2(dx,dz).length()*.0000005))
 
+const SoilLife:=preload("res://sim/soil_life.gd")
+func spade_sample()->Array:
+    if not cam.macro or not cam.sample_hit:return []
+    return state.water.life.recent(cam.aim,state.minute,.34)
+
+# The club has a grounds ledger, not an editable parcel in the farm soil
+# simulation. Read it at the point under the reticle, never at the boots.
+const Turf:=W.Turf
+
+func course_zone()->int:
+    if not cam.sample_hit:return -1
+    return Turf.zone(cam.aim)
+
+func club_reading(k:int)->Array[String]:
+    var b:=state.turf
+    b.update(state.minute,state.water.weather_seed,state.forced)
+    return ["Moor End   /   "+Turf.NAMES[k],b.chemical(k),b.water_bill()+" in 7 days"]
+
 func readings() -> Array[String]:
     var p:=cam.aim
     var i:=V.cell(p)
     var f:=state.water
+    var clue:=W.Lots.aim(state.player,-cam.global_basis.z)
+    if clue>=0:
+        var hint:="Press confirm" if pad_active else "Left click"
+        return [W.Lots.NAMES[clue],"Thimble End   /   Brass rubbing",W.Lots.INSCRIPTIONS[clue-W.Lots.BOOK] if state.lots.known(clue) else hint+" to take a rubbing"]
     if not cam.sample_hit:return ["Out of sight","Try a clearer angle","Aim towards the ground"]
+    var zone:=course_zone()
+    if zone>=0:return club_reading(zone)
+    var holding:=state.parish.observation(p)
+    if holding>=0:return state.parish.clues(holding,cam.optic==Camera.Optic.LIFE,state.day())
     var crop:=state.garden.nearest(p,1.4)
     var bed:=f.patch.bed_name(i,f.treatment[i])
+    var sample:=spade_sample()
+    if not sample.is_empty():
+        var wet:String=SoilLife.WETNESS[sample[SoilLife.WATER]]
+        return [SoilLife.count_text(sample),"%s   ·   Food %d   ·   Packed %d"%[wet,sample[SoilLife.FOOD],sample[SoilLife.PACKED]],SoilLife.clue(sample)]
+    if not V.Reach.plot(p):
+        var h:=state.outer
+        var k:=h.at(p)
+        if k<0:return ["Land boundary","No soil reading","Try open ground"]
+        var where:=h.title(k)
+        var wet:String=SoilLife.WETNESS[h.water_class(k,f.earth.rain)]
+        if cam.optic==Camera.Optic.WATER:return [where,"Moisture   %d / 100"%h.wetness(k,f.earth.rain),"%s   ·   Burrows %d"%[wet,h.pores[k]]]
+        if cam.optic==Camera.Optic.CONTOURS:return [where,"%.2f m elevation"%V.height(p.x,p.y),"Field soil   ·   lens 5"]
+        if cam.optic==Camera.Optic.CLOSE:return [where,"Dig here with a spade","9   Inspect the fresh cut"]
+        if cam.optic in [Camera.Optic.SOIL,Camera.Optic.LIFE]:
+            return [where,"Worm life   %d / 100   ·   %s"%[h.stock[k],wet],"Packed %d   ·   Roots %d"%[h.packing[k],h.roots[k]]]
+        if cam.optic==Camera.Optic.NITROGEN and state.story.active and h.terrain[k]<4:
+            return [where,"Valley surplus N   %d"%state.story.nitrogen,"Food %d   ·   Roots %d"%[h.food[k],h.roots[k]]]
+        return [where,"%s   ·   Food %d   ·   Packed %d"%[wet,h.food[k],h.packing[k]],"Root zone   ·   T for soil life"]
     match cam.optic:
         Camera.Optic.NITROGEN:
             var soil:=state.garden.soil
@@ -249,7 +307,11 @@ func readings() -> Array[String]:
         Camera.Optic.WATER:
             return ["%.2f L held"%(f.surface[i]*.001),"Leaving   %.2f L/min"%(f.flow[i]*.001),"Blue pools  ·  pale currents"]
         Camera.Optic.SOIL:
-            return ["%.2f mm in soil"%(f.absorbed[i]*.001),"Intake limit   %d mL/min"%f.drainage[i],"Ochre dry  ·  teal moist"]
+            var pressure:=f.earth.compact(i)
+            var demand:=roundi(f.patch.roots[i]*100.)
+            var label:="Ochre dry  ·  teal moist"
+            if pressure or demand:label="Packed %d   ·   Roots %d"%[pressure,demand]
+            return ["%.2f mm in soil"%(f.absorbed[i]*.001),"Intake limit   %d mL/min"%f.intake(i),label]
         Camera.Optic.CONTOURS:
             return ["%.2f m elevation"%(f.grade[i]*.000001),"Local slope   %.1f°"%grade_slope(p),"Gold contours  ·  1 m rise"]
     var plant:=state.garden.nearest(p,.62)
@@ -261,7 +323,69 @@ func readings() -> Array[String]:
     if cam.specimen=="":detail="Water   %.1f mm"%(f.surface[i]*.001)
     return [title,detail,"%d m² surveyed"%state.seen]
 
-func scan_ring()->void:pass
+func scan_ring(line_y:int=-1)->void:pass
+
+func turf_clue(k:int)->String:
+    var b:=state.turf
+    if k==Turf.SAND:return "The bill below covers turf, not sand."
+    if k==Turf.ROUGH:return "Wildflowers get a foothold here."
+    match cam.optic:
+        Camera.Optic.WATER:
+            if b.running:return "Sprinklers on until 9 am. Even in rain."
+            return "Summer timer   ·   4 mm every morning"
+        Camera.Optic.NITROGEN,Camera.Optic.SOIL:
+            if b.flush_risk:return "The club fed the grass this week."
+            return "Excess nitrogen can wash downhill."
+        Camera.Optic.LIFE,Camera.Optic.GUILD:
+            return "Fewer flowers, less food for bees."
+        Camera.Optic.CONTOURS:
+            return "Follow runoff down the slope."
+        Camera.Optic.LIGHT:
+            return "Full sun dries exposed turf faster."
+        _:
+            return "Excess feed can wash into the beck." if k==Turf.GREEN else "Weedkiller takes the clover with it."
+
+func club_plate(k:int)->void:
+    var b:=state.turf
+    var blue:=Color("91ddf5")
+    var rust:=Color("ffa177")
+    var origin:=Vector2(61,157)
+    casing(Rect2(origin,Vector2(395,489)))
+    var o:=origin+Vector2(23,0)
+    var line:=Vector2(348,0)
+    txt(o+Vector2(0,34),"MOOR END    /    "+Camera.OPTICS[cam.optic].to_upper(),16,BRASS,caps)
+    txt(o+Vector2(0,76),Turf.NAMES[k],29,SNOW,display)
+    txt(o+Vector2(0,109),b.chemical(k),18,rust if k<=Turf.FAIRWAY else MINT,bold)
+    txt(o+Vector2(0,137),turf_clue(k),17,PALE)
+    draw_line(o+Vector2(0,156),o+Vector2(348,156),EDGE,1.5)
+    var label:="LAST SUMMER" if b.archive else "PAST WEEK"
+    txt(o+Vector2(0,185),label+"   /   "+b.period,16,BRASS,caps)
+    var spell:="Dry spell" if b.dry else "Timer unchanged"
+    if b.archive:spell="Driest week"
+    txt(o+Vector2(0,218),"%.1f mm rain   ·   "%b.rain_mm+spell,19,AMBER if b.dry else blue,bold)
+    txt(o+Vector2(0,259),b.water_bill(),28,blue,display)
+    var bar:=o+Vector2(0,281)
+    draw_line(bar,bar+line,MINT,12.)
+    draw_line(bar,bar+line*(float(b.fair_litres)/(b.fair_litres+b.green_litres)),rust,12.)
+    txt(o+Vector2(0,317),"Fairways",17,rust,bold)
+    txt(o+Vector2(115,317),Turf.litres(b.fair_litres),18,SNOW)
+    txt(o+Vector2(0,345),"Greens",17,MINT,bold)
+    txt(o+Vector2(115,345),Turf.litres(b.green_litres),18,SNOW)
+    var icon:=o+Vector2(305,333)
+    draw_arc(icon,30.,0,TAU,60,EDGE,4.,true)
+    draw_arc(icon,30.,-PI*.5,-PI*.5+TAU*b.saved_percent*.01,60,rust,4.,true)
+    centre(icon+Vector2(0,6),str(b.saved_percent)+"%",17,AMBER,bold)
+    txt(o+Vector2(0,388),"Greens only? Save %d%% of that water."%b.saved_percent,18,MINT,bold)
+    var line_two:="Lint   “Has nobody told them it rained?”"
+    if cam.optic==Camera.Optic.WATER:
+        var barrels:=floori(b.fair_litres*1000./W.Field.BUTT_CAP)
+        line_two="That’s %d full water butts, wasted."%barrels
+    elif cam.optic in [Camera.Optic.SOIL,Camera.Optic.NITROGEN]:line_two=b.advice(k)
+    elif b.dry:line_two="Lint   “All that water. For stripes.”"
+    txt(o+Vector2(0,417),line_two,17,PALE)
+    draw_line(o+Vector2(0,435),o+Vector2(348,435),EDGE,1.5)
+    scan_ring(622)
+
 
 # The same cell drives the reticle, the comparison and the hand action.
 # Use the exact square first, so bare mulched ground beside a crop can
@@ -273,18 +397,47 @@ func nutrient_cell()->int:
     var near:=g.nearest(cam.aim,.84)
     return V.cell(g.sites[near]) if near>=0 else i
 
+var specimen_visible:=false
+var sparkle:=0.
 func inspect() -> void:
+    var k:=course_zone()
+    if k>=0:
+        state.turf.update(state.minute,state.water.weather_seed,state.forced)
+        club_plate(k)
+    else:inspect_patch()
+    if not specimen_visible or cam.hud_hold or cam.free_pointer:optic_picker()
+
+func inspect_patch()->void:
     var data:=readings()
     var ink:=BRASS
     if cam.optic==Camera.Optic.WATER:ink=Color("82e6ff")
     if cam.optic==Camera.Optic.SOIL:ink=MINT
     plate(Rect2(62,156,330,288 if cam.optic==Camera.Optic.NITROGEN else 238),18)
-    scan_ring()
+    if W.Lots.aim(state.player,-cam.global_basis.z)<0:scan_ring()
     txt(Vector2(83,194),Camera.OPTICS[cam.optic]+" lens    %.1f×"%cam.mag,22,ink,bold)
     txt(Vector2(83,239),data[0],25,SNOW,display)
     txt(Vector2(83,277),data[1],18,PALE)
     txt(Vector2(83,317),data[2],18,MINT)
-    if cam.optic==Camera.Optic.NITROGEN and cam.sample_hit:
+    var cut:=spade_sample()
+    if not cut.is_empty():
+        for old:Array in state.water.life.samples:
+            if old==cut:continue
+            var caption:="Other cut    ·    %d seen    ·    %s"%[old[SoilLife.NUMBER],SoilLife.WETNESS[old[SoilLife.WATER]]]
+            plate(Rect2(62,402,330,47),13)
+            txt(Vector2(82,433),caption,17,PALE)
+            break
+    if cam.optic==Camera.Optic.SOIL and cam.sample_hit:
+        var site:=V.cell(cam.aim)
+        var life:=state.water.life
+        var field:=state.outer.at(cam.aim)
+        if field>=0:
+            plate(Rect2(62,402,330,47),13)
+            txt(Vector2(82,433),"Food %d    ·    Burrows %d    / 100"%[state.outer.food[field],state.outer.pores[field]],17,PALE)
+        elif V.Reach.plot(cam.aim) and life.permeable[site]:
+            plate(Rect2(62,402,330,47),13)
+            var stats:="Food %d    ·    Burrows %d    / 100"%[life.food[site],life.pores[site]]
+            txt(Vector2(82,433),stats,17,PALE)
+    if cam.optic==Camera.Optic.NITROGEN and cam.sample_hit and V.Reach.plot(cam.aim):
         var g:=state.garden
         var n:=g.soil.at(nutrient_cell())
         for j:int in 3:
@@ -293,6 +446,8 @@ func inspect() -> void:
             txt(pos+Vector2(0,20),str(["Nitrogen","Phosphorus","Potassium"][j]),14,hue,bold)
             draw_line(pos,pos+Vector2(84,0),EDGE,6.)
             draw_line(pos,pos+Vector2(n[j]*.84,0),hue,6.)
+
+func optic_picker()->void:
     var x:=size.x-264
     var n:=Camera.DIAL.size()
     plate(Rect2(x,156,220,112+n*45),17)
@@ -343,8 +498,8 @@ func pad_instructions(a:Vector2,b:Vector2)->void:
                 "Hold "+book+" for the pointer. Press "+lens+" at home for the laptop. "+bindings.cap(walk,JOY_BUTTON_RIGHT_STICK)+" changes view. Choose Settings to remap controls."]
         "Survey":
             title="Survey the hillside"
-            lines=[goggles+" raises the goggles. Turn with the right stick. Zoom with "+bindings.cap(walk,Bindings.LT)+" and "+bindings.cap(walk,Bindings.RT)+". Press "+lens+" for the next lens.",
-                bindings.cap(walk,JOY_BUTTON_LEFT_SHOULDER)+" opens Ponder. The left stick pans, the right moves the pointer. Hold "+cap(JOY_BUTTON_RIGHT_STICK)+" while moving it to tilt or turn.",
+            lines=["Hold "+bindings.cap(walk,JOY_BUTTON_LEFT_SHOULDER)+" for goggles. Double tap to lock, tap to close. D-pad left or right changes lens. "+accept_label()+" analyses a lit plant.",
+                bindings.cap(walk,JOY_BUTTON_LEFT_SHOULDER)+" + "+goggles+" opens Ponder. The left stick pans, the right moves the pointer. Hold "+cap(JOY_BUTTON_RIGHT_STICK)+" while moving it to tilt or turn.",
                 "In the valley, "+west()+" raises binoculars, "+accept_label()+" records a sighting and "+north_key()+" opens the bestiary. "+back_label()+" backs out or returns home."]
         "Equipment":
             title="Hands and tools"

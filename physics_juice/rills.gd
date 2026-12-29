@@ -18,6 +18,8 @@ func _ready() -> void:
     tracer.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(tracer)
 
+## Choose nearby shallow flows to mark with streaks. Stronger, nearer flows pull the
+## sound towards them. A deep pool can hold water without being drawn as a stream.
 func measure(walk:Walk) -> void:
     strength=0.
     centre=Vector3.ZERO

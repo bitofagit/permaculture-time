@@ -120,6 +120,8 @@ func book_christmas(minute:int)->bool:
     booking.plants=POTS
     return true
 
+## Complete an accepted order. Check that the basket and barn can cover it together
+## before subtracting anything. A gift on the sharing shelf follows different rules.
 func deliver(person:int,g:Garden,minute:int=0) -> bool:
     if not rules.neighbours():return false
     if person<0 or person>=requests.size() or requests[person]!=ACCEPTED:return false
@@ -146,6 +148,8 @@ func stock(place:Store,g:Garden) -> PackedInt32Array:
 
 # Packed arrays are passed by reference. Debit and credit the very same
 # quantity in one call. A full cart takes a partial stack and leaves the rest.
+## Move up to n units of crop k and return how many moved. With two spaces left in a
+## cart, asking for five apples should leave three behind.
 func move_stock(g:Garden,src:Store,dst:Store,k:int,n:int) -> int:
     if src==dst or n<=0 or k<0 or k>=Garden.TYPES:return 0
     var a:=stock(src,g)

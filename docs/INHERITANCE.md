@@ -1,4 +1,4 @@
-# Permaculture Time 0.2.49
+# Permaculture Time 0.2.52
 ## The spare key
 
 [Walking routes, the Beck walk and Workshop scenes](WALKING_MOSSBECK.md)
@@ -42,4 +42,4 @@ The field and stream readings are game indices. Lower is better. Establishment m
 
 ### Playtest boundaries
 
-Walk from the yard through the longhouse and downhill into the valley without opening a menu. The planting grid remains in the garden. The four larger fields respond to restoration at parcel scale. Regular walking keeps time moving. Menus, driving and reserve survey controls hold the clock. A manual save keeps your position on foot and the latest completed tractor marker.
+Walk from the yard through the longhouse and downhill into the valley without opening a menu. The planting grid remains in the garden. The four larger fields respond to restoration across their parcels. Look at individual patches through the [soil window in T](RETURN_TO_THE_BIG_FIELD.md). Regular walking keeps time moving. Menus, driving and reserve survey controls hold the clock. A manual save keeps your position on foot and the latest completed tractor marker.

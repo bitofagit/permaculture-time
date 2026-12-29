@@ -1,6 +1,8 @@
 extends RefCounted
 ## Short restoration cases. The two decisions change the outcome of this
 ## visit only. Never silently substitute Pennine weather for a local model.
+# Keep the same region at the same index throughout the tables. Read one column from
+# its opening predicament through both choices before editing its text.
 const TITLES:Array[String]=["Yorkshire","Morocco","Australia","Brazil","Old works"]
 const MODEL:Array[String]=["dales","oasis","wheat","bahia","site"]
 const SITE:Array[String]=["Upper dale  /  flooded pasture","Drâa oasis  /  scarce shared water","WA wheatbelt  /  rising salt","Bahia  /  exposed old pasture","Mill paddock  /  unknown pollution"]

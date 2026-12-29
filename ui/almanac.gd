@@ -39,8 +39,9 @@ func book_command(id:String)->void:
         manual=not manual
         volume=0
     elif id=="manual_home":volume=0
-    elif id=="page_next":volume=posmod(volume+1,state.garden.cards.size()+2)
-    elif id=="page_last":volume=posmod(volume-1,state.garden.cards.size()+2)
+    elif id=="soil_spread":volume=state.garden.cards.size()+2
+    elif id=="page_next":volume=posmod(volume+1,state.garden.cards.size()+3)
+    elif id=="page_last":volume=posmod(volume-1,state.garden.cards.size()+3)
     elif id=="older":offset+=4
     elif id=="newer":offset=maxi(0,offset-4)
     elif id=="filter":
@@ -217,9 +218,58 @@ var filter_id:=-1
 var scan_down:=false
 var scan_time:=0.
 var scan_cell:=-1
-var sparkle:=0.
 const WAIT:=1.55
 
+# One journal slot per site and lens. A later dig can replace an older
+# observation there. Looking twice at the very same sample stays quiet.
+func filed(slot:int)->bool:
+    if not state.holding.scans.has(slot):return false
+    if slot>=PARISH_START:return str(state.holding.scans[slot]).ends_with(" · ".join(readings()))
+    if slot>=CLUB_START:
+        # A new week's ledger may replace an older observation. Looking
+        # twice at the same bill shouldn't spend another notebook slot.
+        return str(state.holding.scans[slot]).ends_with(club_entry())
+    var sample:=spade_sample()
+    if sample.is_empty():return true
+    var stamp:int=sample[SoilLife.WHEN]
+    var line:String=state.holding.scans[slot]
+    return line==W.stamp(stamp)+"   /   "+" · ".join(readings())
+
+# Preserve all legacy notebook keys and append a second nine-lens range.
+const OUTER_START:=9*V.COUNT
+# Append four club habitat addresses per lens. Existing farm and outer
+# parcel indices keep their meaning, including in old saved notebooks.
+const CLUB_START:=OUTER_START+9*W.Outer.SIZE
+const PARISH_START:=CLUB_START+9*Turf.ZONES
+func club_entry()->String:
+    var k:=course_zone()
+    var b:=state.turf
+    b.update(state.minute,state.water.weather_seed,state.forced)
+    var when:="Last summer, " if b.archive else ""
+    var cost:="Fairways took %s."%Turf.litres(b.fair_litres)
+    var note:=cost+" Water just the greens?"
+    if cam.optic in [Camera.Optic.SOIL,Camera.Optic.NITROGEN]:note=cost+" Excess feed can wash downhill."
+    elif cam.optic in [Camera.Optic.GUILD,Camera.Optic.LIFE]:note=cost+" "+turf_clue(k)
+    return "%s. %s%s, %.1f mm rain. Club used %s. %s"%[b.chemical(k),when,b.period,b.rain_mm,Turf.litres(b.fair_litres+b.green_litres),note]
+## Give each combination of lens and patch a different notebook address. A water
+## reading and a wildlife reading at the same spot can then coexist.
+func scan_slot()->int:
+    var k:=course_zone()
+    if k>=0:return CLUB_START+cam.optic*Turf.ZONES+k
+    if cam.sample_hit:
+        var visit:=state.parish.observation(cam.aim)
+        if visit>=0:return PARISH_START+cam.optic*W.Parish.OBSERVATIONS+visit
+    if cam.sample_hit and not V.Reach.plot(cam.aim):
+        return OUTER_START+cam.optic*W.Outer.SIZE+W.Outer.index(cam.aim)
+    return cam.optic*V.COUNT+(nutrient_cell() if cam.optic==Camera.Optic.NITROGEN else V.cell(cam.aim))
+
+static func slot_lens(k:int)->int:
+    if k>=PARISH_START:return floori(float(k-PARISH_START)/W.Parish.OBSERVATIONS)
+    if k>=CLUB_START:return floori(float(k-CLUB_START)/Turf.ZONES)
+    return floori(float(k-OUTER_START)/W.Outer.SIZE) if k>=OUTER_START else floori(float(k)/V.COUNT)
+
+## Time a steady look at one target. A move to a new lens or patch restarts the timer.
+## Return true when a new entry deserves a sound.
 func scan_tick(dt:float)->bool:
     sparkle=maxf(0.,sparkle-dt)
     if cam.kind!=Camera.Kind.LENS or menu!="" or clock.testing or dial>=0:
@@ -228,19 +278,26 @@ func scan_tick(dt:float)->bool:
         scan_cell=-1
         scan_time=0.
         return false
-    var slot:=cam.optic*V.COUNT+(nutrient_cell() if cam.optic==Camera.Optic.NITROGEN else V.cell(cam.aim))
+    var slot:=scan_slot()
     if slot!=scan_cell:
         scan_time=0.
         scan_cell=slot
     var records:=state.holding.scans
-    if records.has(slot):return false
+    if filed(slot):return false
     scan_time+=dt
     if scan_time<WAIT:return false
-    if records.size()>=512:
+    if records.size()>=512 and not records.has(slot):
         scan_down=false
         toast("Lens notebook full   ·   512 entries")
         return false
-    records[slot]=(W.stamp(state.minute)+"   /   "+" · ".join(readings())).left(300)
+    var sample:=spade_sample()
+    var observed:int=state.minute if sample.is_empty() else sample[SoilLife.WHEN]
+    if records.has(slot):records.erase(slot)
+    # Completion consumes the entire hold. A changed reading, including
+    # a new report at midnight, needs a full scan before replacing it.
+    scan_time=0.
+    var entry:=club_entry() if slot>=CLUB_START and slot<PARISH_START else " · ".join(readings())
+    records[slot]=(W.stamp(observed)+"   /   "+entry).left(300)
     if cam.optic==Camera.Optic.NITROGEN and state.story.in_plot(cam.aim) and not state.story.inspected:
         state.story.inspected=true
         toast("Orchard soil recorded   ·   Plant in a gap. The farm book has white clover.")
@@ -249,19 +306,20 @@ func scan_tick(dt:float)->bool:
     offset=0
     return true
 
-func scan_ring()->void:
-    var slot:=cam.optic*V.COUNT+(nutrient_cell() if cam.optic==Camera.Optic.NITROGEN else V.cell(cam.aim))
-    var known:=state.holding.scans.has(slot)
+func scan_ring(line_y:int=-1)->void:
+    var slot:=scan_slot()
+    var known:=filed(slot)
     var key:=cap(JOY_BUTTON_RIGHT_STICK) if pad_active else bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_E))
     var hint:="Hold "+key+"   ·   add to journal"
     if known:hint="Filed  ·  Journal  /  Scans"
     if not cam.sample_hit:hint="Aim at a visible patch"
-    txt(Vector2(83,414 if cam.optic==Camera.Optic.NITROGEN else 363),hint,18,BRASS,bold)
+    if line_y<0:line_y=414 if cam.optic==Camera.Optic.NITROGEN else 363
+    txt(Vector2(83,line_y),hint,18,BRASS,bold)
     var c:=size*.5
     if scan_time>0. and not known:
         draw_arc(c,34,0.,TAU,66,DEEP,8.,true)
         draw_arc(c,34,-PI*.5,TAU*minf(1.,scan_time/WAIT)-PI*.5,66,BRASS,5.,true)
-    if sparkle>0.:
+    if sparkle>0. and not specimen_visible:
         var p:=c+Vector2(-105,-67+sparkle*12)
         plate(Rect2(p,Vector2(210,37)),12)
         txt(p+Vector2(17,26),"+1   •   Journal entry",19,MINT,bold)
@@ -270,7 +328,7 @@ func observations(a:Vector2,b:Vector2)->void:
     var logbook:=state.holding.scans
     var keys:Array[int]=[]
     for slot:int in logbook:
-        if filter_id<0 or floori(slot/float(V.COUNT))==filter_id:keys.append(slot)
+        if filter_id<0 or slot_lens(slot)==filter_id:keys.append(slot)
     keys.reverse()
     if offset>=keys.size():offset=0
     choice("filter",b+Vector2(0,81),"Lens   /   "+("All" if filter_id<0 else Camera.OPTICS[filter_id]),253)
@@ -282,8 +340,16 @@ func observations(a:Vector2,b:Vector2)->void:
     for j:int in mini(keys.size()-offset,4):
         var k:=keys[offset+j]
         var p:=(a if j<2 else b)+Vector2(0,182+219*(j%2))
-        var q:=V.position_of(k%V.COUNT)
-        txt(p,Camera.OPTICS[floori(k/float(V.COUNT))].to_upper()+"    /    %d, %d"%[q.x,q.y],17,FERN,caps)
+        if k>=CLUB_START:
+            var title:="MOOR END   /   "+Turf.NAMES[(k-CLUB_START)%Turf.ZONES]
+            if k>=PARISH_START:
+                var patch:=(k-PARISH_START)%W.Parish.OBSERVATIONS
+                title="PARISH   /   "+state.parish.clues(patch,false,state.day())[0]
+            txt(p,title+"   ·   "+Camera.OPTICS[slot_lens(k)],16,FERN,bold)
+            draw_multiline_string(ui if print_notes else scrawl,p+Vector2(0,38),str(logbook[k]),HORIZONTAL_ALIGNMENT_LEFT,438,17 if print_notes else 22,5,PEN)
+            continue
+        var q:=W.Outer.centre((k-OUTER_START)%W.Outer.SIZE) if k>=OUTER_START else V.position_of(k%V.COUNT)
+        txt(p,Camera.OPTICS[slot_lens(k)].to_upper()+"    /    %d, %d"%[q.x,q.y],17,FERN,caps)
         draw_multiline_string(ui if print_notes else scrawl,p+Vector2(0,42),str(logbook[k]),HORIZONTAL_ALIGNMENT_LEFT,436,18 if print_notes else 25,5,PEN)
 
 func reference(o:Vector2)->void:
@@ -305,6 +371,17 @@ func reference(o:Vector2)->void:
             "Let clover or herbs flower. Adult hoverflies visit flowers. Many of their larvae eat aphids. Compare bean tips at the edge with a bare row.",
             "Pack different heights together. Leave light and root room for seedlings. Test two plots in T and change just one thing."]
         for i:int in items.size():note((a if i<3 else b)+Vector2(0,202+145*(i%3)),items[i],434,PEN,18)
+    elif volume==state.garden.cards.size()+2:
+        txt(a+Vector2(0,157),"A spadeful of life",31,FERN,display)
+        txt(b+Vector2(0,157),"Two small experiments",31,FERN,display)
+        var items:Array[String]=[
+            "Turn a spadeful anywhere on the farm and pick Close on the lens wheel. Count the wrigglers. Hold the scan button to file the spot in your journal.",
+            "Try several places in mild weather after a few damp days. A cold or dry patch can look empty while its worms shelter deeper down.",
+            "Food means decaying organic matter. Packed records pressure before you dug. Both run from 0 to 100. A worm count is just one clue.",
+            "Walk a strip repeatedly in wet weather. Check the intake limit through Root zone. Compare spadefuls beside the track and on it.",
+            "Press T and choose Big Field. Sow a trial of clover, then pass a few weeks. Pan across to compare the untreated ground. To pin undoes the trial.",
+            "In the wheat, cut with the combine and drill cover with the tractor. Watch roots, worms and then burrows return. Worm life is an index, not a count."]
+        for j:int in items.size():note((a if j<3 else b)+Vector2(0,202+145*(j%3)),items[j],434,PEN,18)
     elif volume==state.garden.cards.size()+1:
         txt(a+Vector2(0,157),"What is in this bed?",31,FERN,display)
         txt(b+Vector2(0,157),"Try the Three Sisters",31,FERN,display)
@@ -328,6 +405,7 @@ func reference(o:Vector2)->void:
         note(b+Vector2(0,456),state.holding.S.TASKS[state.holding.S.month(state.minute)],420,PEN,20)
     var row:=o+Vector2(42,735)
     choice("manual",row,"←  Farm journal",236)
+    choice("soil_spread",row+Vector2(245,0),"Soil life",158,volume==state.garden.cards.size()+2)
     choice("page_last",row+Vector2(418,0),"Previous",184)
     choice("page_next",row+Vector2(616,0),"Next",155,true)
     choice("manual_home",row+Vector2(818,0),"Pests & habitats",255)

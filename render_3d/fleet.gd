@@ -4,13 +4,13 @@ extends Node3D
 const I:=preload("res://sim/ings.gd")
 const J:=preload("res://render_3d/joinery.gd")
 const Iron:=preload("res://render_3d/valley_iron.gd")
-const Animals:=preload("res://render_3d/stock_animal.gd")
+const Sorrel:=preload("res://render_3d/sorrel.gd")
 const Walker:=preload("res://render_3d/walker.gd")
 const POS:Array[Vector3]=[Vector3(0,.67,.06),Vector3(0,.22,.18),Vector3(0,1.31,-.98),Vector3(0,.39,.72)]
 var mounts:Array[Node3D]=[]
 var wheels:Array[Array]=[[],[],[],[]]
 var radii:Array[Array]=[[],[],[],[]]
-var cob:=Animals.new()
+var cob:Sorrel
 var reel:MeshInstance3D
 var front:Node3D
 var drill:Node3D
@@ -30,18 +30,9 @@ func build()->void:
         add_child(n)
         n.name=title
         mounts.append(n)
+    cob=Sorrel.new()
     mounts[0].add_child(cob)
-    cob.make(Animals.P.HORSE,0)
-    cob.scale=Vector3(1.64,1.53,1.9)
-    cob.rotation.y=PI
-    var saddle:=J.new()
-    saddle.box(Vector3(0,1.38,.025),Vector3(.74,.15,.89),"34574C")
-    saddle.box(Vector3(0,1.49,.055),Vector3(.6,.15,.71),"74412A")
-    for s:float in [-1.,1.]:
-        saddle.beam(Vector3(.31*s,1.41,.12),Vector3(.4*s,.79,-.09),.043,"382C25")
-        saddle.box(Vector3(.4*s,.77,-.07),Vector3(.2,.07,.19),"866642")
-        saddle.beam(Vector3(.22*s,1.72,-.31),Vector3(.21*s,1.79,-1.29),.034,"66472E")
-    part(mounts[0],saddle)
+    cob.build()
     quad()
     combine()
     tractor()
@@ -60,20 +51,23 @@ func axle(id:int,z:float,width:float,radius:float,thick:float)->void:
         wheels[id].append(part(mounts[id],tyre,Vector3(s*width,radius,z)))
         radii[id].append(radius)
 
-func quad()->void:
+func quad(livery:String="")->void:
     var m:=J.new()
     m.box(Vector3(0,.51,0),Vector3(.82,.35,1.6),"2C3539")
-    m.box(Vector3(0,.78,-.36),Vector3(.86,.38,.76),"D7512F")
+    m.box(Vector3(0,.78,-.36),Vector3(.86,.38,.76),livery if livery!="" else "D7512F")
     m.box(Vector3(0,.91,.17),Vector3(.54,.2,1.16),"352824")
-    m.box(Vector3(0,.86,.81),Vector3(1.49,.17,.53),"C8472B")
+    m.box(Vector3(0,.86,.81),Vector3(1.49,.17,.53),livery if livery!="" else "C8472B")
     for s:float in [-1.,1.]:
         for z:float in [-.73,.74]:
-            m.box(Vector3(.63*s,.85,z),Vector3(.53,.13,.95),"E65C35")
+            m.box(Vector3(.63*s,.85,z),Vector3(.53,.13,.95),livery if livery!="" else "E65C35")
         m.box(Vector3(.58*s,.35,.0),Vector3(.34,.12,.7),"473D36")
         m.rod(Vector3(.29*s,.78,-.76),Vector3(.29*s,.78,-.93),.145,"FFF4C1",10)
         m.beam(Vector3(.24*s,1.,-.54),Vector3(.39*s,1.25,-.4),.055,"B49F81")
         m.beam(Vector3(.24*s,1.25,-.4),Vector3(.59*s,1.25,-.4),.072,"27242A")
         m.box(Vector3(.49*s,.83,1.09),Vector3(.28,.12,.08),"FF5830")
+    if livery=="":
+        m.beam(Vector3(0,.396,.67),Vector3(0,.398,1.362),.094,"363732")
+        m.rod(Vector3(0,.374,1.36),Vector3(0,.467,1.36),.067,"D1BD8D")
     for i:int in 5:m.box(Vector3(0,.54+i*.057,-.87),Vector3(.44,.028,.07),"837761")
     for j:int in 6:m.beam(Vector3(-.69,1.,.61+j*.076),Vector3(.69,1.,.61+j*.076),.046,"262827")
     part(mounts[1],m)
@@ -137,18 +131,11 @@ func tractor()->void:
     for i:int in 16:hopper.beam(Vector3(i*.29-2.17,.6,2.12),Vector3(i*.29-2.17,.09,2.5),.087,"4C534C")
     part(drill,hopper)
 
-func animate(id:int,speed:float,air:bool,work:bool,dt:float)->void:
+func animate(id:int,speed:float,air:bool,work:bool,dt:float,locked:bool=false)->void:
     if id<0:return
-    var gait:=clampf(absf(speed)*.26,0.,1.)
-    phase+=dt*(4.2+absf(speed)*.41)
-    if id==0:
-        for j:int in 4:
-            var leg:=cob.legs[j]
-            leg.rotation.x=(.85 if j<2 else -.65) if air else sin(phase+(1.2 if j%2 else 0.)+(3. if j>=2 else 0.))*.65*gait
-        cob.neck.rotation.x=-.36 if air else .09*sin(phase+.5)*gait
-        cob.tail.rotation.z=.32*sin(phase*.55)
-        return
+    if id==I.HORSE:return # Feet need the final world transform in display().
     for j:int in wheels[id].size():
+        if locked and id==I.QUAD and j>=2:continue
         var tyre:Node3D=wheels[id][j]
         var radius:float=radii[id][j]
         tyre.rotation.x-=dt*speed/radius
@@ -158,8 +145,10 @@ func animate(id:int,speed:float,air:bool,work:bool,dt:float)->void:
     if id==3:drill.position.y=move_toward(drill.position.y,0. if work else .38,dt*1.4)
 
 func seated(f:Walker,id:int,speed:float,air:bool)->void:
-    var bob:=.05*sin(phase*2.)*minf(absf(speed)*.18,1.) if id==0 else 0.
-    f.transform=mounts[id].transform.translated_local(POS[id]+Vector3.UP*bob)
+    if id==I.HORSE:
+        cob.seat(f)
+        return
+    f.transform=mounts[id].transform.translated_local(POS[id])
     f.visible=true
     f.rig.position.y=0.
     f.rig.rotation.x=-.28 if id==1 or air else -.075
@@ -168,6 +157,10 @@ func seated(f:Walker,id:int,speed:float,air:bool)->void:
         f.arms[j].rotation=Vector3(.91 if id<2 else 1.1,0.,0.)
 
 func stand(f:Walker)->void:
+    cob.trousers.hide()
+    f.rig.position=Vector3.ZERO
+    f.rig.rotation.x=0.
+    for leg:Node3D in f.legs:leg.show()
     f.rotation.x=0.
     f.rotation.z=0.
     for j:int in 2:

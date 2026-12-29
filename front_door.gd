@@ -13,6 +13,8 @@ func dress_farmer()->void:
     hud.Tailor.wear(lane.driver.rig,hud.outfit)
     climbing_rig.dress(look)
 
+## Set up the title screen. Look in ui/start.gd for its painted buttons and
+## front_action() below for what their IDs mean.
 func front_open() -> void:
     if not vista:
         vista=Camera3D.new()
@@ -112,6 +114,8 @@ func front_return() -> void:
     elif hud.front in ["custom","survival"]:hud.front="modes"
     else:hud.front="home"
 
+## Turn a choice on the title screen into a playable farm. Follow this route when
+## adding a starting rule that should apply only to a fresh game.
 func front_start(route:String,confirmed:bool=false) -> void:
     if route=="story":
         if not files.keep_autosave():
@@ -128,6 +132,8 @@ func front_start(route:String,confirmed:bool=false) -> void:
     cam.make_current()
     fresh_load=true
     changed=true
+    rides.erase_tape()
+    state.ings.park_for_start(route=="story")
     if route=="story":
         state.begin_story()
         cam.yaw=.69
@@ -165,6 +171,8 @@ func enter_garden(index:int)->void:
     hud.inheritance.open(index,"" if captured or checking else files.folder)
     hud.front="legacy"
 
+## The words on a menu can change. Its short action ID is how the drawing code and
+## this handler agree which button was pressed.
 func front_action(id:String) -> void:
     hud.hits.clear()
     if id=="front_back":front_return()
@@ -448,7 +456,7 @@ func ramble_close() -> void:
     cam.make_current()
     changed=true
     fresh_load=true
-    hud.toast("Field glasses away   ·   "+str(state.diary.count())+" wildlife records")
+    # Return quietly to the same spot and camera.
 
 func rambler_input(event:InputEvent) -> void:
     var trail:=hud.ramble
@@ -531,7 +539,7 @@ func trail_action(id:String)->void:
                         h.trust+=2
                         h.shared=week
                         h.morale=mini(100,h.morale+5)
-                        r.report="The volunteers pass your apple along the table. Trust +2."
+                        r.report="The volunteers pass your apple down the table. Someone pulls up a chair for you."
                     else:
                         t.pennies+=t.price(0)
                         t.sold+=1
@@ -545,7 +553,7 @@ func trail_action(id:String)->void:
             "trail_speak":r.report="Mabel   ·   "+hud.remark(1)
             "trail_kit":r.report="Kit   ·   "+hud.remark(2)
             "trail_council":
-                if h.trust<4:r.report="Earn 4 trust by helping neighbours before calling a workday."
+                if h.trust<4:r.report="Help a few neighbours before calling a workday."
                 elif h.event_week==week:r.report="One workday per week. Let everyone rest."
                 elif t.pennies<4:r.report="The village hall costs 4 p."
                 else:
@@ -564,6 +572,7 @@ func yard_open(tab:int=0)->void:
         return
     hud.yard_at=cam.focus if cam.overhead() else cam.aim
     hud.menu="Holding"
+    hud.show_figures=false
     hud.yard_tab=tab
     if tab==6:hud.draft_field(hud.stock_kind,hud.yard_at)
     hud.yard_note="Professor Lint   ·   "+hud.remark(0)
@@ -575,6 +584,9 @@ func household(id:String)->void:
     var t:=state.trade
     var g:=state.garden
     hud.hits.clear()
+    if id=="figures":
+        hud.show_figures=not hud.show_figures
+        return
     if id=="front_back" and hud.sky_site:
         hud.sky_site=false
         hud.confirm_clear=false
@@ -608,7 +620,7 @@ func household(id:String)->void:
         return
     if id.begins_with("yardtab"):
         hud.yard_tab=clampi(id.trim_prefix("yardtab").to_int(),0,5)
-        hud.yard_note=str(["Each helper speeds planned jobs. Low morale means they leave.","Rotate runs before the ground turns bare. The first shelters use salvaged timber.","Mulch helps soil life. Roots need room, air and moisture too.","A full battery cannot store more. Rotavating uses 3 Wh per pass.","Habitat encourages visitors. It never guarantees a pest-free crop.","Recruit in People. The helper rotates through ready jobs each morning. Today’s bedding is available tomorrow."][hud.yard_tab])
+        hud.yard_note=str(["With practice the work gets easier. Look after one another.","Rotate runs before the ground turns bare. The first shelters use salvaged timber.","Mulch helps soil life. Roots need room, air and moisture too.","A full battery cannot store more. Rotavating uses 3 Wh per pass.","Habitat encourages visitors. It never guarantees a pest-free crop.","Recruit in People. The helper rotates through ready jobs each morning. Today’s bedding is available tomorrow."][hud.yard_tab])
         return
     if not id.begins_with("farm_") or clock.testing:return
     var msg:=""
@@ -683,10 +695,11 @@ func household(id:String)->void:
             if not g.rules.neighbours():msg="No recruitment in a solo game."
             elif h.worker:msg="Someone is already helping. A tea break lifts their spirits."
             elif id=="farm_employee" and t.pennies<3:msg="Earn 3 p before offering a job."
-            elif id=="farm_volunteer" and h.trust<4:msg="Reach 4 trust by making deliveries or sharing food."
+            elif id=="farm_volunteer" and h.trust<4:msg="Let people get to know you first. Try a delivery or share a little food."
             else:
                 h.worker=2 if id=="farm_employee" else 1
                 if h.worker==2:t.pennies-=3
+                state.common.new_hand()
                 h.spirit=74
                 msg="Nell has an extra pair of hands. Planned jobs take less time."
         "restteam":
@@ -694,7 +707,8 @@ func household(id:String)->void:
             else:
                 t.pennies-=1
                 h.spirit=mini(100,h.spirit+18)
-                msg="A shared pot of tea. Crew morale is now %d."%h.spirit
+                state.common.recover(40)
+                msg="A pot of tea, a stretch and a good natter."
         "dog":
             if not h.dog:
                 h.dog=true
@@ -884,7 +898,7 @@ func open_compost()->void:
     hud.hits.clear()
     dragging=""
     hud.hand_cell=-1
-    if not clock.testing and cam.kind==Cam.Kind.LENS and cam.sample_hit and cam.on_field():
+    if not clock.testing and cam.kind==Cam.Kind.LENS and cam.sample_hit and V.Reach.plot(cam.aim) and cam.on_field():
         var cell:=hud.nutrient_cell()
         var p:=V.position_of(cell)
         if p.distance_to(state.player)<=3.55 and grove.tool_clear(state.player,p,false):

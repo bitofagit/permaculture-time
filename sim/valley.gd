@@ -19,7 +19,7 @@ const STORE:=Vector2(-5.9,33.75)
 const GARAGE:=Vector2(6.1,33.75)
 const POST:=Vector2(-1.75,30.65)
 const MABEL:=Vector2(-2.38,25.15)
-const KIT:=Vector2(2.51,25.24)
+const KIT:=Vector2(3.84,24.32)
 const WAGON:=Vector2(4.5,28.62)
 
 # Matched by hill.gdshader. The lane follows the existing surface, preserving
@@ -59,6 +59,19 @@ static func height(x:float,z:float)->float:
     if absf(x)<=40. and absf(z)<=40.:return orchard(x,z)
     return Reach.deck(Vector2(x,z),ground(x,z))+Reach.Vale.lift(Vector2(x,z))
 
+# Ground remains the original soil level for walls, crops and drainage.
+# Boots and tyres can be higher where the farm track crosses a bank.
+const Banks:=preload("res://sim/field_banks.gd")
+static func track_height(p:Vector2)->float:
+    return height(p.x,p.y)+Banks.rise(p)
+
+const SWIM:=1.12
+const SINK:=1.29
+static func river_depth(p:Vector2)->float:
+    var line:=Reach.waterline(p)
+    if not is_finite(line):return 0.
+    return maxf(0.,line-height(p.x,p.y))
+
 static func ground(x:float,z:float)->float:
     var margin:=maxf(absf(x),absf(z))-40.
     if margin<=0.:return orchard(x,z)
@@ -95,12 +108,20 @@ static func clay(x: float, z: float) -> float:
     var rill := 0.84*(1.0-smoothstep(0.5,1.85,absf(x-channel(z))))
     return maxf(maxf(lane,rill),0.95*bell(x-4,z+4,6,5))
 
+## Turn a map position into a 3D point. Map x and y become world x and z. World y is
+## height above the ground plane. A positive lift places the object above the local
+## surface.
 static func point(p: Vector2, lift: float=0.0) -> Vector3:
     return Vector3(p.x, height(p.x,p.y)+lift, p.y)
 
+## Find the nearest garden cell and flatten its row and column into one number. The
+## centre (0, 0) is row 40, column 40, so its address is 40 × 81 + 40 = 3280. Check
+## Reach.plot first for points that might be outside this map.
 static func cell(p: Vector2) -> int:
     return clampi(roundi(p.y)+HALF,0,N-1)*N+clampi(roundi(p.x)+HALF,0,N-1)
 
+## Return the map centre of a cell. Integer division finds the row. The remainder (%)
+## finds the column. Subtract HALF to put the origin back in the middle.
 static func position_of(i: int) -> Vector2:
     @warning_ignore("integer_division")
     return Vector2(i%N-HALF,i/N-HALF)
@@ -132,10 +153,11 @@ static func at_rack(p:Vector2) -> bool:
     var q:=p-SHED
     return absf(q.x)<1.98 and q.y>=-.6 and q.y<=2.55
 
-static func blocked(p:Vector2,furniture:bool=true) -> bool:
+static func blocked(p:Vector2,furniture:bool=true,fixed_guests:bool=true) -> bool:
     if p.y>24.:
         if loading_bay(p) or cart_body(p):return true
-        if p.distance_squared_to(POST)<.19 or p.distance_squared_to(MABEL)<.25 or p.distance_squared_to(KIT)<.25:return true
+        if p.distance_squared_to(POST)<.19:return true
+        if fixed_guests and (p.distance_squared_to(MABEL)<.25 or p.distance_squared_to(KIT)<.25):return true
     var q:=p-BARN
     if absf(q.x)<4.27 and absf(q.y)<3.25:
         if absf(q.x)>3.62 or q.y< -2.62:return true

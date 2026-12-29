@@ -1,13 +1,53 @@
-extends "res://ui/plant_book.gd"
+extends "res://ui/chalk.gd"
 const Trade:=preload("res://sim/trade.gd")
-const PROMPTS:={"Mabel":"Talk to Mabel","Kit":"Talk to Kit","Sign":"Read the signpost","Barn":"Open the produce barn","Garage":"Load Pip’s cart   ·   Market"}
+const PROMPTS:={"Chalk":"Read the sharing shelf","Mabel":"Talk to Mabel","Kit":"Talk to Kit","Sign":"Read the signpost","Barn":"Open the produce barn","Garage":"Load Pip’s cart   ·   Market"}
 var place:=""
 var slip:=""
 var item:=-1
+var lane_orchard:Orchard
+var lane_visit:=preload("res://sim/lane_visit.gd").new()
+
+## Place a caption beside the person speaking. A player who walks away can miss the
+## line without missing the exchange. Dialogue choices live in sim/lane_visit.gd.
+func hear_lane()->void:
+    var v:=lane_visit
+    v.hearing=false
+    if v.speaker<0 or v.words=="" or clock.waiting or clock.reverse or clock.speed()>4:return
+    if cam.overhead():
+        if cam.altitude>17. or cam.focus.distance_to(v.at)>8.:return
+    elif state.player.distance_to(v.at)>10. or cam.indoors:return
+    var point:=V.point(v.at,2.05)
+    if cam.is_position_behind(point):return
+    if lane_orchard:
+        for n:int in range(1,14):
+            if lane_orchard.obstructed(cam.position.lerp(point,n/14.)):return
+    # Convert a 3D point above the speaker into a 2D screen position. A caption uses
+    # pixels even though the person walks in metres.
+    var tip:=cam.unproject_position(point)
+    if tip.x<12. or tip.x>size.x-12. or tip.y>size.y-190. or tip.y<0.:return
+    var alpha:=v.opacity
+    if not cam.overhead():alpha*=1.-smoothstep(7.,10.,state.player.distance_to(v.at))
+    if alpha<.02:return
+    v.hearing=true
+    var who:="Nell" if v.speaker==2 else Trade.NAMES[v.person]
+    var width:=maxf(224.,ui.get_string_size(v.words,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+49.)
+    var centre_x:=clampf(tip.x,width*.5+23.,size.x-width*.5-23.)
+    var top:=Vector2(centre_x-width*.5,maxf(135.,tip.y-97.))
+    var rect:=Rect2(top,Vector2(width,75))
+    var ink:=Color("142d2aea")
+    var gold:=MINT if v.speaker==2 else BRASS
+    # Readable local speech, never a modal conversation or a click target.
+    # Quantise fade steps to bound the panel style cache.
+    var blend:=snappedf(alpha,.0625)
+    panel(rect,Color(ink,blend*.93),13,Color(gold,blend*.72))
+    var stem:=Vector2(clampf(tip.x,top.x+25.,rect.end.x-25.),rect.end.y-1.)
+    draw_colored_polygon(PackedVector2Array([stem+Vector2(-9,0),stem+Vector2(9,0),stem+Vector2(0,11)]),Color(ink,blend*.93))
+    txt(top+Vector2(22,27),who,17,Color(gold,alpha),bold)
+    txt(top+Vector2(22,55),v.words,22,Color(SNOW,alpha),ui)
 
 func behind_name(pt:Vector2) -> bool:
     if not state.garden.rules.neighbours() or state.player.y<13.:return false
-    for p:Vector2 in [V.MABEL,V.KIT]:
+    for p:Vector2 in lane_visit.at_gate:
         if state.player.distance_to(p)>11.:continue
         var top:=V.point(p,2.11)
         if cam.is_position_behind(top):continue
@@ -18,7 +58,8 @@ func behind_name(pt:Vector2) -> bool:
 func neighbours_in_sight() -> void:
     if not state.garden.rules.neighbours() or cam.view>.1 or context!="" or state.player.y<13.:return
     for i:int in 2:
-        var p:=V.MABEL if i==0 else V.KIT
+        if lane_visit.together and lane_visit.person==i:continue
+        var p:=lane_visit.at_gate[i]
         if state.player.distance_to(p)>11.:continue
         var top:=V.point(p,2.11)
         if cam.is_position_behind(top):continue
@@ -112,6 +153,8 @@ func conversation(i:int) -> void:
     var amount:=t.target(i,now)
     panel(Rect2(x-38,y,1146,247),DEEP,23,EDGE)
     txt(Vector2(x,y+50),Trade.NAMES[i],34,BRASS,display)
+    var aside:=state.common.thanks(i,state.day())
+    if aside!="":txt(Vector2(x+139,y+49),aside,24,SUN,SCRIPT_FACE)
     var goal:="One winter cabbage" if i==0 else "Three apples"
     if christmas:goal="Three winter cabbages   ·   "+t.due(now)
     var label:="%s   /   %d p"%[goal,t.reward(i,now)]
@@ -199,6 +242,8 @@ const Rack:=preload("res://render_3d/stock_rack.gd")
 func shelf_start() -> int:
     return maxi(0,floori(goods().find(item)/float(Rack.SLOTS)))*Rack.SLOTS
 
+## Draw the barn page. To change what pressing Store does, follow the store ID into
+## village_action() in village.gd.
 func shelves() -> void:
     # Project the wood lips from the front orthographic view. The click
     # target covers the full cubby, including those waiting for a harvest.
@@ -237,6 +282,7 @@ func shelves() -> void:
         var n:int=[Trade.total(basket),Trade.total(t.barn),Trade.total(t.cart)][j]
         txt(left+Vector2(27,163+45*j),label,21)
         txt(left+Vector2(188,163+45*j),str(n),22,BRASS,bold,HORIZONTAL_ALIGNMENT_RIGHT,117)
+    chalk_button("slate",left+Vector2(27,264),282,"Sharing shelf")
     button("close",Rect2(left+Vector2(27,320),Vector2(282,52)),"Back to the yard   ·   Esc")
     if item<0:
         txt(right+Vector2(26,65),"Bare shelves",32,BRASS,display)

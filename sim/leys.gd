@@ -59,6 +59,9 @@ static func rest(i:int,after:int,start:int,day:int,wet:bool)->int:
     var speed:int=[6,5,7][i]
     return mini(100,after+floori(S.gain("hardy",(start+lag)*1440,days*1440,speed)/14400.))
 
+## Rebuild the grass cover from the last visit. Fields that have never been grazed use
+## their starting cover. The rest calculation includes a wait after grazing on soft
+## ground.
 func cover(i:int,day:int)->int:
     if used[i]<0:return INITIAL[i]
     return rest(i,left[i],used[i],day,soft[i]!=0)

@@ -26,12 +26,13 @@ func run()->void:
         var before:=r.landed
         for t:int in 260:
             r.tick(s,game.estate,game.grove,.016,Vector2.UP)
-            if r.landed>before:break
+            # A natural bump can lift the bike on the run-up too.
+            if r.landed>before and s.ings.jumps&(1<<i)!=0:break
         print("LANDED ",i," ",s.player," ",r.flash," ",r.speed)
         check(r.landed>before and s.ings.jumps&(1<<i)!=0,I.RUNS[i])
     game.pad_button(JOY_BUTTON_B,true)
     check(c.current and r.id<0 and game.hud.menu=="","Back off bike")
-    game.travel(I.START[0]+Vector2(.5,0))
+    game.travel(s.ings.parks[I.HORSE]+Vector2(.5,0))
     game.action(KEY_E)
     check(r.id==0,"Mount in world")
     if r.id!=0:game.ride_start(0)

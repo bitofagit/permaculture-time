@@ -1,5 +1,9 @@
+# The heads-up display (HUD) is a single Control that draws many screens. Follow
+# extends for the drawing helpers. ui/ink.gd supplies fonts and colours, ui/panels.gd
+# supplies buttons, and ui/start.gd draws the title menu.
+
 class_name FieldHUD
-extends "res://ui/estate.gd"
+extends "res://ui/soil_window.gd"
 const BAND:=Color("1a2c26fa")
 const FAINT:=Color("46615a")
 var fixed_light:=false
@@ -9,6 +13,9 @@ var last_fine_pointer:=Vector2.INF
 var quiet_garden:=false
 var turn_text:=""
 var turn_left:=0.
+## Godot calls this after queue_redraw(). Draw the active page first, then overlays
+## like controller prompts. This may run many times for one click, so put the effect
+## of a button in its handler.
 func _draw()->void:
     if table:
         table_view()
@@ -39,6 +46,9 @@ func draw_content() -> void:
     hits.clear()
     blocks.clear()
     track=Rect2()
+    if menu=="Sharing":
+        chalk_view()
+        return
     if menu=="Start" and front=="story":
         story_view()
         return
@@ -112,7 +122,9 @@ func draw_content() -> void:
     header()
     if tip_left<=0. and turn_left<=0. and not clock.testing:wayfinding()
     bottom()
-    if clock.testing:line_of_time()
+    if clock.testing:
+        soil_window()
+        line_of_time()
     if cam.overhead():
         overhead_work()
         var x:=size.x-261
@@ -121,10 +133,13 @@ func draw_content() -> void:
         centre(Vector2(x+118,146),"%.1f m"%cam.altitude,18,MINT)
         button("zoom_in",Rect2(x+174,119,53,41),"+",false,false,26)
     if cam.kind==Camera.Kind.PLAN and not plain:layers()
+    specimen_visible=reader.key>=0 and not cam.free_pointer and not cam.hud_hold
     if cam.kind==Camera.Kind.LENS:inspect()
     bed_watch()
+    reading_plate()
     yard_panel()
     if (cam.kind==Camera.Kind.PLAN and not collapsed) or (not cam.overhead() and cam.kind!=Camera.Kind.LENS and kit):tools()
+    hear_lane()
     if state.mode==W.Mode.DEV:debug_box()
     if readout:ledger()
     if tip_left>0.:
@@ -345,8 +360,19 @@ func bottom() -> void:
     if not V.Reach.plot(state.player) and not cam.overhead() and cam.kind==Camera.Kind.WALK:
         title="Mossbeck    /    "+("Longhouse" if Site.indoors(state.player) else ("Footpath" if Site.apron(state.player)>0 else "Reserve"))
         if Ings.town(state.player):title="Mossbeck    /    "+("Old Chapel" if state.player.distance_to(Ings.CHAPEL)<10. else "High Street")
+        elif state.player.distance_to(Ings.Road.CLUB)<25.:title="Moor End    /    Clubhouse"
+        elif Ings.Links.on_grass(state.player):title="Moor End    /    Golf course"
         elif Ings.cell(state.player)>=0:title="Mossbeck    /    Lower Ings"
+        var distance:=19.
+        for k:int in ParishBook.AT.size():
+            var d:=state.player.distance_to(ParishBook.AT[k])
+            if d<distance:
+                distance=d
+                title="Mossbeck    /    "+ParishBook.PLACES[k]
         sub="F10    Farm book     Hold Ctrl   Pointer"
+        if state.held==1 and Ings.owns(state.player):
+            title="Spade   ·   Take a sample"
+            sub="E   Dig      9   Look for worms      T   Soil life"
     elif climb_hint.begins_with("E    "):
         title=climb_hint
         sub="F2   Neighbours     Hold Ctrl   Pointer"
@@ -371,9 +397,12 @@ func bottom() -> void:
     if context=="shed" and cam.kind==Camera.Kind.WALK:
         title="Tool shed" if state.held==0 else W.TOOLS[state.held]+"   ·   Equipped"
         sub="E   Pick up      I   Tool list      Q   Stow" if not cam.free_pointer else "Tab   Return to mouse look"
+    if bed_hand>=0 and cam.kind==Camera.Kind.WALK:
+        title=Flowers.NAMES[bed_hand]
+        sub=accept_label()+"   Place     "+back_label()+"   Stow" if pad_active else "E   Place     Q   Stow"
     if cam.kind==Camera.Kind.LENS:
         title="Space   Climb down" if cam.climbing else "Field goggles"
-        sub="Tab    Return to mouse look" if cam.free_pointer else "Mouse   Look     X   Lens     Hold Ctrl   HUD"
+        sub="Tab    Return to mouse look" if cam.free_pointer else ("D-pad   Lens     "+accept_label()+"   Analyse" if pad_active else "Click   Analyse     Shift   Lens     Ctrl   HUD")
     if cam.overhead():
         title="Ponder  /  Professor Lint" if cam.kind==Camera.Kind.PLAN else "Bird’s-eye"
         if clock.testing:title="Timey-wimey   ·   "+("At pin" if clock.at_pin() else "Forecast")
@@ -417,13 +446,14 @@ func bottom() -> void:
             draw_colored_polygon(PackedVector2Array([p+dir*49.,p+dir*31.+dir.orthogonal()*7.,p+dir*31.-dir.orthogonal()*7.]),BRASS)
     txt(Vector2(31,y+39),title,21 if title.length()>26 else 25,SNOW,display)
     txt(Vector2(31,y+69),sub,15 if sub.length()>45 else 17,PALE)
-    var jobs:="Nell    %d queued    ·    %d done    ·    %d stamina"%[state.orders.size(),state.finished,state.stamina]
+    var jobs:=""
     if not state.orders.is_empty() and cam.overhead():
         var tool:=floori(float(state.orders[0])/V.COUNT)
         var farmer:=not clock.testing and not state.holding.barrow.pushing and tool<6 and cam.on_field() and V.Reach.plot(state.player) and state.practicable(V.cell(state.player))
         var action:="Compost" if tool==G.SPREAD else ("Plant" if tool>=6 else W.TOOLS[tool])
         var step:="Press Play" if clock.paused else ("Working" if state.duty else "Walking")
         if state.live_actor:farmer=state.live_actor==1
+        if clock.testing and not clock.paused and state.stamina<state.common.cost(state.holding):step="Catching breath"
         jobs="%s   ·   %s   ·   %d queued   ·   %s"%["Farmer" if farmer else "Nell",action,state.orders.size(),step]
     txt(Vector2(31,y+100),jobs,16,BRASS)
     var t:=clock.display_time()
@@ -522,6 +552,8 @@ func calendar_marks(a:Vector2,b:Vector2,bead:Vector2,span:float) -> void:
         offset=next
         month=(month+stride)%12
 
+## Draw the time strip. If the pin looks right but lands at the wrong time, also check
+## the pointer calculation in controls.gd and date_at() in sim/timeline.gd.
 func line_of_time() -> void:
     var y:=size.y-262.
     var x:=size.x*.5
@@ -604,7 +636,9 @@ func layers() -> void:
             txt(Vector2(44,418),Deed.FIELDS[plot],18,SNOW,bold)
             txt(Vector2(44,450),"Cover   %d%%"%roundi(ratio*100.),17,MINT)
         else:
-            txt(Vector2(44,418),"Soil grid ends here",17,SNOW)
+            var patch_id:=state.outer.at(cam.focus)
+            var hint:="Worm life   %d / 100"%state.outer.stock[patch_id] if patch_id>=0 else "Find open ground"
+            txt(Vector2(44,418),hint,17,SNOW)
             txt(Vector2(44,450),"F10    Farm book",17,MINT)
         return
     var id:=V.cell(aim_point if brush or layer==2 else cam.aim)
@@ -626,7 +660,7 @@ func layers() -> void:
         b="Roots   %.1f mm"%(f.absorbed[id]*.001)
         plate(Rect2(24,493,246,134))
         txt(Vector2(44,616),state.garden.soil.reading(id),17,MINT,bold)
-        txt(Vector2(44,520),site.drain_label(f.drainage[id])+" drainage",17,SNOW,bold)
+        txt(Vector2(44,520),site.drain_label(f.intake(id))+" drainage",17,SNOW,bold)
         txt(Vector2(44,545),site.breeze(id)+"   ·   "+site.light(id),16,PALE)
         draw_circle(Vector2(48,566),4.,Color("ddad60"),true,-1,true)
         draw_circle(Vector2(48,585),4.,Color("c8716a"),true,-1,true)
@@ -690,6 +724,7 @@ func places() -> void:
                 panel(Rect2(screen-Vector2(65,22),Vector2(130,34)),NIGHT,15)
                 centre(screen+Vector2(0,1),"Wardrobe",17,BRASS)
     if context!="" or cam.view>.1:return
+    if not V.Reach.plot(state.player):return
     for p:Vector2 in [V.SHED,V.BARN]:
         var marker:=V.point(p,4.4 if p==V.SHED else 7.4)
         if cam.is_position_behind(marker):continue

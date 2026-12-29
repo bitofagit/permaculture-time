@@ -271,10 +271,10 @@ func book(w:W)->void:
         tally+="    ·    +2 p"
     if l.rounds>circuits:
         h.trust+=1
-        tally+="    ·    +1 trust"
+        tally+="    ·    Kit will remember that"
     if is_quiet() and h.morale<100:
         h.morale+=1
-        tally+="    ·    +1 morale"
+        tally+="    ·    A good day out"
     outcome=tally
     detail="You left %d%% cover. After seven days of rest, expect %d%%."%[after[choice],week[choice]]
     if l.rounds>circuits:detail="Three fields with cover left on each. Kit’s put in a good word for you."

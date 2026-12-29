@@ -13,6 +13,8 @@ var selected:=0
 func _init()->void:
     for i:int in Card.COUNT:cards.append(Card.new(i))
 
+## Read Inspector Gardener progress from the player's course file. This is why
+## rewinding one farm never undoes an inspection in another garden.
 func setup(folder:String)->void:
     if folder=="":return
     var file:=folder.path_join("field-course.cfg")

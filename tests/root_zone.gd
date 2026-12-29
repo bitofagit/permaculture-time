@@ -54,8 +54,15 @@ func run()->void:
     check(not Z.valid(malformed),"reject overfull ledger")
     w.water.absorbed[i]=8000
     w.water.treatment[i]=0
+    # Same crop, weather and stores. Roots transpire in both trials, so
+    # isolate the 15 mL evaporation saving by removing only surface cover.
+    var covered:=w.snapshot()
     w.water.dry_out(100)
-    check(w.water.absorbed[i]==7915,"squash saves 15 percent")
+    var with_cover:=w.water.absorbed[i]
+    w.restore(covered)
+    w.holding.groundcover.erase(i)
+    w.water.dry_out(100)
+    check(with_cover-w.water.absorbed[i]==15 and with_cover<7915,"squash saves 15 percent of evaporation while roots draw water")
     w.restore(clean)
     check(g.basket==market and g.soil.pack().is_empty() and w.holding.groundcover.is_empty(),"legacy state clears changes")
     game.yard_open(4)

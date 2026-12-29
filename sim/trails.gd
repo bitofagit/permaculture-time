@@ -1,6 +1,7 @@
 extends RefCounted
 ## Stable stamp IDs follow book order. Add sites at the end to keep old saves.
 ## Coordinates are metres, +Z north and -X east as on the farm compass.
+const Bed:=preload("res://sim/river_bed.gd")
 const LIMIT:=720.
 const Vale:=preload("res://sim/ings.gd")
 const BITS:=30
@@ -82,7 +83,8 @@ static func cut_bank(p:Vector2,h:float)->float:
     var edge:=absf(p.y-arm_z(p.x))
     var shoulder:=lerpf(13.,41.+5.*sin(.065*p.x),smoothstep(7.,31.,arm_z(p.x)-p.y+14.))
     shoulder=lerpf(13.,shoulder,smoothstep(6.,42.,p.x-channel(88.)))
-    return lerpf(arm_y(p.x)-.54+smoothstep(1.6,3.7,edge),h,smoothstep(3.7,shoulder,edge))
+    var bank:=lerpf(-Bed.branch(p.x-304.),.46,smoothstep(.76,2.97,edge))
+    return lerpf(arm_y(p.x)+bank,h,smoothstep(3.7,shoulder,edge))
 
 static func terrain(p:Vector2)->float:
     return cut_bank(p,uncut(p))
@@ -105,6 +107,8 @@ static func uncut(p:Vector2)->float:
     var bed:=water_y(p.y)
     var low:=absf(p.x-channel(p.y))
     var bank:=lerpf(bed-.23,maxf(bed+.35,valley),smoothstep(1.5,17.+14.*outer,low))
+    if low<2.7:
+        bank-=(Bed.reserve(p.y)-.23)*(1.-smoothstep(.72,2.43,low))
     # Ease the land into the two abutments. Leave the channel open below.
     var bridge:=1.-smoothstep(2.,7.,absf(p.y))
     return lerpf(bank,bed-.23+1.23*smoothstep(1.7,4.45,absf(p.x-14.)),bridge*(1.-smoothstep(4.7,12.,absf(p.x-14.))))

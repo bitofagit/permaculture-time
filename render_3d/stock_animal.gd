@@ -31,6 +31,9 @@ func make(kind:int,index:int)->void:
     if bird:size=.58 if k==P.QUAIL else (.77 if k in [P.HEN,P.PIGEON,P.GUINEA] else 1.)
     if bee:size=.48
     if k==P.RABBIT:size=.49
+    if k==P.CATTLE:
+        coat=str(["8e4934","3b3833","b46740","29272a","625046","3B2D25"][index%6])
+        size=1.42+.05*sin(index*2.)
     if k==P.SHEEP:
         var fleece:Array[String]=["f9ebd2","ece6d6","eedebe","f7edd7","e5dfcd","f5e8cf"]
         coat=fleece[index%6]
@@ -96,9 +99,16 @@ func make(kind:int,index:int)->void:
             for i:int in 4:chest.rod(Vector3(0,0,-.38+i*.193),Vector3(0,0,-.215+i*.193),width+.035,coat,9)
         if k==P.CAMEL:chest.cone(Vector3.UP*.12,Vector3.UP*.427,.232,.068,coat,12)
         if k==P.CATTLE:
+            chest.cone(Vector3(0,0,-.467),Vector3(0,0,-.26),.19,.288,coat,11)
+            chest.cone(Vector3(0,-.085,-.24),Vector3(0,-.04,.21),.253,.277,coat,12)
+            chest.cone(Vector3(0,-.14,.14),Vector3(0,-.09,.319),.195,.228,"e0c9a9",11)
             for s:float in [-1.,1.]:
-                chest.box(Vector3(.262*s,.024,-.1),Vector3(.06,.249,.19),"ffefe3")
-                chest.box(Vector3(.262*s,-.048,.162),Vector3(.061,.118,.113),"ffefe3")
+                # A roan splash follows the ribs on either flank.
+                for n:int in 4:
+                    var z:=-.29+n*.153+.043*cos(index*6.+n)
+                    var spot:=Vector3(s*.250,.038+.083*cos(n*4.1+index*1.73+s),z)
+                    var radius:=.10+.05*sin(n+index*2.1+s)
+                    chest.cone(spot-Vector3.RIGHT*.083*s,spot+Vector3.RIGHT*.042*s,radius*1.38,radius,"E8DCC5",8)
         part(chest,Vector3.UP*level)
         var top:=Vector3(0,.566 if long_neck else (.03 if k==P.PIG else .214),.197)
         var muzzle:=Vector3(0,-.071,.183 if long_neck else .155)
@@ -120,6 +130,17 @@ func make(kind:int,index:int)->void:
             if horns:
                 var tip:=ear+Vector3(.089*s,.214,-.176) if k==P.GOAT else ear+Vector3(.211*s,.084,-.04)
                 face.cone(ear,tip,.054,.008,"f1dba8")
+        if k==P.CATTLE:
+            face.cone(top+Vector3(0,.02,.03),top+Vector3(0,-.04,.155),.119,.074,"F2E3C7",9)
+            face.rod(top+Vector3(0,-.09,.139),top+Vector3(0,-.09,.236),.091,"C58A75",12)
+            for s:float in [-1.,1.]:
+                var nose:=top+Vector3(s*.044,-.078,.236)
+                face.rod(nose,nose+Vector3.BACK*.013,.018,DARK,7)
+                var lobe:=top+Vector3(s*.216,.065,-.055)
+                face.cone(top+Vector3(s*.096,.064,-.048),lobe,.061,.042,coat,8)
+                face.box(lobe+Vector3(0,-.044,.029),Vector3(.047,.068,.015),"E5A72D")
+            brush.cone(Vector3(0,-.362,-.084),Vector3(0,-.62,-.142),.019,.031,coat,7)
+            brush.cone(Vector3(0,-.55,-.127),Vector3(0,-.709,-.166),.063,.011,DARK,8)
         if k==P.GOAT:face.cone(top+muzzle*.62,top+Vector3(0,-.217,.071),.062,.012,DARK)
         if k in [P.HORSE,P.DONKEY]:face.beam(Vector3(0,.052,-.116),top+Vector3(0,.035,-.117),.106,DARK)
         neck=part(face,Vector3(0,level+.042,.287))
@@ -155,6 +176,13 @@ func animate(goal:Vector3,dt:float,dip:bool,resting:bool,flight:bool)->void:
         var bend:=.89 if dip else (.23 if resting else .0)
         neck.rotation.x=lerpf(neck.rotation.x,bend+.12*sin(phase*(7. if P.bird(k) else 3.)),minf(1.,dt*4.))
         neck.rotation.y=sin(phase*1.8)*.25
+        if k==P.CATTLE:
+            # Fold at the shoulder and lower the poll together. The
+            # muzzle actually reaches the grass for a mouthful.
+            var drop:=smoothstep(.3,.84,neck.rotation.x)
+            neck.position.y=.756-.331*drop
+            neck.position.z=.287+.168*drop
+            neck.rotation.x+=drop*.022*sin(phase*5.)
         tail.rotation.z=.22*sin(phase*3.)
         if k==P.PEAFOWL:tail.rotation.x=-1.26+.606*(1.+sin(.73*phase))
         for j:int in legs.size():

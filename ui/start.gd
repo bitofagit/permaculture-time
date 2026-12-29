@@ -59,6 +59,9 @@ func front_view() -> void:
                 note(o+Vector2(44,410),"For your own time-lapse music, add garden.mid with C4.wav and optional drum.wav. Use MIDI 60 for middle C and channel 10 for the drum. Restart the game.",851,BRASS)
                 choice("front_folder",o+Vector2(44,533),"Open local overrides folder",390,true)
 
+## Draw the first page of the game. A first contribution can be as small as changing
+## the short invitation beside Stories. Run the project to see it without opening a
+## farm.
 func home_view() -> void:
     # One cached, soft vignette keeps the moving valley visible at wide
     # aspect ratios. Godot expands the canvas from a 1440 x 900 baseline.
@@ -91,6 +94,9 @@ func home_view() -> void:
     if resume:sub=str(files.rows[files.latest].label)
     txt(o+Vector2(3,211),sub,18,PALE)
     for i:int in 5:
+        # i starts at zero. The third label (Quick start) sends the third key (quick)
+        # to front_action() in front_door.gd. Change only the label to rename a
+        # button.
         var key:String=["continue_farm","stories","quick","modes","choose_file"][i]
         var label:String=["Continue","Stories","Quick start","Other modes","Load farm"][i]
         var r:=Rect2(o+Vector2(0,237+i*63),Vector2(445,55))
@@ -101,6 +107,8 @@ func home_view() -> void:
         enamel(r,bright,over,not enabled)
         var col:=INK if bright else (SNOW if enabled else MUTED)
         txt(r.position+Vector2(24,36),label,25,col,display)
+        # First edit in CONTRIBUTING.md. Keep the invitation short so it fits between
+        # Stories and the arrow.
         if i==1:txt(r.position+Vector2(200,34),"Choose a tale",17,col)
         if enabled:txt(r.position+Vector2(390,36),"→",28,col)
         elif i==0:txt(r.position+Vector2(261,40),"No saved farm",17,MUTED)
@@ -143,12 +151,15 @@ func modes_view() -> void:
     if mode_index==8:label="Fly to "+course.cards[course.selected].place
     choice("enter_mode",p+Vector2(0,344),label+"   →",367,true)
 
+## Each row takes its action from keys and its caption from labels at the same index.
+## When adding a setting, change both lists and follow command() in controls.gd.
 func settings_view() -> void:
     var o:=sheet("Settings","MOSSBECK    /    DISPLAY AND CONTROLS")
     var keys:Array[String]=["quality","sound","rain_mix","screen","gain","zoom_gain","invert","digital"]
     var labels:Array[String]=["Graphics   ·   "+("Ultra" if ultra else ("Full" if high else "Light")),"Sound   ·   "+("Muted" if muted else "On"),"Rain   ·   "+RAIN_LEVELS[rain_level],"Toggle full screen","Mouse look   ·   "+FEEL[gain],"Zoom   ·   "+FEEL[zoom_gain],"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),"Clock   ·   "+("Analogue" if analogue else "Digital")]
     for i:int in keys.size():
-        button(keys[i],Rect2(o+Vector2(43+493*floori(i/4.),203+89*(i%4)),Vector2(473,66)),labels[i],false,false,21)
+        button(keys[i],Rect2(o+Vector2(43+493*floori(i/4.),181+70*(i%4)),Vector2(473,57)),labels[i],false,false,21)
+    button("step_mix",Rect2(o+Vector2(43,461),Vector2(473,57)),"Footsteps   ·   "+Soundscape.STEP_NAMES[step_level],false,false,21)
     pad_settings(o+Vector2(43,549),963.)
 
 func adjust_slider(id:int,x:float) -> void:
@@ -395,12 +406,12 @@ func ramble_book()->void:
     hits.erase("front_back")
     if r.town:
         var week:=floori(state.day()/7.)
-        txt(o+Vector2(44,193),"Week %d    ·    %d p    ·    Trust %d    ·    %s"%[week+1,state.trade.pennies,h.trust,"Village steward" if h.trust>=8 else ("Known grower" if h.trust>=3 else "Visitor")],21,MINT,bold)
+        txt(o+Vector2(44,193),"Week %d    ·    %d p    ·    %s"%[week+1,state.trade.pennies,"Village steward" if h.trust>=8 else ("Known grower" if h.trust>=3 else "Visitor")],21,MINT,bold)
         var names:Array[String]=["Harvest supper","Seed Saturday","Orchard work party","Winter store"]
         var prompts:Array[String]=["The supper club needs fruit. Keep the best for market or share an apple?","A neighbour wants a stall at the seed fair. Donate an apple for their lunch?","The pruning group forgot lunch. Share a piece of fruit with them?","The village pantry is short this week. Will you share an apple?"]
         txt(o+Vector2(44,247),names[week%4],29,SNOW,display)
         note(o+Vector2(44,286),prompts[week%4],932,PALE,19)
-        choice("trail_give",o+Vector2(44,348),"Share apple  ·  +2 trust",294,true)
+        choice("trail_give",o+Vector2(44,348),"Share an apple",294,true)
         choice("trail_sell",o+Vector2(354,348),"Sell apple  ·  %d p"%state.trade.price(0),293)
         choice("trail_logs",o+Vector2(661,348),"Buy two logs  ·  2 p",315)
         choice("trail_speak",o+Vector2(44,405),"Talk to Mabel",294)
@@ -424,6 +435,18 @@ func ramble_book()->void:
     choice("trail_animals",o+Vector2(265,597),"Bestiary",161)
     txt(o+Vector2(455,626),"Mark sets a bearing. Visit takes you to the path.",17,BRASS)
 
+var show_figures:=false
+func company(h:W.Holding)->String:
+    if not h.worker:
+        if state.stamina<30:return "Nell’s catching her breath"
+        if state.common.build(Shelf.NELL)>.55:return "Nell makes light work of the beds"
+        return "Nell’s tending the beds"
+    var who:="Our volunteer" if h.worker==1 else "Our farmhand"
+    if state.common.breath<20:return who+" is catching a breath"
+    if h.spirit<38:return who+" needs a break"
+    if h.spirit<52:return who+" looks tired"
+    return who+(" has found a rhythm" if state.common.build(Shelf.HAND)>.4 else " is settling in")
+
 var yard_tab:=0
 var yard_note:=""
 var yard_at:=Vector2.ZERO
@@ -432,7 +455,10 @@ func yard_view()->void:
     draw_rect(Rect2(Vector2.ZERO,size),Color("031a1a80"))
     var h:=state.holding
     var f:=state.water
-    var o:=sheet("Farm & crew","MOSSBECK   /   %d p    •    %d TIME POINTS    •    %d TRUST"%[state.trade.pennies,state.points(),h.trust],"Close")
+    var o:=sheet("Farm & crew","%d p    •    %d TIME POINTS"%[state.trade.pennies,state.points()],"Close")
+    if yard_tab==0:
+        choice("slate",o+Vector2(602,39),"Sharing shelf",222)
+        choice("figures",o+Vector2(399,39),"Hide figures" if show_figures else "Show figures",184,show_figures)
     for j:int in TABS_YARD.size():choice("yardtab"+str(j),o+Vector2(42+j*140,163),TABS_YARD[j],132,j==yard_tab)
     if yard_tab==7:
         family_view(o)
@@ -444,14 +470,16 @@ func yard_view()->void:
     var body:=""
     match yard_tab:
         0:
-            body="Energy %d    ·    Morale %d    ·    Health %d    ·    Strength %d / 10"%[h.energy,h.morale,h.health,h.strength()]
+            var mood:="Time for a sit down" if h.energy<25 else ("A long day" if h.morale<38 else ("Getting into the swing of it" if h.strength()>3 else "Ready for the day"))
+            body=mood+"    ·    "+company(h)
+            if show_figures:body="Energy %d   ·   Morale %d   ·   Health %d   ·   Strength %d   ·   Trust %d   ·   Nell’s stamina %d   ·   Crew morale %d"%[h.energy,h.morale,h.health,h.strength(),h.trust,state.stamina,h.spirit]
             rows=[
                 ["meal","Dinner from the basket","One bean serving or apple. A bean meal supports the next day’s practice."],
                 ["idle","Stay a while","Return to real time with a clear view and a quieter score. H brings the HUD back."],
                 ["ask","Ask Professor Lint","The goggled owl, Mabel and Kit have seasonal advice."],
-                ["volunteer","Invite a volunteer","4 trust. A shared day off helps a tired volunteer stay."],
+                ["volunteer","Invite a volunteer","Word gets round when you share food or lend a hand."],
                 ["employee","Offer paid work","3 p now and at midnight. Missed wages hurt morale."],
-                ["restteam","Tea break","Crew morale %d  ·  %s. Costs 1 p and restores 18 morale."%[h.spirit,str(["No helper","Volunteer","Paid worker"][h.worker])]]]
+                ["restteam","Tea break","A pot for two costs 1 p. Sit together when the work feels heavy."]]
         1:
             body="Run litter %d    ·    Slug activity %d / 100    ·    Poached patches %d"%[h.litter,h.slugs,h.compacted]
             rows=[
@@ -493,16 +521,17 @@ func yard_view()->void:
                 ["manual","Read the Almanac","Compare scent, mixed cover and flowers. See who eats whom."],
                 ["today","This month","Advice for this Yorkshire season."]]
         5:
-            body="%s   ·   Morale %d   ·   %s   ·   %d jobs done"%[str(["No helper","Volunteer","Paid worker"][h.worker]),h.spirit,str(h.RESULTS[h.last_task]),h.rounds]
+            body=company(h)+"   ·   "+str(h.RESULTS[h.last_task])
             var tasks:=["Collect two units of used bedding for greens and browns.","Mix one batch when the heap is free and both ingredients are in.","Rotate after four days if the next pitch is free of crops.","Move the hurdles after four days. Wet soil is still at risk."]
             for k:int in 4:
                 rows.append(["duty"+str(k),str(h.JOBS[k])+("   ·   On" if h.tasks&(1<<k) else "   ·   Off"),tasks[k]])
-            rows.append(["rota_off","Clear rota","One job at 07:00. A tired helper pauses below 38 morale."])
+            rows.append(["rota_off","Clear rota","One job at seven each morning. Tired helpers take a rest."])
     if yard_tab==1:
-        body="Litter %d    ·    Slugs %d/100    ·    Poaching %d"%[h.litter,h.slugs,h.compacted]
+        body="%d bedding   ·   %s   ·   %s"%[h.litter,"Slugs about" if h.slugs>40 else "Few slugs","Trampled" if h.compacted else "Firm turf"]
         choice("farm_family",o+Vector2(516,213),"Lambing book",230)
         choice("farm_pond_view" if h.pond else "farm_pond",o+Vector2(760,213),"Watch duck pond" if h.pond else "Dig duck pond",250)
-    txt(o+Vector2(47,250),body,21,BRASS,bold,HORIZONTAL_ALIGNMENT_LEFT,970.)
+    var px:=mini(21,floori(965.*21./maxf(1.,bold.get_string_size(body,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x)))
+    txt(o+Vector2(47,250),body,px,BRASS,bold,HORIZONTAL_ALIGNMENT_LEFT,970.)
     for j:int in rows.size():
         var p:=o+Vector2(44,263+(51 if rows.size()>5 else 59)*j)
         var row:Array=rows[j]

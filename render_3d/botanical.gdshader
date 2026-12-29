@@ -11,6 +11,9 @@ instance uniform float damage=0.;
 instance uniform vec4 crown_origin=vec4(0.);
 instance uniform vec4 habit=vec4(0.,0.,0.,1.); // light gap, moisture stress, flexibility
 varying vec3 local;
+// Imagine moving the corners of a paper leaf before colouring it. This
+// function runs on the graphics chip for each corner. Use the plant's
+// position in the world so separate leaves feel the same gust.
 void vertex(){
     vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     vec3 axes=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
@@ -26,6 +29,8 @@ void vertex(){
     float tip=smoothstep(.07,.95,UV.y);
     float flick=sin(air_time*7.1+local.z*7.+local.x*8.+root.x);
     float bend=exposure*habit.w;
+    // h is height above the root relative to plant size. Squaring it
+    // gives a point halfway up only a quarter of the tip's sway.
     vec2 sway=h*h*(habit.xy+breeze*.139*wave*bend);
     sway+=vec2(-breeze.y,breeze.x)*bend*tip*.028*flick*gusts;
     float droop=tip*(.088*habit.z+.047*damage+.015*bend*gusts*flick);

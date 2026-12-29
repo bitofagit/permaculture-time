@@ -6,6 +6,8 @@ const BEANS:=["broad_bean","climbing_bean","white_clover"]
 const HUNGRY:=["sweetcorn","winter_cabbage","squash","potato","tomato"]
 const MAXIMUM:=Vector3i(100,100,100)
 const ELEMENTS:=["N","P","K"]
+# Vector3i groups three whole numbers. Here x is nitrogen, y is phosphorus and z is
+# potassium. These are scores for play. A missing cell uses the baseline value.
 var available:Dictionary[int,Vector3i]={}
 # Last application per bed. The saved before reading is historical, while
 # current nutrient pools also reflect subsequent uptake and decomposition.
@@ -74,6 +76,8 @@ func restore_dressings(data:PackedInt64Array)->void:
     for j:int in range(0,data.size(),1+RECORD):
         dressings[data[j]]=data.slice(j+1,j+1+RECORD)
 
+## Subtract the cost of reaching a new growth stage. The negative sign in change(i,
+## -demand) means the plant takes nutrients out of the available supply.
 func uptake(i:int,id:String,step:int)->void:
     # Charge a newly reached stage exactly once, even under hourly replay.
     var demand:=Vector3i(3,1,2)
@@ -85,6 +89,9 @@ func uptake(i:int,id:String,step:int)->void:
     if step>=4:demand.z+=2
     change(i,-demand)
 
+## Leave a small store of residue when a legume is harvested. The next function
+## releases nitrogen gradually on suitable mornings, so a neighbour does not receive
+## it all at planting time.
 func leave_roots(i:int)->void:
     residue[i]=mini(100,(residue[i] if residue.has(i) else 0)+10)
 

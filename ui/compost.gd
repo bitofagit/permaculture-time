@@ -113,7 +113,7 @@ func compost_ring(cell:int,tone:Color)->void:
     draw_polyline(pts,tone,2.4,true)
 
 func bed_watch()->void:
-    if cam.kind==Camera.Kind.LENS and cam.optic==Camera.Optic.NITROGEN and cam.sample_hit:
+    if cam.kind==Camera.Kind.LENS and cam.optic==Camera.Optic.NITROGEN and cam.sample_hit and V.Reach.plot(cam.aim):
         var i:=nutrient_cell()
         var recent:=state.garden.soil.dressings.has(i)
         if recent or state.garden.in_bed(i)>=0:

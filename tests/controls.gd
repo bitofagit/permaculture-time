@@ -6,6 +6,8 @@ var game:Game
 var failed:=false
 var passed:=0
 
+## Print a description of the rule being checked. Pass a comparison as the first
+## argument and words that describe what should be true as the second.
 func check(ok:bool,msg:String) -> void:
     if not ok:
         failed=true
@@ -22,6 +24,9 @@ func press(code:Key) -> void:
 
 func _initialize() -> void:run.call_deferred()
 
+## In the game a long seek is split across frames. Here we finish it before reading
+## the answer. For a fractional minute use game.clock.seek() directly, as in
+## tests/lane_calls.gd.
 func seek(t:int) -> void:
     game.clock.seek(t)
     while game.clock.waiting:game.clock.seek_step()
@@ -174,7 +179,9 @@ func run() -> void:
     press(KEY_C)
     check(not game.hud.analogue,"clock style")
     press(KEY_M)
-    check(game.sound.muted,"mute")
+    check(game.survey_map.visible and not game.sound.muted,"M shows coordinates without changing sound")
+    press(KEY_M)
+    check(not game.survey_map.visible,"M returns from coordinates")
     press(KEY_L)
     check(not game.weather.quality,"low graphics")
     print(passed," controls passed")

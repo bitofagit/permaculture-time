@@ -8,6 +8,8 @@ var cache:ArrayMesh
 func _init()->void:st.begin(Mesh.PRIMITIVE_TRIANGLES)
 func build()->void:pass
 
+## Turn a prop's drawing instructions into a mesh, a collection of triangles Godot can
+## display. For a small example, open build() in render_3d/hod.gd.
 func bake()->ArrayMesh:
     if cache:return cache
     build()
@@ -20,6 +22,8 @@ func bake()->ArrayMesh:
     cache.surface_set_material(0,mat)
     return cache
 
+## A triangle needs three corners. The normal points away from its surface so the
+## light knows which way it faces. Three corners on a line have no area, so skip them.
 func tri(a:Vector3,b:Vector3,c:Vector3,hex:String)->void:
     # Front faces wind clockwise in Godot.
     var n:=(c-a).cross(b-a)

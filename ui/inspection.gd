@@ -22,6 +22,12 @@ func glass(raised:float=-1.) -> void:
             draw_arc(glass_c,radius*.79,3.45,4.66,36,Color(SNOW,.63*amount),5,true)
     draw_arc(o,r+size.x*.51,0.,TAU,196,Color("120e0bdc"),size.x*1.02,true)
     brass_ring(o,r,metal)
+    if raised<0. and cam.macro and not spade_sample().is_empty():
+        # Put the four brass ticks outside the subject.
+        for i:int in 4:
+            var a0:=PI*.5*i
+            draw_arc(o,85.,a0-.06,a0+.06,10,Color(BRASS,.61),1.6,true)
+        return
     for k:int in 4:
         var v:=Vector2.from_angle(k*PI*.5)
         draw_line(o+v*17,o+v*38,SNOW,2,true)

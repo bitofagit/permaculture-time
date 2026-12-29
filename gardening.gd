@@ -1,3 +1,7 @@
+# Follow one seed. The plant book lets us choose a kind of plant. hud.packet holds
+# that choice (-1 means empty hands). garden_view() previews the site. tend_by_hand()
+# handles an actual attempt to sow or pick.
+
 extends "res://time_walk.gd"
 const Garden:=preload("res://sim/garden.gd")
 const Goods:=preload("res://sim/trade.gd")
@@ -10,6 +14,8 @@ func plants_open() -> void:
         hud.selected=state.garden.kinds[hud.crop_focus]
     hud.forest_open=false
     hud.menu="Plants"
+    hud.bed_book=false
+    hud.bed_hand=-1
     hud.log_open=false
     hud.hits.clear()
     hud.kit=false
@@ -19,6 +25,16 @@ func plants_open() -> void:
     hud.specimen_view.show_plant(hud.selected)
 
 func plant_key(key:Key) -> void:
+    if key==KEY_B and not hud.study:
+        plant_command("nursery")
+        return
+    if hud.bed_book:
+        match key:
+            KEY_ESCAPE,KEY_K:plant_command("pages")
+            KEY_LEFT,KEY_RIGHT:hud.bed_choice=posmod(hud.bed_choice+(-1 if key==KEY_LEFT else 1),16)
+            KEY_UP,KEY_DOWN:hud.bed_choice=posmod(hud.bed_choice+(-4 if key==KEY_UP else 4),16)
+            KEY_ENTER,KEY_E,KEY_SPACE:plant_command("nursery_take")
+        return
     if hud.forest_open:
         match key:
             KEY_ESCAPE,KEY_K:plant_command("pages")
@@ -48,6 +64,28 @@ func plant_key(key:Key) -> void:
             else:plant_command("crop_"+str(hud.ORDER[posmod(hud.ORDER.find(hud.selected)+step,33)]))
 
 func plant_command(id:String) -> void:
+    if id.begins_with("nursery"):
+        if id=="nursery_take":
+            if clock.testing or cam.overhead() or state.holding.barrow.pushing:return
+            plant_command("shut")
+            cam.change(Cam.Kind.WALK,state)
+            choose(0)
+            hud.clean=false
+            hud.bed_hand=hud.bed_choice
+            hud.packet=-1
+            hud.kit=false
+            trimmer.cutting.tool=0
+            return
+        hud.bed_book=true
+        hud.log_open=false
+        hud.forest_open=false
+        hud.hits.clear()
+        hud.specimen_view.show_plant(-1)
+        if id.begins_with("nursery_"):hud.bed_choice=clampi(id.trim_prefix("nursery_").to_int(),0,15)
+        return
+    if hud.bed_book:
+        hud.bed_book=false
+        hud.specimen_view.show_plant(hud.selected)
     if id=="favourite":
         hud.favourite(hud.selected)
         hud.hits.clear()
@@ -117,11 +155,16 @@ func plant_command(id:String) -> void:
         hud.selected=hud.ORDER[posmod(page+(1 if id=="next" else -1),6)*6]
     hud.specimen_view.show_plant(-1 if hud.log_open else hud.selected)
 
+## Return a reason the player can read, or an empty string if this check passes. Check
+## the same ground again when planting because conditions can change while the preview
+## is open.
 func blocked(p:Vector2,kind:int,planning:bool) -> String:
     if not clock.editable():return "Pause or wait for the timeline"
     var stage:=Garden.initial_stage(hud.brush) if planning else hud.start_stage
     if state.is_pot(kind,stage) and state.pots_free()==0:return "Pots planted or reserved   ·   K for seed"
     if state.garden.sites.size()>=Garden.LIMIT:return "Garden full   ·   Harvest an annual first"
+    var reason:=state.garden.flora.conflict(p,Garden.cards[kind].is_tree)
+    if reason!="":return reason
     if not state.garden.has_space(kind,p):return "Already planted   ·   Leave room for roots"
     var id:=V.cell(p)
     var centre:=V.position_of(id)
@@ -150,6 +193,8 @@ func growing_crop() -> bool:
     var selected:=Garden.species(hud.brush) if cam.overhead() else hud.packet
     return selected<0 or state.garden.kinds[hud.crop_focus]==selected
 
+## The two previews answer different questions. Z considers this site. X asks how well
+## the plant might do in ideal conditions. Neither should age a real plant.
 func preview_hold(key:Key) -> void:
     var planted:=growing_crop()
     if not planted:
@@ -208,6 +253,8 @@ func growth_frame(dt:float) -> void:
     if not ideal and not hud.examining and hud.ghost_kind==Garden.ids["climbing_bean"]:
         crops.preview.coil_at(state.garden,hud.aim_point,phase,vigour)
 
+## A crop under the reticle can be harvested with empty hands. With a packet selected,
+## try to grow a new plant at the aimed spot instead.
 func tend_by_hand() -> void:
     if not V.Reach.plot(state.player):return
     var g:=state.garden
@@ -222,7 +269,7 @@ func tend_by_hand() -> void:
             picking.begin(site,card.id,card.is_tree)
             clock.remember(["pick",i])
             hud.toast("%s   ·   +%d in your basket   ·   K to browse"%[name,count])
-            if card.id in ["broad_bean","climbing_bean"]:hud.toast("+%d harvested   ·   Roots left to release up to 10 N over time"%count)
+            if card.id in ["broad_bean","climbing_bean"]:hud.toast("Roots left in the soil   ·   Watch nitrogen return through the goggles")
             sound.play("bloom")
             hud.crop_focus=-1
             changed=true
@@ -231,9 +278,13 @@ func tend_by_hand() -> void:
     if hud.packet<0 or not clock.editable():return
     var p:=hud.aim_point
     var before:=g.journal
+    # Godot stops at the first true part of this 'or'. state.grow() changes the farm,
+    # so it belongs last, after the two checks that can say no.
     if not hud.can_sow or blocked(p,hud.packet,false)!="" or not state.grow(hud.packet,p,hud.start_stage,true,hud.no_dig):
         hud.toast(hud.seed_hint if hud.seed_hint!="" else "Leave room for the next seed")
         return
+    # This line only runs after success. sim/events.gd reads these values in order to
+    # repeat the planting if we rewind and play again.
     clock.remember(["plant",hud.packet,p,hud.start_stage,hud.no_dig])
     var pot:=state.is_pot(hud.packet,hud.start_stage)
     if state.mode==Walk.Mode.FARM and (not pot or state.pots_free()==0):hud.start_stage=0
@@ -252,8 +303,8 @@ func celebrate(before:int) -> void:
     for j:int in 5:
         if added&(1<<j):
             sound.play("bloom")
-            var reward:="   ·   +1 trial hour   ·   K for the field journal"
-            if j==2:reward="   ·   +1 trial hour   ·   Lens 4 shows what’s working"
+            var reward:="   ·   More time to experiment   ·   K for the journal"
+            if j==2:reward="   ·   Lens 4 shows what’s working"
             hud.toast(Garden.NAMES[j]+reward)
             return
     if added&(1<<11):hud.toast("Nell finished planting   ·   K for the field journal")
@@ -301,7 +352,7 @@ func garden_view(p:Vector2,planning:bool,cut:bool) -> void:
     grove.meadow_mat.set_shader_parameter("preview_site",site if show else Vector2(-999.,-999.))
     crops.preview.visible=show
     if show:
-        var root:=V.point(site,state.water.offset(site)-.008)
+        var root:=V.point(site,state.water.offset(site)+g.flora.lift(site,state.minute)-.008)
         if crops.preview.kind!=kind:crops.preview.select(kind,crops.model(kind))
         crops.preview.place(root,cam.position.distance_to(root),hud.can_sow)
         if kind==Garden.ids["climbing_bean"]:crops.preview.coil_at(g,site,5.,1.)
@@ -311,3 +362,76 @@ func garden_view(p:Vector2,planning:bool,cut:bool) -> void:
     crops.visible=not cut
     crops.tend(state)
     crops.roots(state,site,hud.ghost_kind,not hud.clean and not cut and roots,hud.can_sow,planning)
+
+var bedding:=preload("res://render_3d/flower_beds.gd").new()
+
+func analyse_plant()->void:
+    var clue:=Walk.Lots.aim(state.player,-cam.global_basis.z)
+    if clue>=0 and not clock.testing:
+        if not state.lots.known(clue):
+            state.lots.mark(clue)
+            sound.play("bloom")
+            changed=true
+        hud.toast(Walk.Lots.INSCRIPTIONS[clue-Walk.Lots.BOOK]+"    /    "+state.lots.lead())
+        return
+    var read:=hud.reader
+    if read.key<0:
+        hud.toast("Aim at a plant until the green corners appear")
+        return
+    read.recorded=true
+    if read.species>=4:state.garden.flora.found|=1<<(read.species-4)
+    # Keep existing soil observations. Each lens has its own notebook
+    # slot, so a water reading never displaces a nitrogen reading.
+    var slot:=cam.optic*V.COUNT+V.cell(read.point)
+    if not state.holding.scans.has(slot) and state.holding.scans.size()<512:
+        state.holding.scans[slot]=(Walk.stamp(state.minute)+"   /   "+read.heading+"   ·   "+read.live+"   ·   "+read.observation).left(300)
+        hud.sparkle=1.45
+    changed=true
+    sound.play("bloom")
+
+func nursery_problem(p:Vector2,k:int)->String:
+    if maxf(absf(p.x),absf(p.y))>35.5:return "Choose soil inside the garden"
+    if p.distance_to(state.player)<(1.76 if k<4 and k!=1 else .72):return "Aim a little further away"
+    var f:=state.garden.flora
+    if not grove.tool_clear(state.player,p,false):return "Move closer on this side of the wall"
+    var note:=f.space(p,k)
+    if note!="":return note
+    var radius:=f.RADIUS[k] if k<4 else .19
+    for i:int in 13:
+        var q:=p+Vector2.RIGHT.rotated(i*TAU/12.)*(radius if i else 0.)
+        if not state.practicable(V.cell(q)) or V.Banks.rise(q)>.0 or not grove.clear_position(q) or grove.Steps.at(q):
+            return "Find clear soil away from paths and walls"
+        if k<4 and absf(V.point(q).y-V.point(p).y)>.42:return "Look for a flatter patch"
+    if state.garden.nearest(p,radius+.16)>=0:return "Leave the existing plant room"
+    for q:Vector2 in f.WILD:
+        if p.distance_to(q)<radius+.16:return "Leave room for the wildflowers"
+    return ""
+
+func update_bed_preview()->void:
+    var k:=hud.bed_hand
+    if k<0 or hud.menu!="" or cam.kind!=Cam.Kind.WALK or clock.testing:
+        bedding.ghost.hide()
+        return
+    var spot:=cam.pick(get_viewport().get_visible_rect().size*.5,state)
+    var dir:=cam.forward()
+    var p:=state.player+dir*2.65
+    if spot.is_finite() and (spot-state.player).dot(dir)>.05:p=state.player+(spot-state.player).limit_length(3.8)
+    var f:=state.garden.flora
+    if k>=4:
+        for row:Array in f.rows:
+            var at:Vector2=row[0]
+            if row[1]==1 and p.distance_to(at)<.72:p=at
+    hud.bed_centre=p
+    hud.bed_problem=nursery_problem(p,k)
+    bedding.preview(k,p,f.lift(p,state.minute),hud.bed_problem=="")
+
+func place_nursery()->void:
+    if clock.testing or cam.kind!=Cam.Kind.WALK or hud.bed_hand<0:return
+    update_bed_preview()
+    if hud.bed_problem!="":return
+    state.garden.flora.rows.append([hud.bed_centre,hud.bed_hand,state.minute])
+    hud.toast(hud.Flowers.NAMES[hud.bed_hand]+"   ·   "+("K   Choose a crop or flower" if hud.bed_hand<4 else "Watch for flowers in season"))
+    hud.bed_hand=-1
+    bedding.ghost.hide()
+    changed=true
+    sound.play("bloom")

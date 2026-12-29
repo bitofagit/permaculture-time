@@ -1,5 +1,38 @@
-# Permaculture Time 0.2.49
-[New in this playtest · The pan lid swap, rat run, rides and town gardens](docs/THE_INGS.md)
+# Permaculture Time 0.2.63
+
+**[Survey map](docs/THE_INGS.md#survey-map)** · Press **M**, click the problem spot and press **C**. Paste the location into chat with the change you want.
+
+**[The Thirteenth Plot](docs/THE_INGS.md#the-thirteenth-plot)** · F10 → Neighbours → Thimble End plots. Two societies, twelve allotments and a bill for thirteen. Look for the padlock on the free beans.
+
+**[Music on the farm](docs/PARLOUR.md)** · The new piano plays 26 works in a shuffled order. Choose Next on the title or pause screen.
+
+**[Around the parish](docs/THE_INGS.md#around-the-parish)** · Start with F10 → Neighbours → Spindle Dairy. Compare the cows at feeding time before and after the village vote. Come back tomorrow for Gran’s letter.
+
+**[Field goggles and planting](docs/THE_INGS.md#field-goggles)** · G raises the goggles. Left click analyses a highlighted specimen. Shift advances one lens. Use K → Beds for four beds and twelve Yorkshire wildflowers. Look for worn banks and timber crossings at the field walls.
+
+**A second chance at the river** · On the quad, **F** hitches the trailer and **C** opens the tailgate. Press **Z** to [rewind a few seconds](docs/THE_INGS.md#quad-rewind) in free ride or for 12 seconds after a plunge. On the controller use **D-pad down**, **up** and **left** respectively.
+
+**A ride out** · Sorrel waits beside the farmyard fence on a fresh farm. Mount with **E** and use **Space** to jump. For a tight turn on the quad, steer at speed and briefly hold **Shift** or the **left shoulder**. Watch for the market pickup and the post van on the way to [Bea’s dare](docs/THE_INGS.md#quad-racing).
+
+**Moor End through the goggles** · On foot, press **G** and look at the turf. Compare the fairway with the rough. **2** reads the water bill and **3** checks the treatments. Hold **E** or the right stick button to [file a reading](docs/THE_INGS.md#reading-the-turf).
+
+Walk into [Mossbeck](docs/THE_INGS.md) with **F10 → Rides & dogs → Unknowable Growable**. Talk to Jo, read the library noticeboard, or follow the red 6 to Moor End for six holes of pitch and putt. The community bus is free. Use **F4** for a wildlife survey.
+
+**Quick Start** and **Inheritance** leave the [quad](docs/THE_INGS.md) within reach. Press **E** or confirm to ride. On the quad, **G** visits [Moor End Golf Club](docs/THE_INGS.md). Press it again to race. Use **Settings → Footsteps** for a quieter walk or [record your own steps](docs/RECORDING.md).
+
+[New to coding? Make your first change](CONTRIBUTING.md)   |   [Follow a feature through the code](docs/CODE_MAP.md)
+
+[Living game design document](docs/DESIGN.md)   |   [Baskets in the lane](docs/LANE_VISITS.md)
+
+[The sharing shelf · Neighbours, the produce barn and the working day](docs/THE_SHARING_SHELF.md)
+
+[Return to the Big Field · Watch the worms come back in T](docs/RETURN_TO_THE_BIG_FIELD.md)
+
+[A spadeful of life · Worms, neighbouring soil and field experiments](docs/SOIL_LIFE.md)
+
+[The morning after rain · Lighting, muddy wheels and living soil](docs/MUD_AND_LIGHT.md)
+
+[The pan lid swap, rat run, rides and town gardens](docs/THE_INGS.md)
 
 ## The spare key
 
@@ -44,7 +77,7 @@ The field and stream readings are game indices. Lower is better. Establishment m
 
 ### Playtest boundaries
 
-Walk from the yard through the longhouse and downhill into the valley without opening a menu. The planting grid remains in the garden. The four larger fields respond to restoration at parcel scale. Regular walking keeps time moving. Menus, driving and reserve survey controls hold the clock. A manual save keeps your position on foot and the latest completed tractor marker.
+Walk from the yard through the longhouse and downhill into the valley without opening a menu. The planting grid remains in the garden. The four larger fields respond to restoration across their parcels. Look at individual patches through the [soil window in T](docs/RETURN_TO_THE_BIG_FIELD.md). Regular walking keeps time moving. Menus, driving and reserve survey controls hold the clock. A manual save keeps your position on foot and the latest completed tractor marker.
 
 ## The way through the yard
 
@@ -124,7 +157,7 @@ Open **Farmers** on the title screen, in **Other modes** or in the pause menu. S
 
 Try a tall sweetcorn plant next to a young broad bean. Hold **Z** behind the corn, then in front. In a breeze the sheltered side can show a smaller wind reading. **X** keeps the ideal comparison. The effect depends on wind direction and the size of both plants.
 
-Use **Mute** in the bottom left of the title screen, pause menu or Inspector’s casebook. **Unmute** brings back the same mix. The shortcut is **M** by default. This preference stays on this device between sessions.
+Use **Mute** in the bottom left of the title screen, pause menu or Inspector’s casebook. **Unmute** brings back the same mix. **M** toggles mute at the title screen and in Settings. In play it opens the survey map. This preference stays on this device between sessions.
 
 ## A garden for a ghost
 

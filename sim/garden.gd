@@ -1,9 +1,15 @@
+# Read this as a garden notebook. A card describes one species. An entry in sites is
+# one actual plant. Two broad beans share a card but can grow at different rates. Look
+# at plant() to add one and develop() to follow it over time.
+
 class_name KitchenGarden
 extends RefCounted
 const V:=preload("res://sim/valley.gd")
 const Field:=preload("res://sim/rain_field.gd")
 const Season:=preload("res://sim/season.gd")
 const Zone:=preload("res://sim/root_zone.gd")
+const Flora:=preload("res://sim/field_garden.gd")
+var flora:=Flora.new()
 var soil:=Zone.new()
 var poles:=PackedInt32Array()
 const TYPES:=33
@@ -65,6 +71,8 @@ class Card:
         height=row["height"]
         radius=row["spread"]
         season=row["season"]
+        # The catalogue gives stage thresholds in growing days. Store progress in
+        # smaller units so a cold hour can still count towards the next leaf.
         var stages:Array=row["stages"]
         for day:int in stages:levels.append(day*Season.UNIT)
         if id in ["broad_bean","climbing_bean"]:labels=BEAN
@@ -256,6 +264,8 @@ func visits(near:bool,phase:int,minute:int)->float:
     return 1.+.06*clampf(web.today[Web.POLLEN]*.01,0.,1.)
 
 
+## Load the catalogue once for all gardens. Array order is used in saves. Editing a
+## displayed name is much simpler than moving a species to a different row.
 func _init(with_tree:bool=true) -> void:
     if cards.is_empty():
         var raw:Array=JSON.parse_string(FileAccess.get_file_as_string("res://data/plant_book.json"))
@@ -268,6 +278,9 @@ func _init(with_tree:bool=true) -> void:
         plant(0,V.TREE,5)
         journal=0
 
+## Each plant kind gets six possible starting stages. Store the kind and stage
+## together after the hand-tool numbers. species() and initial_stage() reverse the
+## calculation.
 static func job(kind:int,initial:int) -> int:return PLANT+kind*6+initial
 static func with_compost(code:int)->bool:return code>=PLANT+BED_OFFSET and code<JOB_END
 static func species(code:int) -> int:return floori(((code-PLANT)%BED_OFFSET)/6.)
@@ -305,8 +318,11 @@ func allowed(kind:int,p:Vector2) -> bool:
     if kind<0 or kind>=TYPES or sites.size()>=LIMIT or not p.is_finite():return false
     if maxf(absf(p.x),absf(p.y))>37.:return false
     if p.distance_to(V.MINT)<.65 or p.distance_to(V.NETTLE)<.65:return false
+    if flora.conflict(p,cards[kind].is_tree)!="":return false
     return has_space(kind,p)
 
+## Check the small planting gap at the moment of sowing. Two plants may fit here and
+## still compete later when their canopies overlap.
 func has_space(kind:int,p:Vector2)->bool:
     # Interleave different layers more closely than two plants in one layer.
     # Mature reach still sets competition, light and canopy exposure.
@@ -338,6 +354,9 @@ func refresh() -> void:
             guild[i]=g
             journal|=1<<g
 
+## Add one plant to parallel arrays. At the same index i, sites[i] is where it grows,
+## kinds[i] tells us which card to use and ages[i] stores growth progress. Keep these
+## rows together when removing a plant too.
 func plant(kind:int,p:Vector2,initial:int,minute:int=0) -> bool:
     if not allowed(kind,p) or initial<0 or initial>5:return false
     kinds.append(kind)
@@ -367,6 +386,11 @@ func yield_count(i:int) -> int:
         return card(i).units
     return card(i).units+(int(BONUS[guild[i]]) if guild[i]>=0 else 0)
 
+# Report the harvest here so a dated replay earns exactly the same
+# practice as picking on foot. A failed pick never emits this signal.
+signal picked
+## Return the quantity picked. A caller needing the old position for an animation
+## should read it first because removing an annual can change other plant indices.
 func harvest(i:int) -> int:
     if i<0 or i>=sites.size() or stage(i)<5:return 0
     var amount:=yield_count(i)
@@ -382,6 +406,7 @@ func harvest(i:int) -> int:
     else:
         lift_plant(i)
     refresh()
+    picked.emit()
     return amount
 
 # Call refresh once after any batch of removals, including foundations.
@@ -413,14 +438,19 @@ func status(i:int,water:Field,minute:int) -> String:
     if seasonal==0:return "Waiting for warmer days"
     return "Growing  ·  %.2f×"%(rate(i)*seasonal*.01*response(i,water,minute))
 
+## Combine the local growing conditions into a multiplier. Follow the individual
+## factors here to find out why the same packet behaves differently on two sites.
 func response(i:int,water:Field,minute:int) -> float:
     var cell:=V.cell(sites[i])
     var site:=water.patch
-    var base:=site.potential(cell,water.drainage[cell],card(i))*soil.factor(cell,card(i).id)
+    var base:=site.potential(cell,water.intake(cell),card(i))*soil.factor(cell,card(i).id)
     var phase:=stage(i)
     var work:=water.treatment[cell] if water.farming else 0
     var bed:=site.bed_rate(cell,work,card(i),phase<2)
     var roots:=site.moisture(water.absorbed[cell],water.surface[cell],card(i))
+    if not flora.rows.is_empty():
+        var climate_at_roots:=condition(i,water)
+        bed*=flora.factor(sites[i],minute,climate_at_roots==DRY,climate_at_roots==WET)
     var air:=water.climate.at(minute,water.weather_seed)
     var local_temp:=air.temp+(site.sun[cell]-.75)*1.8-site.wind[cell]*.7
     var temp:=minf(air.temp,local_temp)
@@ -437,7 +467,7 @@ func response(i:int,water:Field,minute:int) -> float:
         if temp>11. and air.gust<12. and site.holding.fields.pollen(sites[i],minute):
             pressure+=.045
     if poles[i]>=0:growth*=1.10
-    return growth*pressure*bed*soil_life(i,water,minute)*(1.+.01*wildlife(i))*(1.+.01*structure[i])*visits(flower_edge[i]!=0,phase,minute)
+    return growth*pressure*bed*soil_life(i,water,minute)*(1.+.01*wildlife(i))*(1.+.01*structure[i])*visits(flower_edge[i]!=0 or (phase==3 and flora.in_flower(sites[i],minute)),phase,minute)
 
 func wildlife(i:int)->int:
     var c:=card(i)
@@ -468,6 +498,8 @@ func census(water:Field,minute:int)->void:
     var air:=water.climate.at(day*1440+7*60,water.weather_seed)
     web.survey(day,air.temp,air.gust,bloom,hosts,cover,tips)
 
+## Advance one plant through a span of game minutes. Its growth age can lag behind the
+## calendar when the soil is dry, the weather is cold or resources are scarce.
 func develop(i:int,water:Field,start:int,minutes:int) -> void:
     var c:=card(i)
     while minutes>0 and ages[i]<c.span():
@@ -499,6 +531,9 @@ func develop(i:int,water:Field,start:int,minutes:int) -> void:
                         frost[i]=mini(1440,prior_frost+duration*rules.values[rules.FROST])
                     step=duration
                     ticks=roundi(per_minute*step)+remainder[i]
+            # Keep the fraction that was too small to turn into a whole unit. Four
+            # gains of 250 thousandths must add up to the same progress as one gain of
+            # 1000.
             remainder[i]=ticks%1000
             var gain:=mini(floori(ticks*.001),c.span()-ages[i])
             if gain>0:
@@ -509,6 +544,8 @@ func develop(i:int,water:Field,start:int,minutes:int) -> void:
         minutes-=step
         start+=step
 
+## Grow the whole garden, splitting the requested time at day boundaries so
+## yesterday's wildlife effects stay with yesterday's plants.
 func advance(water:Field,start:int,minutes:int=1) -> void:
     # A coarse forecast may start at 23:47. Close the old day with its
     # original food web before sampling the next one, even for long leaps.

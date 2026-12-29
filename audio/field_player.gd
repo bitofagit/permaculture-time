@@ -1,6 +1,6 @@
 extends Node
-## Optional local Standard MIDI file reader. The user supplies all events
-## and both sample sources. No sequencer patterns, MIDI devices or network.
+## Shared offline MIDI reader. The optional garden.mid still uses the
+## player's C4 and drum. The parlour supplies its own pitched sample bank.
 ## Merge type 0/1 tracks in ticks, then integrate a shared tempo map once.
 const LIMIT:=8192
 var tape:=PackedByteArray()
@@ -10,6 +10,7 @@ var bad:=false
 var events:Array[Vector4i]=[]
 var times:=PackedFloat64Array()
 var pitched:AudioStreamWAV
+var octaves:Array[AudioStreamWAV]=[]
 var hit:AudioStreamWAV
 var voices:Array[AudioStreamPlayer]=[]
 var playing:=false
@@ -116,13 +117,16 @@ func setup(folder:String)->bool:
         if name=="C4.wav":pitched=sample
         else:hit=sample
     if not pitched and not hit:return false
+    make_voices()
+    return true
+
+func make_voices()->void:
     for i:int in 16:
         var v:=AudioStreamPlayer.new()
         add_child(v)
         voices.append(v)
         keys.append(-1)
         levels.append(0.)
-    return true
 
 func begin()->void:
     cursor=0
@@ -138,18 +142,26 @@ func mix(dt:float,gain:float)->void:
         var key:=e.y*128+e.z
         var i:=keys.find(key)
         if e.w==0:
-            if i>=0 and e.y!=9:levels[i]=0.
+            if i>=0 and (e.y!=9 or not octaves.is_empty()):levels[i]=0.
             continue
         var sample:=hit if e.y==9 else pitched
+        var root:=60
+        if not octaves.is_empty():
+            # Stay within eight semitones of a sampled string. This keeps
+            # the lowest notes from turning into long, slowed-down thumps.
+            var band:=clampi(roundi((e.z-32)/16.),0,octaves.size()-1)
+            root=32+16*band
+            sample=octaves[band]
         if not sample:continue
         if i<0:i=keys.find(-1)
         if i<0:i=cursor%voices.size()
         var v:=voices[i]
         v.stream=sample
-        v.pitch_scale=1. if e.y==9 else 2.**((e.z-60.)/12.)
+        v.pitch_scale=1. if e.y==9 and octaves.is_empty() else 2.**((e.z-root)/12.)
         keys[i]=key
         levels[i]=e.w/127.
-        v.volume_db=-65.
+        # Give very short notes a real attack even at low frame rates.
+        v.volume_linear=levels[i]*gain*.18 if not octaves.is_empty() else .00056
         v.play()
     var live:=false
     for i:int in voices.size():

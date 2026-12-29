@@ -20,6 +20,8 @@ static func flowers(id:String,phase:int,month:int)->bool:
     if id in HERBS:return phase>=3 and month>=3 and month<=8
     return id in CROPS and phase==3 and month>=2 and month<=8
 
+## Build one day's wildlife scores. Several views can ask for the survey on the same
+## day. The guard below stops each extra look from advancing the food web again.
 func survey(day:int,temp:float,gust:float,bloom:int,hosts:int,cover:int,tips:int)->void:
     if day==today[DAY]:return
     var warmth:=clampf((temp-4.)/13.,0.,1.)
@@ -37,6 +39,8 @@ func survey(day:int,temp:float,gust:float,bloom:int,hosts:int,cover:int,tips:int
     if history.size()>=WIDTH*KEEP:history=history.slice(WIDTH)
     history.append_array(today)
 
+## Return the signed effect on this crop at this stage. Follow TENDER for feeding
+## damage or CROPS for a flowering benefit. An insect score is a clue about activity.
 func effect(id:String,phase:int,tree:bool)->int:
     if phase<=0 or phase>=5:return 0
     var points:=0

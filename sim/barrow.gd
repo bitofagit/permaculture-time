@@ -34,6 +34,8 @@ var last_side:=1.
 var roll_from:=Vector3.INF
 var roll_time:=1.
 
+## Convert between stored portions and one visible cabbage. A head on the barrow has
+## already been removed from the store. A spill must move that same head.
 func transfer(store:PackedInt32Array,k:int,units:int,into:bool)->bool:
     if raw or ripe or units<=0:return false
     if into:

@@ -18,7 +18,7 @@ const KEYS:={
     KEY_BACKSPACE:"Return to pin",KEY_C:"Clock display",KEY_R:"Rest",KEY_J:"Journal / laptop",
     KEY_F2:"Neighbours",KEY_F3:"Forecast",KEY_F4:"Valley walk",KEY_F5:"Save & load",
     KEY_1:"Tool 1",KEY_2:"Tool 2",KEY_3:"Tool 3",KEY_4:"Tool 4",KEY_5:"Tool 5",
-    KEY_H:"Hide HUD",KEY_M:"Mute",KEY_L:"Graphics",KEY_HOME:"Return to gate",
+    KEY_H:"Hide HUD",KEY_M:"Survey map / menu mute",KEY_L:"Graphics",KEY_HOME:"Return to gate",
     KEY_LEFT:"Look left",KEY_RIGHT:"Look right",KEY_UP:"Look up",KEY_DOWN:"Look down",
     KEY_EQUAL:"Zoom in",KEY_MINUS:"Zoom out",KEY_F11:"Full screen",KEY_6:"No-dig planting",KEY_7:"Light lens",KEY_8:"Wildlife lens",KEY_9:"Close lens",KEY_F9:"Farm & crew",KEY_F10:"Farm book"
 }
@@ -27,7 +27,7 @@ const BUTTONS:=[JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_LEFT_STICK,JOY_BUTTON_RIGHT
     JOY_BUTTON_BACK,JOY_BUTTON_START,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,
     JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]
 const ON_FOOT:=["Jump / climb","Back / stow","Sprint (press once)","Change view",
-    "Goggles","Plants","Local growth / zoom","Work / ideal / zoom","Ponder","Pin time",
+    "Goggles","Plants","Local growth / zoom","Work / ideal / zoom","Goggles / hold + side to plan","Pin time",
     "Journal / hold pointer","Menu","Journal","Interact / plant","Tool list","Lens / laptop / speed"]
 const IN_MENU:=["Select / paint / record","Back / cancel","Play / valley sprint","Tilt / fine control",
     "Bird’s-eye / binoculars","Plants / bestiary","Zoom out","Zoom in","Ponder / previous","Time / next",
@@ -60,6 +60,9 @@ var notice:=""
 var parent_menu:=""
 var reset_armed:=false
 
+## Choose a starting layout from the device name. Keep the printed button names and
+## their physical positions separate. For example, A can be the right or bottom
+## button.
 static func detect(label:String)->String:
     var s:=label.to_lower()
     if "dualsense" in s or "dualshock" in s or "playstation" in s or "ps4" in s or "ps5" in s or s=="wireless controller" or "sony" in s:return "PlayStation"
@@ -142,6 +145,8 @@ func index_scope(scope:int)->void:
             if id!=primary(KEYBOARD,id):key_labels[key_name(id)]=key_name(primary(KEYBOARD,id))
 
 func primary(scope:int,slot:int)->int:return slots[scope][slot][0]
+## Look up what a physical input means in this context. Use this route for remappable
+## actions so a new shortcut respects the player's choices.
 func resolve(scope:int,code:int)->int:return lookup[scope].get(code,-1)
 func pressed(slot:Key)->bool:
     return Input.is_key_pressed(primary(KEYBOARD,slot) as Key)

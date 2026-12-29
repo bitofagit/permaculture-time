@@ -8,6 +8,7 @@ const B:=F.Bottom
 const S:=F.Foot
 const GOLD:="edb954"
 const DARK:="352a24"
+const BOOT_HEIGHT:Array[float]=[.315,.429,.435,.42,.263,.368,.496,.502,.508,.516,.537,.544,.536,.558,.57]
 var look:PackedInt32Array
 
 func dye(k:int)->String:return F.dye(look,k)
@@ -67,7 +68,7 @@ func leg(side:float)->void:
     var draped:=F.long_cut(look[F.CUT]) or F.skirt(lower)
     var hem:float=[.529,.526,.514,.406,.313,.205,.26,.542,.531,.495,.3,.3,.3,.49,.432,.54,.3][lower]
     if draped:hem=.21
-    var boot_top:float=[.315,.429,.435,.42,.263,.368,.496,.502,.508,.516,.537,.544,.536,.558,.57][shoe]
+    var boot_top:float=BOOT_HEIGHT[shoe]
     # Ankle and shin remain continuous under rolled trousers and shorts.
     var ankle:=Vector3(0,-.581,0)
     var knee:=Vector3(0,-.25,.007)

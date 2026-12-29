@@ -12,6 +12,7 @@ var sun:=PackedFloat32Array()
 var wind:=PackedFloat32Array()
 
 func _init() -> void:
+    roots.resize(V.COUNT)
     ground.resize(V.COUNT)
     for data:PackedFloat32Array in [clay,sun,wind]:data.resize(V.COUNT)
     for i:int in V.COUNT:
@@ -45,7 +46,10 @@ func trees(grove:Dictionary) -> void:
 
 # Never subtract shade. Overlapping canopies combine by minimum, so
 # replay the original sizes on a clean slope when the skyline changes.
+## Start with the uncovered hillside and cast each remaining tree's shelter again.
+## Removing one tree may still leave its neighbour shading exactly the same grass.
 func rescreen()->void:
+    root_revision+=1
     if bare_sun.is_empty():return
     sun=bare_sun.duplicate()
     wind=bare_wind.duplicate()
@@ -125,6 +129,9 @@ func bed_name(i:int,work:int)->String:
     if work>0 and work<BEDS.size():return str(BEDS[work])
     return str(["Meadow grass","Stony path","Clay bank","Bare soil"][ground[i]])
 
+## Estimate one part of establishment. A value of 0.66 means 66% of the usual progress
+## for this factor. It does not mean a 66% chance of survival. Compare a young bean in
+## untouched turf with a mulched bed.
 func bed_rate(i:int,work:int,crop:KitchenGarden.Card,young:bool)->float:
     if work==8:return .53
     if work==6:return .85 if young else .95
@@ -146,3 +153,40 @@ func bed_rate(i:int,work:int,crop:KitchenGarden.Card,young:bool)->float:
 # compaction. Use integer mL in live, time-lapse and local projections.
 static func evaporation(work:int,loss:int)->int:
     return roundi(loss*.72) if work==MULCH else loss
+
+# Root competition is an index, not a claim about litres for a real tree.
+# Rebuild only on a changed crown, growth stage or plant position.
+var roots:=PackedFloat32Array()
+var root_revision:=0
+var previous_roots:=PackedInt32Array()
+func root_map(garden:KitchenGarden)->void:
+    var signature:=PackedInt32Array([root_revision])
+    for j:int in garden.sites.size():
+        var p:=garden.sites[j]
+        signature.append(roundi(p.x*100.))
+        signature.append(roundi(p.y*100.))
+        signature.append(garden.kinds[j]*10+garden.stage(j))
+    # If the list of locations, kinds and stages is unchanged, the old root map still
+    # works. Include new influences in the signature if they can change root demand.
+    if previous_roots==signature:return
+    previous_roots=signature
+    roots.fill(0.)
+    for p:Vector2 in crowns:
+        if not holding.fields.removed(p):root_fan(p,clampf(3.45*crowns[p],1.55,5.45),.69)
+    for j:int in garden.sites.size():
+        var stage:=garden.stage(j)
+        if stage<1:continue
+        var woody:=garden.card(j).is_tree
+        root_fan(garden.sites[j],.57+stage*(.65 if woody else .14),(.16 if woody else .067)*stage)
+
+func root_fan(p:Vector2,radius:float,demand:float)->void:
+    for x:int in range(maxi(-40,floori(p.x-radius)),mini(40,ceili(p.x+radius))+1):
+        for z:int in range(maxi(-40,floori(p.y-radius)),mini(40,ceili(p.y+radius))+1):
+            var at:=Vector2(x,z)
+            if V.paved(at) or V.inside(at) or V.shed(at):continue
+            var i:=V.cell(at)
+            var near:=1.-smoothstep(.15,radius,at.distance_to(p))
+            roots[i]=minf(1.,roots[i]+near*demand)
+
+func demand(i:int,loss:int)->int:
+    return roundi(maxi(0,loss)*roots[i]*.71)

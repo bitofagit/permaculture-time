@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://render_3d/soil_contact.gdshaderinc"
 #include "res://render_3d/wind.gdshaderinc"
 uniform vec2 breeze;
 uniform float gusts;
@@ -9,6 +10,7 @@ uniform vec4 season; // autumn, winter, spring, settled snow
 render_mode cull_disabled;
 uniform float farm_time;
 uniform vec2 feet=vec2(-999.);
+uniform vec2 spade_focus=vec2(-999.);
 uniform vec2 preview_site = vec2(-999.);
 uniform float storm;
 uniform sampler2D tracks: filter_linear, repeat_disable;
@@ -32,6 +34,14 @@ void vertex(){
    } else {
        VERTEX.y*=1.-.38*season.y;
    }
+   // Part only foreground grass when a spadeful is under the close lens.
+   // Fully collapse each tuft so flower triangles cannot poke into the cut.
+   if(spade_focus.x>-100.){
+       float parted=1.-smoothstep(.92,1.17,distance(root.xz,spade_focus));
+       VERTEX*=1.-parted;
+       cut=max(cut,parted);
+   }
+   cut=max(cut,smoothstep(.012,.22,rut(root.xz)));
    VERTEX.y*=1.-cut;
    VERTEX.y-=cut*.16;
    tip*=1.-cut;

@@ -1,3 +1,7 @@
+# Timey-wimey in three steps. begin() remembers the present. seek() asks for a
+# position on the strip and seek_step() does the work in small batches. leave()
+# decides which farm to keep. For the on-screen strip see ui/hud.gd.
+
 class_name FarmTime
 extends RefCounted
 const Walk:=preload("res://sim/walk.gd")
@@ -13,6 +17,8 @@ const LIGHT_BUDGET_USEC:=4000
 var replay_budget_usec:=REPLAY_BUDGET_USEC
 const MAX_CHECKPOINTS:=54
 var state:Walk
+# In this script 'testing' means the player has pinned a moment with T. This flag is
+# also true during ordinary play in the time view.
 var testing:=false
 var paused:=false
 var rate:=0
@@ -29,6 +35,10 @@ var poses:Dictionary[int,PackedByteArray]={}
 var events:=preload("res://sim/events.gd").new()
 var outlook:=preload("res://sim/outlook.gd").new()
 var original:=PackedByteArray()
+# Copy just resident indices once, so panning while scrubbing never
+# decompresses a snapshot per frame. Both arrays die with the timeline.
+var pin_outer:=PackedByteArray()
+var pin_garden:=PackedByteArray()
 var was_paused:=false
 var was_rate:=0
 var was_remainder:=0.
@@ -56,6 +66,8 @@ func cycle(step:int=1) -> void:
         rate=0
     else:rate=posmod(rate+step,RATES.size())
 
+## The fraction of a minute between whole farm steps. A remainder of 0.5 places the
+## sun and the people thirty seconds past the minute.
 func fraction() -> float:return clampf(remainder,0.,.999999999)
 func seconds() -> int:return mini(59,floori(fraction()*60.+1e-7))
 func stamp() -> String:return "%s:%02d"%[Walk.stamp(state.minute),seconds()]
@@ -72,6 +84,8 @@ func label(t:float) -> String:
     var s:=floori((was_remainder+t)*60.+1e-7)
     return "%s:%02d"%[Walk.stamp(anchor+floori(s/60.)),s%60]
 
+## Pin the farm before the first experiment. A player's original time can include
+## seconds, so keep the fraction as well as the whole minute.
 func begin(posture:PackedByteArray=PackedByteArray()) -> void:
     if testing:return
     was_paused=paused
@@ -83,6 +97,8 @@ func begin(posture:PackedByteArray=PackedByteArray()) -> void:
     testing=true
     anchor=state.minute
     original=state.snapshot()
+    pin_outer=state.outer.stock.duplicate()
+    pin_garden=state.water.life.stock.duplicate()
     unlimited=state.mode!=Walk.Mode.FARM
     window=state.points()*60 if not unlimited else DAY
     limit=window
@@ -117,10 +133,14 @@ func leave(commit:bool) -> void:
     archive.clear()
     poses.clear()
     original=PackedByteArray()
+    pin_outer.clear()
+    pin_garden.clear()
     changed+=1
 
 func editable() -> bool:return not waiting and not confirm and (paused or not reverse)
 
+## Record a successful action for later replay. If the player has rewound and makes a
+## different choice, the old future is no longer valid.
 func remember(action:Array) -> void:
     if not testing or not editable():return
     # The first edit behind the playhead's old endpoint replaces that future.
@@ -209,6 +229,8 @@ func nudge(minutes:float) -> void:
     var here:=goal if waiting else position()
     seek(clampf(here+minutes,0.,end))
 
+## Ask to see t minutes after the pin. The real work can take several frames. In a
+## test, keep calling seek_step() while waiting is true.
 func seek(t:float) -> void:
     if not testing or confirm:return
     paused=true
@@ -222,6 +244,8 @@ func request(t:float) -> void:
     restoring=goal+EPS<position() or requested<cursor or (goal==0. and events.applied>0)
     waiting=true
 
+## Keep occasional copies of the farm so rewinding a year rarely means starting over.
+## When space runs short, drop a closely spaced copy and keep the starting pin.
 func checkpoint() -> void:
     archive[cursor]=state.snapshot()
     poses[cursor]=events.pose
@@ -238,6 +262,8 @@ func checkpoint() -> void:
     archive.erase(release)
     poses.erase(release)
 
+## Rewind by finding a snapshot at or before the target and replaying forward. We
+## never have to invent an inverse for harvesting a cabbage.
 func restore_nearest() -> void:
     var best:=0 if restoring else cursor
     for key:int in archive:
@@ -252,6 +278,8 @@ func restore_nearest() -> void:
         changed+=1
     restoring=false
 
+## Spend one frame's allowance getting closer to the chosen minute. Do a short batch,
+## return to let the screen draw, then continue on the next frame.
 func seek_step() -> void:
     if not waiting:return
     # Count restoration too. Always execute at least one pulse below so
@@ -286,6 +314,8 @@ func seek_step() -> void:
     end=maxf(end,goal)
     waiting=false
 
+## Turn elapsed seconds into farm time. Paused, replaying and ordinary play each need
+## different treatment. Keep the farmer's walking speed separate from this rate.
 func update(dt:float,stop_at:int=-1,working:bool=false) -> void:
     if confirm:return
     if waiting:

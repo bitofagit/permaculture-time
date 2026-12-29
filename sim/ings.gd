@@ -1,20 +1,29 @@
 extends RefCounted
 ## Parish coordinates, in metres. The new bottom is two linked places,
 ## with the civic streets on the east bank and the farm to their west.
+const Streets:=preload("res://sim/streets.gd")
+const Road:=preload("res://sim/moor_road.gd")
+const Links:=preload("res://sim/links.gd")
 enum {HORSE,QUAD,COMBINE,TRACTOR}
 const NAMES:Array[String]=["Sorrel","Quad bike","Combine","Tractor"]
+# These are the recovery points. The quad’s point also marks the start of
+# Miller’s Run, so moving its parking space must never move this line.
 const START:Array[Vector2]=[Vector2(-41,-310),Vector2(-28,-310),Vector2(-122,-341),Vector2(-137,-341)]
 const CENTRE:=Vector2(-90,-410)
 const ORIGIN:=Vector2(-138,-470)
 const COLS:=24
 const ROWS:=30
 const COUNT:=COLS*ROWS
-const ORCHARD:=Vector2(-219,-416)
+const ORCHARD:=Vector2(-218,-415)
 const CHAPEL:=Vector2(-207,-390)
 const PANS:Array[int]=[18,22,26]
 const FOLK:Array[String]=["Edie","Sam & Kit","Len & Jean"]
+const GROUP_NAME:="Unknowable Growable"
 const GROUP:=Vector2(-215,-357)
-const PATCHES:Array[Vector2]=[Vector2(-209,-356),Vector2(-235,-349),Vector2(-253,-378),Vector2(-187,-392),Vector2(-241,-407),Vector2(-207,-419),Vector2(-183,-348),Vector2(-259,-425)]
+const BREW:=Vector2(-199,-358)
+const LIBRARY:=Vector2(-207,-359)
+const BAKERY:=Vector2(-258,-355)
+const PATCHES:Array[Vector2]=[Vector2(-209,-356),Vector2(-236,-347),Vector2(-253,-379),Vector2(-187,-392),Vector2(-241,-414),Vector2(-207,-419),Vector2(-185,-347),Vector2(-259,-421)]
 const PLACES:Array[String]=["Library steps","Station railings","Mill courtyard","School gate","Canal bench","Orchard green","Post office","Weavers’ row"]
 const REQUESTS:Array[String]=[
     "Jo • Readers asked for herbs they can pick on the way home. Shall we put chives by the steps?",
@@ -28,13 +37,13 @@ const REQUESTS:Array[String]=[
 ]
 # Ramp centre at the foot, travel direction, run, rise and half width.
 # Keep approach, physics, visible planks and landing marks in one survey.
-const FEET:Array[Vector2]=[Vector2(-28,-330),Vector2(-96,-281),Vector2(-230,-376),Vector2(208,-436)]
-const DIR:Array[Vector2]=[Vector2.UP,Vector2.DOWN,Vector2.UP,Vector2.RIGHT]
+const FEET:Array[Vector2]=[Vector2(-28,-330),Vector2(-96,-281),Vector2(-237,-385),Vector2(208,-454)]
+const DIR:Array[Vector2]=[Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]
 const LENGTH:Array[float]=[9.,10.,7.,10.]
 const RISE:Array[float]=[1.92,2.45,1.44,2.18]
 const WIDTH:Array[float]=[3.25,3.45,2.7,3.1]
 const RUNS:Array[String]=["Bale leap","Beck flight","Mill steps","Nine arches"]
-const VIADUCT:=Vector2(223,-436)
+const VIADUCT:=Vector2(223,-454)
 const LOOP:Array[Vector2]=[Vector2(-28,-356),Vector2(-28,-461),Vector2(-68,-489),Vector2(-151,-480),Vector2(-154,-399),Vector2(-106,-329),Vector2(-96,-289),Vector2(-96,-252),Vector2(-81,-276),Vector2(-42,-300)]
 var parks:=PackedVector2Array(START)
 var headings:=PackedFloat32Array([0.,0.,0.,0.])
@@ -44,6 +53,8 @@ var cut:=0
 var sown:=0
 var jumps:=0
 var best:=0
+var cup_best:=0 # hundredths of a second, zero until the first finish
+var cup_wins:=0
 # Left, centre and right tables plus the player's hand. No money
 # changes hands. Every state is a permutation of the same four items.
 var lids:=PackedInt32Array([26,18,22,0])
@@ -60,8 +71,23 @@ func _init()->void:
     swaths.resize(COUNT)
     covered_on.resize(COUNT)
 
+## Only a new farm chooses a parking space. Continue and time travel
+## restore both the position and the direction saved with the vehicle.
+func park_for_start(in_orchard:bool)->void:
+    # Sorrel stands along the yard fence, clear of the through lane.
+    # The hay jump, recovery points and saved parking are independent.
+    parks[HORSE]=Vector2(7.33,25.48)
+    headings[HORSE]=1.74
+    if in_orchard:
+        parks[QUAD]=Vector2(11.46,19.34)
+        headings[QUAD]=.27
+    else:
+        # Nose towards the opening, rear rack to the side of the flags.
+        parks[QUAD]=Vector2(1.85,25.49)
+        headings[QUAD]=.365
+
 static func town(p:Vector2)->bool:
-    return p.x< -169. and p.x> -277. and p.y< -283. and p.y> -454.
+    return (p.x< -169. and p.x> -277. and p.y< -283. and p.y> -454.) or Rect2(-250,-475,40,34).has_point(p)
 
 # The deed follows the field walls and the neck of land at the bridge.
 # Project the map focus onto the nearest rectangle of the holding.
@@ -86,7 +112,12 @@ static func within(p:Vector2)->Vector2:
 # Bound the blend before reaching Low Beck on the east and keep the
 # village approach on the exact old bridgehead.
 static func terrace(p:Vector2,h:float)->float:
-    if p.y> -267. or p.y< -610. or p.x< -286. or p.x>403.:return h
+    if p.y> -267.:return Road.grade(p,Links.grade(p,h) if p.x>96. else h)
+    if p.distance_squared_to(Vector2(-324,-330))<196.:
+        # One level pad. The physical floor, the doorway and the same
+        # continuous terrain all meet the path without a jump.
+        return lerpf(-.035,h,smoothstep(7.,14.,p.distance_to(Vector2(-324,-330))))
+    if p.y< -610. or p.x< -286. or p.x>403.:return h
     var across:=smoothstep(-286.,-267.,p.x)*(1.-smoothstep(291.,403.,p.x))
     var north:=lerpf(-302.,-267.,smoothstep(-192.,-140.,p.x))
     var weight:=across*smoothstep(0.,36.,north-p.y)*smoothstep(-610.,-510.,p.y)
@@ -94,9 +125,13 @@ static func terrace(p:Vector2,h:float)->float:
     var plain:=-1.92+undulation+smoothstep(-22.,163.,p.x)*4.8
     # Municipal square is on a slightly higher terrace than the fields.
     plain+=smoothstep(163.,191.,-p.x)*1.32
-    return lerpf(h,plain,weight)
+    return Road.grade(p,lerpf(h,plain,weight))
 
 static func clear_land(p:Vector2)->bool:
+    if p.x< -300. and p.x> -346. and p.y> -361. and p.y< -319.:
+        if absf(p.y+323.)<2.4 or p.distance_squared_to(Vector2(-324,-330))<81. or p.distance_squared_to(Vector2(-335,-350))<121.:return true
+        if absf(p.x+335.)<2.1:return true
+    if Links.on_grass(p) or Road.verge(p):return true
     return (p.x> -272. and p.x< -8. and p.y< -296. and p.y> -506.) or (p.x> -32. and p.x<323. and p.y< -348. and p.y> -481.)
 
 static func cell(p:Vector2)->int:
@@ -175,7 +210,10 @@ func exchange(i:int)->String:
     return "That fits! You’ve got the spare %d cm lid now."%take
 
 func pack()->Array:
-    return [parks,headings,swaths,covered_on,jumps,best,joined,plots,consent,season,humus,dogs,wins,lids]
+    # Keep the earlier record layout until a rider actually finishes.
+    var data:Array=[parks,headings,swaths,covered_on,jumps,best,joined,plots,consent,season,humus,dogs,wins,lids]
+    if cup_best>0:data.append_array([cup_best,cup_wins])
+    return data
 
 func unpack(a:Array)->void:
     parks=a[0]
@@ -192,14 +230,19 @@ func unpack(a:Array)->void:
     dogs=true if a.size()==11 else a[11]
     wins=0 if a.size()==11 else a[12]
     lids=PackedInt32Array([26,18,22,0]) if a.size()<14 else a[13]
+    cup_best=0 if a.size()<16 else a[14]
+    cup_wins=0 if a.size()<16 else a[15]
     cut=swaths.count(1)+swaths.count(2)
     sown=swaths.count(2)
 
 static func valid(data:Variant,low:Vector2,high:Vector2)->bool:
     if not data is Array:return false
     var a:Array=data
-    if a.size() not in [11,13,14]:return false
-    if a.size()==14:
+    if a.size() not in [11,13,14,16]:return false
+    if a.size()==16:
+        for j:int in [14,15]:
+            if not a[j] is int or a[j]<0:return false
+    if a.size()>=14:
         if not a[13] is PackedInt32Array:return false
         var spare:PackedInt32Array=a[13]
         if spare.size()!=4 or not (0 in spare and 18 in spare and 22 in spare and 26 in spare):return false

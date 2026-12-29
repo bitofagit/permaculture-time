@@ -57,6 +57,9 @@ func place(root:Vector3,distance:float,legal:bool) -> void:
     for mat:ShaderMaterial in [leaves,flowers]:mat.set_shader_parameter("blocked",not legal)
     grow(1.)
 
+## Turn a fraction from zero to one into the six stages numbered zero through five.
+## Amount sets maturity, vigour changes size and lean tilts the plant. This changes
+## the ghost only.
 func grow(amount:float,vigour:float=1.,lean:float=0.) -> void:
     coil.hide()
     plant.visible=amount>.012

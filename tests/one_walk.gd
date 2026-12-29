@@ -95,7 +95,7 @@ func run()->void:
     game.action(KEY_E)
     check(game.hud.ramble==trip and trip.eye.current and trip.pos.distance_to(trip.country.TOWN)<1.,"Enter survey where you stand")
     if game.hud.ramble:game.ramble_close()
-    check(s.player.distance_to(R.PLACES[7])<1. and c.current,"Leave field glasses in town")
+    check(s.player.distance_to(R.PLACES[7])<1. and c.current,"Leave the market on foot")
     check(trip.country.cells.size()<=49,"Bound tile population")
     for j:int in range(1,24):
         var x:=maxf(18.,108.-j*4.)

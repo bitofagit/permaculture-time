@@ -1,3 +1,7 @@
+# Start here for what a player action means. ui/controller.gd and ui/gestures.gd
+# handle the actual devices. action() receives a logical key, command() a button ID,
+# and interact() decides what the player is near.
+
 extends "res://front_door.gd"
 # The dial is in shortcut order. The stored IDs also index saved scans,
 # so advance the dial position and leave the IDs alone.
@@ -5,10 +9,31 @@ func cycle_lens(step:int) -> void:
     var slot:=Cam.DIAL.find(cam.optic)
     select_lens(Cam.DIAL[posmod(slot+step,Cam.DIAL.size())])
 
+# A fresh cut in front of us is small compared with a normal macro
+# field of view. Frame it once on entry. Never lock or follow the mouse.
+func nearby_cut()->Array:
+    if not cam.on_field() or cam.overhead():return []
+    var row:=state.water.life.recent(state.player+cam.forward()*2.1,state.minute,1.17)
+    if row.is_empty():return []
+    var point:Vector2=row[Walk.Field.Life.POINT]
+    if not grove.tool_clear(state.player,point,false):return []
+    return row
+
 func select_lens(index:int) -> void:
     if cam.kind!=Cam.Kind.LENS:return
     var count:=Cam.OPTICS.size()
     cam.choose_optic(posmod(index,count))
+    if cam.macro:
+        var sample:=nearby_cut()
+        if not sample.is_empty():
+            var p:Vector2=sample[Walk.Field.Life.POINT]
+            var from:=V.point(state.player,1.66+state.water.offset(state.player))
+            var d:=Spadeful.anchor(p,state.water)-from
+            cam.end_glance()
+            cam.yaw=atan2(-d.x,-d.z)
+            cam.pitch=atan2(d.y,Vector2(d.x,d.z).length())
+            cam.mag=clampf(d.length()*2.72,5.,10.)
+            hud.tip_left=0.
     survey.direction=Vector3.INF
     survey.last=-1.
     sound.play("brass")
@@ -16,6 +41,8 @@ func select_lens(index:int) -> void:
 func finish(_code:int=0) -> void:pass
 # Back dismisses one layer. Keep destructive decisions (time, saves,
 # construction) inside their existing confirmation and cancellation paths.
+## One press closes one thing. Check specific activities first so pressing Back while
+## holding a tool or viewing a book cannot also leave the farm.
 func step_back() -> void:
     dragging=""
     hud.scan_down=false
@@ -27,7 +54,7 @@ func step_back() -> void:
         return
     if hud.menu=="Riding":
         rides.key(state,KEY_Q)
-        ride_end()
+        if rides.ride_out:ride_end()
         return
     if hud.menu in ["District","Estate"]:estate_back()
     elif hud.table:finish_table()
@@ -53,6 +80,9 @@ func step_back() -> void:
         hud.kit=false
         cam.free_pointer=false
     elif cam.kind==Cam.Kind.LENS:command("lens")
+    elif hud.bed_hand>=0:
+        hud.bed_hand=-1
+        bedding.ghost.hide()
     elif cam.overhead():
         if hud.brush or hud.packet>=0:
             hud.brush=0
@@ -64,9 +94,21 @@ func step_back() -> void:
     elif state.held or trimmer.cutting.tool or hud.packet>=0 or state.holding.barrow.pushing:choose(0)
     elif cam.climbing:action(KEY_SPACE)
 
+## A key can mean different things in a book, on a ride or on foot. A return finishes
+## this press. Put the narrowest context before the general walking controls.
 func action(key:Key) -> void:
+    if key==KEY_Z and rides.grace>0. and state.trailer.lost and hud.menu=="" and not clock.testing and not cam.overhead():
+        if rides.rewind(state):
+            hud.menu="Riding"
+            hud.hits.clear()
+            changed=true
+        return
     if key==KEY_Q:
         step_back()
+        return
+    if hud.menu=="Sharing":
+        if key in [KEY_ESCAPE,KEY_F9,KEY_F2]:command("close")
+        elif key in [KEY_LEFT,KEY_RIGHT]:command("earlier" if key==KEY_LEFT else "later")
         return
     if hud.menu=="Chase":
         if key==KEY_ESCAPE:step_back()
@@ -76,6 +118,7 @@ func action(key:Key) -> void:
         return
     if hud.menu=="Riding":
         rides.key(state,key)
+        if key in [KEY_F,KEY_C,KEY_Z] or rides.cargo:changed=true
         if rides.ride_out:ride_end()
         return
     if hud.menu=="District":
@@ -185,14 +228,21 @@ func action(key:Key) -> void:
     if key==KEY_F3 and hud.menu in ["","Forecast"]:
         command("forecast" if hud.menu=="" else "close")
         return
-    if key==KEY_M:command("sound")
+    if key==KEY_M and hud.menu!="":command("sound")
     if key==KEY_L:command("quality")
     if key==KEY_F11:command("screen")
     if hud.menu!="":
         if key in [KEY_J,KEY_F1]:command("almanac")
         return
+    if hud.bed_hand>=0 and key==KEY_E:
+        place_nursery()
+        return
     if cam.kind==Cam.Kind.LENS and key>=KEY_1 and key<=KEY_9:
         select_lens(Cam.DIAL[key-KEY_1])
+        return
+    if key==KEY_9 and cam.kind==Cam.Kind.WALK and not nearby_cut().is_empty():
+        command("lens")
+        select_lens(Cam.Optic.CLOSE)
         return
     if key==KEY_F9:command("yard")
     if key>=KEY_0 and key<=KEY_5:command("tool"+str(key-KEY_0))
@@ -254,6 +304,8 @@ func travel(p:Vector2) -> void:
     if clock.testing:return
     park_cart(false)
     cam.change(Cam.Kind.WALK,state)
+    spray.clear()
+    state.water.earth.reset_stride()
     state.player=p
     state.pace=Vector2.ZERO
     cam.clamber=0.
@@ -266,6 +318,9 @@ func travel(p:Vector2) -> void:
     cam.yaw=0.
     cam.pitch=-.33
     farmer.rotation.y=0.
+## Try each use of the interact button in priority order. For example, at the barn
+## with empty hands, destination() in village.gd can identify the shelves or the
+## chalkboard.
 func interact() -> void:
     if not clock.editable():return
     if cam.kind==Cam.Kind.PLAN:
@@ -275,12 +330,18 @@ func interact() -> void:
     if cam.overhead() or not cam.on_field():return
     if not clock.testing and local_use():return
     if cam.kind==Cam.Kind.WALK and barrow_use():return
+    if cam.kind==Cam.Kind.WALK and state.held==1 and Walk.Ings.owns(state.player) and not V.Reach.plot(state.player):
+        work()
+        return
     if not V.Reach.plot(state.player):
         if estate.current>=0:open_station(estate.current)
         elif V.Reach.apron(state.player)<=0.:
-            ramble_open()
-            if hud.ramble and (hud.ramble.near_town or hud.ramble.on_hill or hud.ramble.monument>=0):
-                hud.ramble.interact()
+            # Bind E to a real place. F4 remains available for wildlife
+            # surveys, even on a completely empty stretch of the moor.
+            var visit:=estate.trail
+            if visit.near_town or visit.on_hill or visit.monument>=0:
+                ramble_open()
+                if hud.ramble:hud.ramble.interact()
         elif state.player.distance_to(V.Reach.PARK)<4. and state.story.active:
             estate_open()
             hud.estate_tab=2
@@ -297,7 +358,7 @@ func interact() -> void:
                     sound.play("bloom")
                     if state.story.next_sample()<0:hud.goal_pin=-1
                 hud.toast(credit if credit!="" and state.story.next_sample()<0 else note)
-            else:
+            elif state.player.distance_to(V.Reach.CORNER)<6.:
                 estate_open()
                 hud.estate_tab=5
         return
@@ -324,7 +385,7 @@ func interact() -> void:
     elif hud.context=="house" and (state.story.active or state.player.y>V.BARN.y+1.95) and not clock.testing:
         district_begin(-1)
     elif hud.context=="house":
-        if not state.home_read:hud.toast("Field atlas studied   ·   +2 hours")
+        if not state.home_read:hud.toast("Field atlas studied   ·   You can look further ahead")
         state.home_read=true
         clock.remember(["atlas"])
         hud.menu="Water"
@@ -336,7 +397,20 @@ func interact() -> void:
         hud.toast("Measuring here   ·   Rain follows the weather")
         sound.play("stake")
 func work() -> void:
-    if not V.Reach.plot(state.player):return
+    if not V.Reach.plot(state.player):
+        if state.held!=1 or not clock.editable() or clock.testing or cam.kind!=Cam.Kind.WALK or not cam.on_field() or hold>0.:return
+        # A single press takes one sample even if the trigger stays held.
+        dragging=""
+        var site:=state.player+cam.forward()*cam.reach(state)
+        if not grove.tool_clear(state.player,site,false) or not state.field_dig(site):
+            hud.toast("Find open ground on your own land")
+            return
+        changed=true
+        equipment.swing=1.
+        sound.play("stake")
+        hold=.46
+        hud.toast("Fresh spadeful   ·   "+("Hold "+hud.cap(JOY_BUTTON_DPAD_UP)+"   →   Close lens" if hud.pad_active else "9   Look for worms"))
+        return
     if not clock.editable():return
     var tool:=state.held
     if tool==0 or not cam.on_field() or cam.kind!=Cam.Kind.WALK or hud.context!="":
@@ -361,9 +435,13 @@ func work() -> void:
     hold=.46
     equipment.swing=1.
     sound.play("stake")
+    if tool==1 and not state.water.life.recent(tip,state.minute,.15).is_empty():
+        hud.toast("Fresh spadeful   ·   "+("Hold "+hud.cap(JOY_BUTTON_DPAD_UP)+"   →   Close lens" if hud.pad_active else "9   Look for worms"))
     if state.experience[tool]==Walk.USES:
         hud.toast(Walk.TOOLS[tool]+" brush unlocked   ·   P to plan")
         sound.play("bloom")
+## Translate a ground position into a job. Dragging over one cell for several frames
+## should queue only one stroke. sim/timeline.gd records accepted jobs for replay.
 func paint(q:Vector2) -> void:
     if not V.Reach.plot(q):return
     if not q.is_finite() or hud.brush<=0:return
@@ -474,14 +552,34 @@ func scrub(x:float,fine:bool) -> void:
     clock.scrub_to(target,follow_sun_drag())
     scrub_x=x
 
+## Menu buttons send short IDs here. To trace the sharing board, search for the ID
+## slate here, then follow open_slate() and chalk_action() in ui/chalk.gd.
 func command(id:String) -> void:
     if id=="step_back":
         step_back()
+        return
+    if hud.menu=="Sharing":
+        if id=="close":
+            hud.menu=hud.chalk_return
+            hud.hits.clear()
+            if hud.menu=="Village":
+                hud.select_goods(0)
+                hud.slip=""
+                show_bins()
+        elif id not in ["","block"]:hud.chalk_action(id)
+        lane.slate.sync(state)
+        changed=true
+        return
+    if id=="slate" and not clock.testing and (hud.menu=="Holding" or (hud.menu=="Village" and hud.place=="Barn")):
+        hud.open_slate()
         return
     if id=="estate" or id.begins_with("estate_"):
         estate_action(id)
         return
     if id=="tool0_pan":id="tool0"
+    if id=="next_piece":
+        sound.parlour.skip()
+        return
     if id=="quick_mute":id="sound"
     if id=="block" or id=="":return
     if hud.menu=="Farmers":
@@ -525,7 +623,7 @@ func command(id:String) -> void:
     if hud.menu=="Laptop":
         network_action(id)
         return
-    if hud.menu=="Start" and id not in ["quality","gain","sound","invert","digital","rain_mix","screen","zoom_gain","quit"]:
+    if hud.menu=="Start" and id not in ["quality","gain","sound","invert","digital","rain_mix","step_mix","screen","zoom_gain","quit"]:
         front_action(id)
         return
     if id=="walk_out":
@@ -569,6 +667,33 @@ func command(id:String) -> void:
         return
     if id in ["plan","lens","bird","menu"]:hud.tip_left=0.
     if clock.confirm and id not in ["yes","no"]:return
+    if id.begins_with("soil_") and clock.testing and hud.menu=="" and cam.overhead():
+        if id in ["soil_big","soil_wheat","soil_here"]:
+            if id!="soil_here":
+                cam.focus=Walk.Outer.BIG if id=="soil_big" else Walk.Outer.WHEAT
+                cam.altitude=33.
+                cam.angle=1.19
+                cam.yaw=0.
+            hud.show_life=true
+            hud.brush=0
+            hud.plain=true
+            hud.watch_cell=-1
+            hud.following=false
+            hud.tip_left=0.
+            dragging=""
+        elif id=="soil_hide":hud.show_life=false
+        elif id in ["soil_feed","soil_sow"] and hud.show_life and hud.plain and not hud.brush:
+            var cell:=state.outer.at(cam.focus)
+            var feed:=id=="soil_feed"
+            if not clock.editable():return
+            if not state.field_trial(cell,feed):
+                hud.toast(state.field_issue(cell,feed))
+                return
+            clock.remember(["field_trial",cell,feed])
+            changed=true
+            hud.tip_left=0.
+            sound.play("leaf")
+        return
     if id=="follow" and cam.overhead():
         hud.following=not hud.following
         if hud.following:
@@ -680,6 +805,9 @@ func command(id:String) -> void:
             sound.mute()
             hud.muted=sound.muted
             hud.queue_redraw()
+        "step_mix":
+            sound.cycle_steps()
+            hud.step_level=sound.step_level
         "rain_mix":
             hud.rain_level=(hud.rain_level+1)%hud.RAIN_LEVELS.size()
             sound.set_rain_level(hud.rain_level)
@@ -688,6 +816,7 @@ func command(id:String) -> void:
             hud.high=next!=0
             hud.ultra=next==2
             weather.set_quality(hud.high)
+            weather.cinema=hud.ultra
             weather.environment.ssil_enabled=hud.ultra
             weather.environment.ssr_enabled=hud.ultra
             if hud.ultra:
@@ -812,7 +941,7 @@ func estate_back()->void:
     elif hud.trip:
         hud.menu="District"
         hud.station=-1
-    elif hud.estate_tab in [5,6] or (hud.station>=0 and V.Reach.indoors(state.player)):district_end()
+    elif hud.estate_tab in [5,6,7,8] or (hud.station>=0 and V.Reach.indoors(state.player)):district_end()
     elif hud.estate_tab!=0 and state.story.active:
         hud.estate_tab=0
         hud.station=-1
@@ -849,7 +978,11 @@ func district_key(key:Key)->void:
 
 func district_tick(dt:float,motion:Vector2)->void:
     var h:=hud.trip
+    var previous:=h.point
     h.tick(dt,motion)
+    state.water.wheel(previous+V.Reach.FIELDS,h.point+V.Reach.FIELDS,state.water.earth.TRACTOR,h.yaw,h.speed,-motion.y)
+    spray.tick(dt,state.water,weather.breeze)
+    contact.sync(state.water.earth,h.point+V.Reach.FIELDS,dt,hud.high,false)
     var j:=h.field_job
     if h.result!="":return
     var b:=state.story
@@ -876,6 +1009,20 @@ func estate_action(id:String)->void:
     hud.hits.clear()
     hud.message_line=""
     var code:=id.trim_prefix("estate_")
+    if code=="parish":
+        hud.estate_tab=7
+        hud.station=-1
+        hud.speaker=-1
+        return
+    if code=="allotments" and hud.estate_tab==7 and not clock.testing:
+        district_end()
+        travel(Walk.Lots.GATE)
+        cam.pitch=-.015
+        fresh_load=true
+        hud.toast("Thimble End    /    Ask Sal and Bert about the lock on the beans")
+        return
+    if hud.estate_tab==8 and allotment_action(code):return
+    if hud.estate_tab==7 and parish_action(code):return
     if code=="rides":
         hud.estate_tab=6
         hud.station=-1
@@ -898,6 +1045,12 @@ func estate_action(id:String)->void:
             equipment.hide()
         else:hud.message_line="Pip needs a clearer run. Try the courtyard."
         return
+    if code in ["soilbig","soilwheat"] and not clock.testing and Walk.Ings.owns(state.player):
+        district_end()
+        travel((Walk.Outer.BIG if code=="soilbig" else Walk.Outer.WHEAT)+Vector2(0,2.15))
+        fresh_load=true
+        hud.toast("T    Watch the soil   ·   Dig with a spade, then use Close")
+        return
     if code=="chapel" and not clock.testing:
         district_end()
         hud.tip_left=0.
@@ -908,8 +1061,14 @@ func estate_action(id:String)->void:
     if code=="townwalk" and not clock.testing:
         district_end()
         hud.tip_left=0.
-        travel(Walk.Ings.GROUP+Vector2(0,2))
+        travel(Walk.Ings.GROUP+Vector2(0,3.24))
+        cam.pitch=-.165
         fresh_load=true
+        return
+    if code=="cup" and not clock.testing:
+        if state.trailer.lost:return
+        ride_start(Walk.Ings.QUAD)
+        rides.links(state,true)
         return
     if code.begins_with("ride_") and not clock.testing:
         ride_start(code.substr(5).to_int())
@@ -1023,19 +1182,74 @@ func estate_action(id:String)->void:
 func ride_start(which:int)->void:
     if clock.testing or which<0 or which>=4 or rides.id>=0:return
     district_end()
+    if which==Walk.Ings.QUAD and state.trailer.lost:
+        var h:=state.trailer
+        h.lost=false
+        rides.erase_tape()
+        state.ings.parks[which]=Vector2(1.85,25.49)
+        state.ings.headings[which]=.365
+        if h.hitched:h.hitch(state.ings.parks[which],.365)
     travel(state.ings.parks[which])
     choose(0)
     hud.tip_left=0.
     cam.lift=0.
     hud.menu="Riding"
     hud.hits.clear()
+    if which==Walk.Ings.HORSE:rides.fleet.cob.fit(hud.farmers.looks[hud.farmers.active])
     rides.start(state,which)
     fresh_load=false
     changed=true
 
+func catch_bus(stop:int)->void:
+    if clock.testing or hud.menu!="":return
+    choose(0)
+    travel(Walk.Ings.Road.STOPS[stop]+Vector2(1.33,0))
+    hud.tip_left=0.
+    hud.hits.clear()
+    hud.menu="Riding"
+    rides.ride_out=false
+    hud.civic_left=0.
+    rides.bus.board(stop)
+    rides.look=0.
+    rides.pitch=-.32
+    rides.eye.make_current()
+    fresh_load=false
+    changed=true
+
+func play_hole(index:int)->void:
+    choose(0)
+    travel(Walk.Ings.Links.TEES[index])
+    hud.tip_left=0.
+    hud.hits.clear()
+    hud.menu="Riding"
+    rides.ride_out=false
+    rides.golf.start(index)
+    state.player=rides.golf.stance()
+    rides.eye.make_current()
+    changed=true
+
 func ride_end()->void:
-    if rides.id<0 or not rides.dismount(state,estate,grove):return
-    rides.fleet.stand(farmer)
+    if rides.golf.playing:
+        var round_at:=rides.golf
+        var facing:=Vector2.from_angle(round_at.heading)
+        rides.yaw=atan2(-facing.x,-facing.y)
+        travel(round_at.pin if round_at.stage==round_at.Stage.HOLED else round_at.stance())
+        round_at.finish(farmer)
+        rides.ride_out=false
+    elif rides.bus.riding:
+        travel(rides.bus.arrive())
+        rides.ride_out=false
+        rides.yaw=-1.33 if rides.bus.terminal else 1.84
+        farmer.show()
+    else:
+        if rides.id<0 or not rides.dismount(state,estate,grove):return
+        rides.fleet.stand(farmer)
+        if rides.sunk:
+            cam.feet=Cam.Travel.new()
+            cam.first=false
+            cam.change(Cam.Kind.WALK,state)
+            hud.toast("Overboard!   ·   Rewind or swim to shore" if rides.grace>0. else "Swim ashore   ·   Recover the quad in Rides & dogs")
+            rides.sunk=false
     cam.make_current()
     cam.yaw=rides.yaw
     cam.pitch=-.27
@@ -1044,42 +1258,233 @@ func ride_end()->void:
     fresh_load=true
     changed=true
 
-# Vehicle IDs 0–3, group 4, then the eight little gardens.
+# IDs 0–3 are parked vehicles, 4 is Jo, 5–12 are beds and
+# 13–15 are the chapel tables. Stops and counters start at 16.
+const STOP_ID:=16
+const CREW_ID:=18
+const TEA_ID:=19
+const BOOK_ID:=20
+const BREAD_ID:=21
+const FRIEND_ID:=22
+const TEE_ID:=30
+const CALL_ID:=64
+const ALLOTMENT_ID:=96
 func local_target()->int:
     var which:=rides.nearest(state)
+    # The quad now shares the yard with people and gardening jobs. Use
+    # the same test for the hint, keyboard and controller so that looking
+    # away, carrying a tool or scanning soil gives those actions back.
+    # The cart has its own horse. Offer the load menu at the wagon
+    # even if Sorrel is within mounting distance behind the player.
+    if which==Walk.Ings.HORSE and V.Reach.plot(state.player) and destination()!="":return -1
+    if which==Walk.Ings.QUAD and V.Reach.plot(state.player):
+        if cam.kind!=Cam.Kind.WALK or not cam.on_field():return -1
+        if state.held or hud.packet>=0 or trimmer.cutting.tool or state.holding.barrow.pushing:return -1
+        if hud.context!="" or destination()!="":return -1
+        var offset:=state.ings.parks[which]-state.player
+        if offset.dot(cam.forward())<=0.:return -1
     if which>=0:return which
+    if cam.kind!=Cam.Kind.WALK or not cam.on_field():return -1
+    var plot_visit:=Walk.Lots.near(state.player)
+    if plot_visit>=0:return ALLOTMENT_ID+plot_visit
+    var visitor:=Walk.Parish.near(state.player)
+    if visitor>=0:return CALL_ID+visitor
+    for j:int in Walk.Ings.Road.STOPS.size():
+        var stand:=state.player-Walk.Ings.Road.STOPS[j]
+        if absf(stand.y)<4.4 and absf(stand.x)<2.7:return STOP_ID+j
+    if state.player.distance_to(Walk.Ings.Road.MEET)<4.5:return CREW_ID
+    for i:int in Walk.Ings.Links.TEES.size():
+        if state.player.distance_to(Walk.Ings.Links.TEES[i])<3.25:return TEE_ID+i
     var table:=Walk.Ings.table_near(state.player)
     if table>=0:return table+13
     if state.player.distance_to(Walk.Ings.GROUP)<3.55:return 4
     for i:int in Walk.Ings.PATCHES.size():
         if state.player.distance_to(Walk.Ings.PATCHES[i])<3.35:return 5+i
+    if Walk.Ings.town(state.player):
+        if state.player.distance_to(Walk.Ings.BREW)<3.:return TEA_ID
+        if state.player.distance_to(Walk.Ings.BAKERY)<3.:return BREAD_ID
+        if state.player.distance_to(Walk.Ings.LIBRARY)<2.65:return BOOK_ID
+        var street:=estate.precinct
+        for i:int in range(1,street.villagers.size()):
+            if street.villagers[i].visible and state.player.distance_to(street.at[i])<2.15:return FRIEND_ID+i
     return -1
+
+func shop_open()->bool:
+    var now:=fmod(state.minute,1440.)
+    return now>=390. and now<1080.
 
 func local_hint()->String:
     var k:=local_target()
-    var use:=(hud.accept_label() if hud.pad_active else "E")+"    "
+    # On foot the jump button doubles as mount. Its binding can differ
+    # from the player's menu confirm button.
+    var use:=(hud.jump_label() if hud.pad_active else "E")+"    "
     if k<0:
         if state.player.distance_to(Walk.Ings.CHAPEL)<11.:return "Pan lid swap   •   Walk up to a table" if not state.ings.all_fit() else "Old Chapel   •   Everyone’s got a lid"
         if Walk.Ings.cell(state.player)>=0:return "Lower Ings   ·   Soil %d / 100   ·   Cut wheat, then drill cover"%state.ings.quality(floori(state.minute/1440.))
         return ""
+    if k>=ALLOTMENT_ID:
+        var who:=k-ALLOTMENT_ID
+        return use+("Talk to " if who<Walk.Lots.BOOK else "Inspect ")+Walk.Lots.NAMES[who]
+    if k>=CALL_ID:return use+Walk.Parish.WHO[k-CALL_ID]
+    if k>=TEE_ID:return use+"Pitch & putt   ·   Hole "+str(Walk.Ings.Links.ORDER.find(k-TEE_ID)+1)
+    if k>=FRIEND_ID:return use+"Chat to "+estate.precinct.PEOPLE[k-FRIEND_ID]
+    if k==BOOK_ID:return use+"Read the library noticeboard"
+    if k==TEA_ID or k==BREAD_ID:
+        if not shop_open():return "Open 6.30 am – 6 pm"
+        if k==TEA_ID:return use+"Pot of tea   ·   1p"
+        return use+"Warm oatcake   ·   1p"
+    if k==CREW_ID and state.trailer.lost:return "Recover the quad in Rides & dogs"
+    if k==CREW_ID:return use+"Race Bea’s crew   ·   “Two laps. Quick!”"
+    if k>=STOP_ID:return use+"Catch the 6 to "+Walk.Ings.Road.NAMES[1-(k-STOP_ID)]
     if k<4:return use+"Ride "+Walk.Ings.NAMES[k]
     if k>=13:
         var n:=k-13
         var label:="%s   •   %d cm pan"%[Walk.Ings.FOLK[n],Walk.Ings.PANS[n]]
         if state.ings.all_fit():return "Everyone’s got a lid!"
         return use+label+("   •   Try lid" if state.ings.lids[3] else "   •   %d cm spare"%state.ings.lids[n])
-    if k==4:return use+"Meet Incredible Edible"
+    if k==4:return use+"Talk to Jo   ·   "+Walk.Ings.GROUP_NAME
     var i:=k-5
     var label:=Walk.Ings.PLACES[i]
     if state.ings.plots&(1<<i):return use+label+"   •   Growing together"
     if not state.ings.joined:return use+label+"   •   Find the group"
     return use+("Plant together" if state.ings.consent&(1<<i) else "Ask the neighbours")+"   ·   "+label
 
+# Only let the player turn a seal while standing at the cistern.
+# The same check protects both the mouse and controller pathways.
+func allotment_action(code:String)->bool:
+    if code=="lot_exit":
+        district_end()
+        return true
+    var locks:=["lot_key","lot_spiral","lot_bee"]
+    var answer:=["lot_box","lot_rota"]
+    if not code in locks and not code in answer:return false
+    if clock.testing or hud.speaker!=Walk.Lots.TAP or Walk.Lots.near(state.player)!=Walk.Lots.TAP:return true
+    var a:=state.lots
+    if code in locks:
+        if a.turn(locks.find(code)):
+            if not a.wrong:sound.play("bloom")
+            changed=true
+    elif a.settle(answer.find(code)+1):
+        var g:=state.garden
+        g.basket[g.ids["broad_bean"]]+=1
+        g.basket[g.ids["broad_bean" if a.pact==1 else "apple"]]+=1
+        sound.play("bloom")
+        changed=true
+    return true
+
+func parish_action(code:String)->bool:
+    if clock.testing or hud.station>=0:return false
+    if code=="leavevisit":
+        district_end()
+        return true
+    if code.begins_with("call_"):
+        var target:=code.trim_prefix("call_")
+        if not target.is_valid_int() or int(target) not in range(Walk.Parish.AT.size()):return true
+        var k:=int(target)
+        district_end()
+        hud.tip_left=0.
+        travel(Walk.Parish.arrival(k))
+        cam.yaw=PI if k<6 else 0.
+        cam.pitch=-.19
+        fresh_load=true
+        return true
+    var book:=state.parish
+    var here:=Walk.Parish.near(state.player)
+    if here<0 or here!=hud.speaker or not book.heard(here):return false
+    var day:=state.day()
+    var h:=state.holding
+    if code in ["vote1","vote2","vote3"] and here==Walk.Parish.MEETING:
+        var pick:=int(code.right(1))
+        var first:=not book.badgers
+        if first and pick==1 and h.logs<1:return true
+        if not book.vote(pick,day):return true
+        if first and pick==1:h.logs-=1
+        h.trust+=1
+        hud.message_line="Len has stood the contractor down. No cull." if first else "The plan is in the minutes. Visit Gran and check the wood as the seasons turn."
+        sound.play("bloom")
+    elif code=="bedding" and here==Walk.Parish.HOME and day!=book.muck_day:
+        book.muck_day=day
+        h.bag_pair()
+        hud.message_line="One pair of manure and straw bags is ready for the next compost batch."
+    elif code=="lend" and here==Walk.Parish.BANK and not book.helped:
+        book.helped=1
+        h.trust+=1
+        hud.message_line="Fay has planted cover at Bare Bank. Have a look behind the shed."
+    elif code=="stew" and here==Walk.Parish.GRAN and book.meals>0:
+        book.meals-=1
+        h.energy=mini(100,h.energy+22)
+        h.protein_until=maxi(h.protein_until,state.minute)+1440
+        hud.message_line="A hot bowl with Gran. Energy restored and a day of protein."
+    else:return false
+    changed=true
+    return true
+
 func local_use()->bool:
     var k:=local_target()
     if k<0:return false
     if k<4:
         ride_start(k)
+        return true
+    if k>=ALLOTMENT_ID:
+        estate_open()
+        if hud.menu!="Estate":return true
+        hud.estate_tab=8
+        hud.speaker=k-ALLOTMENT_ID
+        if not state.lots.known(hud.speaker):sound.play("bloom")
+        state.lots.mark(hud.speaker)
+        changed=true
+        return true
+    if k>=CALL_ID:
+        estate_open()
+        if hud.menu!="Estate":return true
+        hud.estate_tab=7
+        hud.speaker=k-CALL_ID
+        state.parish.visit(hud.speaker,state.day())
+        changed=true
+        return true
+    if k>=TEE_ID:
+        play_hole(k-TEE_ID)
+        return true
+    if k>=FRIEND_ID:
+        var who:=k-FRIEND_ID
+        var street:=estate.precinct
+        street.linger[who]=4.
+        var face:=street.at[who]-state.player
+        street.villagers[who].rotation.y=atan2(face.x,face.y)
+        hud.neighbour(street.PEOPLE[who],street.CHAT[who])
+        return true
+    if k==BOOK_ID:
+        var n:=state.ings.count_plots()
+        var text:="All eight troughs are planted. Take a cutting, leave a cutting. Jo’s got spare pots."
+        for i:int in Walk.Ings.PATCHES.size():
+            if state.ings.plots&(1<<i):continue
+            text=Walk.Ings.REQUESTS[i] if state.ings.joined else "Eight places to grow food in town. Ask Jo under the striped canopy next to the library."
+            break
+        hud.neighbour(Walk.Ings.GROUP_NAME+"   /   %d of 8"%n,text)
+        return true
+    if k==TEA_ID or k==BREAD_ID:
+        var place:="Tea rooms" if k==TEA_ID else "Pye’s Bakery"
+        var folk:=state.holding
+        if not shop_open():hud.neighbour(place,"Back at half six in the morning.")
+        elif (folk.morale>=100 if k==TEA_ID else folk.energy>=100):hud.neighbour(place,"You’re right as rain. Save your penny for the trip home.")
+        elif state.trade.pennies<1:hud.neighbour(place,"Keep your pennies. The number six is free, both ways.")
+        else:
+            state.trade.pennies-=1
+            if k==TEA_ID:
+                folk.morale=mini(100,folk.morale+12)
+                hud.neighbour(place,"A pot for one, a seat in the square. You feel a little brighter.")
+            else:
+                folk.energy=mini(100,folk.energy+22)
+                hud.neighbour(place,"Still warm from the griddle. That’ll put a spring in your step.")
+            changed=true
+        return true
+    if k==CREW_ID:
+        if state.trailer.lost:return true
+        ride_start(Walk.Ings.QUAD)
+        rides.links(state,true)
+        return true
+    if k>=STOP_ID:
+        catch_bus(k-STOP_ID)
         return true
     var b:=state.ings
     if k>=13:
@@ -1090,9 +1495,9 @@ func local_use()->bool:
         if not before and b.all_fit():sound.play("bloom")
     elif k==4:
         b.joined=true
-        hud.neighbour("Jo   /   Incredible Edible","We share the harvest. Ask at each bed first, then lend a hand. The library’s just along the square.")
+        hud.neighbour("Jo   /   "+Walk.Ings.GROUP_NAME,"Ask at the library before you plant. Then try Thimble End behind the terraces. Our beans are under lock and key!" if not state.lots.pact else "The new tenant’s just brought us a tin of beans. Bert still counts them. Twice.")
     elif not b.joined:
-        hud.neighbour("A little patch of common ground","Meet Jo by the clock first. Look for the gold marker or open Rides & dogs in the farm book.")
+        hud.neighbour("A little patch of common ground","Jo’s at the green stall outside the library. Look for the brass dot on the map.")
     else:
         var i:=k-5
         var bit:=1<<i
@@ -1103,7 +1508,7 @@ func local_use()->bool:
             hud.neighbour(Walk.Ings.PLACES[i],Walk.Ings.REQUESTS[i])
         else:
             b.plots|=bit
-            hud.neighbour("Incredible Edible   /   %d of 8"%b.count_plots(),"Every bed is growing. Eight little gardens, one very long lunch." if b.plots==255 else "Together you tuck the plants in and give them a drink. Follow the green dots to the next bed.")
+            hud.neighbour(Walk.Ings.GROUP_NAME+"   /   %d of 8"%b.count_plots(),"Every bed is growing. Eight little gardens, one very long lunch." if b.plots==255 else "Together you tuck the plants in and give them a drink. Follow the green dots to the next bed.")
             sound.play("bloom")
     changed=true
     return true

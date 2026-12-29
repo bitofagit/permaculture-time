@@ -1,3 +1,7 @@
+# Shared stationery for the HUD. Coordinates in these helpers are screen positions,
+# measured from the top left. Larger x goes right, larger y goes down. Colours here
+# affect many pages.
+
 class_name FieldInk
 extends Control
 const Pencil:=preload("res://ui/graphite.gd")
@@ -13,6 +17,8 @@ var display:=FontVariation.new()
 var ui:=FontVariation.new()
 var bold:=FontVariation.new()
 var caps:=FontVariation.new()
+# Each visible button puts its ID and rectangle here. clicked() in ui/panels.gd uses
+# the same rectangle to work out what the player pressed.
 var hits:Dictionary[String,Rect2]={}
 var styles:Dictionary[String,StyleBoxFlat]={}
 
@@ -39,6 +45,8 @@ func panel(r:Rect2,tone:Color=NIGHT,rad:int=16,edge:Color=Color.TRANSPARENT) -> 
         styles[key]=style
     draw_style_box(styles[key],r)
 
+## Draw a line of text. Follow the caller to edit its words. Use the same font to
+## measure it when leaving room for a neighbouring icon.
 func txt(p:Vector2,msg:String,px:int=20,tone:Color=SNOW,font:Font=ui,align:HorizontalAlignment=HORIZONTAL_ALIGNMENT_LEFT,w:float=-1.) -> void:
     draw_string(font,p,prompt(msg),align,w,px,tone)
 

@@ -18,6 +18,8 @@ var cloth:=ShaderMaterial.new()
 var people:Array[Node3D]=[]
 var faces:Array[Node3D]=[]
 var waves:Array[Node3D]=[]
+var call_in:=preload("res://render_3d/doorstep.gd").new()
+var slate:=preload("res://render_3d/door_slate.gd").new()
 var rack:=preload("res://render_3d/stock_rack.gd").new()
 var loads:Array[Node3D]=[]
 var cart:Node3D
@@ -59,8 +61,12 @@ func setup(g:Grove) -> void:
         bay.position.y=V.height(bay.position.x,bay.position.z-2.4)
         lettering(bay,Vector3(0,3.75,-2.46),"PRODUCE" if i==0 else "GARAGE",.0056)
         if i==0:
+            bay.add_child(slate)
+            slate.setup()
             bay.add_child(rack)
             rack.setup()
+    add_child(call_in)
+    call_in.setup(people)
     bunting=g.place("bunting",Vector2(0,V.GATE))
     cloth.shader=preload("res://render_3d/bunting.gdshader")
     var pennants:=piece(bunting,"Pennants") as MeshInstance3D
@@ -92,9 +98,14 @@ func setup(g:Grove) -> void:
     shot.fov=46.
     parked()
 
+## Turn neighbours towards the player and update the shelves. Skip the person
+## currently visiting Nell because doorstep.gd is already animating their head and
+## hands.
 func idle(dt:float,s:Walk) -> void:
+    slate.sync(s)
     time+=dt
     for i:int in 2:
+        if call_in.former==i:continue
         var npc:=people[i]
         var d:=s.player-(V.MABEL if i==0 else V.KIT)
         var facing:=atan2(-d.x,-d.y) if d.length()<6. else (-2.31 if i==0 else 2.31)
@@ -116,7 +127,9 @@ func portrait(person:int) -> void:
     who=person
     var npc:=people[person]
     var face:=npc.position+Vector3.UP*1.41
-    shot.position=face+npc.basis*Vector3(-.26,.21,-1.31)
+    if call_in.visit.person==person and call_in.visit.together:
+        shot.position=face+Vector3(-.72,.16,-1.18)
+    else:shot.position=face+npc.basis*Vector3(-.26,.21,-1.31)
     shot.look_at(face-Vector3.UP*.02)
     shot.make_current()
 

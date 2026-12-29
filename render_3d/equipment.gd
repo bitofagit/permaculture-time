@@ -87,7 +87,10 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
     var ratio:=maxf(.005,w.water.butt/240000.)
     meter.scale.y=ratio*.76
     meter.position=V.point(V.BUTT,.28+ratio*.38)+Vector3(.194,0,.463)
-    var lift:=cam.eye_height()+w.water.offset(w.player)
+    var lift:=cam.eye_height()+w.water.offset(w.player)+V.Banks.rise(w.player)+w.garden.flora.lift(w.player,w.minute)
+    # Let the boots settle into ruts. Leave the eye stable as it passes
+    # over alternating tread blocks and keep climbing ledges unchanged.
+    if cam.on_field():lift-=w.water.earth.depth(w.player)*.68
     farmer.position.y+=lift
     mate.position.y+=w.water.offset(w.helper)
     var blend:=cam.thought
@@ -141,7 +144,7 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
     var bringing:=cam.overhead() and not w.orders.is_empty() and floori(float(w.orders[0])/V.COUNT)==w.garden.SPREAD
     var planting:=working and not bringing and w.orders[0]>=6*V.COUNT
     sowing=move_toward(sowing,1. if planting else 0.,dt*6.5)
-    mate.rig.rotation.x=-.64*sowing
+    mate.rig.rotation.x=lerpf(mate.rig.rotation.x,-.64,sowing)
     if sowing>0.:
         mate.rig.position.y-=.23*sowing
         mate.head.rotation.x-=.32*sowing

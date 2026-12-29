@@ -1,9 +1,13 @@
+# New to the farm? Open CONTRIBUTING.md for a first edit. The Mossbeck node in
+# main.tscn runs this script. Follow _ready() to see the farm built, _process() to see
+# it move, then present() to see what the player sees. The extends chain supplies more
+# functions on this same node. The shared variables live in field_kit.gd.
+
 extends "res://ui/controller.gd"
 var last_tick:=-1
 var pip:=preload("res://render_3d/yard_cat.gd").new()
 var frame_elapsed:=0.
 var motion:=preload("res://render_3d/farm_motion.gd").new()
-var last_play_usec:=0
 var last_mode:=-1
 var sky_direction:=Vector3.ZERO
 var sky_rain:=0.
@@ -35,30 +39,61 @@ func fit_window() -> void:
     print("Launch window ",window.size," in ",area.size)
 
 
+## Godot calls this once when the game node enters the scene and its children are
+## ready. We build most of the valley here. Run the project and inspect the Remote
+## scene tree to find those objects in the editor.
+var tape_pass:=ColorRect.new()
+var tracking:=ShaderMaterial.new()
+
 func _ready() -> void:
     fit_window()
     get_tree().auto_accept_quit=false
-    for node:Node in [weather,land,grove,crops,wildlife,rills,farmer,mate,cam,marks,sound,equipment,lane,picking]:add_child(node)
+    # Creating a node with .new() gives us an object. Adding it as a child puts it in
+    # the live scene so Godot can display it and send it events.
+    for node:Node in [weather,land,grove,crops,bedding,wildlife,rills,farmer,mate,extra_hand,cam,marks,sound,equipment,lane,picking]:add_child(node)
     weather.setup()
+    # The smaller Mac preset affects presentation only. Set Light before
+    # estate construction so it never builds the full-detail scene first.
+    if OS.has_feature("mac_lite"):
+        hud.high=false
+        clock.replay_budget_usec=clock.LIGHT_BUDGET_USEC
+        weather.set_quality(false)
+        get_window().size_changed.connect(weather.fit_scene)
+        print("MacBook Light | 3D scale ",get_viewport().scaling_3d_scale,
+            " | shadow map ",ProjectSettings.get_setting_with_override("rendering/lights_and_shadows/directional_shadow/size"))
     land.build()
     land.horizon(climbing_rig.foliage)
     grove.setup(assets(["apple.glb"]),state)
     lane.setup(grove)
+    hud.lane_visit=lane.call_in.visit
+    hud.lane_orchard=grove
     add_child(estate)
     estate.pasture=land.fells
     estate.setup(state,climbing_rig.foliage,grove.meadow_mat,hud.high)
     grove.outer_clear=estate.passable
+    cam.stock_ray=estate.neighbours.sight
     grove.outer_lip=estate.hold_at
     add_child(rides)
     rides.build()
+    rides.world=estate
+    rides.orchard=grove
+    grove.traffic_clear=rides.traffic.clear_at
     hud.rides=rides
     add_child(kennel)
     kennel.build()
     hud.kennel=kennel
     cam.make_current()
     state.water.patch.trees(grove.trees)
+    state.water.patch.root_map(state.garden)
+    contact.setup(land.ground,land.fells,grove.meadow_mat)
+    add_child(spadeful)
+    spadeful.setup()
+    add_child(field_cover)
+    field_cover.setup(land.fells)
+    add_child(spray)
+    spray.setup(state.water)
     for i:int in V.COUNT:
-        if not grove.clear_position(V.position_of(i)):state.set_solid(i)
+        if not grove.clear_position(V.position_of(i),true):state.set_solid(i)
     wildlife.setup(grove)
     add_child(stock)
     add_child(trimmer)
@@ -82,11 +117,18 @@ func _ready() -> void:
         hud.muted=sound.muted
     sound.setup(assets(["rain.wav","rain.ogg"]))
     sound.effects_folder=assets(["sfx"]).path_join("sfx")
+    if interactive:sound.load_steps()
+    hud.step_level=sound.step_level
     hud.yard_cue.connect(sound.play_take)
     sound.add_child(sound.sampler)
     if interactive:sound.external_score=sound.sampler.setup(assets(["garden.mid"]))
+    sound.start_parlour()
+    if "--verify" in OS.get_cmdline_user_args():
+        print("Parlour scores loaded ",sound.parlour.files.size()," ready=",sound.parlour.available)
     var canvas:=CanvasLayer.new()
     add_child(canvas)
+    # The HUD (on-screen controls and readings) gets a reference to the same farm. A
+    # change to the barn can now appear on screen without copying its contents.
     hud.state=state
     hud.book=equipment.rack.book
     if interactive:
@@ -99,7 +141,15 @@ func _ready() -> void:
     hud.clock=clock
     hud.cam=cam
     setup_time(canvas)
+    tracking.shader=preload("res://render_3d/backspin.gdshader")
+    tape_pass.material=tracking
+    tape_pass.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    canvas.add_child(tape_pass)
+    tape_pass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    tape_pass.hide()
     canvas.add_child(hud)
+    canvas.add_child(survey_map)
+    survey_map.bindings=hud.bindings
     setup_pad()
     present(0.)
     print("READY | Permaculture Time | ",OS.get_name()," | ",DisplayServer.get_name())
@@ -166,6 +216,7 @@ func finish(result:int=0) -> void:
     weather.drops.emitting=false
     weather.drops.process_material=null
     sound.rill.stop()
+    sound.parlour.silence()
     for player:AudioStreamPlayer in sound.players.values():player.stop()
     for voice:AudioStreamPlayer in sound.sampler.voices:voice.stop()
     # The mixer drains in real time, even during fixed-frame captures.
@@ -175,8 +226,22 @@ func finish(result:int=0) -> void:
             await get_tree().process_frame
     get_tree().quit(result)
 
+## Godot supplies delta in seconds since the previous frame. A special activity such
+## as riding can finish its frame early with return. For ordinary farming, start
+## reading at the freeze check below.
 func _process(delta:float) -> void:
     var dt:=minf(delta,.10)
+    # Once per frame, including the title screen, horse rides and interludes.
+    if sound.parlour.available:
+        if not captured and not checking and DisplayServer.get_name()!="headless":
+            sound.score_tick(dt,hud.menu!="",away)
+        hud.current_piece=sound.parlour.titles[sound.parlour.current]
+    # Every activity, including riding and the Inspector timer, pauses
+    # on the sheet. Discard wall time here to avoid a jump on return.
+    if survey_map.visible:
+        last_play_usec=0
+        if not away:survey_map.tick(dt)
+        return
     if courtship:
         last_play_usec=0
         if not away and courtship.step(dt):end_visit()
@@ -193,6 +258,8 @@ func _process(delta:float) -> void:
             if hud.trip:hud.trip.eye.make_current()
     sync_pointer()
     pad_frame(dt)
+    spray.permitted=not clock.testing and hud.menu in ["","Riding","District"] and not away
+    if not spray.permitted and spray.active:spray.clear()
     if hud.menu=="Chase":
         last_play_usec=0
         if not away:
@@ -209,7 +276,16 @@ func _process(delta:float) -> void:
         last_play_usec=0
         if not away:
             var drive_input:=Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move
-            rides.tick(state,estate,grove,dt,drive_input.limit_length())
+            # A digital steering tap should not lift the throttle at
+            # every bend. Keep the two pedals independent during a heat.
+            if rides.cup.running:drive_input=drive_input.clamp(-Vector2.ONE,Vector2.ONE)
+            else:drive_input=drive_input.limit_length()
+            rides.handbrake=rides.id==Walk.Ings.QUAD and (hud.bindings.pressed(KEY_SHIFT) or rides.pad_brake)
+            rides.tick(state,estate,grove,dt,drive_input)
+            if rides.pay_signal:
+                rides.pay_signal=false
+                changed=true
+                sound.play("bloom")
             if rides.ride_out:ride_end()
             present(dt)
             autosave(delta)
@@ -256,7 +332,7 @@ func _process(delta:float) -> void:
             if v.tick(dt,walk,cam.pad_sprint or hud.bindings.pressed(KEY_SHIFT)):
                 sound.play("bloom")
             if v.obstruction:cam.pad_sprint=false
-        sound.sync(dt,0.,0.,v.speed.length(),1,away or not hud.surveying(),false,0.)
+        sound.sync(dt,0.,0.,0. if v.airborne else v.speed.length(),1,away or not hud.surveying(),false,0.)
         hud.queue_redraw()
         return
     if hud.menu=="Valley":
@@ -297,7 +373,7 @@ func _process(delta:float) -> void:
         if captured or checking:cam.movement=test_move
         if not cam.hud_hold or cam.overhead():
             cam.drag(Vector2(axis(KEY_LEFT,KEY_RIGHT),axis(KEY_UP,KEY_DOWN))*dt*415.,true,false)
-        cam.keyboard_sprint=hud.bindings.pressed(KEY_SHIFT)
+        cam.keyboard_sprint=cam.kind!=Cam.Kind.LENS and hud.bindings.pressed(KEY_SHIFT)
         walk_frame(dt)
         if dragging=="work":work()
         trim_frame(dt)
@@ -305,6 +381,9 @@ func _process(delta:float) -> void:
         var previous_notes:=state.garden.journal
         var pending:=state.orders.size()
         var blocked_count:=state.blocked
+        # There are two ways to finish an order. Here we watch somebody walk to it.
+        # During a time experiment the simulation can complete it in larger steps.
+        # Tell the clock which path is active so one job never gets done twice.
         var live:=not clock.testing and cam.overhead() and pending>0
         if live:
             if not clock.paused:
@@ -312,6 +391,9 @@ func _process(delta:float) -> void:
                 if pending!=state.orders.size():changed=true
         elif not clock.testing and state.live_actor:state.end_work()
         var escapes:=state.holding.fields.escaped()
+        # This is where an ordinary frame hands elapsed time to the farm. Follow
+        # update() in sim/timeline.gd to find the rate controls and the path for
+        # replaying a forecast.
         clock.update(play_dt,wake if hud.resting else -1,live)
         if state.blocked>blocked_count:hud.toast("Job skipped   ·   Check the path and water supply")
         elif pending>0 and state.orders.is_empty() and not clock.reverse and not clock.waiting:
@@ -323,7 +405,7 @@ func _process(delta:float) -> void:
         if previous_notes!=state.garden.journal and not clock.waiting and not clock.reverse:celebrate(previous_notes)
         if state.stamps!=last_stamps and not clock.testing:
             sound.play("bloom")
-            hud.toast("New field stamp   ·   "+state.last_stamp+"   ·   +1 hour")
+            hud.toast("In the journal   ·   "+state.last_stamp)
         if selecting and not clock.waiting:
             clock.confirm=true
             selecting=false
@@ -345,11 +427,17 @@ func _process(delta:float) -> void:
         hud.scan_tick(0.)
     if not freeze:hud.turn_left=maxf(0.,hud.turn_left-dt)
     sound.flow(dt,rills.centre,rills.strength,1. if freeze else cam.view)
-    sound.sync(dt,sky_rain*(1.-weather.snowing),cam.view,state.pace.length(),mini(16,clock.speed()),freeze,cam.indoors,weather.dusk)
+    # A running jump keeps its horizontal speed until landing. Only boots
+    # touching the ground should make footsteps, including on raised paths.
+    var grounded:=V.river_depth(state.player)<.12 and not (cam.feet.airborne or cam.climbing or cam.clamber>0. or cam.overhead())
+    sound.sync(dt,sky_rain*(1.-weather.snowing),cam.view,state.pace.length() if grounded else 0.,mini(16,clock.speed()),freeze,cam.indoors,weather.dusk)
     sound.time_music(dt,clock.preview_count,clock.testing,freeze)
     sound.pulse(dt,clock.testing,freeze)
     hud.queue_redraw()
 
+## Bring the camera, tools, characters, light and HUD into line with the current farm.
+## A time jump can call this with zero elapsed seconds. Avoid giving out food or
+## payment from a drawing or animation callback.
 func present(dt:float) -> void:
     var w:=state.water
     var p:=state.player
@@ -364,6 +452,9 @@ func present(dt:float) -> void:
     if not clock.testing and (not outdoors or cam.sample_hit):survey.scan(cam,state,grove,dt)
     if survey.covered:cam.sample_hit=false
     if hud.scan_tick(dt):sound.play("bloom")
+    bedding.sync(state.garden.flora,state.minute)
+    hud.reader.update(cam,state,crops,bedding,cam.kind==Cam.Kind.LENS and cam.lens>.58 and hud.menu=="" and not hud.visit and not clock.testing,dt)
+    update_bed_preview()
     var overhead:=cam.overhead()
     var planning:=cam.kind==Cam.Kind.PLAN
     var lens:=cam.kind==Cam.Kind.LENS
@@ -372,6 +463,9 @@ func present(dt:float) -> void:
     var centre:=cam.focus if overhead else p
     estate.quality(hud.high)
     estate.update(state,centre,cam.forward(),overhead,dt,clock.paused)
+    # The reticle uses the middle of the screen on foot. In Ponder the pointer can
+    # move independently. Both paths produce a ground position for the same planting
+    # preview.
     var subject:=cam.aim
     if hud.packet>=0 and cam.kind==Cam.Kind.WALK and cam.view<.02:
         var spot:=cam.pick(get_viewport().get_visible_rect().size*.5,state)
@@ -408,29 +502,41 @@ func present(dt:float) -> void:
                 if step:
                     var key:="Space again" if cam.feet.airborne else "Space twice"
                     hud.climb_hint=key+"    Climb "+cam.feet.Steps.NAMES[step]
-    var place:=destination()
-    if place!="":
-        hud.climb_hint="E    "+str(hud.PROMPTS[place])
     if outdoors and not overhead:hud.climb_hint=estate.hint(state)
     hud.boundary_tick(dt)
     if not overhead and hud.menu=="" and not clock.testing:
         var here:=local_hint()
         if here!="":hud.climb_hint=here
+    var swimming:=rides.id<0 and not rides.bus.riding and cam.on_field() and V.river_depth(p)>=V.SWIM
+    if not away and not clock.testing and hud.menu=="":rides.grace=maxf(0.,rides.grace-dt)
+    if not overhead and hud.menu=="":
+        if swimming:hud.climb_hint="Swimming   ·   Steer towards the shallows"
+        if rides.grace>0. and state.trailer.lost:hud.climb_hint="Quad underwater   ·   "+("D-pad left" if hud.pad_active else "Z")+"   Rewind"
     farmer.visible=not cam.hidden
     farmer.move_to(p,state.pace,0. if state.live_actor==1 and clock.paused else dt)
     if (state.held or trimmer.cutting.tool or state.holding.barrow.pushing) and cam.kind==Cam.Kind.WALK and cam.on_field():
         farmer.rotation.y=cam.yaw
     motion.advance(dt,clock)
     motion.helper(mate,clock)
+    var resting_pose:=not state.held and not state.holding.barrow.pushing and not trimmer.cutting.tool and not cam.climbing and not cam.feet.airborne and cam.kind==Cam.Kind.WALK and rides.id<0
+    farmer.condition(state.common.build(Walk.Common.FARMER),state.holding.energy,resting_pose)
+    mate.condition(state.common.build(Walk.Common.NELL),state.stamina,true)
+    extra_hand.sync(state,absf(motion.step_time),cut)
     frame_elapsed+=dt
     equipment.sync(state,cam,farmer,mate,dt,hud.layer,motion.activity)
     climbing_rig.sync(farmer,cam,grove,state.garden.stage(0)==5,planning and (hud.layer==2 or hud.brush>=6))
+    lane.call_in.sync(state,mate,clock.fraction(),cut)
+    grove.lane_walkers=lane.call_in.visit.at_gate if state.garden.rules.neighbours() else PackedVector2Array()
     lane.idle(dt,state)
+    var place:=destination()
+    if place!="" and (not lane.call_in.visit.together or place not in ["Mabel","Kit"]):
+        hud.climb_hint="E    "+str(hud.PROMPTS[place])
     for person:Node3D in lane.people:person.visible=state.garden.rules.neighbours()
     picking.update_pick(dt,farmer,cam)
     # Only an eye-level walk has a body. A short chase boom, microscope,
     # tree grip or overhead transition should never sprout a second rig.
-    if cam.hidden and (cam.first or cam.indoors) and cam.kind==Cam.Kind.WALK and cam.lens<.03 and cam.lift<.02 and not cut and cam.clamber==0. and cam.feet.pull<=0.:
+    if not swimming and cam.hidden and (cam.first or cam.indoors) and cam.kind==Cam.Kind.WALK and cam.lens<.03 and cam.lift<.02 and not cut and cam.clamber==0. and cam.feet.pull<=0.:
+        boots_view.condition(farmer.trained,state.holding.energy)
         boots_view.pose(farmer.position,cam.yaw,cam.pitch,state.pace,dt,state.held,cam.feet.airborne,sin(equipment.swing*PI))
         if equipment.lever.visible and state.held>0:boots_view.grip(equipment.lever,state.held)
     else:boots_view.hide()
@@ -460,12 +566,23 @@ func present(dt:float) -> void:
         sky_rain=wet
         sky_direction=state.sun_at(display_time)
     weather.seasons(air,w.snow,motion.weather,dt,hud.fixed_light)
-    weather.sync(sky_rain,cloud,cam.position,cam.view)
-    weather.flakes.visible=weather.flakes.emitting and not cam.indoors and cam.view<.8
+    var eye_at:=rides.eye.position if hud.menu=="Riding" else cam.position
+    weather.sync(sky_rain,cloud,eye_at,cam.view)
+    var inside:=cam.indoors or V.Reach.indoors(p) or (p-Walk.Ings.CHAPEL).abs().x<7.65 and absf(p.y-Walk.Ings.CHAPEL.y)<6.47
+    weather.shafts(sky_direction,eye_at,cam.view,inside,scrubbing or clock.waiting or clock.reverse,dt)
+    spadeful.sync(w,p,state.minute,0. if away or hud.menu!="" else dt,hud.high,
+        not overhead and not inside and not cut and rides.id<0 and not clock.testing)
+    # At macro magnification a single straw can eclipse the entire cut.
+    var close_field:=lens and cam.macro and cam.sample_hit and not V.Reach.plot(cam.aim) and not hud.spade_sample().is_empty()
+    field_cover.sync(state.outer,w,centre,close_field)
+    estate.precinct.crop.visible=not close_field
+    if estate.fields:estate.fields.visible=not close_field
+    contact.sync(w.earth,centre,dt,hud.high,clock.testing or dt<=0.)
+    weather.flakes.visible=weather.flakes.emitting and not inside and cam.view<.8
     weather.flakes.speed_scale=motion.rain_speed
     weather.daylight(sky_direction)
     grove.lanterns.sync(weather.dusk)
-    weather.drops.visible=weather.drops.emitting and not cam.indoors and cam.view<.8
+    weather.drops.visible=weather.drops.emitting and not inside and cam.view<.8
     weather.drops.speed_scale=motion.rain_speed
     ranch.visible=not cut
     var pace:=minf(3.,sqrt(float(clock.speed())))
@@ -494,6 +611,8 @@ func present(dt:float) -> void:
     var filter_layer:=cam.overlay()
     var intensity:=cam.lens*.88 if filter_layer>=0 else 0.
     grove.meadow_mat.set_shader_parameter("aerial",maxf(cam.view,intensity))
+    var examining:=lens and cam.macro and cam.sample_hit and not w.life.recent(cam.aim,state.minute,.34).is_empty()
+    grove.meadow_mat.set_shader_parameter("spade_focus",cam.aim if examining else Vector2(-999.,-999.))
     grove.meadow_mat.set_shader_parameter("storm",cloud)
     grove.reveal(cut,cam.focus)
     grove.panels.visible=state.home.panels
@@ -530,13 +649,38 @@ func present(dt:float) -> void:
     land.parcel.sync(state,cam.focus,cut and cam.view>.4)
     land.water.set_shader_parameter("storm",sky_rain)
     forecast_errands(0. if away else dt)
-    rides.display(state,farmer,estate)
+    spray.high=hud.high
+    spray.permitted=not clock.testing and not away and hud.menu in ["","Riding","District"]
+    spray.tick(dt,state.water,weather.breeze)
+    if not away and not clock.testing and not rides.reversing and (hud.menu=="Riding" or (hud.menu=="" and not clock.paused)):
+        if not rides.bus.riding:rides.bus.run(dt,state.player)
+        rides.traffic.run(dt,state,rides.id,estate.precinct.at)
+    rides.club.sync(state.player,dt,state.minute,rides.golf.playing)
+    var near_links:=p.x>50. and p.x<363. and p.y> -218. and p.y<115.
+    if near_links:state.turf.update(state.minute,w.weather_seed,state.forced)
+    land.fells.set_shader_parameter("dry_links",state.turf.straw if near_links else 0.)
+    rides.club.morning(near_links and state.turf.running)
+    if swimming:farmer.swim(V.Reach.waterline(p),state.pace.length())
+    rides.display(state,farmer,estate,grove,dt)
+    rides.fading=move_toward(rides.fading,0.,dt)
+    tape_pass.visible=rides.reversing or rides.fading>0.
+    if tape_pass.visible:
+        var strength:=minf(1.,.35+rides.rewind_time*6.) if rides.reversing else rides.fading/.26
+        tracking.set_shader_parameter("amount",strength)
+        tracking.set_shader_parameter("spool",rides.rewind_time+(.26-rides.fading if not rides.reversing else 0.))
+    var viewpoint:=rides.eye if hud.menu=="Riding" else cam
+    rides.bus.sightline(viewpoint.position,V.point(state.player,1.25))
     kennel.visible=not cut
-    kennel.everyday(state,grove,dt if hud.menu in ["","Riding"] else 0.,rides.id>=0)
-    if rides.id>=0:
+    kennel.everyday(state,grove,dt if hud.menu in ["","Riding"] else 0.,hud.menu=="Riding")
+    # Pip can investigate the soil, but his muzzle should not fill the
+    # entire microscope. This changes visibility only, never his path.
+    if examining and kennel.at.distance_squared_to(cam.aim)<1.96:kennel.pip.hide()
+    if rides.id>=0 or rides.bus.riding or rides.golf.playing:
         boots_view.hide()
         marks.hide()
 
+## The --verify launch option runs a short playthrough in the exported game. The
+## separate tests folder is left out of the app.
 func verify_release() -> void:
     await get_tree().process_frame
     state.mark(Vector2(2,-5))

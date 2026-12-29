@@ -34,7 +34,8 @@ func _initialize() -> void:
         var i:=V.cell(p)
         print(p," peak=",a.peak[i]," soil=",a.absorbed[i]," transport=",a.transport[i]," surface=",a.surface[i])
     a.advance()
-    var ok:=arrays_equal(a,b) and a.input_ml==243721467 and a.stored_ml==163906131 and a.exported_ml==35421097 and a.standing()==44394239
-    ok=ok and a.peak[a.strongest]==1290526 and a.strongest==V.cell(Vector2(2,-5))
+    # Unworked ground, remeasured against the 0.2.49 valley and paved courtyard.
+    var ok:=arrays_equal(a,b) and a.input_ml==243721467 and a.stored_ml==163627778 and a.exported_ml==35339591 and a.standing()==44754098
+    ok=ok and a.peak[a.strongest]==1285397 and a.strongest==V.cell(Vector2(2,-5))
     ok=ok and a.drainage[V.cell(V.SPAWN)]==27
     quit(0 if ok else 2)

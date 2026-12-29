@@ -2,13 +2,19 @@ extends "res://gardening.gd"
 const Trade:=preload("res://sim/trade.gd")
 var lane:=preload("res://render_3d/market_lane.gd").new()
 
+## Find the person or place the farmer is facing. Use the visitor's current position
+## during a walk so the player can follow and talk to them.
 func destination() -> String:
     if clock.testing or cam.kind!=Cam.Kind.WALK or not cam.on_field() or cam.view>.02:return ""
     var p:=state.player
     if p.y<23.4:return ""
-    if state.garden.rules.neighbours() and p.distance_to(V.MABEL)<2.24 and (V.MABEL-p).dot(cam.forward())>0.:return "Mabel"
-    if state.garden.rules.neighbours() and p.distance_to(V.KIT)<2.24 and (V.KIT-p).dot(cam.forward())>0.:return "Kit"
+    if state.garden.rules.neighbours():
+        for i:int in 2:
+            var d:=lane.call_in.visit.at_gate[i]-p
+            if d.length()<2.24 and d.dot(cam.forward())>0.:return Trade.NAMES[i]
     if p.distance_to(V.POST)<1.7:return "Sign"
+    var to_slate:=V.STORE+lane.slate.OFFSET-p
+    if to_slate.length()<2.6 and to_slate.y>0. and cam.forward().dot(to_slate.normalized())>.83:return "Chalk"
     if p.y>29.52 and p.y<=31.17 and absf(p.x-V.STORE.x)<2.98:return "Barn"
     if p.y>29.52 and p.y<=31.17 and absf(p.x-V.GARAGE.x)<2.98:return "Garage"
     var gap:=p-V.WAGON
@@ -23,6 +29,11 @@ func village_open(place:String) -> void:
         hud.toast("The market is closed in this scenario")
         return
     if place.is_empty() or clock.testing or clock.confirm or hud.resting:return
+    if place=="Chalk":
+        hud.open_slate()
+        hud.tip_left=0.
+        dragging=""
+        return
     hud.place=place
     hud.menu="Village"
     hud.slip=""
@@ -98,6 +109,8 @@ func village_tick(dt:float) -> void:
             lane.shot.size=lane.rack.frame_height(get_viewport().get_visible_rect().size)
         lane.idle(dt,state)
 
+## Translate a village button ID into a request. Inventory arithmetic belongs in
+## sim/trade.gd so the barn and garage can share it.
 func village_action(id:String) -> void:
     # The sign and the notebook are read-only. Transactions require the
     # appropriate location, and are never replayable clock events.
@@ -167,6 +180,8 @@ func village_action(id:String) -> void:
         return
     if k<0:return
     var moved:=0
+    # A name ending in _one requests a single item. The transfer returns the quantity
+    # that really moved, which can be smaller than the request.
     var amount:=1 if id.ends_with("_one") else Trade.CAPACITY
     if where=="Barn":
         if id in ["store","store_one"]:moved=t.move_stock(g,Trade.Store.BASKET,Trade.Store.BARN,k,1 if id=="store_one" else g.basket[k])
@@ -178,6 +193,10 @@ func village_action(id:String) -> void:
             moved+=t.move_stock(g,Trade.Store.BARN,Trade.Store.CART,k,amount-moved)
         if id=="unload":moved=t.move_stock(g,Trade.Store.CART,Trade.Store.BASKET,k,t.cart[k])
     if moved:
+        # Follow the apples into sim/common_table.gd. An invitation gives a visitor
+        # time to walk here. The farmer can still take the apples back before the
+        # visit.
+        if where=="Barn" and id in ["store","store_one"]:state.common.invite(t,state.minute)
         sound.play("stake")
         hud.slip="Moved %d × %s"%[moved,Trade.produce(k)]
     elif id.begins_with("load") and Trade.total(t.cart)>=Trade.CAPACITY:hud.slip="Cart full   ·   Unload something or set off"

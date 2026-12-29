@@ -1,9 +1,24 @@
+# One farm in memory. On the main node this object is called state. Look at advance()
+# for one minute of life, grow() for a planting and snapshot() for the pieces that
+# must survive a save or rewind. You can create a WalkState in a test without
+# displaying a valley.
+
 class_name WalkState
 extends RefCounted
 const Beck:=preload("res://sim/beck.gd")
 var story:=Beck.new()
 const Ings:=preload("res://sim/ings.gd")
 var ings:=Ings.new()
+const Parish:=preload("res://sim/neighbours.gd")
+var parish:=Parish.new()
+const Lots:=preload("res://sim/thirteen.gd")
+var lots:=Lots.new()
+const Haul:=preload("res://sim/haul.gd")
+var trailer:=Haul.new()
+const Turf:=preload("res://sim/turf_care.gd")
+var turf:=Turf.new()
+const Outer:=preload("res://sim/field_soil.gd")
+var outer:=Outer.new()
 
 func begin_story()->void:
     story.active=true
@@ -38,14 +53,20 @@ var diary:=Notes.new()
 var water:=Field.new()
 const Trade:=preload("res://sim/trade.gd")
 var trade:=Trade.new()
+const Common:=preload("res://sim/common_table.gd")
+var common:=Common.new()
 var garden:=preload("res://sim/garden.gd").new()
 var mode:=Mode.FARM
+# Absolute game minutes since midnight on the farm's first day. At 07:40 on day zero
+# this is 460. It keeps counting after midnight.
 var minute:=START
 # Stored per trunk in the snapshot. Add elapsed time instead of mutating
 # fifty-two counters during replay. The original apple also lives in Garden.
 var tree_years_at_start:Dictionary[Vector2,int]={}
 var tree_species:Dictionary[Vector2,String]={}
 var forced:=-10000
+# Player and helper are positions on a flat map in metres. V.point() looks up the
+# height of the land when we need a 3D position.
 var player:=V.SPAWN
 var pace:=Vector2.ZERO
 var helper:=Vector2(-3,14)
@@ -84,11 +105,21 @@ var home_read:=false
 var observer:=0
 var notes:=0
 
+## Connect the parts of one farm. A signal is a message sent when something happens.
+## Here a harvest calls on_harvest() even though the garden knows nothing about the
+## screen.
 func _init() -> void:
     garden.census(water,minute)
+    garden.picked.connect(on_harvest)
+    # These two variables point to the same scenario settings. Choosing Solo needs to
+    # affect both the garden and the village.
     trade.rules=garden.rules
     water.farm()
     water.patch.holding=holding
+    water.earth.foundations=holding.fields
+    outer.setup()
+    outer.initialise(story,ings,day(),0)
+    water.earth.outer=outer
     holding.groundcover=garden.soil.living
     survey.resize(V.COUNT)
     valid.resize(V.COUNT)
@@ -96,6 +127,10 @@ func _init() -> void:
     net.region=Rect2i(-40,-40,81,81)
     net.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_NEVER
     net.update()
+
+func on_harvest()->void:
+    # The current board may have been replaced by a seek or load.
+    common.practise(Common.FARMER)
 
 func set_solid(i:int) -> void:
     net.set_point_solid(Vector2i(V.position_of(i)))
@@ -242,6 +277,7 @@ func dress_plot(i:int,manure:bool)->void:
     var j:=garden.in_bed(i)
     garden.soil.dress(i,minute,manure,garden.kinds[j] if j>=0 else -1,
         garden.planted_at[j] if j>=0 else 0,garden.progress(j) if j>=0 else 0)
+    water.life.dress(i)
     water.treatment[i]=water.patch.MULCH
     water.revision+=1
 
@@ -253,10 +289,13 @@ func spread_compost(i:int,by_hand:bool,carried:bool=false)->bool:
         dress_plot(i,bool(cart.origins&1))
         cart.unload_dose()
     else:use_compost(i)
+    if by_hand:common.practise(Common.FARMER)
     var p:=V.position_of(i)
     water.tracks.sweep(p,p,5)
     return true
 
+## Try to plant one crop. Both the farmer and a queued job use these checks. Only
+## spend a cabbage pot or a dose of compost once the garden has accepted the plant.
 func grow(kind:int,p:Vector2,stage:int,by_hand:bool,mulch:bool=false) -> bool:
     var cell:=V.cell(p)
     var spread:=mulch and water.treatment[cell]!=water.patch.MULCH
@@ -274,8 +313,53 @@ func grow(kind:int,p:Vector2,stage:int,by_hand:bool,mulch:bool=false) -> bool:
     water.tracks.sweep(p,p,5 if water.treatment[cell]==water.patch.MULCH else 3)
     if by_hand:
         note(V.cell(p),3)
-        if mode==Mode.FARM:holding.drill(minute,water.patch.light(cell)!="Open sun",air().temp>22.)
+        if mode==Mode.FARM:exercise(minute,water.patch.light(cell)!="Open sun",air().temp>22.)
     else:garden.journal|=1<<11
+    return true
+
+# Keep world-space tips out of V.cell(), which clamps distant points
+# onto the last row of the home garden.
+func field_dig(tip:Vector2)->bool:
+    var i:=outer.at(tip)
+    if i<0 or not Ings.owns(player) or not can_use(1) or tip.distance_squared_to(player)>7.:return false
+    var temp:=air().temp
+    water.life.cover_outer(i)
+    water.life.record(tip,minute,outer.water_class(i,water.earth.rain),outer.packing[i],
+        outer.food[i],outer.stock[i],outer.damp_days[i],temp)
+    outer.dig(i)
+    water.earth.disturb(tip,.31)
+    water.earth.spray.emit(tip,tip.direction_to(player),water.damp(tip),.58,.18)
+    if mode==Mode.FARM:exercise(minute,false,temp>22.)
+    experience[1]+=1
+    return true
+
+func exercise(at:int,shade:bool,hot:bool)->void:
+    holding.drill(at,shade,hot)
+    common.practise(Common.FARMER)
+
+# A small test strip can be under-sown without harvesting or completing a
+# story job. Reserve garden orders before spending any of the heap.
+func field_issue(i:int,feed:bool)->String:
+    if i<0 or i>=Outer.SIZE or not outer.base[i] or outer.terrain[i]==Outer.LANE:return "Choose open soil off the track"
+    if feed:
+        if outer.dressing[i]:return "Compost is still breaking down"
+        if compost_left()<=0:return "No spare compost in the heap"
+    else:
+        if outer.clover[i]:return "Clover already sown here"
+        if mode==Mode.FARM and trade.pennies<1:return "Keep 1 p for clover seed"
+    return ""
+
+func field_trial(i:int,feed:bool)->bool:
+    if field_issue(i,feed)!="":return false
+    if feed:
+        var rich:=draw_compost()
+        outer.dressing[i]=35
+        outer.food[i]=mini(100,outer.food[i]+(19 if rich else 15))
+    else:
+        if mode==Mode.FARM:trade.pennies-=1
+        outer.clover[i]=90
+    water.life.cover_outer(i)
+    outer.revision+=1
     return true
 
 func apply(i:int,t:int,by_hand:bool,tip:Vector2=Vector2.INF,previous:Vector2=Vector2.INF,practice:bool=true) -> bool:
@@ -284,9 +368,12 @@ func apply(i:int,t:int,by_hand:bool,tip:Vector2=Vector2.INF,previous:Vector2=Vec
     if t<1 or t>5 or not practicable(i):return false
     if by_hand and (not can_use(t) or not practicable(i)):return false
     if t==4 and mode==Mode.FARM and home.charge<Home.PASS:return false
+    if not tip.is_finite():tip=V.position_of(i)
+    # Read the undisturbed spadeful before loosening it or resetting tyre pressure.
+    if t==1:water.life.inspect(i,tip,minute,water,air().temp)
+    if t<5:water.life.disturb(i,t)
     if not water.work(i,t):return false
     if t==4 and mode==Mode.FARM:home.charge-=Home.PASS
-    if not tip.is_finite():tip=V.position_of(i)
     if not by_hand:
         if last_job_tool==t and last_job_tip.distance_to(tip)<1.45:previous=last_job_tip
         last_job_tip=tip
@@ -295,8 +382,12 @@ func apply(i:int,t:int,by_hand:bool,tip:Vector2=Vector2.INF,previous:Vector2=Vec
         if not previous.is_finite() or previous.distance_to(tip)>1.85:previous=tip
         if t==4:loosen(previous,tip)
         water.tracks.sweep(previous,tip,t)
+        var radius:=water.tracks.RADII[t]
+        water.earth.disturb(tip,radius)
+        if tip.distance_to(previous)>radius:water.earth.disturb(previous.lerp(tip,.5),radius)
+        water.earth.spray.emit(tip,tip.direction_to(player),water.damp(tip),.85 if t==4 else .58,radius*.51)
     if by_hand and practice:
-        if mode==Mode.FARM:holding.drill(minute,water.patch.light(i)!="Open sun",air().temp>22.)
+        if mode==Mode.FARM:exercise(minute,water.patch.light(i)!="Open sun",air().temp>22.)
         experience[t]+=1
         note(i,3)
     return true
@@ -312,7 +403,9 @@ func loosen(a:Vector2,b:Vector2) -> void:
             var i:=V.cell(p)
             if not practicable(i) or water.treatment[i]==4:continue
             var nearest:=a if a==b else Geometry2D.get_closest_point_to_segment(p,a,b)
-            if p.distance_squared_to(nearest)<=radius*radius:water.work(i,4)
+            if p.distance_squared_to(nearest)<=radius*radius:
+                water.life.disturb(i,4)
+                water.work(i,4)
 
 func known_plot(i:int,t:int) -> bool:
     if mode!=Mode.FARM or survey[i]>0:return true
@@ -330,6 +423,8 @@ func reserved(i:int) -> bool:
         if other>=6*V.COUNT and other%V.COUNT==i:return true
     return false
 
+## Ask for work at cell i using job number t. Return true only when a new order was
+## added. The worker still has to reach the site and do the work.
 func queue_job(i:int,t:int) -> bool:
     if t<1 or t>=garden.JOB_END or not practicable(i):return false
     if t==garden.SPREAD:
@@ -342,6 +437,9 @@ func queue_job(i:int,t:int) -> bool:
         if reserved(i):return false
     elif not learned(t):return false
     if not known_plot(i,t):return false
+    # One integer stores a pair. Each job gets a block of V.COUNT addresses. The
+    # remainder after division (%) recovers the cell. Whole blocks give the job
+    # number. work_frame() unpacks it below.
     var code:=t*V.COUNT+i
     if orders.has(code) or orders.size()>=120:return false
     orders.append(code)
@@ -368,6 +466,14 @@ func work_target(cell:int,tool:int)->Vector2:
                 return q
     return p
 
+func finish_work(actor:int)->void:
+    finished+=1
+    common.practise(actor)
+    if common.alongside(holding):common.hand_shift()
+    elif holding.worker:common.recover(7) # Catch breath while the other worker carries on.
+
+## Move a visible worker towards one order. dt is the elapsed time in seconds. If the
+## route is blocked, remove that job and let the next one have a turn.
 func work_frame(dt:float,farmer_available:bool) -> void:
     if orders.is_empty():return
     var code:=orders[0]
@@ -394,10 +500,15 @@ func work_frame(dt:float,farmer_available:bool) -> void:
         if live_actor==1:player=next
         else:helper=next
     else:
-        stroke_time+=dt*(1.4 if holding.worker else (.8 if holding.energy<12 else 1.))
+        var practice:=common.build(live_actor-1)
+        var together:=common.alongside(holding)
+        if together:practice+=common.build(Common.HAND)
+        stroke_time+=dt*(1.+.16*practice)*(1.4 if together else (.8 if holding.energy<12 else 1.))
         duty=1 if stroke_time<.58 else 2
         if stroke_time>=1.16:
-            if apply(cell,tool,false):finished+=1
+            if apply(cell,tool,false):
+                finish_work(live_actor-1)
+                if live_actor==2:stamina=maxi(0,stamina-common.cost(holding))
             else:blocked+=1
             orders.remove_at(0)
             end_work()
@@ -410,8 +521,10 @@ func crew() -> void:
     pace_helper=Vector2.ZERO
     if orders.is_empty():
         stamina=mini(100,stamina+1)
+        common.recover(1)
         return
-    if stamina<5:
+    var effort_cost:=common.cost(holding)
+    if stamina<effort_cost:
         stamina+=1
         return
     var code:=orders[0]
@@ -432,20 +545,26 @@ func crew() -> void:
         pace_helper=(helper-last)*4.
         return
     duty+=1
-    if duty<(2 if holding.worker else 3):return
-    if apply(cell,tool,false):finished+=1
+    if duty<(2 if common.alongside(holding) else 3):return
+    if apply(cell,tool,false):finish_work(Common.NELL)
     else:blocked+=1
-    stamina-=5
+    stamina-=effort_cost
     duty=0
     orders.remove_at(0)
 
+## Run a single ordinary farm minute. Read from top to bottom for the order of events.
+## A plant experiences the water left after rain, soaking and runoff.
 func advance(working:bool=false) -> void:
     if not working:crew()
     tick_rain=shower_at(minute)
     var liquid:=water.liquid(tick_rain,air().temp,1)
     home.advance(minute,1,water.climate,water.weather_seed)
+    # exported_ml is a running total. Subtract this reading later to find just the
+    # water that left during this minute. Otherwise the wheel could earn power from
+    # the same water over and over.
     var before:=water.exported_ml
     holding.roof_time=minute
+    if (water.tick+1)%20==0:water.patch.root_map(garden)
     water.advance(liquid,air().drying)
     home.charge+=holding.generate(water.exported_ml-before,minute,home.CAPACITY-home.charge)
     chores(minute,1)
@@ -475,9 +594,13 @@ func values(obj:Object) -> Dictionary:
         if typeof(obj.get(key))!=TYPE_OBJECT:result[key]=obj.get(key)
     return result
 
+## Freeze the farm as bytes so a later change to a living array cannot edit the past.
+## A new lasting feature needs a matching restore path and a check in
+## sim/farm_files.gd.
 func snapshot() -> PackedByteArray:
     var data:={"garden":garden.pack(),"trade":values(trade),"walk":values(self),"field":values(water),"traces":water.tracks.pack()}
     # Optional sections preserve the original garden array layout.
+    data["common"]=common.pack()
     data["holding"]=holding.pack()
     if holding.lambing.joined>=0:data["tupping"]=holding.lambing.joined
     if holding.leys.moves:data["leys"]=holding.leys.pack()
@@ -494,6 +617,13 @@ func snapshot() -> PackedByteArray:
     if not holding.scans.is_empty():data["scans"]=holding.scans
     data["fold"]=2
     data["ings"]=ings.pack()
+    if parish.visits:data["parish"]=parish.pack()
+    if lots.heard:data["thimble"]=lots.pack()
+    if trailer.changed:data["trailer"]=trailer.pack()
+    if garden.flora.found or not garden.flora.rows.is_empty():data["flower_beds"]=[garden.flora.found,garden.flora.rows]
+    data["earth"]=water.earth.pack()
+    data["soil_life"]=water.life.pack()
+    data["field_soil"]=outer.pack()
     if garden.compost_used:data["compost"]=PackedInt32Array([garden.compost_year,garden.compost_used])
     data["booking"]=trade.booking.pack()
     data["web"]=garden.web.history
@@ -555,11 +685,30 @@ func move_to_fold(a:Dictionary,b:Dictionary,old_house:bool) -> void:
     for j:int in range(pending.size()-1,-1,-1):
         if not practicable(pending[j]%V.COUNT):pending.remove_at(j)
 
+## Replace the current farm from a saved snapshot. If an older snapshot lacks a value,
+## give it a fresh default here. Otherwise a second farm could inherit the first one's
+## history.
 func restore(raw:PackedByteArray) -> void:
     var was_built:=not holding.fields.pens.is_empty()
     if was_built:mark_yards(false)
     var all:Dictionary=bytes_to_var(raw)
+    common=Common.new()
+    if all.has("common"):
+        var details:Array=all.common
+        common.restore(details)
     story=Beck.new()
+    trailer=Haul.new()
+    if all.has("trailer"):
+        var saved_trailer:Array=all.trailer
+        trailer.restore(saved_trailer)
+    lots=Lots.new()
+    if all.has("thimble"):
+        var saved_plots:PackedInt32Array=all.thimble
+        lots.restore(saved_plots)
+    parish=Parish.new()
+    if all.has("parish"):
+        var notes_from_valley:PackedInt32Array=all.parish
+        parish.restore(notes_from_valley)
     ings=Ings.new()
     if all.has("ings"):
         var vale_data:Array=all.ings
@@ -605,6 +754,7 @@ func restore(raw:PackedByteArray) -> void:
         holding.last_task=jobs[2]
         holding.rounds=jobs[3]
     water.patch.holding=holding
+    water.earth.foundations=holding.fields
     if was_built or all.has("pastures"):water.patch.rescreen()
     var config:PackedInt32Array=all.get("scenario",PackedInt32Array())
     garden.rules.choose(config)
@@ -619,6 +769,11 @@ func restore(raw:PackedByteArray) -> void:
         home.restore(ledger)
     else:home=Home.new()
     var crops:Array=all["garden"]
+    garden.flora=garden.Flora.new()
+    if all.has("flower_beds"):
+        var saved_beds:Array=all.flower_beds
+        garden.flora.found=saved_beds[0]
+        garden.flora.rows=saved_beds[1]
     garden.restore(crops)
     var nutrients:PackedInt32Array=all.get("root_zone",PackedInt32Array())
     garden.soil.restore(nutrients)
@@ -649,12 +804,21 @@ func restore(raw:PackedByteArray) -> void:
     if not all.has("web"):garden.census(water,minute)
     var traces:PackedByteArray=all["traces"]
     water.tracks.restore(traces)
+    var contact:Array=all.get("earth",[])
+    water.earth.restore(contact)
+    var life_data:Array=all.get("soil_life",[])
+    water.life.restore(life_data,holding.fields)
+    var hills:Array=all.get("field_soil",[])
+    outer.restore(hills,story,ings,day(),water.earth.rain)
+    water.patch.root_map(garden)
 
 func unqueue() -> void:
     if orders.is_empty():return
     orders.remove_at(orders.size()-1)
     if orders.is_empty():end_work()
 
+## Run scheduled work between absolute minute t and t + minutes. Count events at the
+## end of the interval. The next call starts there and must skip them.
 func chores(t:int,minutes:int)->void:
     for row:PackedInt64Array in holding.fields.pens:
         if not row[Pasture.ROOF]&Pasture.SOLAR:continue
@@ -665,8 +829,14 @@ func chores(t:int,minutes:int)->void:
             if absf(12.-floorf(posmod(now,1440)/60.)-.5)<air_at.day_length*.5 and air_at.cloud<.85:
                 home.charge=mini(Home.CAPACITY,home.charge+span)
             now+=span
+    # A daytime first collection is always earlier than the next dawn.
+    # Process it even when a long skip crosses both appointments at once.
+    if common.invitation>t and common.invitation<=t+minutes:
+        common.exchange(trade,holding,common.invitation)
     var from_time:=t
     var day_id:=floori(t/1440.)
+    # There are 1,440 minutes in a day and 420 before 07:00. Use a loop because a fast
+    # forecast can cross several mornings in one call.
     var dawn:=day_id*1440+420
     if dawn<=t:dawn+=1440
     while dawn<=t+minutes:
@@ -676,6 +846,7 @@ func chores(t:int,minutes:int)->void:
         var d:=floori(dawn/1440.)
         if story.active:trade.pennies=story.dawn(d,trade.pennies)
         ings.next_crop(d)
+        common.morning(trade,holding,dawn)
         morning_round(dawn)
         var h:=holding
         h.slugs=mini(100,h.slugs+7)
@@ -688,7 +859,11 @@ func chores(t:int,minutes:int)->void:
             h.pig_days+=1
             h.add_litter(Holding.Cart.PIGS,2)
             animal_soil(h.PADDOCKS[h.pigs],true,h.pig_days)
-        garden.soil.dawn(water.absorbed,water.climate.at(dawn,water.weather_seed).temp,Season.factor("hardy",dawn))
+        var temp:=water.climate.at(dawn,water.weather_seed).temp
+        water.patch.root_map(garden)
+        water.life.dawn(water,garden.soil,temp)
+        outer.dawn(d,temp,water.earth.rain,story,ings)
+        garden.soil.dawn(water.absorbed,temp,Season.factor("hardy",dawn))
         pasture_round(dawn)
         dawn+=1440
     trade.pennies=holding.work_time(from_time,t+minutes-from_time,trade.pennies)
@@ -705,6 +880,7 @@ func animal_soil(p:Vector2,pig:bool,days:int)->void:
             water.drainage[i]=maxi(18,water.drainage[i]>>1)
             holding.compacted+=1
         var kind:=8 if damage else (7 if pig else 6)
+        water.life.disturb(i,kind)
         if water.treatment[i]!=kind:
             water.treatment[i]=kind
             water.tracks.sweep(q,q,1 if damage else (3 if pig else 2))
@@ -769,7 +945,9 @@ func morning_round(at:int)->void:
         h.next_task=(job+1)%4
         h.last_task=job+1
         h.rounds+=1
-        h.spirit-=1
+        common.hand_shift()
+        # A practised hand paces the round without exhausting themselves.
+        if common.build(Common.HAND)<.5 or h.rounds%3==0:h.spirit-=1
         return
 
 # Dynamic structures stay out of the immutable navigation signature in
@@ -866,9 +1044,16 @@ func start_field(k:int,p:Vector2,f:int,turn:int=0,roof:int=0)->String:
         if not holding.fields.removed(q) and Pasture.clears(k,p,turn,q):harvest+=3
     holding.logs+=harvest
     holding.fields.add(k,p,f,minute,turn,roof,harvest)
+    water.life.build(holding.fields)
+    var span:=Pasture.span(k)+1
+    for x:int in range(-span,span+1):
+        for z:int in range(-span,span+1):
+            var at:=p+Vector2(x,z)
+            if Pasture.clears(k,p,turn,at):water.earth.disturb(at,.71)
     end_work()
     mark_yards(true)
     if harvest:water.patch.rescreen()
+    water.patch.root_map(garden)
     return ""
 
 func forage_flower(p:Vector2)->int:

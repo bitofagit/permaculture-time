@@ -124,15 +124,29 @@ func setup() -> void:
     drops.visibility_aabb=AABB(Vector3(-34,-36,-34),Vector3(68,47,68))
     add_child(drops)
     snowfall()
+    build_mist()
 
+## Change the cost of drawing the valley. A graphics option can turn down shadows and
+## glow while the weather in sim/climate.gd keeps following the same rules.
 func set_quality(high:bool) -> void:
     quality=high
     environment.ssao_enabled=high
     environment.glow_enabled=high
     get_viewport().msaa_3d=Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
-    get_viewport().scaling_3d_scale=1. if high else .76
+    fit_scene()
     sun.directional_shadow_max_distance=85 if high else 48
     moon.directional_shadow_max_distance=68 if high else 38
+
+# Retina full screen can otherwise quadruple the pixel count. Scale only
+# the world, preserving native HUD, mouse coordinates and text. Restore the
+# full viewport on an explicit Full or Ultra selection.
+func fit_scene()->void:
+    var factor:=1. if quality else .76
+    if not quality and OS.has_feature("mac_lite"):
+        var pixels:=get_window().size
+        if pixels.x>0 and pixels.y>0:
+            factor=clampf(sqrt(1024000./float(pixels.x*pixels.y)),.25,.76)
+    get_viewport().scaling_3d_scale=factor
 
 func sync(rain:float,cloud:float,focus:Vector3,aerial:float) -> void:
     var drift:=Vector3(breeze.x,0.,breeze.y)
@@ -171,3 +185,63 @@ func daylight(direction:Vector3) -> void:
     environment.ambient_light_energy=lerpf(.56,.49,amount)
     var haze:=Color("b5d1dc").lerp(Color("a1b5bf"),overcast)
     environment.fog_light_color=Color("405986").lerp(haze,amount).lerp(Color("f5a877"),blush*.64)
+
+# Light retains the cheap depth haze. Full and Ultra integrate sunlight
+# through shadowed air. Keep the froxel grid small and let ordinary fog
+# take over beyond the last shadow cascade.
+var cinema:=false
+var volume_mat:=ShaderMaterial.new()
+var softness:=0.
+var bank_clock:=0.
+var volume_size:=-1
+var previous_eye:=Vector3.INF
+
+func build_mist()->void:
+    if DisplayServer.get_name()=="headless" or RenderingServer.get_current_rendering_method()!="forward_plus":return
+    volume_mat.shader=preload("res://physics_juice/ground_haze.gdshader")
+    bank(Vector3(1,8.2,12.),Vector3(72.,13.,57.))
+    bank(Vector3(-74.,.3,-135.),Vector3(156.,8.,216.))
+    bank(Vector3(-98.,.1,-326.),Vector3(168.,8.,182.))
+    environment.volumetric_fog_sky_affect=.05
+    environment.volumetric_fog_gi_inject=0.
+    environment.volumetric_fog_ambient_inject=.16
+    environment.volumetric_fog_albedo=Color("f0f4ff")
+    environment.volumetric_fog_detail_spread=1.68
+    environment.volumetric_fog_anisotropy=.64
+    moon.light_volumetric_fog_energy=.41
+    environment.volumetric_fog_temporal_reprojection_enabled=true
+
+func bank(point:Vector3,extent:Vector3)->void:
+    var volume:=FogVolume.new()
+    volume.material=volume_mat
+    volume.size=extent
+    volume.position=point
+    add_child(volume)
+
+func shafts(dir:Vector3,eye:Vector3,aerial:float,shelter:bool,scrub:bool,dt:float)->void:
+    if not volume_mat.shader:return
+    var target:=0 if not quality else (86 if cinema else 54)
+    if volume_size!=target:
+        volume_size=target
+        if target:RenderingServer.environment_set_volumetric_fog_volume_size(target,80 if cinema else 48)
+    var allowed:=target>0 and aerial<.82 and not shelter
+    if environment.volumetric_fog_enabled!=allowed:environment.volumetric_fog_enabled=allowed
+    if not allowed:
+        previous_eye=Vector3.INF
+        return
+    var low_sun:=smoothstep(-.05,.095,dir.y)*(1.-smoothstep(.18,.56,dir.y))
+    var beams:=low_sun*(1.-overcast*.81)
+    var moist:=clampf(mist+.52*overcast,0.,1.)
+    var light:=1.-smoothstep(.12,.82,aerial)
+    var target_density:=(.00125+.0037*beams+.0052*moist)*light
+    var skip:=scrub or not previous_eye.is_finite() or eye.distance_squared_to(previous_eye)>4.
+    softness=target_density if skip else lerpf(softness,target_density,1.-exp(-dt*3.8))
+    environment.volumetric_fog_density=softness
+    environment.volumetric_fog_length=78. if cinema else 53.
+    environment.volumetric_fog_temporal_reprojection_amount=.0 if skip else (.64 if eye.distance_squared_to(previous_eye)>.014 else .88)
+    previous_eye=eye
+    sun.light_volumetric_fog_energy=1.06+beams*2.34
+    environment.fog_density*=.64
+    bank_clock+=dt
+    volume_mat.set_shader_parameter("water_air",(.00062+moist*.009+beams*.005)*light)
+    volume_mat.set_shader_parameter("drift",breeze*fmod(bank_clock*.27,300.))

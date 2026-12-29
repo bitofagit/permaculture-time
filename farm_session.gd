@@ -23,6 +23,8 @@ func farm_menu(startup:bool=false) -> void:
     hud.file_action=""
     if not startup:files.scan()
 
+## Bundle the farm, pose, camera and clock settings into one save. The farm snapshot
+## alone cannot tell us which way the player was looking.
 func record(snapshot:PackedByteArray,actor:PackedByteArray,view:Dictionary,rate:int,part:float,paused:bool) -> Dictionary:
     return {"world":snapshot,"actor":actor,"view":view,"rate":rate,"part":part,"paused":paused}
 
@@ -31,6 +33,8 @@ func prior_present() -> Dictionary:
     # pre-T farm with its original time fraction, speed, posture and camera.
     return record(clock.original,clock.poses[0],pin_view,clock.was_rate,clock.was_remainder,clock.was_paused)
 
+## Pick the version of the farm that belongs on disk. During a T experiment a resume
+## save keeps the original present until the player confirms a new one.
 func save_present(key:String) -> bool:
     if files.folder.is_empty() or hud.welcome:return false
     var data:Dictionary
@@ -45,6 +49,8 @@ func save_present(key:String) -> bool:
     if saved:until_save=INTERVAL
     return saved
 
+## Write the before and after states together. A false result tells the caller to keep
+## the experiment open so the player can try again.
 func approve_hop() -> bool:
     if not clock.testing or not clock.confirm or clock.waiting:return false
     if files.folder.is_empty() or clock.at_pin():return true
@@ -63,6 +69,7 @@ func approve_hop() -> bool:
     return true
 
 func autosave(dt:float) -> void:
+    if rides.reversing:return
     if files.folder.is_empty() or clock.testing or hud.resting or hud.welcome:return
     until_save-=dt
     if until_save>0.:return
@@ -83,6 +90,8 @@ func safe_to_finish() -> bool:
     hud.hits.clear()
     return false
 
+## Open a saved present and put the controls, camera and visible farm back together.
+## Look in sim/farm_files.gd for how a slot is found and checked.
 func load_present(key:String) -> bool:
     if clock.testing or hud.resting:return false
     var data:=files.open_record(key)
@@ -92,6 +101,8 @@ func load_present(key:String) -> bool:
         return false
     var raw:PackedByteArray=data.world
     var actor:PackedByteArray=data.actor
+    rides.erase_tape()
+    hud.bed_hand=-1
     state.restore(raw)
     sound.month_seen=-1
     sound.announced=-1

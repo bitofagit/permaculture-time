@@ -24,6 +24,8 @@ var lights:Array[OmniLight3D]=[]
 var high:=true
 var pasture:ShaderMaterial
 var precinct:=preload("res://render_3d/precinct.gd").new()
+var neighbours:=preload("res://render_3d/neighbour_farms.gd").new()
+var allotments:=preload("res://render_3d/thimble_end.gd").new()
 var intakes:=preload("res://render_3d/intakes.gd").new()
 var current:=-1
 var section:=-1
@@ -85,6 +87,10 @@ func setup(w:W,leaves:ShaderMaterial,grass:ShaderMaterial,full:bool)->void:
     add_child(precinct)
     precinct.crop.surface=pasture
     precinct.build()
+    add_child(neighbours)
+    neighbours.build(precinct.add_slab)
+    add_child(allotments)
+    allotments.build(precinct.add_slab)
     solid(R.BYRE,Vector2(8.2,6.1))
     roadside()
     skyline()
@@ -98,7 +104,11 @@ func hold_at(p:Vector2)->Vector3:
     return precinct.ledge(p)
 
 func passable(p:Vector2,gap:float,clearance:float=0.)->bool:
-    if not R.bounded(p) or (clearance<1.24 and intakes.blocks_path(p,gap)):return false
+    if not R.bounded(p):return false
+    if clearance<1.24 and intakes.blocks_path(p,gap):
+        # A raised crossing carries the front wheels onto the cap while
+        # the axle is still a metre back. Keep the rest of the wall solid.
+        if clearance<.86 or V.Banks.rise(p)<.84:return false
     if not precinct.clear_at(p,gap,clearance):return false
     if R.indoors(p,1.) and not house.free_at(p-R.HOUSE,gap):return false
     if absf(p.x+161.)>1.52 and absf(p.x+161.)<2.2 and absf(p.y+262.)<5.9:return false
@@ -108,10 +118,12 @@ func passable(p:Vector2,gap:float,clearance:float=0.)->bool:
     return true
 
 func safe_return(p:Vector2)->Vector2:
-    # Old saves know nothing of the new intakes. Move only occupied
-    # positions, searching outward for the nearest clear half metre.
-    if R.plot(p) or (not intakes.blocks_path(p,.29) and not Rect2(R.BYRE-Vector2(4.4,3.35),Vector2(8.8,6.7)).has_point(p)):return p
-    for radius:int in range(1,13):
+    # A save may pre-date the clubhouse, an awning or the intakes.
+    # Retain a clear spot exactly, otherwise find the closest clear ring.
+    if R.plot(p):return p
+    var blocked:=not precinct.clear_at(p,.29)
+    if not blocked and not intakes.blocks_path(p,.29) and not Rect2(R.BYRE-Vector2(4.4,3.35),Vector2(8.8,6.7)).has_point(p):return p
+    for radius:int in range(1,19):
         for k:int in 24:
             var q:=p+Vector2.from_angle(k*TAU/24.)*(.5*radius)
             if not R.plot(q) and passable(q,.36):return q
@@ -138,12 +150,14 @@ func watercourse()->void:
     # lower reach colour follows the campaign index, never a second tank.
     for i:int in 224:
         var z:=-40.-i
+        st.set_color(Color(1.-smoothstep(.3,1.4,R.T.Bed.main(z)),0,0))
         for side:float in [-1.,1.]:st.add_vertex(Vector3(R.bank_x(z)+R.width(z)*side,R.water(z),z))
         if i>0:
             var a:=i*2
             for k:int in [a-2,a-1,a,a,a-1,a+1]:st.add_index(k)
     for i:int in 305:
         var x:=8.-i
+        st.set_color(Color(1.-smoothstep(.3,1.4,R.T.Bed.branch(x)),0,0))
         for side:float in [-1.,1.]:st.add_vertex(Vector3(x,R.T.arm_y(x+304.)+R.DROP,R.T.arm_z(x+304.)+R.ORIGIN.y+side*2.6))
         if i>0:
             var a:=448+i*2
@@ -155,6 +169,30 @@ func watercourse()->void:
     water.material_override=becks
     water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(water)
+    # Paint the actual shallow shelves and give each approach two
+    # striped depth posts. They are markers, never invisible barriers.
+    var signs:=J.new()
+    var sites:=R.crossings()
+    for i:int in sites.size():
+        var centre:=sites[i]
+        var across:=Vector2.DOWN if i>=3 and i<6 else Vector2.RIGHT
+        var along:=across.orthogonal()
+        var span:=R.width(centre.y) if i<3 else 2.62
+        for side:float in [-1.,1.]:
+            for edge:float in [-1.,1.]:
+                var foot:=V.point(centre+across*side*(span+.67)+along*edge*3.33)-.22*Vector3.UP
+                signs.rod(foot,foot+Vector3.UP*1.64,.092,"634433")
+                for band:int in 3:
+                    var top:=foot+Vector3.UP*(1.18+band*.139)
+                    signs.rod(top,top+Vector3.UP*.141,.098,"f4e7c5" if band==1 else "ed9d39")
+            for k:int in 17:
+                var stone:=centre+across*span*(k-8.)/7.7+along*side*(2.96+.28*sin(float(k)*13.))
+                var point:=V.point(stone)
+                point.y=maxf(point.y,R.waterline(stone))
+                signs.cone(point-Vector3.UP*.09,point+Vector3.UP*.055,.16,.078,"b1a88d" if k%3==0 else "867964",5)
+    var marks:=MeshInstance3D.new()
+    marks.mesh=signs.bake()
+    add_child(marks)
 
 func refreshments(w:W,immediate:=false)->void:
     var day:=floori(w.minute/1440.)
@@ -186,7 +224,10 @@ func quality(full:bool)->void:
     if trail.eye.environment:trail.eye.environment.fog_depth_end=trail.eye.far-9.
 
 func update(w:W,p:Vector2,look:Vector2,over:bool,dt:float,halted:bool)->void:
-    precinct.refresh(w.ings,w.day(),dt)
+    intakes.attend(w.player,dt)
+    neighbours.update(w,p,0. if halted else dt)
+    allotments.update(w.lots,p,0. if halted else dt)
+    precinct.refresh(w.ings,w.day(),dt,w.minute)
     precinct.chapel.update(w.ings,p,precinct.t,dt)
     var q:=w.player-R.HOUSE
     trail.world=w
@@ -240,6 +281,7 @@ func skyline()->void:
     river.begin(Mesh.PRIMITIVE_TRIANGLES)
     for i:int in 2861:
         var z:=float(i-1430)
+        river.set_color(Color(1.-smoothstep(.3,1.4,R.T.Bed.reserve(z)),0,0))
         for side:float in [-1.,1.]:
             river.add_vertex(Vector3(R.T.channel(z)+side*2.45+R.ORIGIN.x,R.T.water_y(z)+R.DROP,z+R.ORIGIN.y))
         if i:
@@ -437,7 +479,7 @@ func hint(w:W)->String:
         if trail.near_town:return "E    Mossbeck market"
         if trail.on_hill:return "E    Rest at the stones"
         if trail.monument>=0:return "E    "+R.T.PLACES[trail.monument]
-        return "E    Explore with field glasses"
+        return ""
     if p.distance_to(R.PARK)<4. and w.story.active:return "E    Tractor   ·   Take a contract"
     if section>=0 and w.story.active:return "E    "+D.Ledger.FIELDS[section]+"     /     "+D.Ledger.FIX[section]
     var i:=nearest(p)

@@ -4,7 +4,15 @@ var players:Dictionary[String,AudioStreamPlayer]={}
 var rill:=AudioStreamPlayer3D.new()
 var muted:=false
 var hush:=0.
+# These levels belong only to footsteps. Dropping the old -14 dB by 14 dB
+# leaves about a fifth of the signal amplitude, without dimming the birds.
+enum StepLevel { SOFT, FAINT, OFF }
+const STEP_NAMES:Array[String]=["Soft","Faint","Off"]
+var step_level:=StepLevel.SOFT
 var next_step:=.0
+var boot_takes:Array[AudioStreamWAV]=[]
+var boot_index:=0
+var original_boot:AudioStream
 var rain_trim:=0.
 var rain_source:="built-in"
 
@@ -49,6 +57,49 @@ func setup(folder:String) -> void:
     for id:String in ["larks","beck","turning"]:add_sound(id,true)
     for id:String in CUES+["pulse","brass","stake","bloom","leaf","boot","trot0","trot1","supper"]:add_sound(id,false)
 
+    original_boot=players["boot"].stream
+    apply_steps()
+
+## Optional recordings replace the single boot sound. Load once when entering
+## the game, then rotate through the takes without reading files during a walk.
+func load_steps() -> void:
+    boot_takes.clear()
+    boot_index=0
+    takes.erase("boot_step")
+    for path:String in find_takes("boot_step"):
+        var clip:=AudioStreamWAV.load_from_file(path)
+        if not clip or clip.get_length()<.025 or clip.get_length()>.60:continue
+        clip.loop_mode=AudioStreamWAV.LOOP_DISABLED
+        boot_takes.append(clip)
+    if boot_takes.is_empty():players["boot"].stream=original_boot
+
+func apply_steps() -> void:
+    if not players.has("boot"):return
+    var boot:=players["boot"]
+    if step_level==StepLevel.OFF:boot.stop()
+    boot.volume_db=-36. if step_level==StepLevel.FAINT else -28.
+
+func cycle_steps() -> void:
+    step_level=(step_level+1)%STEP_NAMES.size() as StepLevel
+    apply_steps()
+    save_preferences()
+
+## Accumulate actual walking distance. A frozen menu or airborne farmer
+## should never build up a footstep to play when the player returns.
+func footsteps(dt:float,pace:float) -> void:
+    if pace<=.45 or dt<=0. or step_level==StepLevel.OFF or muted:return
+    next_step-=dt*pace
+    if next_step>=0.:return
+    next_step=1.36
+    var boot:=players["boot"]
+    if boot_takes.is_empty():
+        boot.pitch_scale=randf_range(.96,1.02)
+    else:
+        boot.stream=boot_takes[boot_index]
+        boot_index=(boot_index+1)%boot_takes.size()
+        boot.pitch_scale=1.
+    play("boot")
+
 func play(id:String) -> void:
     if DisplayServer.get_name()!="headless":players[id].play()
 
@@ -65,19 +116,29 @@ func restore_mute(path:String) -> void:
     preference_path=path
     var config:=ConfigFile.new()
     var value:Variant=AudioServer.is_bus_mute(0)
+    step_level=StepLevel.SOFT
     if FileAccess.file_exists(path) and config.load(path)==OK:
         value=config.get_value("sound","muted",value)
+        var saved:Variant=config.get_value("sound","footsteps",StepLevel.SOFT)
+        match saved:
+            StepLevel.FAINT:step_level=StepLevel.FAINT
+            StepLevel.OFF:step_level=StepLevel.OFF
+    apply_steps()
     muted=value if value is bool else AudioServer.is_bus_mute(0)
     AudioServer.set_bus_mute(0,muted)
 
 func mute() -> void:
     muted=!muted
     AudioServer.set_bus_mute(0,muted)
+    save_preferences()
+
+func save_preferences() -> void:
     if preference_path.is_empty():return
     var config:=ConfigFile.new()
     config.set_value("sound","muted",muted)
+    config.set_value("sound","footsteps",int(step_level))
     if config.save(preference_path)!=OK:
-        push_warning("Mute changed for this session. Unable to save the sound preference.")
+        push_warning("Sound changed for this session. Unable to save the sound preferences.")
 
 func sync(dt:float,rain:float,aerial:float,pace:float,rate:int,menu:bool,sheltered:bool,dusk:float) -> void:
     var dim:float=-9. if menu else 0.
@@ -88,12 +149,7 @@ func sync(dt:float,rain:float,aerial:float,pace:float,rate:int,menu:bool,shelter
     fade("shower",linear_to_db(.0001+drops*.39)-damp-cover+dim+rain_trim,dt,.98)
     fade("beck",-13.-hush-15.*pulse_mix-duck_music-rain*4.+dim,dt)
     players["beck"].pitch_scale=lerpf(players["beck"].pitch_scale,1.+.15*log(float(rate))/log(2.),minf(1.,dt*2.))
-    next_step-=dt*pace
-    if pace>.45 and next_step<0. and not menu:
-        next_step=1.36
-        players["boot"].volume_db=-14.
-        players["boot"].pitch_scale=.94+.16*randf()
-        play("boot")
+    if not menu and aerial<.5:footsteps(dt,pace)
 
 # A quiet answering part shares the main loop's beat. Repeated visits
 # bring it forward a little, with only a faint trace beyond the timeline.
@@ -164,6 +220,20 @@ func calendar(dt:float,t:int,unstable:bool,fast:bool,paused:bool)->String:
     duck_music=lerpf(duck_music,19. if active and cue_time<length else 0.,1.-exp(-dt*(2. if cue_time<length else .72)))
     return report
 
+var parlour:=preload("res://audio/parlour.gd").new()
+
+func start_parlour()->void:
+    add_child(parlour)
+    if parlour.prepare():
+        # The old accompaniment is in a fixed key. Leave it silent while
+        # the pianist plays. Seasonal cues and local time music can answer.
+        players["beck"].stop()
+        players["turning"].stop()
+
+func score_tick(dt:float,menu:bool,away:bool)->void:
+    var level:=-1.5-hush-(8. if menu else 0.)-(30. if away else 0.)
+    parlour.tick(dt,db_to_linear(level-1.8*duck_music-36.*pulse_mix))
+
 var sampler:=preload("res://audio/field_player.gd").new()
 var external_score:=false
 var last_pin:=false
@@ -171,6 +241,7 @@ var pulse_time:=0.
 var pulse_mix:=0.
 
 func pulse(dt:float,pinned:bool,menu:bool)->void:
+    if parlour.available and not external_score:return
     if pinned and not last_pin:
         if external_score:
             if not sampler.playing:sampler.begin()
@@ -193,6 +264,9 @@ var takes:Dictionary[String,PackedStringArray]={}
 var next_take:Dictionary[String,int]={}
 var voices:Dictionary[String,AudioStreamPlayer]={}
 
+## Look for locally recorded variations of one sound effect, numbered 01 to 08. We
+## remember the list after the first request, so restart after adding files. See
+## docs/RECORDING.md.
 func find_takes(id:String)->PackedStringArray:
     if takes.has(id):return takes[id]
     var paths:=PackedStringArray()
@@ -206,6 +280,8 @@ func find_takes(id:String)->PackedStringArray:
     takes[id]=paths
     return paths
 
+## Play the next available take, wrapping round to the first. When the clip finishes,
+## remove its player so another sound can use the slot.
 func play_take(id:String)->void:
     var files:=find_takes(id)
     if files.is_empty() or muted or DisplayServer.get_name()=="headless":return

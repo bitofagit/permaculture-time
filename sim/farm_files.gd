@@ -81,10 +81,13 @@ func known_layout(data:Dictionary) -> bool:
     for i:int in MOVED_CELLS:prior[i]^=1
     return data.walk.valid==prior
 
+## Check the shape, ranges and relationships of saved values before restoring a farm.
+## Keep a test for the last version of a save whenever a new section is added.
 func valid_world(raw:PackedByteArray) -> bool:
     var decoded:Variant=bytes_to_var(raw)
     if not decoded is Dictionary:return false
     var data:Dictionary=decoded
+    if data.has("common") and not W.Common.valid(data.common):return false
     if data.has("beck") and not W.Beck.valid(data.beck):return false
     if data.has("cottage"):
         if data.has("beck") or not data.cottage is PackedInt64Array or len(data.cottage)!=3:return false
@@ -93,8 +96,13 @@ func valid_world(raw:PackedByteArray) -> bool:
     if data.has("scans"):
         if not data.scans is Dictionary or len(data.scans)>512:return false
         for stamp:Variant in data.scans:
-            if not stamp is int or stamp<0 or stamp>=9*V.COUNT:return false
+            if not stamp is int or stamp<0 or stamp>=9*(V.COUNT+W.Outer.SIZE+W.Turf.ZONES+W.Parish.OBSERVATIONS):return false
             if not data.scans[stamp] is String or len(data.scans[stamp])>300:return false
+    if data.has("field_soil") and not W.Outer.valid(data.field_soil):return false
+    if data.has("soil_life") and not W.Field.Life.valid(data.soil_life):return false
+    if data.has("earth") and not W.Field.Earth.valid(data.earth):return false
+    if data.has("flower_beds") and not preload("res://sim/field_garden.gd").valid(data.flower_beds):return false
+    if data.has("trailer") and not W.Haul.valid(data.trailer):return false
     if data.has("ings") and not W.Ings.valid(data.ings,V.Reach.MIN,V.Reach.MAX):return false
     if data.has("root_zone") and not G.Zone.valid(data.root_zone):return false
     if data.has("pastures") and not W.Pasture.valid(data.pastures):return false
@@ -137,6 +145,8 @@ func valid_world(raw:PackedByteArray) -> bool:
     var trade:Dictionary=data.trade
     if walk.minute<0 or walk.mode not in [0,1,2] or walk.held not in range(6):return false
     var saved_minute:int=walk.minute
+    if data.has("thimble") and not W.Lots.valid(data.thimble):return false
+    if data.has("parish") and not W.Parish.valid(data.parish,floori(saved_minute/1440.)):return false
     if data.has("web") and not G.Web.valid(data.web,floori(saved_minute/1440.)):return false
     if walk.flag< -1 or walk.flag>=V.COUNT or len(walk.experience)!=6:return false
     if len(walk.survey)!=V.COUNT or not known_layout(data):return false
@@ -259,6 +269,8 @@ func newest(group:String) -> Dictionary:
     if not best.is_empty():best.recovered=damage
     return best
 
+## Rebuild the list of slots and decide which one Continue will open. A test that
+## writes a new slot and immediately loads it must refresh this list first.
 func scan() -> void:
     rows.clear()
     latest=""
@@ -306,6 +318,8 @@ func keep_autosave()->bool:
     scan()
     return not open_record("keepsake").is_empty()
 
+## Save a group of records together. A group lets the two sides of a time hop stay
+## paired even if the game is interrupted while writing.
 func write(group:String,records:Dictionary) -> bool:
     message="Couldn’t save. Check free space and that the save folder is writable."
     if folder.is_empty() or not GROUPS.has(group):return false

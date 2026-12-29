@@ -79,6 +79,8 @@ func _ready()->void:
         wing.rod(Vector3(side*.082,0.,.029),Vector3(side*.104,0.,.036),.055,"513831",5)
         wings.append(part(wing,Vector3.ZERO,moth))
 
+## Switch Pip to a new activity. Reset the timer once on entry. The match in sync()
+## below decides when the next activity begins.
 func begin(next:int)->void:
     task=next
     age=0.
@@ -88,6 +90,8 @@ func begin(next:int)->void:
         leap_from=here
         target=prey
 
+## Try a step towards the destination. If a fixed object is in the way, try small
+## turns to each side. Advance the walking pose only after a successful step.
 func move_cat(to:Vector2,speed:float,dt:float,g:G)->void:
     var d:=to-here
     if d.length()<.03:return

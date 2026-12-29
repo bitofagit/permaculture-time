@@ -24,6 +24,9 @@ static func breadth(kind:String,start_years:int,elapsed:float) -> float:
     var young:=.91 if kind in ["fir","poplar"] else .78
     return lerpf(young,1.11,smoothstep(.48,1.63,age_ratio))
 
+## Return a scale along each axis. A scale of one leaves the model alone. Compute
+## directly from age so that visiting the fifth year once or growing through all five
+## years produces the same size.
 static func growth(kind:String,start_years:int,elapsed:float) -> Vector3:
     var t:=maxf(0.,elapsed)
     # f(t) = pace*t/(1 + k*t). Older trees begin more slowly and

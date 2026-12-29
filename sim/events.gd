@@ -16,12 +16,16 @@ func clear() -> void:
     applied=0
     relocated=false
 
+## Remove actions from the abandoned future. Even within the same minute some actions
+## may be later than the chosen second.
 func cut(tick:int) -> void:
     while not minutes.is_empty() and minutes[-1]>tick:
         entries.erase(minutes[-1])
         minutes.resize(minutes.size()-1)
     if entries.has(tick):entries[tick].resize(applied)
 
+## Store a list of values alongside a minute and a fraction of that minute. The first
+## value in action is a name such as plant. replay() below uses it to choose a branch.
 func append(tick:int,phase:float,action:Array) -> void:
     if not entries.has(tick):
         entries[tick]=[]
@@ -34,6 +38,8 @@ func next_after(tick:int,stop:int) -> int:
     var i:=minutes.bsearch(tick+1)
     return mini(stop,minutes[i]) if i<minutes.size() else stop
 
+## Repeat the actions due by this fraction of the minute, in their original order. The
+## applied counter prevents the next frame from planting a second copy.
 func replay(tick:int,until:float) -> void:
     if not entries.has(tick):return
     var rows:=entries[tick]
@@ -45,6 +51,10 @@ func replay(tick:int,until:float) -> void:
                 var cell:int=a[1]
                 var tool:int=a[2]
                 state.queue_job(cell,tool)
+            "field_trial":
+                var site:int=a[1]
+                var feed:bool=a[2]
+                state.field_trial(site,feed)
             "undo":state.unqueue()
             "bedding":state.holding.take_bedding()
             "mix":state.holding.mix(state.minute)

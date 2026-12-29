@@ -60,6 +60,7 @@ var specimen:=""
 var angle_home:=0.
 var facing:=0.
 var sample_hit:=false
+var stock_ray:Callable
 var sampled_at:=Vector2(99,99)
 var shown_high:=false
 
@@ -69,6 +70,8 @@ func _ready() -> void:
     fov=61.
 
 func overhead() -> bool:return kind>=Kind.PLAN
+## The compass uses the same north as sim/valley.gd. In Ponder also recenter the map
+## so a player who got lost can recognise home.
 func face_north() -> void:
     end_glance()
     yaw=V.NORTH
@@ -168,7 +171,7 @@ func heading() -> Vector2:
     return forward() if movement.is_zero_approx() else movement.normalized().rotated(-yaw)
 
 func jump(w:Walk,g:Grove) -> void:
-    if overhead():return
+    if overhead() or V.river_depth(w.player)>.78:return
     if climbing:
         # Lower the lenses when we leave the perch, even from macro.
         # Keep the player's original first/third-person preference.
@@ -230,6 +233,9 @@ func step(w:Walk,g:Grove,dt:float) -> void:
     if kind==Kind.LENS:pace=3.42 if sprint else 1.45
     var cart:=w.holding.barrow
     if cart.pushing:pace=minf(2.65 if not (cart.raw or cart.ripe or cart.heads) else 2.14,pace)
+    var depth:=V.river_depth(start)
+    if depth>.08 and not feet.airborne:
+        pace=lerpf(pace,2.22 if sprint else 1.64,smoothstep(.05,1.1,depth))
     var vel:=d*pace*slow
     w.pace=w.pace.move_toward(vel,dt*18.)
     # Traversal cancels the blocked component on contact. Check before
@@ -294,23 +300,34 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     close*=1.-smoothstep(0.,.19,lift)
     var tilt:=lerpf(pitch,-.28,smoothstep(0.,.31,lift))
     if macro and kind==Kind.LENS:tilt=pitch
-    var base:=V.point(p,eye_height()+w.water.offset(p))
+    var base:=V.point(p,eye_height()+w.water.offset(p)+V.Banks.rise(p)+w.garden.flora.lift(p,w.minute))
+    var line:=V.Reach.waterline(p)
+    base.y=maxf(base.y,line-1.02)
     var eye:=base+Vector3.UP*(1.66+sin(stride)*.017)
+    if is_finite(line):eye.y=maxf(line+.32,eye.y-.29*smoothstep(.85,1.29,V.river_depth(p)))
     var boom:=minf(pitch,.22)
     var behind:=Vector3(front.x*cos(boom),sin(boom),front.y*cos(boom))
     var side:=Vector3(cos(view_yaw),0,-sin(view_yaw))
     var yard:=p.distance_squared_to(V.BUTT)<121.
     var rise:=.32*(1.-smoothstep(1.,3.,p.distance_to(V.BUTT))) if yard else 0.
     var third:=base+Vector3.UP*(1.26+rise)
+    third.y=maxf(third.y,line+.4)
     var lateral:=1.65
     if yard:
         # The open gate runs beside the well. Pass on its clear side.
         var well_side:=(1.-smoothstep(1.44,3.25,p.distance_to(V.WELL)))*smoothstep(-1.10,-.26,p.x-V.WELL.x)
         lateral-=2.74*well_side*smoothstep(.19,.92,-front.y)
     var hall:=(p-V.Reach.Vale.CHAPEL).abs()
-    var in_hall:=hall.x<7.68 and hall.y<6.53
+    var kitchen:=(p-Walk.Parish.AT[Walk.Parish.GRAN]).abs()
+    var in_hall:=(hall.x<7.68 and hall.y<6.53) or (kitchen.x<4.25 and kitchen.y<3.8)
     if V.Reach.indoors(p,1.) or in_hall:lateral=.55
+    # The height map underneath a pool is its bed. Look over the near
+    # bank from above the foam when following a swimmer in third person.
+    var afloat:=smoothstep(.70,1.14,V.river_depth(p)) if is_finite(line) else 0.
+    lateral=lerpf(lateral,.6,afloat)
     var desired:=third-behind*follow_distance+side*lateral
+    desired.y+=afloat*1.15
+    tilt-=afloat*.21*(1.-close)
     var ratio:=.59 if in_hall else 1.
     var stop:=ratio
     if close<.99 and view<.99:
@@ -335,6 +352,9 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
                 stop=maxf(.05,along-.08)
                 ratio=minf(ratio,stop)
                 break
+    if afloat>.0:
+        ratio=lerpf(ratio,.91,afloat)
+        stop=maxf(stop,ratio)
     var ideal:=ratio*follow_distance
     var speed:=12. if ideal<distance else 7.
     distance=minf(stop*follow_distance,move_toward(distance,ideal,dt*speed))
@@ -342,6 +362,7 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     var extra:=atan2(lateral*distance/follow_distance,reach(w)+cos(boom)*distance)
     var near_pos:=third.lerp(desired,distance/follow_distance).lerp(eye,close)
     near_pos.y=maxf(near_pos.y,V.height(near_pos.x,near_pos.z)+.39)
+    near_pos.y=maxf(near_pos.y,V.Reach.waterline(Vector2(near_pos.x,near_pos.z))+.27)
     hidden=(close>.82 or distance<1.1) and view<.12
     var orbit:=maxf(angle,LOW_ORBIT)
     var high:=V.point(focus)+Vector3(-front.x*cos(orbit),sin(orbit),-front.y*cos(orbit))*altitude
@@ -371,15 +392,25 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
     if kind==Kind.LENS:
         var hit:=pick(get_viewport().get_visible_rect().size*.5,w)
         sample_hit=hit.is_finite()
-        if sample_hit:aim=hit
+        if sample_hit:
+            aim=hit
+            if macro:
+                var row:=w.water.life.recent(hit,w.minute,.34)
+                if not row.is_empty():aim=row[Walk.Field.Life.POINT]
         specimen=""
         if sample_hit:
             if aim.distance_to(V.MINT)<.61:specimen="Mint"
             if aim.distance_to(V.NETTLE)<.57:specimen="Nettle"
 
+## Find the spot under a screen pixel. Picture a ray from the eye through the pointer.
+## Step along it until it reaches the ground or a close specimen. Vector2.INF is a
+## miss. Check is_finite() before turning it into a garden cell.
 func pick(pixel:Vector2,w:Walk) -> Vector2:
     var eye:=project_ray_origin(pixel)
     var ray:=project_ray_normal(pixel)
+    if kind==Kind.LENS and stock_ray.is_valid() and eye.z< -390. and eye.x>8.:
+        var animal:Vector2=stock_ray.call(eye,ray)
+        if animal.is_finite():return animal
     var t:=.04
     for k:int in 230:
         var v:=eye+ray*t
@@ -396,6 +427,10 @@ func pick(pixel:Vector2,w:Walk) -> Vector2:
                 var h:=.51 if plant==V.MINT else .82
                 if p.distance_to(plant)<.31 and diff<h and diff>=0.:return plant
         if diff<=.016:
+            # Only extend the inspection ray. Seeds, job brushes and
+            # foundations still use their own garden bounds.
+            if kind==Kind.LENS and not V.Reach.plot(p):
+                return p if w.outer.at(p)>=0 or Walk.Turf.zone(p)>=0 or Walk.Parish.patch(p)>=0 else Vector2.INF
             if absf(p.x)>38. or absf(p.y)>38.:return Vector2.INF
             return p
         t+=clampf(diff*.65,.04,.12 if kind==Kind.LENS and t<3.6 else 2.4)

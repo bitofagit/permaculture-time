@@ -1,3 +1,7 @@
+# Follow a drop from liquid() into advance(). In the garden one index identifies the
+# same patch of ground in every array. surface[i] is water here now. flow[i] is how
+# much passed out in the latest flow step. transport[i] adds those flows up over time.
+
 class_name RainField
 extends RefCounted
 ## Each sample represents one square metre. One micrometre of water = one mL.
@@ -48,11 +52,14 @@ func rain_at(t: int) -> int:
     if t >= RAIN_END: return 0
     return mini(315,mini(35+t*12,(RAIN_END-t)*10))
 
+## Update rainfall, absorption and downhill movement. forcing is the incoming amount
+## per square metre. A negative value selects the built-in rain demonstration.
 func advance(forcing:int=-1,loss:int=45) -> void:
     if forcing<0 and tick>=END:return
     var rain:=forcing if forcing>=0 else rain_at(tick)
     input_ml += rain*V.COUNT
     tick += 1
+    if farming:earth.weather(rain,loss if tick%20==0 else 0)
     if farming and rain==0 and not active:
         if tick%20==0:dry_out(loss)
         return
@@ -65,10 +72,15 @@ func advance(forcing:int=-1,loss:int=45) -> void:
         surface[outlet]+=rain*roof.size()-capture
     for i: int in V.COUNT:
         var water := surface[i]+rain
-        var sink := mini(water,drainage[i])
+        # Take the smaller of what is here and what the soil can accept. A dry cell
+        # cannot soak up an imaginary puddle.
+        var sink := mini(water,intake(i) if farming else drainage[i])
         absorbed[i] += sink
         stored_ml += sink
         surface[i] = water-sink
+    # Read every neighbour from surface and write the result into _next. Changing
+    # surface in the loop would let the same drop roll through several cells in one
+    # minute just because we visited them in that order.
     _next.fill(0)
     flow.fill(0)
     # Simultaneous flux. Four neighbours, one open boundary at the lower beck.
@@ -85,10 +97,15 @@ func advance(forcing:int=-1,loss:int=45) -> void:
         var col := i%V.N
         for j: int in [i-V.N,i+V.N,i-1,i+1]:
             if j >= V.COUNT or (j==i-1 and col==0) or (j==i+1 and col==V.N-1): continue
+            # Compare the height of the top of the water. A deep pool on low ground
+            # can spill over a higher bank.
             var head := grade[j]+surface[j]
             if head < lowest:
                 lowest = head
                 low = j
+        # The shifts divide whole numbers by powers of two. >> 2 divides by four and
+        # >> 1 halves. Send at most about three quarters of this cell's water and at
+        # most half the difference in water levels.
         var amount := mini((water*3+2)>>2,(grade[i]+water-lowest)>>1)
         _next[low] += amount
         _next[i] += water-amount
@@ -96,6 +113,8 @@ func advance(forcing:int=-1,loss:int=45) -> void:
         flow[i] = amount
         transport[i] += amount
     active=false
+    # Swap the two arrays. Next minute we can reuse the old one instead of allocating
+    # a new array for thousands of cells.
     var previous := surface
     surface = _next
     _next = previous
@@ -110,6 +129,8 @@ func standing() -> int:
     for qty: int in surface: total+=qty
     return total
 
+## Check the water budget. Every millilitre that came in should still be somewhere or
+## have left by a known route. A result of zero means it all adds up.
 func balance_error() -> int:
     var used:=butt+aquifer-INITIAL+vapour if farming else 0
     return input_ml - exported_ml - stored_ml - standing() - used - snow*V.COUNT
@@ -117,6 +138,8 @@ func balance_error() -> int:
 const BUTT_CAP:=240000
 const WELL_CAP:=2400000
 const INITIAL:=1010000
+const Life:=preload("res://sim/soil_life.gd")
+var life:=Life.new()
 var farming:=false
 var active:=false
 var butt:=110000
@@ -151,6 +174,7 @@ func liquid(precip:int,temp:float,minutes:int) -> int:
     return precip+melt
 
 func farm() -> void:
+    life.setup(patch)
     farming=true
     base_grade=grade.duplicate()
     base_drain=drainage.duplicate()
@@ -166,6 +190,10 @@ func dry_out(loss:int=45) -> void:
         if farming and patch.holding.cover==1 and patch.holding.contains(i):drying=roundi(loss*.70)
         if patch.holding.groundcover.has(i):drying=roundi(drying*.85)
         var lost:=mini(absorbed[i],patch.evaporation(treatment[i],drying) if farming else drying)
+        if farming and patch.roots[i]>0.:
+            var draw:=mini(absorbed[i]-lost,patch.demand(i,loss))
+            earth.uptake+=draw
+            lost+=draw
         vapour+=lost
         var deep:=mini(maxi(0,absorbed[i]-16000)>>3,400)
         deep=mini(deep,WELL_CAP-aquifer)
@@ -187,6 +215,7 @@ func work(i:int,tool:int) -> bool:
         active=true
         return true
     if tool<1 or tool>4:return false
+    earth.pressure[i]=0
     treatment[i]=tool
     match tool:
         1:
@@ -212,3 +241,38 @@ func offset(q:Vector2) -> float:
 func depth(q:Vector2) -> float:
     if absf(q.x)>40. or absf(q.y)>40.:return 0.
     return surface[V.cell(q)]*.000001
+
+const Earth:=preload("res://sim/earth.gd")
+var earth:=Earth.new()
+
+func intake(i:int)->int:
+    # Current drainage already includes the undisturbed pore network.
+    # Count only changes to that baseline. This affects the crop preview,
+    # the catchment and distant forecasts in the same units (mL/min).
+    var rate:=drainage[i]
+    if farming:rate=maxi(1,rate+roundi((life.pores[i]-life.base[i])*.54))
+    if not earth.pressure[i]:return rate
+    return maxi(1,roundi(rate*(1.-earth.compact(i)*.0064)))
+
+func damp(p:Vector2)->float:
+    if not V.Reach.plot(p):return minf(1.,earth.film/9500.)
+    var i:=V.cell(p)
+    return minf(1.,absorbed[i]/12800.+surface[i]/1600.)
+
+# Wheel slip is approximated from throttle and current speed. Spinning up
+# on wet ground throws a fan. At cruising speed just a fine spray remains.
+const RUN:Array[float]=[1.,11.6,21.,7.5,11.,1.]
+const AXLE:Array[float]=[0.,0.,.69,2.04,1.,0.]
+func wheel(a:Vector2,b:Vector2,kind:int,yaw:float,speed:float,power:float,landing:bool=false,shear:float=0.)->void:
+    var forward:=Vector2.UP.rotated(-yaw)
+    var rear:=AXLE[kind]
+    var p:=b-forward*rear
+    var wet:=damp(p)
+    var cruise:=minf(1.,absf(speed)/RUN[kind])
+    var throttle:=absf(power)*(.45 if power<0. else 1.)
+    var slip:=maxf(0.,throttle-cruise) if speed*power>=0. else throttle
+    var push:=clampf(slip*.97+cruise*(.13+wet*.13),.07,1.)
+    push=maxf(push,shear*.92)
+    if landing:push=1.
+    var dir:=forward if speed>=0 else -forward
+    earth.roll(a-forward*rear,p,kind,dir,wet,push,landing)

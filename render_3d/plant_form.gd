@@ -10,6 +10,9 @@ static func scale_at(card:G.Card,phase:float) -> float:
     var i:=mini(floori(phase),4)
     return maxf(.001,lerpf(curve[i],curve[i+1],phase-i))
 
+## Choose which pieces of the model are visible at a growth stage. The prefixes below
+## come from the names of parts in the imported tree. Check these when replacing a
+## model.
 static func parts(plant:Node3D,phase:float) -> void:
     if plant.has_meta("crown"):
         # Only one woody framework casts shadows. The reproductive spray

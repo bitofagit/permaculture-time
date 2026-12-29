@@ -12,6 +12,8 @@ var topic:String
 var brief:String
 var region:int
 var perch:Vector2
+# Pick a clue number and follow that same index through these lists. Its point, 3D
+# form, name, lens and field note should all describe the same object.
 var spots:Array[Vector3]=[]
 var forms:Array[String]=[]
 var names:Array[String]=[]

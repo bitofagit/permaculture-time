@@ -2,6 +2,8 @@ extends RefCounted
 ## Mossbeck's outlying fields use a daily budget per parcel. These are game
 ## pressure indices, never readings of contaminants or safe-to-eat thresholds.
 ## Keep the whole book in the world snapshot. A forecast must not touch disk.
+# The four entries in each of FIELDS, FIX and WHY correspond by position. For example,
+# index 2 links the Big Field, a cover crop and the explanation that describes it.
 const FIELDS:Array[String]=["Kiln Close","Beck Pasture","The Big Field","Lower Ings"]
 const FIX:Array[String]=["Sow a clover ley","Lay a willow margin","Drill a cover crop","Replant the wet meadow"]
 const WHY:Array[String]=["Bare wheelings shed rain. Keep living roots in the soil.","Slow runoff before it reaches the beck.","Take up surplus nitrogen and cover the fallow rows.","Give floodwater room to spread amongst the rushes."]
@@ -15,6 +17,8 @@ var active:=false
 const SURVEY:Array[String]=["Soil window","Willow hurdle","Beck samples","Plug nursery"]
 const TESTS:Array[Vector2]=[Vector2(-48,-8),Vector2(-34,-67),Vector2(-1,-72),Vector2(-72,-67)]
 var samples:=0
+## Treat samples as a set of switches. The expression 1 << i selects just switch i.
+## The & checks whether that switch is already on.
 func next_sample()->int:
     for i:int in SURVEY.size():
         if not samples&(1<<i):return i
@@ -57,6 +61,8 @@ var passes:=PackedInt64Array([0,0,0,0,0,0,0])
 func in_plot(p:Vector2)->bool:
     return active and CENTRE.distance_to(p)<4.25
 
+## Return a fraction from zero to one for the repair. Day 14 of a 28-day recovery is
+## halfway. A negative start means nobody has begun that job.
 func progress(i:int,day:int)->float:
     if start[i]<0:return 0.
     return clampf(float(day-start[i])/28.,0.,1.)

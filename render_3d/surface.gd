@@ -9,6 +9,8 @@ var field_map := Image.create(V.N,V.N,false,Image.FORMAT_RGBAH)
 var texture := ImageTexture.new()
 var edge := 0.0
 
+## Build a mesh of triangles over the height map. Each half-metre step adds a corner.
+## Each new square needs two triangles. Land and water start from this same shape.
 func build() -> void:
     texture = ImageTexture.create_from_image(field_map)
     ground.shader = preload("res://render_3d/hill.gdshader")
@@ -38,6 +40,9 @@ func build() -> void:
         add_child(surface)
         if mat==ground: surface.create_trimesh_collision()
 
+## Send one tiny picture of the farm to both shaders. Each pixel represents a cell.
+## Red encodes standing water, green a wetness cue and blue moving water. Keep the
+## scales in step with water.gdshader.
 func sync(state: Field) -> void:
     for i: int in V.COUNT:
         @warning_ignore("integer_division")
@@ -72,6 +77,10 @@ func plant_ashes(sites:Array[Vector3],foliage:ShaderMaterial) -> void:
 
 func horizon(foliage:ShaderMaterial) -> void:
     fells.shader=preload("res://render_3d/fells.gdshader")
+    fells.set_shader_parameter("drives",V.Reach.Vale.Streets.drives())
+    fells.set_shader_parameter("street_plan",V.Reach.Vale.Streets.paint())
+    fells.set_shader_parameter("moor_road",V.Reach.Vale.Road.new().paint())
+    fells.set_shader_parameter("links",V.Reach.Vale.Links.new().turf())
     var outer:=SurfaceTool.new()
     outer.begin(Mesh.PRIMITIVE_TRIANGLES)
     var rng:=RandomNumberGenerator.new()
@@ -119,6 +128,7 @@ func horizon(foliage:ShaderMaterial) -> void:
         for k:int in rng.randi_range(6,19):
             var p:=centre+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(2.,17.)
             if maxf(absf(p.x),absf(p.y))<43. or V.Reach.apron(p)<.1:continue
+            if V.Reach.Vale.Links.on_grass(p) or V.Reach.Vale.Road.verge(p):continue
             if V.Reach.lane_distance(p)<4.1 or V.Reach.indoors(p,3.):continue
             if p.distance_to(V.Reach.RUIN)<10. or p.distance_to(V.Reach.BYRE)<8.:continue
             if p.y< -59. and p.x> -168. and p.x<12.:continue
@@ -169,6 +179,9 @@ var parcel:=preload("res://render_3d/section.gd").new()
 var installed:=false
 var edited:=-1
 
+## Use a second picture for observations and edits. Its green channel is the
+## difference from the original ground, converted from micrometres to metres. Raising
+## the soil should also raise the surface a puddle rests on.
 func map_data(state:Field,known:PackedByteArray,all:bool) -> void:
     for i:int in V.COUNT:
         @warning_ignore("integer_division")

@@ -13,9 +13,13 @@ const RATES:Dictionary[String,Array]={
     "hardy":[0,1,5,8,10,10,10,10,9,6,2,0]
 }
 
+## The farm starts partway through a calendar year. Adding START_DAY lines the story
+## up with the season. posmod wraps around after day 364.
 static func day_of_year(minute:int) -> int:
     return posmod(floori(float(minute)/DAY)+START_DAY,365)
 
+## Return a month index from 0 for January to 11 for December. The index can go
+## straight into a twelve-entry table such as RATES.
 static func month(minute:int) -> int:
     var day:=day_of_year(minute)
     for m:int in 12:

@@ -13,7 +13,15 @@ var corners:=J.new()
 var blocks:Dictionary={}
 var lines:Dictionary={}
 var metres:=0.
+var survey_lines:=PackedVector2Array()
 var gates:Array[Vector2]=[]
+const Cross:=preload("res://render_3d/field_crossings.gd")
+var gaps:Array[Vector2]=[]
+# Endpoints match wall runs below. Select stretches away from the holding.
+const BROKEN:=[Vector2(-190,-127),Vector2(-207,-148),Vector2(-194,-226),
+    Vector2(65,-117),Vector2(19,-140),Vector2(47,-200),Vector2(35,-222),
+    Vector2(-230,-292),Vector2(-271,-289),Vector2(86,-394),Vector2(161,-472),
+    Vector2(317,-428),Vector2(305,-387)]
 
 func raise_walls()->void:
     rng.seed=1853
@@ -22,7 +30,20 @@ func raise_walls()->void:
     run([-72,36,-85,39,-107,41,-127,38,-131,22,-130,8,-123,-12,-104,-14])
     run([-99,-14,-84,-10,-78,1,-74,16,-72,20])
     run([-74,16,-64,15,-55,16,-50,15])
-    run([-130,8,-115,8])
+    # The cowhouse makes up eight metres of the northern boundary.
+    # Close its two yards back onto the old masonry. Hands and vehicles
+    # use the gates, stock stay in the sheltered grazing strips.
+    run([-130,8,-125,8])
+    gate(Vector2(-125,8),Vector2(-120,8))
+    run([-120,8,-115,8])
+    run([-107,8,-102,8])
+    gate(Vector2(-102,8),Vector2(-97,8))
+    run([-97,8,-91,8,-84,8,-78,1])
+    run([-104,-14,-104,8])
+    # Cattle have their own entrance beside the stone byre.
+    run([-91,8,-91,20,-106,20,-106,16])
+    run([-106,12,-106,8])
+    gate(Vector2(-106,12),Vector2(-106,16))
     run([-123,-12,-130,-32,-122,-48,-107,-55,-90,-55])
     run([-78,1,-68,1,-54,4,-50,5])
     run([-85,39,-86,46])
@@ -35,6 +56,9 @@ func raise_walls()->void:
     gate(Vector2(-104,-14),Vector2(-99,-14))
     # Two sides of a drove lane. Vertical breaks let hives, stiles and
     # the sample point be reached on foot without crossing a solid wall.
+    gate(Vector2(-50,10),Vector2(-50,5))
+    gate(Vector2(-42.6,23),Vector2(-42,19))
+    gate(Vector2(-8,40),Vector2(-8,45))
     run([-50,15,-50,10])
     run([-50,5,-50.3,1])
     gate(Vector2(-50.3,1),Vector2(-50.6,-3.5))
@@ -54,7 +78,8 @@ func raise_walls()->void:
         for j:int in range(1,13):
             var z:=lerpf(-28. if sign_x<0. else -32.,-60.,j/12.)
             var p:=Vector2(R.track(z)+sign_x*4.65,z)
-            if j!=5 or sign_x>0.:length_of_wall(previous,p)
+            if j==5 and sign_x<0.:gate(previous,p)
+            else:length_of_wall(previous,p)
             previous=p
         stoop(previous)
     # Bank field, lower headlands, and turnout beside the tractor. Do
@@ -121,12 +146,15 @@ func raise_walls()->void:
     run([-215.8,-304,-217,-294,-210,-289])
     run([-182,-293,-181,-292.4])
     gate(Vector2(-181,-292.4),Vector2(-178,-290.6))
-    run([-178,-290.6,-177,-290,-171,-300,-171,-319,-191,-328,-203,-315])
+    run([-178,-290.6,-177,-290,-171,-300,-171,-317,-191,-319,-203,-315])
     run([-217,-294,-225,-292.5])
     gate(Vector2(-225,-292.5),Vector2(-230,-292))
-    run([-230,-292,-242,-290,-252,-310,-246,-321])
-    gate(Vector2(-246,-321),Vector2(-242,-328))
-    run([-242,-328,-241,-330,-218,-325,-215,-310])
+    run([-230,-292,-242,-290,-252,-310,-248,-318])
+    # Follow the north verge, then turn the two ends up either side
+    # of Market Lane. The bank above the market is still jumpable.
+    gate(Vector2(-248,-318),Vector2(-243,-319))
+    run([-243,-319,-237,-317,-236,-302])
+    run([-224,-316,-224,-319,-215,-319,-215,-310])
     run([-242,-290,-243,-287])
     gate(Vector2(-243,-287),Vector2(-245,-283))
     run([-245,-283,-247,-279,-262,-274,-271,-289,-252,-310])
@@ -138,14 +166,39 @@ func raise_walls()->void:
     run([-110,-344,-88,-344])
     run([-71,-344,-56,-344])
     run([-39,-344,-14,-344,-12,-381])
-    run([-12,-402,-12,-466,-21,-481])
-    run([-165,-353,-166,-418,-158,-466])
-    run([-148,-499,-89,-503,-47,-499,-18,-487])
-    run([-249,-389,-220,-389])
-    run([222,-454,222,-423])
-    run([49,-405,86,-394,137,-404,183,-389])
+    run([-12,-402,-12,-432])
+    grid(Vector2(-12,-432),Vector2(-12,-440))
+    run([-12,-440,-12,-466,-18,-482])
+    run([-165,-353,-166,-418,-165,-423])
+    run([-153,-499,-89,-503,-47,-499,-18,-490])
+    # Mill Lane crosses at a stock grid. The wheat field has five
+    # working entrances for the header and the drill, each with a gate.
+    grid(Vector2(-166,-423),Vector2(-164,-429))
+    run([-164,-429,-160,-466,-160,-489])
+    gate(Vector2(-160,-489),Vector2(-153,-499))
+    run([-165,-353,-165,-344,-157,-344])
+    gate(Vector2(-148,-344),Vector2(-139,-344))
+    run([-139,-344,-126,-344])
+    gate(Vector2(-126,-344),Vector2(-117,-344))
+    run([-117,-344,-110,-344])
+    gate(Vector2(-88,-344),Vector2(-80,-344))
+    run([-80,-344,-71,-344])
+    gate(Vector2(-56,-344),Vector2(-47,-344))
+    run([-47,-344,-39,-344])
+    run([-12,-381,-12,-390])
+    grid(Vector2(-12,-390),Vector2(-12,-398))
+    run([-12,-398,-12,-402])
+    run([-18,-482,-18,-490])
+    # The loading stage faces the mill yard. Leave the whole High
+    # Street, both kerbs and the sight line past the chapel unbroken.
+    run([-256,-392,-247,-392,-247,-388,-247,-381,-237,-381])
+    run([-223,-381,-218,-381])
+    run([222,-465,222,-442])
+    run([222,-430,222,-413])
+    run([49,-405,86,-394,137,-406,183,-408])
     run([43,-451,96,-460,161,-472,201,-461])
     run([255,-457,288,-459,317,-428,305,-387,270,-368,255,-367])
+    Cross.draw(corners)
     finish()
 
 func run(points:Array[float])->void:
@@ -159,6 +212,28 @@ func gate(a:Vector2,b:Vector2)->void:
     gates.append((a+b)*.5)
     stoop(a)
     stoop(b)
+    if R.Vale.owns((a+b)*.5) or a.x== -164. or a.x== -160.:
+        for edge:Vector2 in [a,b]:
+            var hinge:=V.point(edge)
+            var half:=V.point((a+b)*.5)-hinge
+            var end:=Vector3(Vector2(half.x,half.z).length(),half.y,0.)
+            var m:=J.new()
+            for j:int in 5:
+                var lift:=Vector3.UP*(.25+.215*j)
+                m.beam(lift,end+lift,.097,"956F49" if j<4 else "C49661")
+            for tip:Vector3 in [Vector3.ZERO,end]:
+                m.box(tip+Vector3.UP*.68,Vector3(.105,1.08,.126),"614632")
+            m.beam(Vector3.UP*.28,end+Vector3.UP*1.12,.109,"785135")
+            m.box(end+Vector3.UP*.92,Vector3(.17,.08,.168),"34433C")
+            var leaf:=MeshInstance3D.new()
+            leaf.mesh=m.bake()
+            leaf.position=hinge
+            leaf.rotation.y=-atan2(half.z,half.x)
+            add_child(leaf)
+            swings.append(leaf)
+            closed.append(leaf.rotation.y)
+            mouths.append((a+b)*.5)
+        return
     # Open oak gate against the wall, hinges on the uphill stoop.
     var along:=(a-b).normalized()
     var off:=along.orthogonal()*.44
@@ -170,12 +245,56 @@ func gate(a:Vector2,b:Vector2)->void:
     for p:Vector3 in [left,right]:corners.box(p+Vector3.UP*.65,Vector3(.13,1.12,.13),"674831")
     corners.beam(left+Vector3.UP*.26,right+Vector3.UP*1.06,.083,"76523B")
 
+var swings:Array[MeshInstance3D]=[]
+var mouths:Array[Vector2]=[]
+var closed:PackedFloat32Array=[]
+var grids:Array[Vector2]=[]
+
+func attend(p:Vector2,dt:float)->void:
+    # Begin swinging well before a fast quad reaches the threshold.
+    # A camera pan or a member of the herd cannot open a gate.
+    for i:int in swings.size():
+        var d:=mouths[i].distance_to(p)
+        var opening:=1.-smoothstep(6.,16.,d)
+        var turn:=1.52 if i%2 else -1.52
+        var target:=closed[i]+turn*opening
+        swings[i].rotation.y=target if d<5. else move_toward(swings[i].rotation.y,target,dt*8.)
+
+func grid(a:Vector2,b:Vector2)->void:
+    grids.append((a+b)*.5)
+    stoop(a)
+    stoop(b)
+    var normal:=a.direction_to(b).orthogonal()
+    for j:int in range(-7,8):
+        var side:=normal*(j*.155)
+        corners.beam(V.point(a+side,.046),V.point(b+side,.046),.105,"454944" if j%2 else "69706D")
+
 func stoop(p:Vector2)->void:
     var foot:=V.point(p)
     corners.box(foot+Vector3.UP*.57,Vector3(.47,1.62,.52),"84796A")
     corners.box(foot+Vector3.UP*1.39,Vector3(.52,.12,.55),"AA9E86")
 
 func length_of_wall(a:Vector2,b:Vector2)->void:
+    if a in BROKEN and a.distance_to(b)>14.:
+        var c:=a.lerp(b,.49)
+        # Protect the whole footprint of the fallen stones, including
+        # boundary walls where only one side belongs to the player.
+        var outside:=true
+        for plot:Rect2 in R.Vale.DEED:
+            if plot.grow(10.).intersects(Rect2(a,b-a).abs().grow(.25)):outside=false
+        if outside:
+            var tangent:=a.direction_to(b)
+            gaps.append(c)
+            Cross.ragged(corners,c,tangent)
+            solid_run(a,c-tangent*2.83)
+            solid_run(c+tangent*2.83,b)
+            return
+    solid_run(a,b)
+
+func solid_run(a:Vector2,b:Vector2)->void:
+    # Keep each intact span once for the M map, before splitting into physics bins.
+    survey_lines.append(a)
+    survey_lines.append(b)
     var span:=a.distance_to(b)
     metres+=span
     var dir:=(b-a)/span

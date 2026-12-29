@@ -48,9 +48,13 @@ const ROOFS:Array[String]=["Plain roof","Solar panels","Rain gutters","Solar + g
 static func axis(turn:int)->float:return turn*PI*.5
 static func pivot(k:int)->Vector2:return Vector2.ZERO if k==BEE else Vector2(0,1.-span(k))
 static func extent(k:int)->Vector2:return Vector2(.87,.58) if k==BEE else Vector2(1.36,.94)
+## Imagine turning the whole drawing until the shed is square to the page. Measuring
+## the point q from the building is then the same calculation for all four rotations.
 static func local(k:int,p:Vector2,turn:int,q:Vector2)->Vector2:
     return (q-p).rotated(axis(turn))-pivot(k)
 
+## Test the footprint plus half a metre around it. Comparing squared distances saves a
+## square root. Half a metre squared is 0.25, with a tiny allowance for rounding.
 static func clears(k:int,p:Vector2,turn:int,q:Vector2)->bool:
     # Squared distance to the oriented rectangle also rounds the corners.
     return (local(k,p,turn,q).abs()-extent(k)).max(Vector2.ZERO).length_squared()<=.25001
@@ -60,6 +64,8 @@ func removed(q:Vector2)->bool:
         if clears(row[KIND],site(row),row[TURN],q):return true
     return false
 
+## Divert rain from finished roofs with gutters into available storage. Subtract it
+## from the ground beneath the roof so one shower cannot fill both places twice.
 func collect(surface:PackedInt32Array,rain:int,space:int,t:int)->int:
     var filled:=0
     for row:PackedInt64Array in pens:

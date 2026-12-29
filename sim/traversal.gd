@@ -24,7 +24,7 @@ func on_field() -> bool:
     return not airborne and support==Steps.NONE
 
 func floor_y(w:Walk,p:Vector2) -> float:
-    var floor_height:=V.height(p.x,p.y)+w.water.offset(p)
+    var floor_height:=V.track_height(p)+w.water.offset(p)+w.garden.flora.lift(p,w.minute)
     if w.holding.pond:
         var span:=p.distance_to(w.holding.MERE)
         var bank:=w.holding.bank_y()+.125-.285*(1.-smoothstep(1.42,1.85,span))

@@ -11,6 +11,14 @@ var legs:Array[MeshInstance3D]=[]
 var phase:=0.
 var step:=Vector2.ZERO
 var breath:=0.
+var trained:=0.
+var tired:=0.
+
+func condition(strength:float,energy:int)->void:
+    trained=strength
+    tired=1.-smoothstep(6.,49.,float(energy))
+    coat.scale=Vector3(1.+.104*trained,1.,1.+.035*trained)
+    for leg:MeshInstance3D in legs:leg.scale=Vector3(1.+.09*trained,1.,1.+.10*trained)
 
 func borrow(rig:Node3D,id:String)->MeshInstance3D:
     var original:=rig.find_child(id,true,false) as MeshInstance3D
@@ -52,7 +60,7 @@ func pose(at:Vector3,facing:float,pitch:float,velocity:Vector2,dt:float,tool:int
     # Shift backwards within the footprint rather than pushing the camera
     # through walls or changing which seedbed the player is pointing at.
     var hips:=.13+.18*bow
-    coat.position=Vector3(sway,up+.005*sin(breath),hips+.031*bow)
+    coat.position=Vector3(sway,up+(.005+tired*.013)*sin(breath),hips+.031*bow)
     coat.rotation=Vector3(.045*bow,-.051*beat*step.y,-.036*step.x)
     hat.position=Vector3(sway,1.29+up,hips-.048)
     hat.rotation.x=pitch*.46
@@ -64,8 +72,8 @@ func pose(at:Vector3,facing:float,pitch:float,velocity:Vector2,dt:float,tool:int
         leg.rotation=Vector3(-.44*step.y*swing,.075*-side,.11*step.x*swing)
         if air:leg.rotation.x=.17+.19*side
         var arm:=arms[i]
-        arm.scale=Vector3.ONE
-        arm.position=Vector3(.26*side+sway,1.156+up,hips-.034)
+        arm.scale=Vector3(1.+.235*trained,1.,1.+.19*trained)
+        arm.position=Vector3((.26+.021*trained)*side+sway,1.156+up,hips-.034)
         arm.rotation=Vector3(.21+.3*step.y*swing+.019*sin(breath+side),0.,.089*side)
         if air:arm.rotation.x=.52+.12*side
         if tool==4 or (tool>0 and i==1):arm.rotation.x=1.04 if tool==4 else .77+reach*.67
@@ -88,4 +96,4 @@ func grip(lever:Node3D,tool:int,handles:Array[Vector3]=[])->void:
         var scale_y:=clampf(sqrt(maxf(.01,offset.length_squared()-.018))/.407,.6,1.42)
         var cuff:=Vector3(side*.06,-.407*scale_y,-.12)
         var turn:=Quaternion(cuff.normalized(),offset.normalized())
-        arm.basis=Basis(turn)*Basis.from_scale(Vector3(1.,scale_y,1.))
+        arm.basis=Basis(turn)*Basis.from_scale(Vector3(1.+.235*trained,scale_y,1.+.19*trained))

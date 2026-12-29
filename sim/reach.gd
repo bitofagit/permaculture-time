@@ -51,7 +51,7 @@ static func lane_distance(p:Vector2)->float:
     var a:=absf(p.y-28.) if p.x<0. and p.x> -111. else 999.
     if p.y>=-255. and p.y<29.:a=minf(a,absf(p.x-track(p.y)))
     if p.x>=-163. and p.x<=-3.:a=minf(a,absf(p.y+159.))
-    if p.x>39. and p.x<103.:a=minf(a,absf(p.y-east_lane(p.x)))
+    if p.x>39. and p.x<128.:a=minf(a,absf(p.y-east_lane(p.x)))
     if p.y> -86. and p.y< -63.:a=minf(a,absf(p.x-60.))
     if p.x< -100. and p.x> -112. and p.y>9. and p.y<29.:a=minf(a,absf(p.x+106.))
     if p.x< -73. and p.x> -111.:a=minf(a,absf(p.y-28.-3.*sin((p.x+73.)*.12)))
@@ -117,9 +117,9 @@ static func terrain(p:Vector2,edge:float,margin:float)->float:
     h=lerpf(HOUSE_Y-.055,h,smoothstep(0.,8.,pad))
     if z<=-40. and z>=-264.:
         var lateral:=absf(x-bank_x(z))
-        var bed:=water(z)-.44
-        var flat:=lerpf(bed,FIELD_Y-.085,smoothstep(width(z)-.9,width(z)+.7,lateral))
-        if z> -90.:flat=lerpf(bed,maxf(water(z)+.37,FIELD_Y-.085),smoothstep(width(z)-.6,width(z)+.56,lateral))
+        var bed:=water(z)-T.Bed.main(z)
+        var flat:=lerpf(bed,FIELD_Y-.085,smoothstep(width(z)*.47,width(z)+.37,lateral))
+        if z> -90.:flat=lerpf(bed,maxf(water(z)+.37,FIELD_Y-.085),smoothstep(width(z)*.53,width(z)+.38,lateral))
         h=lerpf(h,flat,(1.-smoothstep(width(z)+.65,width(z)+7.,lateral))*smoothstep(40.,45.,-z))
     if z< -248. and x<10.:
         h=lerpf(h,T.cut_bank(p-ORIGIN,h-DROP)+DROP,1.-smoothstep(6.,10.,x))
@@ -127,6 +127,8 @@ static func terrain(p:Vector2,edge:float,margin:float)->float:
     if ruin_pad<19.:h=lerpf(6.8,h,smoothstep(0.,19.,ruin_pad))
     # Blend along a wide irregular collar on the high side. Near the
     # Ings, slope towards the water instead of lifting the farm buildings.
+    if x>96.:h=Vale.Links.grade(p,h)
+    h=Vale.Road.grade(p,h)
     var feather:=lerpf(18.,53.+8.*sin(z*.06+x*.07),smoothstep(2.,48.,plain))
     if rim<feather:h=lerpf(T.deck(p-ORIGIN)+DROP,h,smoothstep(0.,feather,rim))
     if z< -249. and z> -278. and absf(x+161.)<17.:
@@ -137,10 +139,24 @@ static func terrain(p:Vector2,edge:float,margin:float)->float:
         h=lerpf(h,bed,(1.-smoothstep(4.,17.,side))*smoothstep(249.,254.,-z))
     if x> -110. and x< -70. and z< -243. and z>=-278.:
         var dist:=absf(z-T.arm_z(x+304.)+350.)
-        var bank_y:=lerpf(T.arm_y(x+304.)+DROP-.72,-2.,smoothstep(2.,4.5,dist))
+        var bank_y:=lerpf(T.arm_y(x+304.)+DROP-T.Bed.branch(x),-2.,smoothstep(1.,3.34,dist))
         var mix_y:=smoothstep(-110.,-103.,x)*(1.-smoothstep(-77.,-70.,x))
         h=lerpf(h,bank_y,mix_y*smoothstep(-278.,-272.,z)*(1.-smoothstep(-248.,-243.,z)))
     return h
+
+# Match the extents of the three meshes in estate_walk.gd. A deck
+# belongs to the road, even when there is a deep pool beneath it.
+static func waterline(p:Vector2)->float:
+    if p.x> -10. and p.x<23. and p.y<=-40. and p.y>=-263.:
+        if absf(p.y+64.)<=1.9 and absf(p.x-6.)<=6.:return -INF
+        if absf(p.x-bank_x(p.y))<width(p.y):return water(p.y)
+    if p.y> -274. and p.y< -251. and p.x>=-296. and p.x<=8.:
+        if absf(p.x+161.)<=1.9 or absf(p.x+81.)<3.72:return -INF
+        if absf(p.y-ORIGIN.y-T.arm_z(p.x+304.))<2.6:return T.arm_y(p.x+304.)+DROP
+    if p.x< -278. and p.x> -304.:
+        var q:=p-ORIGIN
+        if absf(q.y)>1.35 and absf(q.x-T.channel(q.y))<2.45:return T.water_y(q.y)+DROP
+    return -INF
 
 static func deck(p:Vector2,h:float)->float:
     if absf(p.x+161.)<=1.9 and absf(p.y+262.)<=6.:return -2.08
@@ -148,3 +164,11 @@ static func deck(p:Vector2,h:float)->float:
     if indoors(p):return HOUSE_Y
     if absf(p.y+64.)<=1.9 and absf(p.x-6.)<=6.:return -.96
     return h
+
+static func crossings()->Array[Vector2]:
+    # Same order as the survey marks on the three watercourses.
+    var list:Array[Vector2]=[]
+    for z:float in T.Bed.BECK:list.append(Vector2(bank_x(z),z))
+    for x:float in T.Bed.ARM:list.append(Vector2(x,T.arm_z(x+304.)-350.))
+    for z:float in T.Bed.LOW:list.append(Vector2(T.channel(z)-304.,z-350.))
+    return list

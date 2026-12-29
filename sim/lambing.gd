@@ -11,6 +11,8 @@ var joined:=-1
 func due()->int:
     return joined+TERM
 
+## Return whole days since the due date. A negative answer means there is no lamb yet.
+## Zero means the day of birth, so callers should ask whether age is below zero.
 func age(now:int)->int:
     if joined<0 or now<due():return -1
     return floori((now-due())/float(DAY))

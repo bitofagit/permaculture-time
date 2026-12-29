@@ -74,7 +74,7 @@ func _init(water:G.Field,i:int,card:G.Card,now:int,stage:int=0,garden:G=null,ind
         if first<=3:flower_help=garden.visits(near.flowers!="",3,now)
     phase_start=card.phase(initial_age)
     var site:=water.patch
-    var drain:=water.drainage[i]
+    var drain:=water.intake(i)
     var potential:=site.potential(i,drain,card)
     if garden:
         # A proposed compost application must not mutate the real bed.
@@ -133,6 +133,9 @@ func size_at(phase:float) -> float:
     var a:=floori(phase)
     return lerpf(sizes[a],sizes[mini(a+1,5)],phase-a)
 
+## Estimate the dates when a crop at this site could reach each of six stages. Start
+## from local conditions and try a plausible season. Live plants use develop() in
+## sim/garden.gd and can surprise the player.
 func project(water:G.Field,i:int,card:G.Card,potential:float,scenario:int) -> PackedInt32Array:
     var result:=PackedInt32Array()
     result.resize(6)
@@ -142,7 +145,7 @@ func project(water:G.Field,i:int,card:G.Card,potential:float,scenario:int) -> Pa
     var t:=origin
     var soil:=water.absorbed[i]
     var pool:=water.surface[i]
-    var drain:=water.drainage[i]
+    var drain:=water.intake(i)
     var rate:=minf(1.,potential*(1.+scenario*.107))*multiplier
     # Use current stores and calendar normals, never the future weather seed.
     # A colder, drier or windier start puts the late bound further out.
@@ -184,6 +187,7 @@ func project(water:G.Field,i:int,card:G.Card,potential:float,scenario:int) -> Pa
         var soak:=mini(pool+rain,drain*(144+scenario*12))
         var loss:=water.patch.evaporation(treatment,72*Climate.evaporation(temp,18.-scenario*5.,.5,.35))
         if shelter==1:loss=roundi(loss*.70)
+        loss+=water.patch.demand(i,loss)
         soil=clampi(soil+soak-loss,0,24000)
         pool=0
     # Extend with a seasonal envelope. Dry or frozen weeks in the

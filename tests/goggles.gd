@@ -14,15 +14,26 @@ func check(ok:bool,msg:String)->void:
 
 func _initialize()->void:run.call_deferred()
 
-func click()->void:
-    var ev:=InputEventMouseButton.new()
-    ev.button_index=MOUSE_BUTTON_LEFT
+func advance_lens()->void:
+    var start:=game.cam.optic
+    var click:=InputEventMouseButton.new()
+    click.button_index=MOUSE_BUTTON_LEFT
+    click.pressed=true
+    game._unhandled_input(click)
+    click.pressed=false
+    game._unhandled_input(click)
+    check(game.cam.optic==start,"analysis never changes lens")
+    var ev:=InputEventKey.new()
+    ev.keycode=KEY_SHIFT
     ev.pressed=true
     game._unhandled_input(ev)
     var optic:=game.cam.optic
-    ev.pressed=false
+    ev.echo=true
     game._unhandled_input(ev)
-    check(game.cam.optic==optic,"release changed lens")
+    ev.pressed=false
+    ev.echo=false
+    game._unhandled_input(ev)
+    check(game.cam.optic==optic,"hold or release changed lens")
 
 func run()->void:
     game=Game.new()
@@ -42,14 +53,14 @@ func run()->void:
         game.action(KEY_G)
         var order:=PackedInt32Array([c.DIAL.find(c.optic)+1])
         for i:int in 9:
-            click()
+            advance_lens()
             order.append(c.DIAL.find(c.optic)+1)
-        print("Clicks ",order)
-        check(order==PackedInt32Array([1,2,3,4,5,6,7,8,9,1]),"click in number order")
+        print("Shift ",order)
+        check(order==PackedInt32Array([1,2,3,4,5,6,7,8,9,1]),"Shift in number order")
         for i:int in 9:
             game.action((KEY_1+i) as Key)
             var next:=c.DIAL[(i+1)%9]
-            click()
+            advance_lens()
             check(c.optic==next,"after number "+str(i+1))
             game._unhandled_input(reverse)
             check(c.optic==c.DIAL[i],"reverse to "+str(i+1))
@@ -62,7 +73,7 @@ func run()->void:
         game.action(KEY_1)
         game._unhandled_input(reverse)
         check(c.macro and c.mag==2.,"reverse from 1 reaches 9")
-        click()
+        advance_lens()
         check(not c.macro and c.mag==1. and c.optic==c.Optic.DISTANCE,"leaving 9 restores distance")
         game.action(KEY_G)
     for first:bool in [true,false]:

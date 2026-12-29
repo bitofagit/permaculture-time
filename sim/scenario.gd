@@ -3,6 +3,9 @@ extends RefCounted
 ## preferences. Indices are stable on disk. Add new fields at the end and
 ## supply a migration before changing BOUNDS or the meaning of a value.
 enum { ANNUALS, PERENNIALS, TREES, FROST, WIND, PRICES, NEIGHBOURS, MARKET, SKILLS, TANK, SOLAR, LIGHTNING, WILDLIFE }
+# Read the same position across the tables. START is the first selection, BOUNDS is
+# the largest allowed index and LABELS supplies the question. For example Neighbours
+# starts at index 1, Local.
 const BOUNDS:Array[int]=[5,5,5,2,2,2,2,1,1,2,1,1,2]
 const RATES:Array[int]=[1,2,5,10,30,100]
 const START:Array[int]=[0,0,0,1,1,1,1,1,0,1,1,0,1]

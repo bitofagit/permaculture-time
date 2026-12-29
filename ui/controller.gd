@@ -50,6 +50,7 @@ func pad_connected(device:int,connected:bool)->void:
                 break
 
 func pad_release()->void:
+    if rides:rides.pad_brake=false
     if hud.drive:hud.drive.help=false
     if hud.visit:hud.visit.stop_scan()
     hud.scan_down=false
@@ -73,6 +74,10 @@ func pad_release()->void:
     pad_move=Vector2.ZERO
 
 func pad_reset()->void:
+    if glass_held:shoulder_glass(false)
+    glass_locked=false
+    glass_at=-1000
+    glass_closed=-1000
     pad_release()
     held_codes.clear()
     if hud.bindings.pending>=0:hud.bindings.cancel()
@@ -82,6 +87,8 @@ func pad_reset()->void:
     pad_selection=""
     last_panel=""
 
+## Read the stick as one two-dimensional direction. Ignore small movement around its
+## resting position so a little hardware drift cannot move the farmer.
 static func stick(x:float,y:float)->Vector2:
     var v:=Vector2(x,y)
     if v.length()<=DEAD:return Vector2.ZERO
@@ -95,6 +102,8 @@ func pad_menu()->bool:
     return hud.menu!="" or clock.confirm or cam.free_pointer or cam.hud_hold
 
 func panel_key()->String:
+    if hud.menu=="Sharing":return "sharing/"+str(state.common.mode)
+    if hud.menu=="Estate" and hud.estate_tab==8:return "thimble/"+str(hud.speaker)+"/"+str(state.lots.turns==3)+"/"+str(state.lots.pact)
     if hud.menu=="Estate":return "estate/"+str(hud.estate_tab)+"/"+str(hud.station)
     if hud.menu=="Holding" and hud.sky_site:return "sky_build"
     if hud.menu=="Holding":return "yard/"+str(hud.yard_tab)+"/"+str(hud.stock_kind)+"/"+str(state.holding.fields.pens.size())
@@ -130,8 +139,16 @@ func pad_page()->void:
     if not hud.pad_pointer:return
     hud.pointer=pad_cursor
     if not pad_menu():return
+    if hud.menu=="Sharing":
+        pad_focus(str(["natural","hand","off"][state.common.mode]) if state.trade.rules.neighbours() else "close")
+        return
     if hud.menu=="Estate":
-        pad_focus("estate_ride_0" if hud.estate_tab==6 else "estate_pin0" if hud.estate_tab==5 else "estate_tab"+str(hud.estate_tab))
+        if hud.estate_tab==8:
+            if hud.hits.has("estate_lot_key"):pad_focus("estate_lot_key")
+            elif hud.hits.has("estate_lot_box"):pad_focus("estate_lot_box")
+            else:pad_focus("estate_lot_exit")
+            return
+        pad_focus("estate_call_12" if hud.estate_tab==7 else "estate_ride_0" if hud.estate_tab==6 else "estate_pin0" if hud.estate_tab==5 else "estate_tab"+str(hud.estate_tab))
         return
     if hud.sky_site:
         pad_focus("pen_right")
@@ -335,18 +352,65 @@ func start_sprint()->void:
     cam.pad_sprint=true
     sprint_grace=.25 if stick(pad_axes[0],pad_axes[1]).is_zero_approx() else 0.
 
+# Walking and riding share the physical shoulder. Once the goggles
+# close, swallow the other half of that tap before accepting a new one.
+var glass_held:=false
+var glass_locked:=false
+var glass_at:=-1000
+var glass_closed:=-1000
+
+func shoulder_glass(down:bool)->void:
+    var now:=Time.get_ticks_msec()
+    if not down:
+        if glass_held and not glass_locked and cam.kind==Cam.Kind.LENS:
+            command("lens")
+        glass_held=false
+        return
+    if now-glass_closed<320:return
+    if cam.kind==Cam.Kind.LENS:
+        command("lens")
+        glass_closed=now
+        glass_at=-1000
+        glass_locked=false
+        glass_held=false
+        return
+    glass_held=true
+    glass_locked=now-glass_at<=360
+    glass_at=now
+    command("lens")
+    if glass_locked:hud.toast("Goggles stay on   ·   Tap the shoulder to lower")
+
 func pad_button(button:int,down:bool,tapped:bool=false)->void:
+    if button==JOY_BUTTON_DPAD_LEFT and down and hud.menu=="" and rides.grace>0. and state.trailer.lost and not clock.testing:
+        action(KEY_Z)
+        return
     if button==JOY_BUTTON_B and down:
         var consumed:=pending_wheel>=0 or pad_preview!=KEY_NONE
         pad_release()
         if not consumed:step_back()
         return
     if hud.menu in ["Riding","Chase"]:
+        if hud.menu=="Riding" and down and rides.id==Walk.Ings.QUAD and not rides.cup.running:
+            if rides.cargo:
+                match button:
+                    JOY_BUTTON_A,JOY_BUTTON_DPAD_UP:action(KEY_W)
+                    JOY_BUTTON_X,JOY_BUTTON_DPAD_DOWN:action(KEY_S)
+                    JOY_BUTTON_DPAD_LEFT:action(KEY_A)
+                    JOY_BUTTON_DPAD_RIGHT:action(KEY_D)
+                    JOY_BUTTON_START:action(KEY_Q)
+                return
+            if button==JOY_BUTTON_DPAD_DOWN:action(KEY_F);return
+            if button==JOY_BUTTON_DPAD_UP:action(KEY_C);return
+            if button==JOY_BUTTON_DPAD_LEFT:action(KEY_Z);return
+        if hud.menu=="Riding" and button==JOY_BUTTON_LEFT_SHOULDER:
+            rides.pad_brake=down and rides.id==Walk.Ings.QUAD
+            return
         if down:
             match button:
                 JOY_BUTTON_A:action(KEY_SPACE)
                 JOY_BUTTON_X:action(KEY_V)
                 JOY_BUTTON_Y:action(KEY_R)
+                JOY_BUTTON_RIGHT_SHOULDER:action(KEY_G)
                 JOY_BUTTON_START:action(KEY_Q)
         return
     if hud.menu=="District":
@@ -387,6 +451,29 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
     if hud.visit and down and button==JOY_BUTTON_BACK:
         if hud.visit.screen in [hud.visit.NOTES,hud.visit.CHART]:inspector_action("resume")
         return
+    if button==JOY_BUTTON_LEFT_SHOULDER and not down and glass_held:
+        shoulder_glass(false)
+        return
+    if hud.menu=="" and not clock.testing and not cam.overhead() and not hud.visit and not hud.growing and not pad_menu():
+        if button==JOY_BUTTON_LEFT_SHOULDER:
+            shoulder_glass(down)
+            return
+        if cam.kind==Cam.Kind.LENS:
+            if button in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
+                if down:cycle_lens(1 if button==JOY_BUTTON_DPAD_RIGHT else -1)
+                return
+            if button==side_button and glass_held:
+                if down:
+                    glass_held=false
+                    glass_locked=false
+                    command("plan")
+                return
+            if button==JOY_BUTTON_A and (hud.reader.key>=0 or not cam.climbing):
+                if down:analyse_plant()
+                return
+        if hud.bed_hand>=0 and button==JOY_BUTTON_A:
+            if down:place_nursery()
+            return
     if not tapped and pending_wheel>=0:
         if button==pending_wheel and not down:release_wheel()
         elif down and button in [JOY_BUTTON_B,JOY_BUTTON_START]:pad_release()
@@ -466,7 +553,7 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
                 var index:=hit.trim_prefix("slider").to_int()
                 hud.draft.values[index]=clampi(hud.draft.values[index]+int(direction.x),0,5)
             else:pad_neighbour(direction)
-        elif button in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER] and hud.menu in ["Plants","Almanac","Village"]:
+        elif button in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER] and hud.menu in ["Plants","Almanac","Village","Sharing"]:
             action(KEY_LEFT if button==JOY_BUTTON_LEFT_SHOULDER else KEY_RIGHT)
         elif hud.menu=="Plants" and button==top_button:action(KEY_ENTER)
         return
@@ -518,6 +605,8 @@ func trigger_pressure(slot:int)->float:
         elif code>=0 and held_codes.get(code,-1)==slot:return 1.
     return value
 
+## Translate a physical controller button into the action for the current context. A
+## menu and a walk may legitimately use the same button differently.
 func dispatch_code(code:int,down:bool)->void:
     # Remember the context on press. Releasing a button that opened a
     # menu must finish the old gesture, even across a layout change.
@@ -574,6 +663,9 @@ func end_visit()->void:
     pad_release()
     last_panel=""
 
+## Start here when tracing input from a device. Give the binding editor first chance
+## to capture a new control. super calls the inherited implementation in
+## ui/gestures.gd for events that still need it.
 func _unhandled_input(event:InputEvent)->void:
     if closing or away:return
     if courtship:
@@ -596,10 +688,25 @@ func _unhandled_input(event:InputEvent)->void:
         var slot:=hud.bindings.resolve(Bindings.KEYBOARD,code)
         if slot<0 and Bindings.KEYS.has(code) and code!=KEY_SHIFT:return
         if slot>=0 and code!=slot:
+            # Change a copy of the event so other listeners still see the original
+            # physical key. The rest of this game's input code can use familiar
+            # logical keys.
             var mapped:=original.duplicate() as InputEventKey
             mapped.keycode=slot as Key
             mapped.physical_keycode=slot as Key
             event=mapped
+    # Use the translated logical shortcut even while riding. Map clicks
+    # must not plant seeds, change the lens or work the handbrake.
+    if survey_map.visible:
+        survey_map.consume(event)
+        if survey_map.closed:close_survey_map()
+        return
+    if event is InputEventKey and (event as InputEventKey).keycode==KEY_M and can_map():
+        var toggle:=event as InputEventKey
+        if toggle.pressed and not toggle.echo:
+            hud.pad_active=false
+            open_survey_map()
+        return
     if event is InputEventJoypadButton or event is InputEventJoypadMotion:
         if checking:return
         if pad_id>=0 and event.device!=pad_id:
@@ -679,6 +786,8 @@ func wheel_frame(dt:float,right:Vector2)->bool:
     elif right.length()>.46:hud.sector=posmod(roundi((right.angle()+PI*.5)*count/TAU),count)
     return true
 
+## The held direction chooses a wheel. Letting go commits the highlighted choice. Keep
+## a neutral stick as a way to back out.
 func release_wheel()->void:
     var key:=pending_wheel
     pending_wheel=-1
@@ -712,3 +821,92 @@ func release_wheel()->void:
             var commands:Array[Key]=[KEY_F9,KEY_P,KEY_F1,KEY_T,KEY_F4,KEY_F3,KEY_B,KEY_6]
             action(commands[choice])
     hud.hits.clear()
+
+# The sheet floats above the current activity. The journal, camera mode,
+# vehicle and time pin remain exactly where they were when M was pressed.
+func can_map(from_button:bool=false)->bool:
+    # Inspector plays inside the title flow with welcome still set.
+    if hud.visit:return hud.surveying()
+    if clock.confirm or hud.growing or hud.table or hud.dial>=0 or courtship or hud.welcome:return false
+    if hud.menu in hud.PAGES:
+        # The audio settings tab retains its keyboard mute shortcut.
+        return from_button or hud.menu!="Settings"
+    return hud.menu in ["","Riding","Chase","Valley","District","Estate"]
+
+func action(key:Key)->void:
+    if survey_map.visible:
+        survey_map.press_key(key)
+        if survey_map.closed:close_survey_map()
+        return
+    if key==KEY_M and can_map():
+        open_survey_map()
+        return
+    super.action(key)
+
+func command(id:String)->void:
+    if id=="survey_map":
+        if can_map(true) and not survey_map.visible:open_survey_map()
+        return
+    super.command(id)
+
+func open_survey_map()->void:
+    var p:=state.player
+    var facing:=cam.forward()
+    var mode:="Walking"
+    var who:="Player"
+    var id:="Mossbeck"
+    if hud.visit:
+        hud.visit.stop_scan()
+        p=hud.visit.feet
+        facing=Vector2.UP.rotated(-hud.visit.yaw)
+        mode="Inspector"
+        id="case/"+str(hud.visit.assignment)
+    elif hud.menu=="Valley" and hud.ramble:
+        p=hud.ramble.pos+V.Reach.ORIGIN
+        facing=Vector2.UP.rotated(-hud.ramble.yaw)
+        mode="Valley"
+    elif hud.menu=="District" and hud.trip:
+        p=hud.trip.point+V.Reach.FIELDS
+        facing=Vector2.UP.rotated(-hud.trip.yaw)
+        mode="Fields"
+    elif hud.menu=="Chase" and kennel.track:
+        p=kennel.track.at_lane(kennel.track.metres,kennel.track.side)
+        facing=kennel.view_dir
+        mode="Rat run"
+        who="Pip"
+    elif hud.menu=="Riding":
+        if rides.bus.riding:
+            p=rides.bus.route.at(rides.bus.along)
+            mode="Bus"
+        elif rides.id>=0:mode=Walk.Ings.NAMES[rides.id]
+        else:mode="On the links"
+        var gaze:=-rides.eye.global_basis.z
+        facing=Vector2(gaze.x,gaze.z).normalized()
+    elif clock.testing:mode="Time preview"
+    elif cam.overhead():mode="Overhead"
+    elif cam.kind==Cam.Kind.LENS:mode="Goggles"
+    hud.scan_down=false
+    dragging=""
+    cam.hud_hold=false
+    if glass_held:
+        glass_held=false
+        glass_locked=true
+    pad_release()
+    held_codes.clear()
+    pad_axes.fill(0.)
+    pad_move=Vector2.ZERO
+    survey_map.capture(state,estate,grove,hud.visit)
+    survey_map.start(p,facing,mode,id,who,hud.pad_active)
+    last_play_usec=0
+    release_pointer()
+    sync_pointer()
+
+func close_survey_map()->void:
+    survey_map.cancel_drag()
+    survey_map.hide()
+    last_play_usec=0
+    hud.pad_active=survey_map.pad_active
+    hud.pointer=Vector2(-300,-300)
+    last_panel=""
+    hud.queue_redraw()
+    sync_pointer()

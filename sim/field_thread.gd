@@ -40,6 +40,9 @@ func balance(changed:bool)->Vector3i:
         values.z+=change.y
     return values
 
+## Inspector Gardener's stock-and-flow lesson. Start with x, add what came in (y),
+## then subtract what left (z). For example, 5 + 3 − 2 leaves 6. Switching changed on
+## tests the proposed remedy.
 func after(changed:bool)->int:
     var b:=balance(changed)
     return b.x+b.y-b.z
