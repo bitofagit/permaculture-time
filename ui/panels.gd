@@ -23,6 +23,7 @@ var ultra:=false
 var muted:=false
 const RAIN_LEVELS:Array[String]=["Soft","Faint","Off"]
 var rain_level:=0
+var mix_percent:Dictionary[String,int]={"music":100,"birds":100,"water":100,"effects":100,"rain":100,"steps":100}
 var step_level:=0
 var mix_levels:Dictionary[String,int]={"music":4,"birds":4,"water":4,"effects":4}
 var analogue:=true
@@ -145,8 +146,17 @@ func modal() -> void:
     choice("almanac",o+Vector2(514,25),"Journal   J",164)
     var dev:=state.mode==W.Mode.DEV
     button("dev",Rect2(o+Vector2(702,24),Vector2(216,45)),"Trial in progress" if clock.testing else ("Dev mode   ·   On" if dev else "Dev mode   ·   Off"),dev and not clock.testing,clock.testing)
+    draw_line(o+Vector2(30,82),o+Vector2(918,82),HAIRLINE,1.)
+    # Keep the same hit rectangles as the toolbar. A single leading rule
+    # identifies the current page without competing with Resume.
     for i:int in PAGES.size():
-        choice("page"+str(i),o+Vector2(30,99+i*57),PAGES[i],196.,menu==PAGES[i])
+        var tab:=Rect2(o+Vector2(30,99+i*57),Vector2(196,42))
+        var current:=menu==PAGES[i]
+        hits["page"+str(i)]=tab
+        if current or tab.has_point(pointer):
+            panel(tab,Color("2f5244") if current else Color("254237"),6)
+        if current:draw_rect(Rect2(tab.position+Vector2(0,7),Vector2(3,28)),SAGE)
+        txt(tab.position+Vector2(17,27),PAGES[i],18,SNOW if current or tab.has_point(pointer) else PALE,bold)
     if not clock.testing and not resting:choice("walk_out",o+Vector2(30,487),"Valley   ·   F4",196)
     choice("close",o+Vector2(30,537),"Resume   Esc",196,true)
     button("farms",Rect2(o+Vector2(282,530),Vector2(302,42)),"Return to present to save" if clock.testing else ("Wake to save" if resting else "Save & load   ·   F5"),false,clock.testing or resting)
@@ -155,7 +165,7 @@ func modal() -> void:
     else:
         choice("title",o+Vector2(601,530),"Save & title",149)
         choice("quit",o+Vector2(761,530),"Save & quit",157)
-    draw_line(o+Vector2(248,92),o+Vector2(248,576),EDGE,1.)
+    draw_line(o+Vector2(248,99),o+Vector2(248,576),HAIRLINE,1.)
     var a:=o+Vector2(282,131)
     var b:=a+Vector2(0,54)
     if pad_active and menu in ["Walk","Survey","Equipment","Time"]:
@@ -208,17 +218,40 @@ func modal() -> void:
             if state.mode!=W.Mode.FARM:choice("storm",b+Vector2(0,292),"Test shower")
         "Settings":
             txt(a,"Settings",33,SNOW,display)
-            choice("clock",b,"Clock    ·    "+("Analogue" if analogue else "Digital"),300.)
-            choice("quality",b+Vector2(0,52),"Graphics    ·    "+("Ultra" if ultra else ("Full" if high else "Light")),300.)
-            choice("sound",b+Vector2(0,104),"Unmute all   ·   M" if muted else "Mute all   ·   M",300.)
-            choice("screen",b+Vector2(0,156),"Toggle full screen",300.)
-            choice("gain",b+Vector2(316,0),"Mouse look   ·   "+FEEL[gain],292.)
-            choice("invert",b+Vector2(316,52),"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),292.)
-            choice("zoom_gain",b+Vector2(316,104),"Zoom speed   ·   "+FEEL[zoom_gain],292.)
-            choice("rain_mix",b+Vector2(316,156),"Rain   ·   "+RAIN_LEVELS[rain_level],292.)
-            choice("step_mix",b+Vector2(316,208),"Footsteps   ·   "+Soundscape.STEP_NAMES[step_level],292.)
-            choice("sound_mix",b+Vector2(0,208),"Sound mix   ›",300.,true)
+            settings_rows(b-Vector2(0,10),630.,46.,true)
             pad_settings(b+Vector2(0,269),605.)
+
+# One settings grid at two widths. Values line up, controls stay in the
+# same order whether the user enters from the title or a paused walk.
+func settings_rows(o:Vector2,width:float,dy:float,compact:bool)->void:
+    var gap:=22. if compact else 36.
+    var span:=(width-gap)*.5
+    var keys:=["quality","screen","digital" if not compact else "clock","gain","zoom_gain","sound_mix","sound","rain_mix","step_mix","invert"]
+    var labels:=["Graphics","Full screen","Clock","Mouse look","Zoom speed","Sound mix","Master sound","Rain","Footsteps","Scrolling"]
+    var levels:=["Ultra" if ultra else ("Full" if high else "Light"),
+        "On" if get_window().mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN] else "Off",
+        "Analogue" if analogue else "Digital", FEEL[gain],FEEL[zoom_gain],"Adjust   ›","Muted" if muted else "On",
+        str(mix_percent["rain"])+"%" if mix_percent["rain"] else "Off",str(mix_percent["steps"])+"%" if mix_percent["steps"] else "Off",
+        "Reversed" if invert_scroll else "Standard"]
+    # Display on the left, pointer settings on the right, audio below.
+    var order:=[0,1,2,5,6,3,4,9,7,8]
+    var px:=16 if compact else 19
+    var heading:=13 if compact else 14
+    var offset:=32. if compact else 39.
+    txt(o+Vector2(1,-10),"DISPLAY",heading,BRASS,caps)
+    txt(o+Vector2(span+gap+1.,-10),"CONTROLS",heading,BRASS,caps)
+    txt(o+Vector2(1,dy*3+offset-10.),"AUDIO",heading,BRASS,caps)
+    for j:int in order.size():
+        var i:int=order[j]
+        var p:=o+Vector2((span+gap) if j>=5 else 0.,dy*(j%5)+(offset if j%5>=3 else 0.))
+        var r:=Rect2(p,Vector2(span,dy-7.))
+        var over:=r.has_point(pointer)
+        hits[keys[i]]=r
+        var tint:=Color("28463b") if over else (Color("244339") if i==5 else Color("1b322c"))
+        panel(r,tint,6,BRASS if over else Color("36534a"))
+        var at:=p+Vector2(14,r.size.y*.5+px*.35)
+        txt(at,str(labels[i]),px,SNOW,bold)
+        txt(at,str(levels[i]),px,BRASS if i==5 else MINT,ui,HORIZONTAL_ALIGNMENT_RIGHT,span-28.)
 
 func grade_slope(p:Vector2) -> float:
     var g:=state.water.grade
@@ -544,9 +577,9 @@ func pad_overlay()->void:
     var hit:=clicked(pointer)
     if hits.has(hit):
         var r:=hits[hit].grow(3.)
-        panel(r.grow(1.),Color.TRANSPARENT,7,ETCH)
+        panel(r.grow(1.),Color.TRANSPARENT,8,INK)
         panel(r,Color.TRANSPARENT,7,AMBER)
-        panel(r.grow(-1.),Color.TRANSPARENT,7,BRASS)
+        panel(r.grow(-1.),Color.TRANSPARENT,6,AMBER)
     if hits.has(hit) and hit not in ["line","specimen","time_badge"] and not hit.begins_with("slider"):return
     draw_circle(pointer,10.,Color("1b201caa"),true,-1,true)
     draw_arc(pointer,9.,0.,TAU,32,AMBER,2.,true)

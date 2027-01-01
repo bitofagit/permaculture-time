@@ -75,22 +75,14 @@ func home_view() -> void:
     draw_texture_rect(swash,Rect2(0,0,948,size.y),false)
     var o:=Vector2(80.,size.y*.5-382.)
     var lid:=Rect2(o-Vector2(42,32),Vector2(528,698))
-    casing(lid,11)
-    inlay(o+Vector2(222,180),209.)
-    inlay(o+Vector2(222,234),209.)
-    draw_line(o+Vector2(8,556),o+Vector2(437,556),GILT,1.3,true)
-    for j:int in 2:
-        var x:=o.x-42+528*j
-        for k:int in 2:
-            var y:=o.y+122+365*k
-            panel(Rect2(x-6,y-25,12,50),BRONZE,3,AMBER)
-            for h:int in 6:draw_line(Vector2(x-5,y-19+h*7),Vector2(x+5,y-19+h*7),ETCH,1.5,true)
-    draw_texture_rect(preload("res://art/crest.svg"),Rect2(o+Vector2(-2,4),Vector2(58,58)),false)
-    txt(o+Vector2(73,39),"PERMACULTURE FOR SURVIVAL",15,BRASS,caps)
-    centre(o+Vector2(222,109),"Permaculture",58,SNOW,display)
-    centre(o+Vector2(222,168),"Time",69,BRASS,display)
+    casing(lid,10)
+    draw_texture_rect(preload("res://art/crest.svg"),Rect2(o+Vector2(0,5),Vector2(46,46)),false)
+    txt(o+Vector2(63,34),"MOSSBECK    /    THE PENNINES",14,BRASS,caps)
+    txt(o+Vector2(0,110),"Permaculture",56,SNOW,display)
+    txt(o+Vector2(0,169),"Time",61,MINT,display)
+    draw_line(o+Vector2(2,185),o+Vector2(442,185),EDGE,1.)
     var resume:=files.latest!=""
-    var sub:="Mossbeck Farm    ·    The Yorkshire Pennines"
+    var sub:="Choose a story or start a new farm"
     if resume:sub=str(files.rows[files.latest].label)
     txt(o+Vector2(3,211),sub,18,PALE)
     for i:int in 5:
@@ -106,7 +98,7 @@ func home_view() -> void:
         if enabled:hits[key]=r
         enamel(r,bright,over,not enabled)
         var col:=INK if bright else (SNOW if enabled else MUTED)
-        txt(r.position+Vector2(24,36),label,25,col,display)
+        txt(r.position+Vector2(24,36),label,21,col,bold)
         # First edit in CONTRIBUTING.md. Keep the invitation short so it fits between
         # Stories and the arrow.
         if i==1:txt(r.position+Vector2(200,34),"Choose a tale",17,col)
@@ -153,56 +145,78 @@ func modes_view() -> void:
     if mode_index==8:label="Fly to "+course.cards[course.selected].place
     choice("enter_mode",p+Vector2(0,344),label+"   →",367,true)
 
-## Each row takes its action from keys and its caption from labels at the same index.
-## When adding a setting, change both lists and follow command() in controls.gd.
 func settings_view() -> void:
-    var o:=sheet("Settings","MOSSBECK    /    DISPLAY, SOUND AND CONTROLS")
-    var keys:Array[String]=["quality","sound","rain_mix","screen","gain","zoom_gain","invert","digital"]
-    var labels:Array[String]=["Graphics   ·   "+("Ultra" if ultra else ("Full" if high else "Light")),"Unmute all   ·   M" if muted else "Mute all   ·   M","Rain   ·   "+RAIN_LEVELS[rain_level],"Toggle full screen","Mouse look   ·   "+FEEL[gain],"Zoom   ·   "+FEEL[zoom_gain],"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),"Clock   ·   "+("Analogue" if analogue else "Digital")]
-    for i:int in keys.size():
-        button(keys[i],Rect2(o+Vector2(43+493*floori(i/4.),181+70*(i%4)),Vector2(473,57)),labels[i],false,false,21)
-    button("step_mix",Rect2(o+Vector2(43,461),Vector2(473,57)),"Footsteps   ·   "+Soundscape.STEP_NAMES[step_level],false,false,21)
-    button("sound_mix",Rect2(o+Vector2(536,461),Vector2(473,57)),"Sound mix   ›",true,false,21)
+    var o:=sheet("Settings","PERMACULTURE TIME")
+    settings_rows(o+Vector2(43,188),968.,59.,false)
+    draw_line(o+Vector2(43,533),o+Vector2(1010,533),EDGE,1.)
     pad_settings(o+Vector2(43,549),963.)
 
-# Both Settings pages open this sheet. A level is a direct choice, so
-# turning the music off never requires cycling through louder settings.
-const MIX_ROWS:Array[String]=["music","birds","water","effects","rain","steps"]
-const MIX_LABELS:Array[String]=["Music","Birdsong","Running water","Sound effects","Rain","Footsteps"]
-const MIX_HINTS:Array[String]=["Parlour, seasons and time pin","Larks and wingbeats","Streams and the beck","Tools, animals and actions","Showers and downpours","Walking and running"]
-const MIX_GAINS:Array[String]=["Off","25%","50%","75%","100%"]
+# The title and pause screens share one mixer. Hit rectangles run from
+# silence to full level, so changing the viewport does not change the gain.
+const MIX_ROWS:Array[String]=["music","birds","water","rain","effects","steps"]
+const MIX_LABELS:Array[String]=["Music","Birdsong","Running water","Rain","Sound effects","Footsteps"]
 var sound_parent:=""
+var mix_index:=0
+var mix_drag:=-1
+
+func channel_icon(p:Vector2,on:bool,tint:Color)->void:
+    var cone:=PackedVector2Array([Vector2(-12,-4),Vector2(-7,-4),Vector2(-1,-9),
+        Vector2(-1,9),Vector2(-7,4),Vector2(-12,4)])
+    draw_colored_polygon(Transform2D(0.,p)*cone,tint)
+    if on:
+        for radius:float in [6.,10.]:
+            draw_arc(p,radius,-.82,.82,18,tint,1.9,true)
+    else:
+        draw_line(p+Vector2(4,-4),p+Vector2(12,4),tint,2.,true)
+        draw_line(p+Vector2(4,4),p+Vector2(12,-4),tint,2.,true)
 
 func sound_view()->void:
     blocks.append(Rect2(Vector2.ZERO,size))
-    draw_rect(Rect2(Vector2.ZERO,size),Color("061819a1"))
-    var o:=sheet("Sound mix","MOSSBECK    /    SETTINGS")
-    button("sound",Rect2(o+Vector2(620,39),Vector2(206,43)),"Unmute all   ·   M" if muted else "Mute all   ·   M",muted)
-    var status:="You can turn music off and keep the sounds of the farm."
-    if muted:status="All sound is muted. Unmute to hear your mix."
-    elif mix_levels["music"]==0:status="Music is off. The farm keeps its own sounds."
-    txt(o+Vector2(367,115),status,19,BRASS if muted else MINT)
+    draw_rect(Rect2(Vector2.ZERO,size),Color("06100fc2"))
+    var o:=size*.5-Vector2(500,324)
+    plate(Rect2(o,Vector2(1000,648)),12)
+    txt(o+Vector2(42,43),"SETTINGS    /    AUDIO",14,BRASS,caps)
+    txt(o+Vector2(40,96),"Sound mix",43,SNOW,display)
+    button("sound",Rect2(o+Vector2(618,47),Vector2(178,44)),"Unmute all   M" if muted else "Mute all   M",muted)
+    button("front_back",Rect2(o+Vector2(810,47),Vector2(148,44)),"Done   Esc",true)
+    draw_line(o+Vector2(42,120),o+Vector2(958,120),EDGE,1.)
+    txt(o+Vector2(42,154),"MUSIC & AMBIENCE",14,BRASS,caps)
+    if muted:txt(o+Vector2(432,154),"All sound muted",17,BRASS,bold,HORIZONTAL_ALIGNMENT_RIGHT,526.)
+    txt(o+Vector2(42,426),"ACTIONS",14,BRASS,caps)
     for i:int in MIX_ROWS.size():
         var group:=MIX_ROWS[i]
-        var p:=o+Vector2(44,163+69*i)
-        var fine:=i<4
-        var setting:=mix_levels[group] if fine else (rain_level if group=="rain" else step_level)
-        var on:=setting>0 if fine else setting!=2
-        var count:=5 if fine else 3
-        draw_circle(p+Vector2(10,27),6.,MINT if on and not muted else MUTED,false,2.,true)
-        if on and not muted:draw_circle(p+Vector2(10,27),3.,MINT,true,-1.,true)
-        txt(p+Vector2(33,23),MIX_LABELS[i],22,SNOW,bold)
-        txt(p+Vector2(33,47),MIX_HINTS[i],16,DIM)
-        var step:=620./count
-        for j:int in count:
-            var n:=j if fine else 2-j
-            var label:=MIX_GAINS[n] if fine else RAIN_LEVELS[n]
-            var box:=Rect2(p+Vector2(353+step*j,4),Vector2(step-8.,46))
-            button("listen_"+group+"_"+str(n),box,label,setting==n)
-        if i<5:draw_line(p+Vector2(0,61),p+Vector2(966,61),Color("63827666"),1.)
-    draw_line(o+Vector2(43,578),o+Vector2(1011,578),EDGE,1.)
-    txt(o+Vector2(44,624),"Saved on this Mac" if OS.get_name()=="macOS" else "Saved on this device",18,PALE)
-    button("mix_defaults",Rect2(o+Vector2(784,594),Vector2(226,44)),"Restore mix defaults")
+        var n:=mix_percent[group]
+        var y:=o.y+193.+i*57.+(45. if i>=4 else 0.)
+        var left:=o.x+316.
+        var right:=o.x+854.
+        var track:=Rect2(left,y-20.,right-left,40.)
+        var label:=Rect2(o.x+39.,y-21.,249.,42.)
+        var hot:=track.has_point(pointer) or mix_drag==i
+        var active:=mix_index==i or hot
+        hits["mix_"+group]=track
+        hits["quiet_"+group]=label
+        if active or label.has_point(pointer):
+            panel(Rect2(o.x+26.,y-25.,948.,50.),Color("223c34"),6)
+        if mix_index==i:
+            draw_line(Vector2(o.x+26.,y-14.),Vector2(o.x+26.,y+14.),BRASS,2.5,true)
+        var colour:=MINT if n>0 and not muted else MUTED
+        channel_icon(Vector2(o.x+58.,y),n>0,BRASS if label.has_point(pointer) else colour)
+        txt(Vector2(o.x+90.,y+7.),MIX_LABELS[i],20,SNOW if n>0 else DIM,bold)
+        var tip:=lerpf(left,right,n*.01)
+        var fill:=BRASS if hot else colour
+        var rail:=Color("50675f")
+        draw_line(Vector2(left,y),Vector2(right,y),rail,5.,true)
+        draw_circle(Vector2(right,y),2.5,rail,true,-1,true)
+        if n>0:draw_line(Vector2(left,y),Vector2(tip,y),fill,5.,true)
+        draw_circle(Vector2(tip,y),12. if hot else 10.,NIGHT,true,-1,true)
+        draw_circle(Vector2(tip,y),9. if hot else 7.,SNOW if active else colour,true,-1,true)
+        txt(Vector2(o.x+870.,y+7.),str(n)+"%" if n else "Off",19,SNOW if n else BRASS,bold,HORIZONTAL_ALIGNMENT_RIGHT,84.)
+    draw_line(o+Vector2(42,393),o+Vector2(958,393),EDGE,1.)
+    draw_line(o+Vector2(42,565),o+Vector2(958,565),EDGE,1.)
+    var hint:="Drag to adjust   ·   Click a speaker to mute   ·   Arrow keys fine-tune"
+    if pad_active:hint="Up / down   Channel       Left / right   Level       "+accept_label()+"   Mute channel"
+    txt(o+Vector2(42,612),hint,16,DIM)
+    button("mix_defaults",Rect2(o+Vector2(773,583),Vector2(186,42)),"Restore defaults",false,false,17)
 
 func adjust_slider(id:int,x:float) -> void:
     var fraction:=clampf((x-(size.x*.5-445.))/352.,0.,1.)

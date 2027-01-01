@@ -9,6 +9,7 @@ var away:=false
 var activation_frame:=-1
 
 func leave_window() -> void:
+    end_mix_drag()
     if hud.drive:
         hud.drive.help=false
         hud.drive.aim=Vector2.INF
@@ -256,6 +257,31 @@ func _unhandled_input(event:InputEvent) -> void:
             else:action(key.keycode)
             sync_pointer()
         return
+    if hud.menu=="Sound":
+        if event is InputEventMouseMotion:
+            hud.pointer=(event as InputEventMouseMotion).position
+            if hud.mix_drag>=0:move_mix(hud.pointer.x)
+            hud.queue_redraw()
+            return
+        if event is InputEventMouseButton:
+            var mouse:=event as InputEventMouseButton
+            if mouse.button_index!=MOUSE_BUTTON_LEFT:return
+            if Engine.get_process_frames()<=activation_frame:
+                if not mouse.pressed:activation_frame=-1
+                return
+            hud.pointer=mouse.position
+            if not mouse.pressed:
+                if hud.mix_drag>=0:
+                    move_mix(mouse.position.x)
+                    end_mix_drag()
+                return
+            var hit:=hud.clicked(mouse.position)
+            var i:=hud.MIX_ROWS.find(hit.trim_prefix("mix_"))
+            if i>=0 and hit.begins_with("mix_"):
+                hud.mix_drag=i
+                move_mix(mouse.position.x)
+            elif hit!="" and hit!="block":command(hit)
+            return
     if hud.menu=="Start" and hud.slider>=0:
         if event is InputEventMouseButton and not (event as InputEventMouseButton).pressed:hud.slider=-1
         elif event is InputEventMouseMotion and hud.front=="custom":

@@ -6,13 +6,16 @@ class_name FieldInk
 extends Control
 const Pencil:=preload("res://ui/graphite.gd")
 var sketches:=Pencil.new()
-const INK:=Color("222f2b")
-const NIGHT:=Color("15221ff4")
-const SNOW:=Color("ffefd1")
-const BRASS:=Color("f3cb83")
-const BRONZE:=Color("a86a37")
-const MINT:=Color("badaae")
-const PALE:=Color("e9e0c8")
+const INK:=Color("152721")
+const NIGHT:=Color("10221ef7")
+const SNOW:=Color("f5f2e8")
+const BRASS:=Color("dfbd83")
+const BRONZE:=Color("987048")
+const MINT:=Color("bcdbc9")
+const PALE:=Color("d8e0d7")
+const SAGE:=Color("bdd7bd")
+const PINE:=Color("132823fc")
+const HAIRLINE:=Color("425b51")
 var display:=FontVariation.new()
 var ui:=FontVariation.new()
 var bold:=FontVariation.new()
@@ -27,13 +30,15 @@ func _ready() -> void:
     mouse_filter=Control.MOUSE_FILTER_IGNORE
     var weight:=TextServerManager.get_primary_interface().name_to_tag("wght")
     display.base_font=preload("res://art/Fraunces.ttf")
-    display.variation_opentype={weight:590.}
+    display.variation_opentype={weight:535.}
     for f:FontVariation in [ui,bold,caps]:
         f.base_font=preload("res://art/DMSans.ttf")
-        f.variation_opentype={weight:520. if f==ui else 730.}
-    caps.spacing_glyph=2
+        f.variation_opentype={weight:500. if f==ui else 650.}
+    caps.spacing_glyph=1
 
 func panel(r:Rect2,tone:Color=NIGHT,rad:int=16,edge:Color=Color.TRANSPARENT) -> void:
+    # Flatten broad cards and banners while keeping small icons and gauges round.
+    if r.size.x>=120. and r.size.y>=24.:rad=mini(rad,9)
     var key:=tone.to_html()+str(rad)+edge.to_html()
     if not styles.has(key):
         var style:=StyleBoxFlat.new()
@@ -53,54 +58,54 @@ func txt(p:Vector2,msg:String,px:int=20,tone:Color=SNOW,font:Font=ui,align:Horiz
 func centre(p:Vector2,msg:String,px:int,tone:Color=SNOW,font:Font=bold) -> void:
     txt(p-Vector2(250,0),msg,px,tone,font,HORIZONTAL_ALIGNMENT_CENTER,500)
 
-const GILT:=Color("c79452")
-const AMBER:=Color("ffdca0")
-const ETCH:=Color("563820")
-const WINE:=Color("76392a")
-const LINEN:=Color("f4e5bf")
+const GILT:=Color("aa885a")
+const AMBER:=Color("f0d299")
+const ETCH:=Color("514332")
+const WINE:=Color("833e35")
+const LINEN:=Color("efe9d8")
 
 func pinhead(p:Vector2,r:float=3.)->void:
-    draw_circle(p+Vector2(0,1),r+1.,Color("130e09ac"),true,-1,true)
-    draw_circle(p,r,GILT,true,-1,true)
-    draw_arc(p,r,-PI,0.,11,AMBER,1.,true)
-    draw_line(p+Vector2(-r*.71,r*.38),p+Vector2(r*.71,-r*.38),ETCH,1.1,true)
+    draw_circle(p,r,INK,true,-1,true)
+    draw_circle(p,r*.55,BRASS,true,-1,true)
 
-func casing(r:Rect2,rad:int=10)->void:
-    panel(r.grow(3),Color("20140fb0"),rad+3,Color("6b462d"))
-    panel(r,Color("172a24fb"),rad,GILT)
-    panel(r.grow(-4),Color.TRANSPARENT,maxi(2,rad-4),Color("a9774077"))
-    if r.size.x>410 and r.size.y>210:
-        for corner:Vector2 in [r.position+Vector2(15,15),r.end-Vector2(15,15),r.position+Vector2(r.size.x-15,15),r.position+Vector2(15,r.size.y-15)]:
-            pinhead(corner,3.4)
+func casing(r:Rect2,rad:int=9)->void:
+    var radius:=mini(rad,9)
+    panel(Rect2(r.position+Vector2.DOWN*2.,r.size),Color("07161038"),radius)
+    panel(r,PINE,radius,HAIRLINE)
 
 func inlay(p:Vector2,r:float)->void:
-    for side:float in [-1.,1.]:
-        var dir:=Vector2.RIGHT*side
-        draw_line(p+dir*13.,p+dir*r,GILT,1.3,true)
-        draw_line(p+dir*24.+Vector2.DOWN*3.,p+dir*(r-12.)+Vector2.DOWN*3.,GILT,1.,true)
-        draw_circle(p+dir*(r+4.),1.9,AMBER,true,-1,true)
-    draw_colored_polygon(PackedVector2Array([p+Vector2(-10,0),p+Vector2(0,-4),p+Vector2(10,0),p+Vector2(0,4)]),BRASS)
-    draw_circle(p,2.,WINE,true,-1,true)
+    draw_line(p-Vector2.RIGHT*r,p+Vector2.RIGHT*r,HAIRLINE,1.,true)
 
+# Keep a clear distinction between the selected option (light fill) and
+# pointer focus (strong edge). The label uses INK on a selected option.
 func enamel(r:Rect2,hot:bool,hover:bool,locked:bool)->void:
-    var face:=LINEN if hot else (Color("804332") if hover else (Color("182622") if locked else Color("2c443b")))
-    panel(r,face,6,AMBER if hover or hot else Color("655039") if locked else Color("ac8351"))
-    var p:=r.position+Vector2(6,2)
-    draw_line(p,p+Vector2(r.size.x-12.,0.),Color("ffffef80") if hot else Color("f5ddad36"),1.,true)
-    p.y=r.end.y-2.
-    draw_line(p,p+Vector2(r.size.x-12.,0.),Color("321c0c88"),1.6,true)
+    var face:=Color("28443a")
+    var edge:=Color("526d60")
+    if hot:
+        face=SAGE
+        edge=SAGE
+        if hover:
+            face=Color("d5e8d5")
+            edge=SNOW
+        elif locked:
+            face=Color("96ab9d")
+            edge=face
+    elif locked:
+        face=Color("182c26")
+        edge=Color("31483f")
+    elif hover:
+        face=Color("365c4d")
+        edge=MINT
+    panel(r,face,6,edge)
 
 func roundel(p:Vector2,r:float) -> void:
-    draw_circle(p+Vector2.DOWN*3,r+5,Color("1b110ec7"),true,-1,true)
-    draw_circle(p,r+3.,ETCH,true,-1,true)
-    draw_circle(p,r+1,BRONZE,true,-1,true)
-    draw_arc(p,r,-PI*.9,.16,72,AMBER,2.7,true)
-    draw_circle(p,r-3.,GILT,true,-1,true)
-    draw_circle(p,r-5,LINEN,true,-1,true)
-    draw_arc(p,r-6.,0.,TAU,84,ETCH,1.,true)
+    draw_circle(p,r+2.,PINE,true,-1,true)
+    draw_circle(p,r,LINEN,true,-1,true)
+    draw_arc(p,r,0.,TAU,84,GILT,1.,true)
     for i:int in 48:
         var d:=Vector2.from_angle(i*TAU/48.)
-        draw_line(p+d*(r-7.),p+d*(r-(10. if i%4 else 13.)),ETCH,1. if i%4 else 1.45,true)
+        var hour:=i%4==0
+        draw_line(p+d*(r-4.),p+d*(r-(11. if hour else 7.)),INK if hour else Color("837f6f"),1.7 if hour else 1.,true)
 
 func drop(p:Vector2,r:float,tone:Color) -> void:
     var vertices:=PackedVector2Array([p+Vector2(0,-r*1.65)])
@@ -134,26 +139,18 @@ func mood(p:Vector2,wet:bool,night:bool) -> void:
             draw_line(p+v*15,p+v*21,BRASS,2.5,true)
 
 # Concentric bands share the optical centre through the put-on animation.
-# Highlight arcs, knurling and screws stay in screen space on every zoom.
+# Keep the engraved scale in screen space at every zoom.
 func brass_ring(p:Vector2,r:float,metal:Color=Color.TRANSPARENT)->void:
     var custom:=metal.a>0.
     var band:=metal.darkened(.31) if custom else BRONZE
     var gleam:=metal.lightened(.32) if custom else AMBER
-    draw_arc(p,r,0.,TAU,180,Color("1c140e"),48.,true)
-    draw_arc(p,r+2.,0.,TAU,180,band,34.,true)
-    draw_arc(p,r+13.,0.,TAU,180,metal if custom else GILT,9.,true)
-    draw_arc(p,r+18.,0.,TAU,180,gleam,2.,true)
-    draw_arc(p,r+14.,-2.97,.43,104,Color("efc67d"),4.,true)
-    draw_arc(p,r,0.,TAU,180,ETCH,15.,true)
-    draw_arc(p,r-11.,0.,TAU,180,gleam,4.,true)
-    draw_arc(p,r-15.,0.,TAU,180,band,3.,true)
-    draw_arc(p,r-24.,0.,TAU,180,Color("ffe4a766"),1.,true)
+    draw_arc(p,r,0.,TAU,180,NIGHT,40.,true)
+    draw_arc(p,r+16.,0.,TAU,180,band,4.,true)
+    draw_arc(p,r-18.,0.,TAU,180,gleam,1.5,true)
     for i:int in 180:
         var v:=Vector2.from_angle(i*TAU/180.)
-        draw_line(p+v*(r+6),p+v*(r+(-6 if i%5==0 else 0)),BRASS,1.6,true)
-        if i%15==0:pinhead(p+v*r,5.8)
-        if i%5==0:
-            draw_line(p+v*(r-22),p+v*(r-35),AMBER,1.6,true)
+        var major:=i%5==0
+        draw_line(p+v*(r+9.),p+v*(r+(-8. if major else 2.)),gleam if major else GILT,1.65 if major else 1.,true)
     for side:float in [-1.,1.]:
         for j:int in range(-5,6):
             var dx:=sqrt(pow(r-39,2.)-pow(j*44.,2.))

@@ -1,6 +1,6 @@
 # The pan lid swap and the lower valley
 
-**Permaculture Time 0.2.69** · Mac playtest
+**Permaculture Time 0.2.70** · Windows and Mac playtest
 
 ## In the field
 
@@ -16,7 +16,7 @@
 
 **Watch spring arrive.** Press **T** and drag the time pin both ways. Existing plants change as you move. The preview estimates growth until you let go and the detailed forecast catches up with weather, soil and queued jobs. **Backspace** returns to the pin.
 
-**Keep the birdsong.** Choose **Settings → Sound mix** on the title or pause screen. Set **Music** to **Off** and leave the other sounds up. The game saves this mix on your Mac.
+**Keep the birdsong.** Choose **Settings → Sound mix** on the title or pause screen. Click the speaker beside **Music** to mute it. Drag the other five sliders to balance birdsong, running water, rain, sound effects and footsteps. Your mix is saved on this computer.
 
 **Mac shortcuts.** Press **/** for Farm & crew and **'** for the Farm book. **F9** and **F10** still work. Both books are also available from the pause menu. **Tab** frees the mouse on foot and **Esc** opens the menu.
 

@@ -2,9 +2,11 @@
 
 ## Choose what to hear
 
-Open **Settings → Sound mix** from the title or pause menu. Set **Music** to **Off** for a quiet walk with birdsong, running water, rain, footsteps and tool sounds. To bring music back, open **Sound mix** again and choose a level above zero.
+Open **Settings → Sound mix** from the title or pause menu. Drag a slider for music, birdsong, running water, rain, sound effects or footsteps. The volume changes as you drag and saves when you let go.
 
-Music, birdsong, running water and effects each have five settings from off to full. Footsteps and rain have their own three levels. **Mute all** silences every channel and keeps those choices. **M** toggles it from the settings screen. During a walk **M** opens the map. **Restore mix defaults** resets the channel levels. This mix stays on the device and applies across farms.
+Click the speaker beside **Music** to listen to the garden on its own. Click again to bring the music back. **Mute all** silences every channel and keeps the mix. **Restore defaults** resets all six levels. These settings apply across farms on this computer.
+
+Use **↑ ↓** to choose a channel, **← →** to adjust by five percentage points and **Space** to mute or restore that channel. **Home** sets the level to zero and **End** sets it to full. On a controller use the D-pad and the confirm button. **Esc** or Back returns to the previous screen. **M** toggles all sound in this menu. During a walk **M** opens the map.
 
 ## Timber and your own recordings
 

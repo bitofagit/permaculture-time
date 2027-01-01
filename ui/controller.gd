@@ -50,6 +50,7 @@ func pad_connected(device:int,connected:bool)->void:
                 break
 
 func pad_release()->void:
+    end_mix_drag()
     if rides:rides.pad_brake=false
     if hud.drive:hud.drive.help=false
     if hud.visit:hud.visit.stop_scan()
@@ -125,6 +126,9 @@ func panel_key()->String:
 func pad_focus(id:String)->void:
     if not hud.hits.has(id):return
     pad_selection=id
+    if hud.menu=="Sound" and id.begins_with("mix_"):
+        var row:=hud.MIX_ROWS.find(id.trim_prefix("mix_"))
+        if row>=0:hud.mix_index=row
     pad_cursor=hud.hits[id].get_center()
     hud.pointer=pad_cursor
 
@@ -166,7 +170,7 @@ func pad_page()->void:
         else:pad_focus("fit_tab"+str(hud.closet_tab))
         return
     if hud.menu=="Sound":
-        pad_focus("listen_music_"+str(hud.mix_levels["music"]))
+        pad_focus("mix_music")
         return
     if hud.menu=="Bindings":
         for id:String in hud.hits:
@@ -555,11 +559,15 @@ func pad_button(button:int,down:bool,tapped:bool=false)->void:
             elif cam.free_pointer and hud.menu=="" and not clock.confirm:action(KEY_TAB)
             else:action(KEY_ESCAPE)
         elif button==ok:
-            if hud.menu=="Start" and hud.front=="home" and hud.hits.is_empty():action(KEY_ENTER)
+            if hud.menu=="Sound" and pad_selection.begins_with("mix_") and pad_selection!="mix_defaults":
+                toggle_channel(hud.mix_index)
+            elif hud.menu=="Start" and hud.front=="home" and hud.hits.is_empty():action(KEY_ENTER)
             elif hud.clicked(pad_cursor)!="":pad_click(true)
         elif direction!=Vector2.ZERO:
             var hit:=hud.clicked(pad_cursor)
-            if direction.x and hit.begins_with("slider"):
+            if hud.menu=="Sound" and direction.x and hit.begins_with("mix_") and hit!="mix_defaults":
+                mix_key(KEY_RIGHT if direction.x>0 else KEY_LEFT)
+            elif direction.x and hit.begins_with("slider"):
                 var index:=hit.trim_prefix("slider").to_int()
                 hud.draft.values[index]=clampi(hud.draft.values[index]+int(direction.x),0,5)
             else:pad_neighbour(direction)

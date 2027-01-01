@@ -163,8 +163,7 @@ func action(key:Key) -> void:
         if key in [KEY_ESCAPE,KEY_F9]:household("front_back")
         return
     if hud.menu=="Sound":
-        if key==KEY_ESCAPE:command("front_back")
-        elif key==KEY_M:command("sound")
+        mix_key(key)
         return
     if hud.menu=="Bindings":
         if key==KEY_ESCAPE:command("front_back")
@@ -594,6 +593,51 @@ func scrub(x:float,fine:bool) -> void:
 
 ## Menu buttons send short IDs here. To trace the sharing board, search for the ID
 ## slate here, then follow open_slate() and chalk_action() in ui/chalk.gd.
+# Apply slider changes live, then write the preferences once on release.
+func edit_mix(i:int,level:int,persist:bool=true)->void:
+    hud.mix_index=i
+    var group:=hud.MIX_ROWS[i]
+    var amount:=clampi(level,0,100)
+    sound.set_percent(group,amount,persist)
+    hud.step_level=sound.step_level
+    hud.rain_level=sound.rain_level
+    hud.queue_redraw()
+
+func toggle_channel(i:int)->void:
+    hud.mix_index=i
+    sound.toggle_channel(hud.MIX_ROWS[i])
+    hud.step_level=sound.step_level
+    hud.rain_level=sound.rain_level
+    hud.queue_redraw()
+
+func move_mix(x:float)->void:
+    if hud.mix_drag<0:return
+    var id:="mix_"+hud.MIX_ROWS[hud.mix_drag]
+    if not hud.hits.has(id):return
+    var track:=hud.hits[id]
+    edit_mix(hud.mix_drag,roundi(100.*clampf((x-track.position.x)/track.size.x,0.,1.)),false)
+
+func end_mix_drag()->void:
+    if hud.mix_drag<0:return
+    hud.mix_drag=-1
+    sound.save_mix()
+    hud.queue_redraw()
+
+func mix_key(key:Key)->void:
+    end_mix_drag()
+    var i:=hud.mix_index
+    match key:
+        KEY_ESCAPE:command("front_back")
+        KEY_M:command("sound")
+        KEY_DOWN,KEY_UP:
+            hud.mix_index=posmod(i+(1 if key==KEY_DOWN else -1),hud.MIX_ROWS.size())
+            hud.queue_redraw()
+        KEY_RIGHT,KEY_LEFT:edit_mix(i,sound.percent(hud.MIX_ROWS[i])+(5 if key==KEY_RIGHT else -5))
+        KEY_HOME:edit_mix(i,0)
+        KEY_END:edit_mix(i,100)
+        KEY_SPACE:toggle_channel(i)
+        KEY_ENTER,KEY_KP_ENTER:command("front_back")
+
 func command(id:String) -> void:
     if id=="step_back":
         step_back()
@@ -623,18 +667,23 @@ func command(id:String) -> void:
     if id=="quick_mute":id="sound"
     if id=="sound_mix" and (hud.menu=="Start" or hud.menu in hud.PAGES):
         hud.sound_parent=hud.menu
+        hud.mix_index=0
+        hud.mix_drag=-1
         hud.menu="Sound"
         hud.hits.clear()
         dragging=""
         hud.queue_redraw()
         return
     if hud.menu=="Sound" and id!="sound":
+        end_mix_drag()
         if id in ["front_back","close"]:
             hud.menu=hud.sound_parent
             hud.hits.clear()
-        elif id=="mix_defaults":sound.reset_mix()
-        elif id.begins_with("listen_"):
-            sound.set_level(id.get_slice("_",1),id.get_slice("_",2).to_int())
+        elif id=="mix_defaults":
+            sound.reset_mix()
+        elif id.begins_with("quiet_"):
+            var row:=hud.MIX_ROWS.find(id.trim_prefix("quiet_"))
+            if row>=0:toggle_channel(row)
         hud.step_level=sound.step_level
         hud.rain_level=sound.rain_level
         hud.queue_redraw()

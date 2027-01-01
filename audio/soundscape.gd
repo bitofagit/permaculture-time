@@ -22,6 +22,11 @@ const MIX_GROUPS:Array[String]=["music","birds","water","effects"]
 var mix_levels:Dictionary[String,int]={"music":4,"birds":4,"water":4,"effects":4}
 var mix_buses:Dictionary[String,StringName]={}
 var rain_level:=0
+# The six faders use linear percentages. Keep old stepped values in the
+# preferences file as a fallback for players switching between editions.
+var last_audible:Dictionary[String,int]={}
+var mix_percent:Dictionary[String,int]={"music":100,"birds":100,"water":100,"effects":100,"rain":100,"steps":100}
+const LEGACY_PERCENTS:Array[int]=[100,40,0]
 
 func make_mix()->void:
     if not mix_buses.is_empty():return
@@ -50,32 +55,62 @@ func apply_level(group:String)->void:
     if not mix_buses.has(group):return
     var index:=AudioServer.get_bus_index(mix_buses[group])
     if index<1:return
-    var level:=mix_levels[group]
-    AudioServer.set_bus_volume_db(index,linear_to_db(maxi(1,level)*.25))
-    AudioServer.set_bus_mute(index,level==0)
+    var amount:=mix_percent[group]
+    AudioServer.set_bus_volume_db(index,linear_to_db(maxi(1,amount)*.01))
+    AudioServer.set_bus_mute(index,amount==0)
+
+func percent(group:String)->int:
+    return mix_percent.get(group,0)
+
+static func legacy_level(group:String,amount:int)->int:
+    if group in MIX_GROUPS:return maxi(1,roundi(amount*.04)) if amount else 0
+    return 2 if amount==0 else (1 if amount<70 else 0)
+
+# Apply on every movement, then commit once on release. A nonzero fader
+# always has a nonzero counterpart in the old five-position mixer.
+func set_percent(group:String,value:int,save:bool=true)->void:
+    if not mix_percent.has(group):return
+    var amount:=clampi(value,0,100)
+    mix_percent[group]=amount
+    if amount>0 and save:last_audible[group]=amount
+    var preset:=legacy_level(group,amount)
+    if group in MIX_GROUPS:
+        mix_levels[group]=preset
+        apply_level(group)
+    elif group=="rain":
+        rain_level=preset
+        apply_rain()
+    else:
+        step_level=preset as StepLevel
+        apply_steps()
+    if save:save_preferences()
+
+func save_mix()->void:
+    for group:String in mix_percent:
+        if mix_percent[group]>0:last_audible[group]=mix_percent[group]
+    save_preferences()
+
+func toggle_channel(group:String)->void:
+    if not mix_percent.has(group):return
+    if mix_percent[group]>0:
+        last_audible[group]=mix_percent[group]
+        set_percent(group,0)
+    else:
+        set_percent(group,last_audible[group] if last_audible.has(group) else 100)
 
 func set_level(group:String,level:int)->void:
-    if group=="rain":
-        set_rain_level(level)
-        return
-    if group=="steps":
-        step_level=clampi(level,0,2) as StepLevel
-        apply_steps()
-    elif mix_levels.has(group):
-        mix_levels[group]=clampi(level,0,4)
-        apply_level(group)
-    else:return
-    save_preferences()
+    if group in ["rain","steps"]:
+        set_percent(group,LEGACY_PERCENTS[clampi(level,0,2)])
+    else:set_percent(group,clampi(level,0,4)*25)
 
 func reset_mix()->void:
-    for group:String in MIX_GROUPS:
-        mix_levels[group]=4
-        apply_level(group)
-    step_level=StepLevel.SOFT
-    rain_level=0
-    apply_steps()
-    apply_rain()
-    save_preferences()
+    for group:String in mix_percent:set_percent(group,100,false)
+    save_mix()
+
+# The old Faint setting was exactly -8 dB (roughly 40%).
+static func ambient_trim(amount:int)->float:
+    if amount==40:return -8.
+    return linear_to_db(amount*.01) if amount>0 else 0.
 
 func add_sound(id:String, repeating:bool, replacement:AudioStream=null) -> void:
     var player:=AudioStreamPlayer.new()
@@ -143,7 +178,7 @@ func apply_steps() -> void:
     if not players.has("boot"):return
     var boot:=players["boot"]
     if step_level==StepLevel.OFF:boot.stop()
-    boot.volume_db=-36. if step_level==StepLevel.FAINT else -28.
+    boot.volume_db=-28.+ambient_trim(mix_percent["steps"])
 
 func cycle_steps() -> void:
     set_level("steps",(step_level+1)%STEP_NAMES.size())
@@ -168,13 +203,18 @@ func play(id:String) -> void:
     if DisplayServer.get_name()!="headless":players[id].play()
 
 func set_rain_level(level:int) -> void:
-    rain_level=clampi(level,0,2)
-    apply_rain()
-    save_preferences()
+    set_level("rain",level)
 
 func apply_rain()->void:
-    rain_trim=-8. if rain_level==1 else 0.
-    if players.has("shower"):players["shower"].stream_paused=rain_level==2
+    var before:=rain_trim
+    rain_trim=ambient_trim(mix_percent["rain"])
+    if not players.has("shower"):return
+    # Change the current gain immediately. The weather fade can then
+    # continue smoothly towards the same target at the new level.
+    var shower:=players["shower"]
+    if rain_level==2:shower.stream_paused=true
+    shower.volume_db+=rain_trim-before
+    if rain_level!=2:shower.stream_paused=false
 
 # A listener preference belongs to the device, outside farm snapshots.
 # Only interactive sessions opt into writing. Test tools can pass a
@@ -185,23 +225,25 @@ func restore_mute(path:String) -> void:
     preference_path=path
     var config:=ConfigFile.new()
     var value:Variant=AudioServer.is_bus_mute(0)
-    step_level=StepLevel.SOFT
-    rain_level=0
-    for group:String in MIX_GROUPS:mix_levels[group]=4
     if FileAccess.file_exists(path) and config.load(path)==OK:
         value=config.get_value("sound","muted",value)
-        var saved:Variant=config.get_value("sound","footsteps",StepLevel.SOFT)
-        match saved:
-            StepLevel.FAINT:step_level=StepLevel.FAINT
-            StepLevel.OFF:step_level=StepLevel.OFF
-        var rain_saved:Variant=config.get_value("sound","rain",0)
-        if rain_saved is int and rain_saved in [0,1,2]:rain_level=rain_saved
-        for group:String in MIX_GROUPS:
-            var saved_level:Variant=config.get_value("sound",group,4)
-            if saved_level is int and saved_level in [0,1,2,3,4]:mix_levels[group]=saved_level
-    for group:String in MIX_GROUPS:apply_level(group)
-    apply_rain()
-    apply_steps()
+    for group:String in mix_percent:
+        var stored:Variant=config.get_value("mix_percent",group,-1)
+        var amount:int=stored if stored is int else -1
+        var key:="footsteps" if group=="steps" else group
+        var saved:Variant=config.get_value("sound",key,-1)
+        var legacy:int=saved if saved is int else -1
+        var stepped:=group in MIX_GROUPS
+        var valid:=legacy>=0 and legacy<=(4 if stepped else 2)
+        # An older build can change just a preset and leave our fine
+        # values untouched. Honour that change, including music off.
+        if amount<0 or amount>100 or (valid and legacy!=legacy_level(group,amount)):
+            amount=100
+            if valid:amount=legacy*25 if stepped else LEGACY_PERCENTS[legacy]
+        set_percent(group,amount,false)
+        var previous:Variant=config.get_value("last_audible",group,100)
+        var resume:int=previous if previous is int and previous>=1 and previous<=100 else 100
+        last_audible[group]=amount if amount>0 else resume
     muted=value if value is bool else AudioServer.is_bus_mute(0)
     AudioServer.set_bus_mute(0,muted)
 
@@ -215,6 +257,9 @@ func save_preferences() -> void:
     if preference_path.is_empty():return
     var config:=ConfigFile.new()
     if FileAccess.file_exists(preference_path):config.load(preference_path)
+    for group:String in mix_percent:
+        config.set_value("mix_percent",group,mix_percent[group])
+        if last_audible.has(group):config.set_value("last_audible",group,last_audible[group])
     for group:String in MIX_GROUPS:config.set_value("sound",group,mix_levels[group])
     config.set_value("sound","rain",rain_level)
     config.set_value("sound","muted",muted)

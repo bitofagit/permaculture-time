@@ -130,6 +130,7 @@ func _ready() -> void:
     hud.step_level=sound.step_level
     hud.rain_level=sound.rain_level
     hud.mix_levels=sound.mix_levels
+    hud.mix_percent=sound.mix_percent
     hud.yard_cue.connect(sound.play_take)
     sound.add_child(sound.sampler)
     if interactive:sound.external_score=sound.sampler.setup(assets(["garden.mid"]))
@@ -218,6 +219,7 @@ func axis(left:Key,right:Key) -> float:
 
 func finish(result:int=0) -> void:
     if closing:return
+    end_mix_drag()
     if not captured and not checking and not safe_to_finish():
         release_pointer()
         return

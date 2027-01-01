@@ -1,4 +1,4 @@
-# Permaculture Time 0.2.69
+# Permaculture Time 0.2.70
 
 Explore the valley around Mossbeck, tend a forest garden and watch the seasons change in this 3D permaculture game.
 
@@ -6,8 +6,8 @@ Explore the valley around Mossbeck, tend a forest garden and watch the seasons c
 
 | Your computer | Low Res | High Res |
 | --- | --- | --- |
-| Windows · x64 | [Download Windows Low Res](https://github.com/bitofagit/permaculture-time/releases/download/v0.2.69/Permaculture-Time-v0.2.69-Windows-Low-Res.zip) | [Download Windows High Res](https://github.com/bitofagit/permaculture-time/releases/download/v0.2.69/Permaculture-Time-v0.2.69-Windows-High-Res.zip) |
-| Mac · Apple silicon or Intel | [Download Mac Low Res](https://github.com/bitofagit/permaculture-time/releases/download/v0.2.69/Permaculture-Time-v0.2.69-Mac-Low-Res.zip) | [Download Mac High Res](https://github.com/bitofagit/permaculture-time/releases/download/v0.2.69/Permaculture-Time-v0.2.69-Mac-High-Res.zip) |
+| Windows · x64 | [Download Windows Low Res](https://github.com/bitofagit/permaculture-time/releases/download/v0.2.70/Permaculture-Time-v0.2.70-Windows-Low-Res.zip) | [Download Windows High Res](https://github.com/bitofagit/permaculture-time/releases/download/v0.2.70/Permaculture-Time-v0.2.70-Windows-High-Res.zip) |
+| Mac · Apple silicon or Intel | [Download Mac Low Res](https://github.com/bitofagit/permaculture-time/releases/download/v0.2.70/Permaculture-Time-v0.2.70-Mac-Low-Res.zip) | [Download Mac High Res](https://github.com/bitofagit/permaculture-time/releases/download/v0.2.70/Permaculture-Time-v0.2.70-Mac-High-Res.zip) |
 
 **Low Res** starts on Light. It scales down the 3D world and keeps the menus sharp. Start here if you’re unsure. **High Res** starts on Full for sharper scenery and more detailed shadows. Both have the whole game. Press **L** to change graphics while playing.
 
@@ -17,7 +17,7 @@ Explore the valley around Mossbeck, tend a forest garden and watch the seasons c
 
 These are playtest builds. Windows downloads are unsigned. Only download from this repository. The two editions share local saves on the same computer. Close one before opening the other.
 
-[Release notes and checksums](https://github.com/bitofagit/permaculture-time/releases/tag/v0.2.69) · [Play guide](docs/THE_INGS.md) · [Build from source](docs/MACBOOK.md) · [Non-commercial licence](LICENSE)
+[Release notes and checksums](https://github.com/bitofagit/permaculture-time/releases/tag/v0.2.70) · [Play guide](docs/THE_INGS.md) · [Build from source](docs/MACBOOK.md) · [Non-commercial licence](LICENSE)
 
 ## In the field
 
@@ -33,7 +33,7 @@ These are playtest builds. Windows downloads are unsigned. Only download from th
 
 **Watch spring arrive.** Press **T** and drag the time pin both ways. Existing plants change as you move. The preview estimates growth until you let go and the detailed forecast catches up with weather, soil and queued jobs. **Backspace** returns to the pin.
 
-**Keep the birdsong.** Choose **Settings → Sound mix** on the title or pause screen. Set **Music** to **Off** and leave the other sounds up. The game saves this mix on your Mac.
+**Keep the birdsong.** Choose **Settings → Sound mix** on the title or pause screen. Click the speaker beside **Music** to mute it. Drag the other five sliders to balance birdsong, running water, rain, sound effects and footsteps. Your mix is saved on this computer.
 
 **Mac shortcuts.** Press **/** for Farm & crew and **'** for the Farm book. **F9** and **F10** still work. Both books are also available from the pause menu. **Tab** frees the mouse on foot and **Esc** opens the menu.
 
