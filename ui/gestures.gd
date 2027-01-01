@@ -320,6 +320,9 @@ func _unhandled_input(event:InputEvent) -> void:
                 if scrub_x==scrub_start and absf(b.position.x-scrub_start)>4.:
                     scrub(b.position.x,hud.fine_step>0.)
                 selecting=scrub_double
+            # A fast swipe can end beyond the last motion delivered by the OS.
+            if not b.pressed and dragging=="paint" and hud.brush==4 and hud.clicked(b.position)=="":
+                stroke(b.position)
             if not b.pressed and dragging=="dial" and not dial_name.is_empty():
                 command(dial_name)
             dragging=""
@@ -384,9 +387,11 @@ func _unhandled_input(event:InputEvent) -> void:
         if factor>0.:cam.zoom(-log(factor)*hud.GAINS[hud.zoom_gain]/log(1.32 if cam.kind==Cam.Kind.LENS else 1.13))
 
 func stroke(pixel:Vector2) -> void:
-    var point:=cam.pick(pixel,state)
-    if point.is_finite() and paint_from.is_finite():
-        var steps:=ceili(paint_from.distance_to(point)*1.3)
+    var point:=cam.pick(pixel,state,hud.brush==4)
+    var same_plot:=V.Reach.plot(point)==V.Reach.plot(paint_from)
+    if point.is_finite() and paint_from.is_finite() and same_plot:
+        var spacing:=1.65 if Walk.wheat_cell(point)>=0 else .76
+        var steps:=ceili(paint_from.distance_to(point)/spacing)
         for i:int in range(1,steps):
             paint(paint_from.lerp(point,float(i)/steps))
     paint_from=point

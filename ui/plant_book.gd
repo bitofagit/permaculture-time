@@ -292,19 +292,39 @@ func guild_links()->void:
 
 ## Show what the farmer is pointing at before committing a seed. Conditions here are a
 ## forecast. The gardener can still walk away without planting.
+func rotor_cell(i:int,tint:Color,active:bool)->void:
+    var half:=2. if i>=V.COUNT else .5
+    var centre_point:=W.plan_position(i)
+    var points:=PackedVector2Array()
+    for corner:Vector2 in [Vector2(-1,-1),Vector2(1,-1),Vector2.ONE,Vector2(-1,1)]:
+        var place:=centre_point+corner*half
+        var raised:=V.point(place,state.water.offset(place)+.10)
+        if cam.is_position_behind(raised):return
+        points.append(cam.unproject_position(raised))
+    draw_colored_polygon(points,Color(tint,.28 if active else .14))
+    points.append(points[0])
+    draw_polyline(points,tint,2.6 if active else 1.4,true)
+
 func planting_overlay() -> void:
     if not growing and ghost_kind<0:
         if cam.kind==Camera.Kind.LENS and cam.optic==Camera.Optic.GUILD and cam.sample_hit:guild_links()
         elif cam.kind==Camera.Kind.PLAN and not plain and layer==2 and (state.mode!=W.Mode.FARM or state.survey[V.cell(aim_point)]>0):guild_links()
     if cam.overhead() and cam.view>.96:
+        if cam.kind==Camera.Kind.PLAN and brush==4 and site_valid and not clock.confirm:
+            var id:=V.cell(aim_point) if V.Reach.plot(aim_point) else W.wheat_cell(aim_point)
+            if id>=0:
+                var clear:=not state.ings.tilled[id-V.COUNT] if id>=V.COUNT else state.practicable(id) and state.known_plot(id,4)
+                rotor_cell(id,MINT if clear else Color("ee9673"),true)
         var index:=0
         for job:int in state.orders:
             index+=1
-            var place:=V.position_of(job%V.COUNT)
+            var cell:=W.order_cell(job)
+            var place:=W.plan_position(cell)
             var top:=V.point(place,state.water.offset(place)+.24)
             if cam.is_position_behind(top):continue
             var at:=cam.unproject_position(top)
             if at.y<85. or at.y>size.y-(270 if clock.testing else 135):continue
+            if W.order_tool(job)==4:rotor_cell(cell,BRASS,false)
             var tint:=BRASS if index==1 else PALE
             var radius:=14. if index<100 else 18.
             draw_circle(at,radius,NIGHT,true,-1,true)
@@ -317,7 +337,7 @@ func planting_overlay() -> void:
             if not cam.is_position_behind(pos) and dot_at.y>=120. and dot_at.y<size.y-285:
                 var label:="Farmer" if state.live_actor==1 else "Nell"
                 if not state.orders.is_empty() and state.duty>0:
-                    var work:=floori(float(state.orders[0])/V.COUNT)
+                    var work:=W.order_tool(state.orders[0])
                     label+="   ·   "+("Spreading" if work==G.SPREAD else ("Planting" if work>=6 else W.TOOLS[work]))
                 var width:=bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+28.
                 panel(Rect2(dot_at-Vector2(width*.5,26),Vector2(width,27)),NIGHT,13)

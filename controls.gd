@@ -91,12 +91,13 @@ func step_back() -> void:
             hud.watch_cell=-1
         elif clock.testing:command("accept")
         else:cam.change(Cam.Kind.WALK,state)
-    elif state.held or trimmer.cutting.tool or hud.packet>=0 or state.holding.barrow.pushing:choose(0)
+    elif state.held or trimmer.cutting.tool or hud.packet>=0 or state.holding.barrow.pushing or state.holding.barrow.carried:choose(0)
     elif cam.climbing:action(KEY_SPACE)
 
 ## A key can mean different things in a book, on a ride or on foot. A return finishes
 ## this press. Put the narrowest context before the general walking controls.
 func action(key:Key) -> void:
+    if cabbage_lift.busy() and hud.menu=="" and key!=KEY_ESCAPE:return
     if key==KEY_Z and rides.grace>0. and state.trailer.lost and hud.menu=="" and not clock.testing and not cam.overhead():
         if rides.rewind(state):
             hud.menu="Riding"
@@ -161,6 +162,10 @@ func action(key:Key) -> void:
             return
         if key in [KEY_ESCAPE,KEY_F9]:household("front_back")
         return
+    if hud.menu=="Sound":
+        if key==KEY_ESCAPE:command("front_back")
+        elif key==KEY_M:command("sound")
+        return
     if hud.menu=="Bindings":
         if key==KEY_ESCAPE:command("front_back")
         return
@@ -186,6 +191,9 @@ func action(key:Key) -> void:
         return
     if hud.menu=="Laptop":
         if key in [KEY_ESCAPE,KEY_J]:network_action("front_back")
+        return
+    if key in [KEY_J,KEY_F1] and hud.recent_scan():
+        command("read_scan")
         return
     if key==KEY_J and hud.menu=="" and hud.context=="house" and not clock.testing and not cam.overhead():
         hud.menu="Laptop"
@@ -328,9 +336,13 @@ func interact() -> void:
         elif hud.site_valid:paint(hud.aim_point)
         return
     if cam.overhead() or not cam.on_field():return
+    if cabbage_lift.busy():return
+    if cam.kind==Cam.Kind.WALK and state.holding.barrow.carried and not clock.testing:
+        barrow_use()
+        return
     if not clock.testing and local_use():return
     if cam.kind==Cam.Kind.WALK and barrow_use():return
-    if cam.kind==Cam.Kind.WALK and state.held==1 and Walk.Ings.owns(state.player) and not V.Reach.plot(state.player):
+    if cam.kind==Cam.Kind.WALK and state.held in [1,4] and Walk.Ings.owns(state.player) and not V.Reach.plot(state.player):
         work()
         return
     if not V.Reach.plot(state.player):
@@ -397,7 +409,7 @@ func interact() -> void:
         hud.toast("Measuring here   ·   Rain follows the weather")
         sound.play("stake")
 func work() -> void:
-    if not V.Reach.plot(state.player):
+    if not V.Reach.plot(state.player) and state.held!=4:
         if state.held!=1 or not clock.editable() or clock.testing or cam.kind!=Cam.Kind.WALK or not cam.on_field() or hold>0.:return
         # A single press takes one sample even if the trigger stays held.
         dragging=""
@@ -417,18 +429,30 @@ func work() -> void:
         previous_tip=Vector2.INF
         return
     var tip:=cam.target(state)
+    var site_id:=V.cell(tip) if V.Reach.plot(state.player) else Walk.wheat_cell(tip)
+    if site_id<0:
+        if hold<=0.:hud.toast("Rotavate the home plot or Lower Ings wheat")
+        previous_tip=Vector2.INF
+        hold=.22
+        return
+    if site_id>=V.COUNT and state.ings.tilled[site_id-V.COUNT]!=0:
+        # Holding the trigger on one strip never consumes a second pass.
+        if not previous_tip.is_finite():hud.toast("Already rotavated   ·   Walk into the next strip")
+        previous_tip=tip
+        return
     if tool==4 and state.mode==Walk.Mode.FARM and state.home.charge<state.home.PASS:
         hud.toast("Rotavator battery empty   ·   Check the laptop at home")
         return
     var continuous:=dragging=="work" and tool==4
     var start:=previous_tip if continuous else Vector2.INF
     var practice:=hold<=0.
+    if site_id>=V.COUNT:practice=true
     if not practice and (not continuous or not start.is_finite() or tip.distance_to(start)<.15):return
-    if not grove.tool_clear(state.player,tip,tool==4) or not state.apply(V.cell(tip),tool,true,tip,start,practice):
+    if not grove.tool_clear(state.player,tip,tool==4) or not state.apply(site_id,tool,true,tip,start,practice):
         previous_tip=Vector2.INF
         hud.toast("Water stores empty" if tool==5 and state.water.butt+state.water.aquifer==0 else "Aim at open ground")
         return
-    clock.remember(["tool",V.cell(tip),tool,tip,start,practice])
+    clock.remember(["tool",site_id,tool,tip,start,practice])
     previous_tip=tip if continuous else Vector2.INF
     changed=true
     if not practice:return
@@ -437,17 +461,30 @@ func work() -> void:
     sound.play("stake")
     if tool==1 and not state.water.life.recent(tip,state.minute,.15).is_empty():
         hud.toast("Fresh spadeful   ·   "+("Hold "+hud.cap(JOY_BUTTON_DPAD_UP)+"   →   Close lens" if hud.pad_active else "9   Look for worms"))
+    if site_id>=V.COUNT:hud.toast("Lower Ings   ·   16 m² rotavated")
     if state.experience[tool]==Walk.USES:
         hud.toast(Walk.TOOLS[tool]+" brush unlocked   ·   P to plan")
         sound.play("bloom")
 ## Translate a ground position into a job. Dragging over one cell for several frames
 ## should queue only one stroke. sim/timeline.gd records accepted jobs for replay.
+var last_rotor_sound:=-100
 func paint(q:Vector2) -> void:
-    if not V.Reach.plot(q):return
-    if not q.is_finite() or hud.brush<=0:return
-    var id:=V.cell(q)
+    if hud.brush<=0:return
+    var id:=-1
+    if V.Reach.plot(q):id=V.cell(q)
+    elif hud.brush==4:id=Walk.wheat_cell(q)
+    if id<0:
+        if hud.brush==4 and last_tile==-1:hud.toast("Choose the home plot or Lower Ings wheat")
+        return
     if id==last_tile and dragging=="paint":return
+    var pressed:=last_tile<0 or dragging!="paint"
     last_tile=id
+    if id>=V.COUNT and state.ings.tilled[id-V.COUNT]!=0:
+        if pressed:hud.toast("Already rotavated   ·   Drag over standing wheat")
+        return
+    if hud.brush==4 and state.mode==Walk.Mode.FARM and state.home.charge<state.home.PASS:
+        if pressed:hud.toast("Rotavator battery empty   ·   Check the laptop at home")
+        return
     if hud.brush==Garden.SPREAD:
         var empty:=state.orders.is_empty()
         if not clock.paint(id,Garden.SPREAD):
@@ -470,16 +507,19 @@ func paint(q:Vector2) -> void:
     if task>=6 and hud.needs_compost(id):task+=Garden.BED_OFFSET
     if not clock.paint(id,task):
         if not clock.editable():hud.toast("Pause or wait for the timeline")
-        elif not state.practicable(id):hud.toast("Choose clear ground away from structures")
-        elif not state.known_plot(id,hud.brush):hud.toast("Survey that ground through the goggles first")
+        elif id<V.COUNT and not state.practicable(id):hud.toast("Choose clear ground away from structures")
+        elif id<V.COUNT and not state.known_plot(id,hud.brush):hud.toast("Survey that ground through the goggles first")
         elif state.orders.size()>=120:hud.toast("Queue full   ·   Play to finish some jobs")
-        else:hud.toast("Already queued here")
+        elif hud.brush!=4 or pressed:hud.toast("Already queued here")
         return
     if first and not clock.testing:clock.paused=true
     if hud.brush<6:
-        var who:="Nell" if clock.testing or not cam.on_field() or not state.practicable(V.cell(state.player)) else "Farmer"
+        var who:="Farmer" if not clock.testing and cam.on_field() and state.farmer_for_job() else "Nell"
         var step:="Press Play" if clock.paused else "Working"
         hud.toast("%s   ·   %s   ·   %d queued   ·   %s"%[who,Walk.TOOLS[hud.brush],state.orders.size(),step])
+    if hud.brush==4:
+        if Time.get_ticks_msec()-last_rotor_sound<90:return
+        last_rotor_sound=Time.get_ticks_msec()
     sound.play("stake")
     if hud.brush>=6:
         var help:="Press Play for Nell" if clock.paused else "Nell is on her way"
@@ -581,6 +621,24 @@ func command(id:String) -> void:
         sound.parlour.skip()
         return
     if id=="quick_mute":id="sound"
+    if id=="sound_mix" and (hud.menu=="Start" or hud.menu in hud.PAGES):
+        hud.sound_parent=hud.menu
+        hud.menu="Sound"
+        hud.hits.clear()
+        dragging=""
+        hud.queue_redraw()
+        return
+    if hud.menu=="Sound" and id!="sound":
+        if id in ["front_back","close"]:
+            hud.menu=hud.sound_parent
+            hud.hits.clear()
+        elif id=="mix_defaults":sound.reset_mix()
+        elif id.begins_with("listen_"):
+            sound.set_level(id.get_slice("_",1),id.get_slice("_",2).to_int())
+        hud.step_level=sound.step_level
+        hud.rain_level=sound.rain_level
+        hud.queue_redraw()
+        return
     if id=="block" or id=="":return
     if hud.menu=="Farmers":
         if hud.fit_action(id):dress_farmer()
@@ -614,6 +672,11 @@ func command(id:String) -> void:
         return
     if hud.menu=="Almanac":
         hud.book_command(id)
+        return
+    if id=="read_scan" or (id=="almanac" and hud.recent_scan()):
+        if not clock.confirm and hud.recent_scan():
+            dragging=""
+            hud.open_scan()
         return
     if id=="almanac" and not clock.confirm:
         hud.menu="Almanac"
@@ -777,7 +840,7 @@ func command(id:String) -> void:
             clock.paused=!clock.paused
             if not clock.paused and cam.overhead() and not state.orders.is_empty():
                 hud.tip_left=0.
-                if clock.testing and state.orders[0]<6*V.COUNT and not clock.reverse:
+                if clock.testing and Walk.order_tool(state.orders[0])<6 and not clock.reverse:
                     hud.following=true
                     cam.altitude=clampf(cam.altitude,10.,18.)
                 elif not clock.testing:
@@ -809,8 +872,8 @@ func command(id:String) -> void:
             sound.cycle_steps()
             hud.step_level=sound.step_level
         "rain_mix":
-            hud.rain_level=(hud.rain_level+1)%hud.RAIN_LEVELS.size()
-            sound.set_rain_level(hud.rain_level)
+            sound.set_rain_level((sound.rain_level+1)%hud.RAIN_LEVELS.size())
+            hud.rain_level=sound.rain_level
         "quality":
             var next:=0 if hud.high and not hud.ultra else (1 if hud.ultra else 2)
             hud.high=next!=0
@@ -1003,7 +1066,7 @@ func estate_action(id:String)->void:
         estate_open()
         if hud.menu=="Estate":hud.estate_tab=5
         return
-    if id=="estate" and hud.menu in ["","Almanac"]:
+    if id=="estate" and hud.menu in ["","Almanac","Walk"]:
         estate_open()
         return
     if hud.menu!="Estate":return

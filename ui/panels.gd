@@ -23,6 +23,7 @@ var muted:=false
 const RAIN_LEVELS:Array[String]=["Soft","Faint","Off"]
 var rain_level:=0
 var step_level:=0
+var mix_levels:Dictionary[String,int]={"music":4,"birds":4,"water":4,"effects":4}
 var analogue:=true
 var invert_scroll:=false
 var gain:=1
@@ -96,7 +97,10 @@ func mute_button() -> void:
         for radius:float in [6.,11.]:
             draw_arc(p,radius,-.81,.81,16,tone,2.,true)
     centre(p+Vector2(61,6),"Unmute" if muted else "Mute",18,INK if muted else SNOW)
-    if current_piece!="":
+    if mix_levels["music"]==0:
+        if (menu=="Start" or (menu in PAGES and menu!="Settings")) and size.x>=1190.:
+            button("sound_mix",Rect2(476,size.y-74,288,44),"Music off   ·   Sound mix   ›")
+    elif current_piece!="":
         var area:=Rect2(476,size.y-74,minf(525,size.x-893),44)
         if area.size.x>219:
             enamel(area,false,false,false)
@@ -130,7 +134,11 @@ func modal() -> void:
     mute_button()
     var o:=size*.5-Vector2(476,302)
     plate(Rect2(o,Vector2(952,604)),22)
-    txt(o+Vector2(32,59),"Permaculture Time",24,SNOW,display)
+    if menu=="Walk" and not resting:
+        if clock.testing or W.Ings.owns(state.player):
+            button("yard",Rect2(o+Vector2(26,25),Vector2(124,42)),"Compost" if clock.testing else "Farm & crew",false,false,16)
+        button("estate",Rect2(o+Vector2(158,25),Vector2(110,42)),"Farm book",false,false,16)
+    else:txt(o+Vector2(32,59),"Permaculture Time",24,SNOW,display)
     choice("farmers",o+Vector2(278,25),"Farmers",108)
     choice("survey_map",o+Vector2(396,25),"Map" if menu=="Settings" else "Map   M",106)
     choice("almanac",o+Vector2(514,25),"Journal   J",164)
@@ -201,13 +209,14 @@ func modal() -> void:
             txt(a,"Settings",33,SNOW,display)
             choice("clock",b,"Clock    ·    "+("Analogue" if analogue else "Digital"),300.)
             choice("quality",b+Vector2(0,52),"Graphics    ·    "+("Ultra" if ultra else ("Full" if high else "Light")),300.)
-            choice("sound",b+Vector2(0,104),"Sound    ·    "+("Muted" if muted else "On"),300.)
+            choice("sound",b+Vector2(0,104),"Unmute all   ·   M" if muted else "Mute all   ·   M",300.)
             choice("screen",b+Vector2(0,156),"Toggle full screen",300.)
             choice("gain",b+Vector2(316,0),"Mouse look   ·   "+FEEL[gain],292.)
             choice("invert",b+Vector2(316,52),"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),292.)
             choice("zoom_gain",b+Vector2(316,104),"Zoom speed   ·   "+FEEL[zoom_gain],292.)
             choice("rain_mix",b+Vector2(316,156),"Rain   ·   "+RAIN_LEVELS[rain_level],292.)
             choice("step_mix",b+Vector2(316,208),"Footsteps   ·   "+Soundscape.STEP_NAMES[step_level],292.)
+            choice("sound_mix",b+Vector2(0,208),"Sound mix   ›",300.,true)
             pad_settings(b+Vector2(0,269),605.)
 
 func grade_slope(p:Vector2) -> float:
@@ -218,7 +227,7 @@ func grade_slope(p:Vector2) -> float:
 
 const SoilLife:=preload("res://sim/soil_life.gd")
 func spade_sample()->Array:
-    if not cam.macro or not cam.sample_hit:return []
+    if not cam.macro or not cam.sample_hit or cam.animal_kind>=0:return []
     return state.water.life.recent(cam.aim,state.minute,.34)
 
 # The club has a grounds ledger, not an editable parcel in the farm soil
@@ -226,7 +235,7 @@ func spade_sample()->Array:
 const Turf:=W.Turf
 
 func course_zone()->int:
-    if not cam.sample_hit:return -1
+    if not cam.sample_hit or cam.animal_kind>=0:return -1
     return Turf.zone(cam.aim)
 
 func club_reading(k:int)->Array[String]:
@@ -243,6 +252,9 @@ func readings() -> Array[String]:
         var hint:="Press confirm" if pad_active else "Left click"
         return [W.Lots.NAMES[clue],"Thimble End   /   Brass rubbing",W.Lots.INSCRIPTIONS[clue-W.Lots.BOOK] if state.lots.known(clue) else hint+" to take a rubbing"]
     if not cam.sample_hit:return ["Out of sight","Try a clearer angle","Aim towards the ground"]
+    if cam.animal_kind>=0:
+        var animal:=cam.animal_kind
+        return [W.Pasture.NAMES[animal],"Livestock   ·   "+W.Pasture.HOMES[animal],"Farm produce   ·   "+W.Pasture.GOODS[animal]]
     var zone:=course_zone()
     if zone>=0:return club_reading(zone)
     var holding:=state.parish.observation(p)

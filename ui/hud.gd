@@ -3,7 +3,7 @@
 # supplies buttons, and ui/start.gd draws the title menu.
 
 class_name FieldHUD
-extends "res://ui/soil_window.gd"
+extends "res://ui/crew_panel.gd"
 const BAND:=Color("1a2c26fa")
 const FAINT:=Color("46615a")
 var fixed_light:=false
@@ -21,6 +21,7 @@ func _draw()->void:
         table_view()
         return
     draw_content()
+    if menu=="" and not visit and not linking:scan_card()
     if menu in ["","Riding"] and not clean:boundary_view()
     if not clean and not clock.waiting and turn_left>0. and menu=="" and dial<0 and not clock.confirm:
         var roots:=cam.kind==Camera.Kind.PLAN and not plain and layer==2
@@ -82,6 +83,9 @@ func draw_content() -> void:
     if menu=="Valley":
         fell_hud()
         return
+    if menu=="Sound":
+        sound_view()
+        return
     if menu=="Bindings":
         binding_view()
         return
@@ -123,7 +127,7 @@ func draw_content() -> void:
     if tip_left<=0. and turn_left<=0. and not clock.testing:wayfinding()
     bottom()
     if clock.testing:
-        soil_window()
+        if not (crew_open and crew_visible()):soil_window()
         line_of_time()
     if cam.overhead():
         overhead_work()
@@ -132,7 +136,7 @@ func draw_content() -> void:
         button("zoom_out",Rect2(x+9,119,53,41),"−",false,false,26)
         centre(Vector2(x+118,146),"%.1f m"%cam.altitude,18,MINT)
         button("zoom_in",Rect2(x+174,119,53,41),"+",false,false,26)
-    if cam.kind==Camera.Kind.PLAN and not plain:layers()
+    if cam.kind==Camera.Kind.PLAN and not plain and not (crew_open and crew_visible()):layers()
     specimen_visible=reader.key>=0 and not cam.free_pointer and not cam.hud_hold
     if cam.kind==Camera.Kind.LENS:inspect()
     bed_watch()
@@ -140,6 +144,7 @@ func draw_content() -> void:
     yard_panel()
     if (cam.kind==Camera.Kind.PLAN and not collapsed) or (not cam.overhead() and cam.kind!=Camera.Kind.LENS and kit):tools()
     hear_lane()
+    crew_panel()
     if state.mode==W.Mode.DEV:debug_box()
     if readout:ledger()
     if tip_left>0.:
@@ -186,6 +191,7 @@ func header() -> void:
     if readout or kit or cam.free_pointer:back_action="Back"
     elif cam.kind==Camera.Kind.LENS:back_action="Lift goggles"
     elif cam.overhead():back_action=("Stop painting" if brush or packet>=0 else ("Hop off…" if clock.testing else "Walk"))
+    elif state.holding.barrow.carried:back_action="Basket"
     elif state.holding.barrow.pushing:back_action="Park barrow"
     elif state.held or (cut_kit and cut_kit.tool):back_action="Stow tool"
     elif packet>=0:back_action="Put seeds away"
@@ -369,6 +375,9 @@ func bottom() -> void:
                 distance=d
                 title="Mossbeck    /    "+ParishBook.PLACES[k]
         sub="F10    Farm book     Hold Ctrl   Pointer"
+        if state.held==4 and Ings.cell(cam.target(state))>=0:
+            title="Rotavator   ·   Lower Ings"
+            sub="Hold click and walk   ·   P   Plan passes"
         if state.held==1 and Ings.owns(state.player):
             title="Spade   ·   Take a sample"
             sub="E   Dig      9   Look for worms      T   Soil life"
@@ -412,12 +421,19 @@ func bottom() -> void:
         elif brush>=6 and cam.kind==Camera.Kind.PLAN:
             title="Plant   ·   "+G.cards[G.species(brush)].title
             sub="Click   Queue     Z   Here     X   Ideal     Q   Pan" if can_sow else seed_hint
+        elif brush==4 and cam.kind==Camera.Kind.PLAN:
+            if not clock.testing:title="Rotavator   ·   "+("Lower Ings" if Ings.cell(cam.focus)>=0 else "Plan passes")
+            sub="Drag a row   ·   Play to work   ·   Right-drag to pan"
         elif brush and cam.kind==Camera.Kind.PLAN:sub="Paint  ·  "+W.TOOLS[brush]+"    Right-drag  ·  Pan"
     elif cam.hud_hold and not cam.free_pointer:
         sub="Click the HUD    ·    Release Ctrl to look"
     if cam.kind==Camera.Kind.WALK and cart_prompt!="" and not state.holding.barrow.pushing:
         title="Wheelbarrow & pitchfork" if cart_prompt.begins_with("Take") else "In the yard"
         sub="Take the handles   ·   Stop to work" if cart_prompt.begins_with("Take") else cart_prompt
+    if cam.kind==Camera.Kind.WALK and state.holding.barrow.carried:
+        title="Carrying a winter cabbage"
+        var stow:=cap(JOY_BUTTON_B) if pad_active else bindings.key_name(bindings.primary(Bindings.KEYBOARD,KEY_Q))
+        sub="Take it to Mabel   ·   "+stow+"   Stow in basket"
     if cam.kind==Camera.Kind.WALK and state.holding.barrow.pushing:
         title=cart_load()
         var use:=cap(Bindings.RT) if pad_active else "Click"
@@ -459,11 +475,10 @@ func bottom() -> void:
     txt(Vector2(31,y+69),sub,15 if sub.length()>45 else 17,PALE)
     var jobs:=""
     if not state.orders.is_empty() and cam.overhead():
-        var tool:=floori(float(state.orders[0])/V.COUNT)
-        var farmer:=not clock.testing and not state.holding.barrow.pushing and tool<6 and cam.on_field() and V.Reach.plot(state.player) and state.practicable(V.cell(state.player))
+        var tool:=W.order_tool(state.orders[0])
+        var farmer:=crew_lead()==1
         var action:="Compost" if tool==G.SPREAD else ("Plant" if tool>=6 else W.TOOLS[tool])
         var step:="Press Play" if clock.paused else ("Working" if state.duty else "Walking")
-        if state.live_actor:farmer=state.live_actor==1
         if clock.testing and not clock.paused and state.stamina<state.common.cost(state.holding):step="Catching breath"
         jobs="%s   ·   %s   ·   %d queued   ·   %s"%["Farmer" if farmer else "Nell",action,state.orders.size(),step]
     txt(Vector2(31,y+100),jobs,16,BRASS)
@@ -579,7 +594,8 @@ func line_of_time() -> void:
     button("pin",Rect2(left+14,y+10,138,36),"To pin",false,false,17)
     button("back",Rect2(left+160,y+10,116,36),"Forward" if clock.reverse else "Reverse",clock.reverse,false,17)
     var title:="Drag for date   ·   Shift for time"
-    if fine_step>0.:title="Drag through the hours"
+    if clock.sprouts.active:title="Plant preview   ·   Estimating"
+    elif fine_step>0.:title="Drag through the hours"
     elif clock.waiting:title="Updating the farm…" if clock.show_target else "Calculating   "+time_span(clock.position())
     elif estimate and not clock.paused:title="Estimate   ·   O to pause"
     elif not clock.unlimited and not coarse and shown>=clock.limit:title="Detail limit   ·   Try a forecast"
@@ -639,6 +655,20 @@ func layers() -> void:
     plate(Rect2(24,131,246,351),16)
     txt(Vector2(44,160),"Plan layers",25,SNOW,display)
     for i:int in 4:button("map"+str(i),Rect2(42,170+46*i,209,38),LAYERS[i],layer==i)
+    var patch:=Ings.cell(aim_point if site_valid else cam.focus)
+    if brush==4 and patch>=0:
+        txt(Vector2(44,384),"Lower Ings   ·   4 × 4 m",17,BRASS,bold)
+        var field_state:String=["Standing wheat","Stubble","Cover crop"][state.ings.swaths[patch]]
+        var action:="Tilling loses the grain" if state.ings.swaths[patch]==0 else "Drag to mark a row"
+        if state.ings.tilled[patch]:
+            field_state="Rotavated"
+            action="Drill cover by tractor"
+        elif state.orders.has(W.WHEAT_JOB+patch):
+            field_state="Rotavator queued"
+            action="Play to work" if clock.paused else "Work in progress"
+        txt(Vector2(44,418),field_state,17,SNOW)
+        txt(Vector2(44,450),action,17,MINT)
+        return
     if not V.Reach.plot(cam.focus) and not site_valid:
         var plot:=V.Reach.in_field(cam.focus)
         txt(Vector2(44,384),"Outside the garden",17,BRASS,bold)
@@ -714,6 +744,9 @@ func tools() -> void:
         button("farm_compost",Rect2(x+15,407+dy,206,38),"Compost   ·   "+free_compost(),brush==G.SPREAD,false,17)
     if planning and not state.orders.is_empty():
         button("undo",Rect2(x+16,454+dy,202,47),"Undo last job" if brush>=6 else "Undo last job   Z")
+    elif planning and brush==4:
+        txt(Vector2(x+18,467+dy),"Drag to mark a row.",17,BRASS)
+        txt(Vector2(x+18,494+dy),"Play to rotavate.",17,PALE)
     elif planning and brush==G.SPREAD:
         button("tool0_pan",Rect2(x+16,454+dy,202,47),"Finish spreading")
     elif planning and brush>=6:

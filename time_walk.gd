@@ -140,7 +140,7 @@ func walk_frame(dt:float) -> void:
         var cart:=state.holding.barrow
         # Keep the wheel and feet planted through the stroke. Looking
         # around still works, but cannot drag the barrow along with it.
-        if cart.pushing and yard_rig.gesture!="":
+        if cabbage_lift.busy() or (cart.pushing and yard_rig.gesture!=""):
             state.pace=Vector2.ZERO
             return
         var before:=cart.fallen.size()

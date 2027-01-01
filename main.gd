@@ -4,6 +4,7 @@
 # functions on this same node. The shared variables live in field_kit.gd.
 
 extends "res://ui/controller.gd"
+var stock_sight:=preload("res://render_3d/stock_sight.gd").new()
 var last_tick:=-1
 var pip:=preload("res://render_3d/yard_cat.gd").new()
 var frame_elapsed:=0.
@@ -104,6 +105,7 @@ func _ready() -> void:
     trimmer.timber.cue.connect(sound.timber)
     hud.cut_kit=trimmer.cutting
     add_child(yard_rig)
+    add_child(cabbage_lift)
     add_child(pip)
     add_child(ranch)
     farmer.setup(false)
@@ -124,6 +126,8 @@ func _ready() -> void:
     sound.effects_folder=assets(["sfx"]).path_join("sfx")
     if interactive:sound.load_steps()
     hud.step_level=sound.step_level
+    hud.rain_level=sound.rain_level
+    hud.mix_levels=sound.mix_levels
     hud.yard_cue.connect(sound.play_take)
     sound.add_child(sound.sampler)
     if interactive:sound.external_score=sound.sampler.setup(assets(["garden.mid"]))
@@ -366,6 +370,7 @@ func _process(delta:float) -> void:
         # Refresh all visible caches before accepting live movement. Time
         # spent in a dialog or with the app closed is never farm time.
         fresh_load=false
+        cabbage_lift.reset()
         last_play_usec=0
         motion.last_tick=-1
         last_tick=-1
@@ -405,13 +410,14 @@ func _process(delta:float) -> void:
         var live:=not clock.testing and cam.overhead() and pending>0
         if live:
             if not clock.paused:
-                state.work_frame(dt,not state.holding.barrow.pushing and cam.on_field() and V.Reach.plot(state.player) and state.practicable(V.cell(state.player)))
+                state.work_frame(dt,cam.on_field() and state.farmer_for_job())
                 if pending!=state.orders.size():changed=true
         elif not clock.testing and state.live_actor:state.end_work()
         var escapes:=state.holding.fields.escaped()
         # This is where an ordinary frame hands elapsed time to the farm. Follow
         # update() in sim/timeline.gd to find the rate controls and the path for
         # replaying a forecast.
+        clock.dragging_strip=dragging=="scrub"
         clock.update(play_dt,wake if hud.resting else -1,live)
         if state.blocked>blocked_count:hud.toast("Job skipped   ·   Check the path and water supply")
         elif pending>0 and state.orders.is_empty() and not clock.reverse and not clock.waiting:
@@ -465,13 +471,16 @@ func present(dt:float) -> void:
         else:cam.focus=Walk.Ings.within(cam.focus)
     grove.age_trees(state,floori(clock.display_time()))
     cam.refresh(state,grove,dt)
+    stock_sight.aim(cam,grove.flocks,ranch.groups,ranch.nursery,estate.neighbours.animals,estate.outer_fields.flock)
     survey.fresh=false
     var outdoors:=not V.Reach.plot(p)
     if not clock.testing and (not outdoors or cam.sample_hit):survey.scan(cam,state,grove,dt)
     if survey.covered:cam.sample_hit=false
-    if hud.scan_tick(dt):sound.play("bloom")
-    bedding.sync(state.garden.flora,state.minute)
-    hud.reader.update(cam,state,crops,bedding,cam.kind==Cam.Kind.LENS and cam.lens>.58 and hud.menu=="" and not hud.visit and not clock.testing,dt)
+    if hud.scan_tick(dt):
+        changed=true
+        sound.play("bloom")
+    bedding.sync(state.garden.flora,clock.sprouts.minute(state.minute))
+    hud.reader.update(cam,state,crops,bedding,cam.animal_kind<0 and cam.kind==Cam.Kind.LENS and cam.lens>.58 and hud.menu=="" and not hud.visit and not clock.testing,dt)
     update_bed_preview()
     var overhead:=cam.overhead()
     var planning:=cam.kind==Cam.Kind.PLAN
@@ -507,7 +516,7 @@ func present(dt:float) -> void:
             cam.aim=subject
             hud.site_valid=true
     if planning and (hud.brush or (hud.layer==2 and not hud.plain)) and cam.view>.98 and hud.clicked(hud.pointer)=="" and hud.get_rect().has_point(hud.pointer):
-        var point:=cam.pick(hud.pointer,state)
+        var point:=cam.pick(hud.pointer,state,hud.brush==4)
         if point.is_finite():
             subject=point
             hud.site_valid=true
@@ -546,12 +555,13 @@ func present(dt:float) -> void:
         if swimming:hud.climb_hint="Swimming   ·   Steer towards the shallows"
         if rides.grace>0. and state.trailer.lost:hud.climb_hint="Quad underwater   ·   "+("D-pad left" if hud.pad_active else "Z")+"   Rewind"
     farmer.visible=not cam.hidden
+    cabbage_lift.restore_pose()
     farmer.move_to(p,state.pace,0. if state.live_actor==1 and clock.paused else dt)
-    if (state.held or trimmer.cutting.tool or state.holding.barrow.pushing) and cam.kind==Cam.Kind.WALK and cam.on_field():
+    if (state.held or trimmer.cutting.tool or state.holding.barrow.pushing or state.holding.barrow.carried or cabbage_lift.busy()) and cam.kind==Cam.Kind.WALK and cam.on_field():
         farmer.rotation.y=cam.yaw
     motion.advance(dt,clock)
     motion.helper(mate,clock)
-    var resting_pose:=not state.held and not state.holding.barrow.pushing and not trimmer.cutting.tool and not cam.climbing and not cam.feet.airborne and cam.kind==Cam.Kind.WALK and rides.id<0
+    var resting_pose:=not state.held and not state.holding.barrow.carried and not cabbage_lift.busy() and not state.holding.barrow.pushing and not trimmer.cutting.tool and not cam.climbing and not cam.feet.airborne and cam.kind==Cam.Kind.WALK and rides.id<0
     farmer.condition(state.common.build(Walk.Common.FARMER),state.holding.energy,resting_pose)
     mate.condition(state.common.build(Walk.Common.NELL),state.stamina,true)
     extra_hand.sync(state,absf(motion.step_time),cut)
@@ -576,12 +586,19 @@ func present(dt:float) -> void:
     hud.cart_route=Vector2.INF
     hud.cart_blocked=false
     yard_target()
+    if hud.crew_open:
+        hud.crew_hand=""
+        if cabbage_lift.busy():hud.crew_hand=["","Pulling up a cabbage","Lifting a cabbage","Setting a cabbage down","Giving to Mabel"][cabbage_lift.action]
+        elif trimmer.cutting.tool:hud.crew_hand=trimmer.cutting.NAMES[trimmer.cutting.tool]
+        elif dragging=="work" and state.held:hud.crew_hand=["","Digging","Raking","Hoeing","Rotavating","Watering"][state.held]
     trimmer.visible=not cut
-    trimmer.timber.sync(state,trimmer.cutting,dt if hud.menu=="" and not away and not clock.testing else 0.)
+    trimmer.timber.sync(state,trimmer.cutting,dt if hud.menu=="" and not away and not clock.testing else 0.,clock.sprouts)
     trimmer.sync(state,cam,farmer,dt)
     if boots_view.visible and trimmer.handle.visible:
         boots_view.grip(trimmer.handle,0,trimmer.grasps())
     yard_rig.sync(state,cam,farmer,boots_view,dt,cut)
+    var hands_free:=not cut and not swimming and rides.id<0 and not rides.bus.riding and not cam.climbing and cam.clamber<=0. and not state.held and not trimmer.cutting.tool and not state.holding.barrow.pushing
+    cabbage_lift.sync(farmer,boots_view,cam,state.holding.barrow.carried,state.holding.barrow.fallen,dt if not away and hud.menu=="" else 0.,hands_free,yard_rig)
     # Draw the selected sky even after mouse-up. Rain and soil can take
     # several frames to replay, but the sun must never jump backwards.
     var display_time:=clock.display_time()
@@ -661,8 +678,8 @@ func present(dt:float) -> void:
     marks.visible=not cut
     rills.visible=not cut
     marks.sync(state,subject,cam.view,frame_elapsed,V.Reach.plot(centre) and not hud.clean and not lens and not cam.indoors and (cam.on_field() or overhead) and cam.kind!=Cam.Kind.BIRD)
-    if (trimmer.cutting.tool or state.held==4 or hud.packet>=0 or state.holding.barrow.pushing) and not overhead:marks.cursor.visible=false
-    if planning and (hud.brush>=6 or hud.following):marks.cursor.visible=false
+    if (trimmer.cutting.tool or state.held==4 or hud.packet>=0 or state.holding.barrow.pushing or state.holding.barrow.carried or cabbage_lift.busy() or barrow_action in ["pull_head","recover"]) and not overhead:marks.cursor.visible=false
+    if planning and (hud.brush==4 or hud.brush>=6 or hud.following):marks.cursor.visible=false
     marks.flows.visible=not hud.clean and ((planning and cam.view>.62 and hud.layer<2) or filter_layer==1)
     flow_time-=dt
     var updated:=last_tick!=clock.changed or changed

@@ -93,10 +93,11 @@ void fragment(){
     if(z< -252. && z> -514. && x<332. && x> -279.){
         if(x> -138. && x< -42. && z> -470. && z< -350.){
             vec2 uv=(p-vec2(-138.,-470.))/vec2(96.,120.);
-            vec2 states=texture(wheat,uv).rg;
+            vec3 states=texture(wheat,uv).rgb;
             tint=mix(vec3(.31,.172,.069),vec3(.73,.437,.081),states.r);
             tint=mix(tint,vec3(.135,.31,.049),states.g);
             tint*=.79+.38*fleck+.083*sin(x*5.);
+            tint=mix(tint,vec3(.146,.064,.029)*(.86+.28*fleck),states.b);
         }
         float way=400.;
         if(z> -330.)way=min(way,abs(x+81.));

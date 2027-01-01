@@ -27,6 +27,8 @@ var bedding:=PackedInt64Array()
 const MAX_HEADS:=6
 const MAX_DROPS:=8
 var heads:=0
+# One whole head can travel in the farmer's arms, outside all stores.
+var carried:=false
 var fallen:=PackedVector2Array()
 var wobble:=0.
 var miles:=0.
@@ -111,7 +113,9 @@ func use_shared(amount:int)->void:
         bedding[i]-=taken
 
 func pack()->Array:
-    return [location,yaw,PackedInt64Array([int(pushing),raw,ripe,origins,waiting]),bedding,heads,fallen,wobble]
+    var data:=[location,yaw,PackedInt64Array([int(pushing),raw,ripe,origins,waiting]),bedding,heads,fallen,wobble]
+    if carried:data.append(true)
+    return data
 
 func restore(data:Array)->void:
     location=data[0]
@@ -123,13 +127,14 @@ func restore(data:Array)->void:
     origins=load_data[3]
     waiting=load_data[4]
     bedding=data[3]
-    if data.size()==7:
+    carried=data.size()==8 and data[7]
+    if data.size()>=7:
         heads=data[4]
         fallen=data[5]
         wobble=data[6]
 
 static func valid(data:Variant,stock:Variant)->bool:
-    if not data is Array or len(data) not in [4,7]:return false
+    if not data is Array or len(data) not in [4,7,8]:return false
     if not data[0] is Vector2 or not data[1] is float:return false
     var p:Vector2=data[0]
     var angle:float=data[1]
@@ -140,7 +145,8 @@ static func valid(data:Variant,stock:Variant)->bool:
     if flags.size()!=5 or counts.size()!=BEDS or flags[0] not in [0,1] or flags[4] not in [0,1]:return false
     if flags[1]<0 or flags[1]>RAW_MAX or flags[2]<0 or flags[2]>RIPE_MAX or (flags[1] and flags[2]):return false
     if flags[3]<0 or flags[3]>=(1<<flags[2]) or counts[FIRST_PEN+P.BEE]:return false
-    if len(data)==7:
+    if len(data)==8 and (not data[7] is bool or not data[7] or flags[0]):return false
+    if len(data)>=7:
         if not data[4] is int or data[4]<0 or data[4]>MAX_HEADS or (data[4] and (flags[1] or flags[2])):return false
         if not data[5] is PackedVector2Array or len(data[5])>MAX_DROPS:return false
         for q:Vector2 in data[5]:

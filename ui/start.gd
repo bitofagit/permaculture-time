@@ -154,13 +154,53 @@ func modes_view() -> void:
 ## Each row takes its action from keys and its caption from labels at the same index.
 ## When adding a setting, change both lists and follow command() in controls.gd.
 func settings_view() -> void:
-    var o:=sheet("Settings","MOSSBECK    /    DISPLAY AND CONTROLS")
+    var o:=sheet("Settings","MOSSBECK    /    DISPLAY, SOUND AND CONTROLS")
     var keys:Array[String]=["quality","sound","rain_mix","screen","gain","zoom_gain","invert","digital"]
-    var labels:Array[String]=["Graphics   ·   "+("Ultra" if ultra else ("Full" if high else "Light")),"Sound   ·   "+("Muted" if muted else "On"),"Rain   ·   "+RAIN_LEVELS[rain_level],"Toggle full screen","Mouse look   ·   "+FEEL[gain],"Zoom   ·   "+FEEL[zoom_gain],"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),"Clock   ·   "+("Analogue" if analogue else "Digital")]
+    var labels:Array[String]=["Graphics   ·   "+("Ultra" if ultra else ("Full" if high else "Light")),"Unmute all   ·   M" if muted else "Mute all   ·   M","Rain   ·   "+RAIN_LEVELS[rain_level],"Toggle full screen","Mouse look   ·   "+FEEL[gain],"Zoom   ·   "+FEEL[zoom_gain],"Scroll   ·   "+("Reversed" if invert_scroll else "Standard"),"Clock   ·   "+("Analogue" if analogue else "Digital")]
     for i:int in keys.size():
         button(keys[i],Rect2(o+Vector2(43+493*floori(i/4.),181+70*(i%4)),Vector2(473,57)),labels[i],false,false,21)
     button("step_mix",Rect2(o+Vector2(43,461),Vector2(473,57)),"Footsteps   ·   "+Soundscape.STEP_NAMES[step_level],false,false,21)
+    button("sound_mix",Rect2(o+Vector2(536,461),Vector2(473,57)),"Sound mix   ›",true,false,21)
     pad_settings(o+Vector2(43,549),963.)
+
+# Both Settings pages open this sheet. A level is a direct choice, so
+# turning the music off never requires cycling through louder settings.
+const MIX_ROWS:Array[String]=["music","birds","water","effects","rain","steps"]
+const MIX_LABELS:Array[String]=["Music","Birdsong","Running water","Sound effects","Rain","Footsteps"]
+const MIX_HINTS:Array[String]=["Parlour, seasons and time pin","Larks and wingbeats","Streams and the beck","Tools, animals and actions","Showers and downpours","Walking and running"]
+const MIX_GAINS:Array[String]=["Off","25%","50%","75%","100%"]
+var sound_parent:=""
+
+func sound_view()->void:
+    blocks.append(Rect2(Vector2.ZERO,size))
+    draw_rect(Rect2(Vector2.ZERO,size),Color("061819a1"))
+    var o:=sheet("Sound mix","MOSSBECK    /    SETTINGS")
+    button("sound",Rect2(o+Vector2(620,39),Vector2(206,43)),"Unmute all   ·   M" if muted else "Mute all   ·   M",muted)
+    var status:="You can turn music off and keep the sounds of the farm."
+    if muted:status="All sound is muted. Unmute to hear your mix."
+    elif mix_levels["music"]==0:status="Music is off. The farm keeps its own sounds."
+    txt(o+Vector2(367,115),status,19,BRASS if muted else MINT)
+    for i:int in MIX_ROWS.size():
+        var group:=MIX_ROWS[i]
+        var p:=o+Vector2(44,163+69*i)
+        var fine:=i<4
+        var setting:=mix_levels[group] if fine else (rain_level if group=="rain" else step_level)
+        var on:=setting>0 if fine else setting!=2
+        var count:=5 if fine else 3
+        draw_circle(p+Vector2(10,27),6.,MINT if on and not muted else MUTED,false,2.,true)
+        if on and not muted:draw_circle(p+Vector2(10,27),3.,MINT,true,-1.,true)
+        txt(p+Vector2(33,23),MIX_LABELS[i],22,SNOW,bold)
+        txt(p+Vector2(33,47),MIX_HINTS[i],16,DIM)
+        var step:=620./count
+        for j:int in count:
+            var n:=j if fine else 2-j
+            var label:=MIX_GAINS[n] if fine else RAIN_LEVELS[n]
+            var box:=Rect2(p+Vector2(353+step*j,4),Vector2(step-8.,46))
+            button("listen_"+group+"_"+str(n),box,label,setting==n)
+        if i<5:draw_line(p+Vector2(0,61),p+Vector2(966,61),Color("63827666"),1.)
+    draw_line(o+Vector2(43,578),o+Vector2(1011,578),EDGE,1.)
+    txt(o+Vector2(44,624),"Saved on this Mac" if OS.get_name()=="macOS" else "Saved on this device",18,PALE)
+    button("mix_defaults",Rect2(o+Vector2(784,594),Vector2(226,44)),"Restore mix defaults")
 
 func adjust_slider(id:int,x:float) -> void:
     var fraction:=clampf((x-(size.x*.5-445.))/352.,0.,1.)

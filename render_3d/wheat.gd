@@ -29,7 +29,19 @@ func build()->void:
             grain.tri(base+axis*.18+Vector3.UP*h*.58,base+Vector3.UP*.25,stem,"CDAB42")
             if k%2:stubble.tri(base-axis*.043,base+axis*.043,base+Vector3.UP*.21,"B79245")
             green.tri(base-axis*.11,base+axis*.11,base+axis*.12+Vector3.UP*h*.59,"679447" if k%3 else "97B553")
-    for model:J in [grain,stubble,green]:
+    # One small ridged mesh tiles across the whole pass. Keep furrows
+    # parallel even though neighbouring wheat meshes rotate for variety.
+    var soil:=J.new()
+    for i:int in 12:
+        var start:=Vector3(-2.+i/3.,.023,-2.)
+        var crest:=start+Vector3(.15,.05+.013*sin(i*2.5),0)
+        var end:=start+Vector3(1./3.,0,0)
+        var span:=Vector3.BACK*4.
+        soil.tri(start,crest,crest+span,"785033")
+        soil.tri(start,crest+span,start+span,"805437")
+        soil.tri(crest,end,end+span,"492f21")
+        soil.tri(crest,end+span,crest+span,"583622")
+    for model:J in [grain,stubble,green,soil]:
         var data:=MultiMesh.new()
         data.transform_format=MultiMesh.TRANSFORM_3D
         data.mesh=model.bake()
@@ -49,16 +61,16 @@ func restate(book:I,day:int)->void:
     stamp=book.changes
     previous=book
     last_day=day
-    var counts:PackedInt32Array=[0,0,0]
+    var counts:PackedInt32Array=[0,0,0,0]
     for k:int in I.COUNT:
-        var id:=book.swaths[k]
+        var id:=3 if book.tilled[k] else book.swaths[k]
         var site:=I.centre(k)
         var h:=.82+.17*sin(site.x*.23+site.y*.18)+.002*book.humus
         if id==2:h=.07+.93*smoothstep(0.,42.,float(day-book.covered_on[k]))
-        photo.set_pixel(k%I.COLS,floori(float(k)/I.COLS),Color(float(id==0),h if id==2 else 0.,0.))
-        var scale_y:=h if id!=1 else 1.
-        var pose:=Transform3D(Basis(Vector3.UP,1.57*(k%4)).scaled(Vector3(1,scale_y,1)),Vector3(site.x,-1.927,site.y))
+        photo.set_pixel(k%I.COLS,floori(float(k)/I.COLS),Color(float(id==0),h if id==2 else 0.,float(id==3)))
+        var scale_y:=1. if id in [1,3] else h
+        var pose:=Transform3D(Basis(Vector3.UP,0. if id==3 else 1.57*(k%4)).scaled(Vector3(1,scale_y,1)),Vector3(site.x,-1.927,site.y))
         rows[id].set_instance_transform(counts[id],pose)
         counts[id]+=1
-    for i:int in 3:rows[i].visible_instance_count=counts[i]
+    for i:int in rows.size():rows[i].visible_instance_count=counts[i]
     marks.update(photo)

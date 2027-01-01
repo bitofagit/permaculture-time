@@ -4,6 +4,7 @@ const V:=preload("res://sim/valley.gd")
 @onready var game:=get_parent() as Game
 func photo(label:String,n:int=8) -> void:
     for k:int in n:await get_tree().process_frame
+    if DisplayServer.get_name()=="headless":return
     await RenderingServer.frame_post_draw
     var path:=OS.get_environment("SHOT").path_join(label+".png")
     var err:=get_viewport().get_texture().get_image().save_png(path)

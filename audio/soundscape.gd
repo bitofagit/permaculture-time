@@ -16,6 +16,67 @@ var original_boot:AudioStream
 var rain_trim:=0.
 var rain_source:="built-in"
 
+# Sum the score after the room effects. A single mute then catches the
+# reverb tail, seasonal cues and personal MIDI without silencing the beck.
+const MIX_GROUPS:Array[String]=["music","birds","water","effects"]
+var mix_levels:Dictionary[String,int]={"music":4,"birds":4,"water":4,"effects":4}
+var mix_buses:Dictionary[String,StringName]={}
+var rain_level:=0
+
+func make_mix()->void:
+    if not mix_buses.is_empty():return
+    for group:String in MIX_GROUPS:
+        var index:=AudioServer.bus_count
+        AudioServer.add_bus()
+        AudioServer.set_bus_name(index,"Farm "+group+" "+str(get_instance_id()))
+        AudioServer.set_bus_send(index,&"Master")
+        mix_buses[group]=AudioServer.get_bus_name(index)
+        apply_level(group)
+
+func _exit_tree()->void:
+    for bus:StringName in mix_buses.values():
+        var index:=AudioServer.get_bus_index(bus)
+        if index>0:AudioServer.remove_bus(index)
+    mix_buses.clear()
+
+func output_for(id:String)->StringName:
+    if id in CUES or id in ["beck","turning","pulse"]:return mix_buses["music"]
+    if id=="larks" or id.begins_with("smallbird_"):return mix_buses["birds"]
+    # Rain and footsteps have independent controls, even with effects off.
+    if id in ["shower","boot"]:return &"Master"
+    return mix_buses["effects"]
+
+func apply_level(group:String)->void:
+    if not mix_buses.has(group):return
+    var index:=AudioServer.get_bus_index(mix_buses[group])
+    if index<1:return
+    var level:=mix_levels[group]
+    AudioServer.set_bus_volume_db(index,linear_to_db(maxi(1,level)*.25))
+    AudioServer.set_bus_mute(index,level==0)
+
+func set_level(group:String,level:int)->void:
+    if group=="rain":
+        set_rain_level(level)
+        return
+    if group=="steps":
+        step_level=clampi(level,0,2) as StepLevel
+        apply_steps()
+    elif mix_levels.has(group):
+        mix_levels[group]=clampi(level,0,4)
+        apply_level(group)
+    else:return
+    save_preferences()
+
+func reset_mix()->void:
+    for group:String in MIX_GROUPS:
+        mix_levels[group]=4
+        apply_level(group)
+    step_level=StepLevel.SOFT
+    rain_level=0
+    apply_steps()
+    apply_rain()
+    save_preferences()
+
 func add_sound(id:String, repeating:bool, replacement:AudioStream=null) -> void:
     var player:=AudioStreamPlayer.new()
     var sound:=replacement if replacement else load("res://audio/"+id+".wav") as AudioStream
@@ -26,6 +87,7 @@ func add_sound(id:String, repeating:bool, replacement:AudioStream=null) -> void:
             (sound as AudioStreamWAV).loop_mode=AudioStreamWAV.LOOP_FORWARD
         elif sound is AudioStreamOggVorbis:
             (sound as AudioStreamOggVorbis).loop=true
+    player.bus=output_for(id)
     player.stream=sound
     add_child(player)
     players[id]=player
@@ -37,6 +99,8 @@ func setup(folder:String) -> void:
     var moving:=preload("res://audio/beckwater.wav") as AudioStreamWAV
     moving.loop_mode=AudioStreamWAV.LOOP_FORWARD
     moving.loop_end=roundi(moving.get_length()*moving.mix_rate)
+    make_mix()
+    rill.bus=mix_buses["water"]
     rill.stream=moving
     rill.volume_db=-60.
     rill.unit_size=6.
@@ -55,6 +119,7 @@ func setup(folder:String) -> void:
         replacement=null
     print("Rain asset: ",rain_source)
     add_sound("shower",true,replacement)
+    apply_rain()
     for id:String in ["larks","beck","turning"]:add_sound(id,true)
     for id:String in CUES+["pulse","brass","stake","bloom","leaf","boot","trot0","trot1","supper"]:add_sound(id,false)
 
@@ -81,9 +146,7 @@ func apply_steps() -> void:
     boot.volume_db=-36. if step_level==StepLevel.FAINT else -28.
 
 func cycle_steps() -> void:
-    step_level=(step_level+1)%STEP_NAMES.size() as StepLevel
-    apply_steps()
-    save_preferences()
+    set_level("steps",(step_level+1)%STEP_NAMES.size())
 
 ## Accumulate actual walking distance. A frozen menu or airborne farmer
 ## should never build up a footstep to play when the player returns.
@@ -105,8 +168,13 @@ func play(id:String) -> void:
     if DisplayServer.get_name()!="headless":players[id].play()
 
 func set_rain_level(level:int) -> void:
-    rain_trim=-8. if level==1 else 0.
-    players["shower"].stream_paused=level==2
+    rain_level=clampi(level,0,2)
+    apply_rain()
+    save_preferences()
+
+func apply_rain()->void:
+    rain_trim=-8. if rain_level==1 else 0.
+    if players.has("shower"):players["shower"].stream_paused=rain_level==2
 
 # A listener preference belongs to the device, outside farm snapshots.
 # Only interactive sessions opt into writing. Test tools can pass a
@@ -118,12 +186,21 @@ func restore_mute(path:String) -> void:
     var config:=ConfigFile.new()
     var value:Variant=AudioServer.is_bus_mute(0)
     step_level=StepLevel.SOFT
+    rain_level=0
+    for group:String in MIX_GROUPS:mix_levels[group]=4
     if FileAccess.file_exists(path) and config.load(path)==OK:
         value=config.get_value("sound","muted",value)
         var saved:Variant=config.get_value("sound","footsteps",StepLevel.SOFT)
         match saved:
             StepLevel.FAINT:step_level=StepLevel.FAINT
             StepLevel.OFF:step_level=StepLevel.OFF
+        var rain_saved:Variant=config.get_value("sound","rain",0)
+        if rain_saved is int and rain_saved in [0,1,2]:rain_level=rain_saved
+        for group:String in MIX_GROUPS:
+            var saved_level:Variant=config.get_value("sound",group,4)
+            if saved_level is int and saved_level in [0,1,2,3,4]:mix_levels[group]=saved_level
+    for group:String in MIX_GROUPS:apply_level(group)
+    apply_rain()
     apply_steps()
     muted=value if value is bool else AudioServer.is_bus_mute(0)
     AudioServer.set_bus_mute(0,muted)
@@ -137,6 +214,9 @@ func mute() -> void:
 func save_preferences() -> void:
     if preference_path.is_empty():return
     var config:=ConfigFile.new()
+    if FileAccess.file_exists(preference_path):config.load(preference_path)
+    for group:String in MIX_GROUPS:config.set_value("sound",group,mix_levels[group])
+    config.set_value("sound","rain",rain_level)
     config.set_value("sound","muted",muted)
     config.set_value("sound","footsteps",int(step_level))
     if config.save(preference_path)!=OK:
@@ -225,8 +305,13 @@ func calendar(dt:float,t:int,unstable:bool,fast:bool,paused:bool)->String:
 var parlour:=preload("res://audio/parlour.gd").new()
 
 func start_parlour()->void:
+    # Godot sends to earlier buses. Set these up before the parlour strips.
+    make_mix()
+    for voice:AudioStreamPlayer in sampler.voices:voice.bus=mix_buses["music"]
     add_child(parlour)
     if parlour.prepare():
+        var room:=AudioServer.get_bus_index(parlour.desk.master)
+        AudioServer.set_bus_send(room,mix_buses["music"])
         # The old accompaniment is in a fixed key. Leave it silent while
         # the pianist plays. Seasonal cues and local time music can answer.
         players["beck"].stop()
@@ -296,6 +381,7 @@ func play_take(id:String)->void:
     if not clip:return
     clip.loop_mode=AudioStreamWAV.LOOP_DISABLED
     var voice:=AudioStreamPlayer.new()
+    voice.bus=output_for(id)
     voice.stream=clip
     voice.volume_db=-10.
     voices[slot]=voice
@@ -371,6 +457,7 @@ func timber(id:String)->void:
     if not clip:return
     if not players.has(id):
         players[id]=AudioStreamPlayer.new()
+        players[id].bus=mix_buses["effects"]
         add_child(players[id])
     var channel:=players[id]
     channel.stop()

@@ -72,7 +72,7 @@ func hose(w:Walk,hand:Vector3,tip:Vector2) -> void:
 # Short, seeded-looking arcs share the existing tool mesh and material.
 # The animation costs no particles or simulation state when time rewinds.
 func scatter(w:Walk,elapsed:float)->void:
-    var bed:=V.position_of(w.orders[0]%V.COUNT)
+    var bed:=Walk.plan_position(Walk.order_cell(w.orders[0]))
     var hand:=pitchfork.to_global(Vector3(0,-.57,-.03))
     for j:int in 19:
         var t:=fposmod(elapsed*1.75+j*.317,1.)
@@ -134,15 +134,15 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
     lever.scale=Vector3.ONE*field_scale
     pitchfork.visible=false
     var working:=not w.orders.is_empty() and w.duty>0
-    var task:=floori(float(w.orders[0])/V.COUNT) if working else 0
+    var task:=Walk.order_tool(w.orders[0]) if working else 0
     var carrying:=w.live_actor==1 and not w.orders.is_empty() and cam.overhead()
-    if carrying:task=floori(float(w.orders[0])/V.COUNT)
+    if carrying:task=Walk.order_tool(w.orders[0])
     if working and (w.live_actor or task==w.garden.SPREAD):
-        var site:=V.position_of(w.orders[0]%V.COUNT)
+        var site:=Walk.plan_position(Walk.order_cell(w.orders[0]))
         var front:=site-Vector2(worker.position.x,worker.position.z)
         if front.length()>.03:worker.rotation.y=atan2(-front.x,-front.y)
-    var bringing:=cam.overhead() and not w.orders.is_empty() and floori(float(w.orders[0])/V.COUNT)==w.garden.SPREAD
-    var planting:=working and not bringing and w.orders[0]>=6*V.COUNT
+    var bringing:=cam.overhead() and not w.orders.is_empty() and Walk.order_tool(w.orders[0])==w.garden.SPREAD
+    var planting:=working and not bringing and task>=6
     sowing=move_toward(sowing,1. if planting else 0.,dt*6.5)
     mate.rig.rotation.x=lerpf(mate.rig.rotation.x,-.64,sowing)
     if sowing>0.:
@@ -200,7 +200,7 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
     stream.surface_begin(Mesh.PRIMITIVE_TRIANGLES,tint)
     if show and w.held==5:hose(w,lever.position,cam.aim)
     if cam.overhead():
-        var bed:=V.position_of(w.orders[0]%V.COUNT)
+        var bed:=Walk.plan_position(Walk.order_cell(w.orders[0]))
         var progress:=w.stroke_time/1.16 if w.live_actor else fposmod(elapsed,1.)
         if working and bringing and (not w.live_actor or progress>.26):scatter(w,elapsed)
         if working and task in [1,2,3,4,5]:
@@ -222,10 +222,10 @@ func sync(w:Walk,cam:Cam,farmer:Walker,mate:Walker,dt:float,_layer:int,elapsed:f
             bar(last.lerp(here,.15),last.lerp(here,.81),.049*field_scale,Color("ebcb75"))
             last=here
         for code:int in w.orders:
-            var p:=V.position_of(code%V.COUNT)
+            var p:=Walk.plan_position(Walk.order_cell(code))
             var pos:=V.point(p,.52+w.water.offset(p))
             var gold:=Color("ffc65d")
-            bar(last,pos,.043,gold)
+            if last.distance_squared_to(pos)<10000.:bar(last,pos,.043,gold)
             bar(pos-Vector3.RIGHT*.39,pos+Vector3.RIGHT*.39,.083,gold)
             bar(pos-Vector3.FORWARD*.39,pos+Vector3.FORWARD*.39,.083,gold)
             last=pos

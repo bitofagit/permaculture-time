@@ -25,17 +25,48 @@ func yard_target()->void:
     hud.cart_detail=""
     hud.cart_target=Vector2.INF
     if cam.kind!=Cam.Kind.WALK or not cam.on_field() or clock.testing or hud.menu!="":return
-    if trimmer.cutting.tool:return
+    if trimmer.cutting.tool or cabbage_lift.busy() or hud.bed_hand>=0:return
+    if cart.carried:
+        if destination()=="Mabel":
+            barrow_action="offer_head"
+            return
+        barrow_action="set_head"
+        if cam.feet.airborne or cam.climbing or V.river_depth(state.player)>=V.SWIM:
+            barrow_issue="Find your footing first"
+        elif cart.fallen.size()>=cart.MAX_DROPS:
+            barrow_issue="Ground full   ·   Stow in basket"
+        else:
+            var gap:=hud.aim_point-state.player
+            var reach:=clampf(gap.dot(cam.forward()),.65,1.54) if gap.is_finite() else 1.
+            barrow_aim=state.player+cam.forward()*reach
+            hud.cart_target=barrow_aim
+            if not state.can_put_cabbage(barrow_aim) or not grove.tool_clear(state.player,barrow_aim,false) or cart.location.distance_to(barrow_aim)<.68:
+                barrow_issue="Find a clear patch of ground"
+        hud.cart_blocked=barrow_issue!=""
+        hud.cart_prompt=barrow_issue if hud.cart_blocked else "Set cabbage down"
+        return
     if not state.held and hud.packet<0:
         for i:int in cart.fallen.size():
-            if sees_yard_point(cart.fallen[i],3.13,.88):
+            if sees_yard_point(cart.fallen[i],3.13 if cart.pushing else 2.1,.88):
                 barrow_action="recover"
                 barrow_source=i
                 barrow_aim=cart.fallen[i]
-                hud.cart_prompt="Pick up the runaway cabbage"
+                hud.cart_prompt="Recover cabbage" if cart.pushing else "Pick up cabbage"
                 hud.cart_target=barrow_aim
                 return
     if not cart.pushing:
+        var focus:=hud.crop_focus
+        var garden:=state.garden
+        if not state.held and hud.context=="" and focus>0 and focus<garden.sites.size() and garden.kinds[focus]==Walk.Trade.crop(0) and garden.stage(focus)==5:
+            barrow_action="pull_head"
+            barrow_source=focus
+            barrow_aim=garden.sites[focus]
+            hud.cart_target=barrow_aim
+            if not sees_yard_point(barrow_aim,2.1,.95) or cam.feet.airborne or cam.climbing:
+                barrow_issue="Step closer to the cabbage"
+            hud.cart_blocked=barrow_issue!=""
+            hud.cart_prompt=barrow_issue if hud.cart_blocked else "Pull up winter cabbage"
+            return
         if not state.held and hud.packet<0 and sees_yard_point(cart.location,2.9,.88):
             barrow_action="take"
             hud.cart_prompt="Take wheelbarrow & pitchfork"
@@ -147,6 +178,7 @@ func yard_target()->void:
 ## Handle the barrow before the ordinary tool action. A true result means this button
 ## press was used up. Letting it fall through could make the farmer dig as well.
 func barrow_use()->bool:
+    if cabbage_lift.busy():return true
     yard_target()
     var h:=state.holding
     var c:=h.barrow
@@ -155,7 +187,23 @@ func barrow_use()->bool:
     if barrow_issue!="":
         hud.toast(barrow_issue)
         return true
-    if barrow_action=="gather":
+    if barrow_action=="offer_head":
+        village_open("Mabel")
+        return true
+    if barrow_action=="pull_head":
+        if not state.pull_cabbage(barrow_source):return true
+        hud.crop_focus=-1
+        hud.packet=-1
+        hud.no_dig=false
+        cabbage_lift.pull(barrow_aim,true,state.water.offset(barrow_aim))
+        sound.play_take("cabbage_cut")
+    elif barrow_action=="set_head":
+        if not state.put_cabbage(barrow_aim):return true
+        cabbage_lift.put(barrow_aim)
+    elif barrow_action=="recover" and not c.pushing:
+        if not state.lift_cabbage(barrow_source):return true
+        cabbage_lift.pull(barrow_aim,false,state.water.offset(barrow_aim))
+    elif barrow_action=="gather":
         round_up(barrow_source,false)
     elif barrow_action=="recover":
         var previous:=c.heads

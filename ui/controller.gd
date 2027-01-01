@@ -165,6 +165,9 @@ func pad_page()->void:
         elif hud.fitting_dialog!="":pad_focus("fit_cancel")
         else:pad_focus("fit_tab"+str(hud.closet_tab))
         return
+    if hud.menu=="Sound":
+        pad_focus("listen_music_"+str(hud.mix_levels["music"]))
+        return
     if hud.menu=="Bindings":
         for id:String in hud.hits:
             if id.begins_with("bind_main"):
@@ -693,6 +696,8 @@ func _unhandled_input(event:InputEvent)->void:
         var original:=event as InputEventKey
         var code:=original.keycode
         var slot:=hud.bindings.resolve(Bindings.KEYBOARD,code)
+        if slot<0 and hud.bindings.farm_shortcuts.has(code) and original.get_modifiers_mask()==0:
+            slot=hud.bindings.farm_shortcuts[code]
         if slot<0 and Bindings.KEYS.has(code) and code!=KEY_SHIFT:return
         if slot>=0 and code!=slot:
             # Change a copy of the event so other listeners still see the original
@@ -841,6 +846,9 @@ func can_map(from_button:bool=false)->bool:
     return hud.menu in ["","Riding","Chase","Valley","District","Estate"]
 
 func action(key:Key)->void:
+    if key==KEY_BACKSLASH and not survey_map.visible and hud.crew_visible():
+        command("crew_toggle")
+        return
     if survey_map.visible:
         survey_map.press_key(key)
         if survey_map.closed:close_survey_map()
@@ -851,6 +859,14 @@ func action(key:Key)->void:
     super.action(key)
 
 func command(id:String)->void:
+    if id in ["crew_toggle","crew_people","crew_rota"] and hud.crew_visible():
+        dragging=""
+        if id=="crew_toggle":
+            hud.crew_open=not hud.crew_open
+            hud.hits.clear()
+            hud.queue_redraw()
+        elif hud.crew_open:yard_open(5 if id=="crew_rota" else 0)
+        return
     if id=="survey_map":
         if can_map(true) and not survey_map.visible:open_survey_map()
         return

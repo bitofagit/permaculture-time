@@ -137,8 +137,8 @@ func mesh_node(parent:Node3D,mesh:ArrayMesh)->MeshInstance3D:
     parent.add_child(n)
     return n
 
-func grow(w:W,p:Vector2,id:String,born:int,size:float)->void:
-    var day:=posmod(w.day()+Season.START_DAY,365)
+func grow(w:W,p:Vector2,id:String,born:int,size:float,when:int)->void:
+    var day:=Season.day_of_year(when)
     var leaf_state:=2 if day<74 or day>320 else (1 if day>=272 else 0)
     if trees.has(p) and trees[p].species!=id:
         trees[p].base.queue_free()
@@ -166,7 +166,7 @@ func grow(w:W,p:Vector2,id:String,born:int,size:float)->void:
     tree.base.position=V.point(p,w.water.offset(p))
     tree.base.scale=Vector3.ONE*(.29+.71*size)
     if born>=0 and id!="hazel":
-        var age:=Age.growth(id,0,Age.seasons(w.minute)-Age.seasons(born))
+        var age:=Age.growth(id,0,Age.seasons(when)-Age.seasons(born))
         tree.base.scale*=age
     tree.stem.visible=size>.065
     for k:int in P.COUNT:
@@ -267,7 +267,10 @@ func advance(f:Fall,dt:float)->void:
         if elapsed>2.75:
             f.node.scale=Vector3.ONE*maxf(.001,1.-smoothstep(2.75,3.58,elapsed))
 
-func sync(w:W,c:Cut,dt:float)->void:
+const Sprouts:=preload("res://sim/sprouts.gd")
+func sync(w:W,c:Cut,dt:float,sprouts:Sprouts=null)->void:
+    var projected:=sprouts!=null and sprouts.active
+    var when:=sprouts.minute(w.minute) if projected else w.minute
     if holding!=w.holding or minute>w.minute or w.minute-minute>1440:
         for f:Fall in falls:f.node.queue_free()
         falls.clear()
@@ -276,10 +279,12 @@ func sync(w:W,c:Cut,dt:float)->void:
     serial+=1
     for j:int in c.sites.size():
         if c.kinds[j]==4 and c.standing(w,j):
-            grow(w,c.sites[j],"hazel",-1,c.regrowth(w,j))
+            grow(w,c.sites[j],"hazel",-1,c.regrowth(w,j),when)
     var g:=w.garden
     for i:int in range(1,g.sites.size()):
-        if P.species(g.card(i).id) and g.stage(i)>=4:grow(w,g.sites[i],g.card(i).id,g.planted_at[i],1.)
+        if not P.species(g.card(i).id):continue
+        var age:=sprouts.age(g,i,w.minute) if projected else g.ages[i]
+        if age>=g.card(i).levels[4]:grow(w,g.sites[i],g.card(i).id,g.planted_at[i],1.,when)
     for key:Vector2 in trees.keys():
         if trees[key].seen!=serial:
             trees[key].base.queue_free()

@@ -172,6 +172,17 @@ func dig(i:int)->void:
     stock[i]=maxi(0,stock[i]-1)
     pores[i]=maxi(0,pores[i]-2)
 
+# As with the kitchen garden, the blades loosen packed topsoil but break
+# old worm channels. Incorporated clover can no longer supply live roots.
+func rotavate(i:int)->void:
+    packing[i]=maxi(0,packing[i]-20)
+    stock[i]=maxi(0,stock[i]-15)
+    pores[i]=maxi(0,pores[i]-30)
+    food[i]=maxi(0,food[i]-3)
+    roots[i]=0
+    clover[i]=0
+    revision+=1
+
 func wetness(i:int,rain:int)->int:
     # Fast wetting when rain falls between two ecology updates. This is
     # a local wetness index, never a source for the garden water ledger.

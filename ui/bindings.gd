@@ -50,6 +50,9 @@ var override_family:=""
 var slots:Array[Dictionary]=[{},{},{}]
 var lookup:Array[Dictionary]=[{},{},{}]
 var key_labels:Dictionary[String,String]={}
+# The Mac media row can consume F9 and F10. Aliases stay outside slots
+# so they never displace a player's custom key or alter saved profiles.
+var farm_shortcuts:Dictionary[int,int]={}
 var tokens:=RegEx.new()
 var tab:=WALK
 var page:=0
@@ -143,6 +146,12 @@ func index_scope(scope:int)->void:
         key_labels.clear()
         for id:int in KEYS:
             if id!=primary(KEYBOARD,id):key_labels[key_name(id)]=key_name(primary(KEYBOARD,id))
+        farm_shortcuts.clear()
+        for alias:int in [KEY_SLASH,KEY_APOSTROPHE]:
+            var target:=KEY_F9 if alias==KEY_SLASH else KEY_F10
+            if primary(KEYBOARD,target)==target and not lookup[KEYBOARD].has(alias):
+                farm_shortcuts[alias]=target
+                key_labels[key_name(target)]="/" if alias==KEY_SLASH else "'"
 
 func primary(scope:int,slot:int)->int:return slots[scope][slot][0]
 ## Look up what a physical input means in this context. Use this route for remappable

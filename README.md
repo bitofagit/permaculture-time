@@ -1,6 +1,24 @@
-# Permaculture Time 0.2.68
+# Permaculture Time 0.2.69
 
 Explore the valley around Mossbeck, tend a forest garden and watch the seasons change in this 3D permaculture game. To play from source, import [project.godot](project.godot) in Godot 4.6.2 and press **F5**.
+
+## In the field
+
+**Lower Ings wheat.** Get the rotavator at the shed. On foot, press **4**, face the wheat and hold the left mouse button while walking. **E** works one patch. Each new four-metre square uses 3 Wh in Farm mode. Rotavating buries the crop, so use the combine first if you want the grain payment. You can drill cover afterwards.
+
+**Plan a pass.** In Farm mode, make three passes by hand to unlock the brush. Press **P**, then **4**. Drag over the wheat to queue a strip. You can cross the same patch twice without adding a duplicate. **Z** undoes the last job. Press **Play** to watch the work happen. If you are elsewhere, Nell can take the job.
+
+**Watch the crew.** Press **backslash** or click **Crew** on the left. On foot, hold **Control** for the pointer. The roster shows you, Nell, and the extra hand if you have recruited one. The WWOOFer is the volunteer from **People**. A paid farmhand uses the same place. Look under **Rota** for the morning chores. Hide the roster to see the plan layers again.
+
+**A cabbage for Christmas.** Walk right up to a ripe winter cabbage with empty hands. Press **E** or click to pull it up. Face clear ground to put it down, or a loose head to gather it. **Q** puts the head in your basket. At the gate, face Mabel and press **E**. Accept her Christmas order and choose **Hand Mabel this cabbage**. She keeps each head and pays 60p for three by the end of Christmas Day. You can bring the rest from your basket and barn.
+
+**Through the goggles.** When a scan finishes, look for the small book and the name of the subject. Press **J** while the card is visible to read that entry. After six seconds **J** opens the journal as usual.
+
+**Watch spring arrive.** Press **T** and drag the time pin both ways. Existing plants change as you move. The preview estimates growth until you let go and the detailed forecast catches up with weather, soil and queued jobs. **Backspace** returns to the pin.
+
+**Keep the birdsong.** Choose **Settings → Sound mix** on the title or pause screen. Set **Music** to **Off** and leave the other sounds up. The game saves this mix on your Mac.
+
+**Mac shortcuts.** Press **/** for Farm & crew and **'** for the Farm book. **F9** and **F10** still work. Both books are also available from the pause menu. **Tab** frees the mouse on foot and **Esc** opens the menu.
 
 **[Source available for non-commercial use](LICENSE)** · You can play, study, change and share the game at no charge for non-commercial purposes. Keep the credits and licence with your copy and describe any changes. Commercial uses such as paid courses and sponsored promotions require separate written permission from the relevant rights holders.
 
@@ -257,7 +275,7 @@ When opening an older save, any planted crop displaced by the new buildings or p
 At the gate, face **Mabel** on the left or **Kit** on the right and press **E**. Click a reply. Hold **Control** and click **Neighbours**, or press **F2** to check both requests. **Home** brings you back to the gate. On Mac keyboards without Home, try **Fn + Left**.
 
 * For a quick visit, promise Kit three apples. Walk through the gate, face the apple tree on the right, press **0** for empty hands and **E** when the harvest prompt appears. Bring three back and keep the rest.
-* **The Christmas cabbage craze** starts with Mabel’s copy of *The Dales Dish*. In Farm mode accept, choose **Take pots** and plant all three on bright open soil with **E**. Hold **Z** for local prospects. These are established plants. Ordinary seed follows the full growth cycle. **T** lets you try a month ahead and confirm a new present before harvesting. Pick with **E** and empty hands. Bring Mabel 66 portions by the end of 25 December for 60p. From Boxing Day she takes 22 for soup and pays 40p. Each normal head yields 22 portions. Both the barn and basket count. **F2** shows progress.
+* **The Christmas cabbage craze** starts with Mabel’s copy of *The Dales Dish*. In Farm mode accept, choose **Take pots** and plant all three on bright open soil with **E**. Hold **Z** for local prospects. These are established plants. Ordinary seed follows the full growth cycle. **T** lets you try a month ahead and confirm a new present before harvesting. Pull each head with **E** and empty hands. Take each one to Mabel or press **Q** to put it in the basket. Deliver three heads (66 portions) by the end of 25 December for 60p. From Boxing Day she takes 22 for soup and pays 40p. Each normal head yields 22 portions. Both the barn and basket count. **F2** shows progress.
 * At the barn marked **PRODUCE** press **E**. Select a labelled bin or use left and right. Move one unit or the entire stack. New pages appear once nine different crops are in play. Near Pip or the garage use **E** to load the cart. Loading takes from your basket before your barn. The cart holds 60 units.
 * Ride to Fellbridge for an illustrated conversation with Rowan. Sell one unit or a stack, or head home with the rest. **Space** skips the journey. **Esc** leaves a conversation or starts the return ride. Help both neighbours and invite Rowan to the village supper for a new price and the option to buy bunting.
 
@@ -428,7 +446,8 @@ Painting directly in Ponder outside a trial sends real jobs into the current ses
 | Time | T or drag the clock to start. T asks to hop off. Backspace rewinds to the pin. Click the clock or C for digital or analogue |
 | Playback | O, Play button or Space on the map, F cycles 1×, 4×, 16×, 48×, 240×, 960×, 2880×. Shift + F cycles backwards. Y switches direction in a trial |
 | Pause menu | Escape. Rules opens Farm, Creative and Dev. Save & load or F5 opens saved farms. J opens the farm journal. Use Save & quit to exit |
-| Other controls | Home to gate, H interface, M sound, L graphics, F11 full screen. Dev F6 shed, F7 farmhouse, F8 hollow |
+| Crew | Backslash shows or hides the left-hand panel. Press / for Farm & crew or ' for the Farm book. |
+| Other controls | Home to gate, H interface, M walking map or menu mute, L graphics, F11 full screen. Dev F6 shed, F7 farmhouse, F8 hollow |
 
 ## Run and check
 

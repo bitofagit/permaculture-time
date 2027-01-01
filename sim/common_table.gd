@@ -69,7 +69,7 @@ static func edible(k:int)->bool:
 ## gift cannot silently use the food promised to a neighbour.
 static func promised(t:Trade,k:int,at:int)->int:
     for i:int in Trade.NAMES.size():
-        if t.requests[i]==Trade.ACCEPTED and Trade.crop(i)==k:return t.target(i,at)
+        if t.requests[i]==Trade.ACCEPTED and Trade.crop(i)==k:return t.outstanding(i,at)
     return 0
 
 static func stock(t:Trade)->Array[int]:

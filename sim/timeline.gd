@@ -52,6 +52,8 @@ var goal:=0.
 var show_target:=false
 var restoring:=false
 var preview_count:=0
+var sprouts:=preload("res://sim/sprouts.gd").new()
+var dragging_strip:=false
 
 func _init(s:Walk) -> void:
     state=s
@@ -96,6 +98,7 @@ func begin(posture:PackedByteArray=PackedByteArray()) -> void:
     reverse=false
     testing=true
     anchor=state.minute
+    sprouts.begin(state.garden,anchor)
     original=state.snapshot()
     pin_outer=state.outer.stock.duplicate()
     pin_garden=state.water.life.stock.duplicate()
@@ -122,6 +125,8 @@ func leave(commit:bool) -> void:
         rate=was_rate
     else:rate=0
     testing=false
+    sprouts.clear()
+    dragging_strip=false
     paused=was_paused
     reverse=false
     confirm=false
@@ -220,7 +225,10 @@ func scrub_to(offset:float,live:bool) -> void:
         # the current detailed window in Farm, Creative and Dev.
         forecast_from=limit
         project()
-    seek(offset)
+    var target:=clampf(offset,0.,limit)
+    paused=true
+    reverse=false
+    request(target,true)
     show_target=live
 
 func nudge(minutes:float) -> void:
@@ -237,10 +245,12 @@ func seek(t:float) -> void:
     reverse=false
     request(clampf(t,0.,limit))
 
-func request(t:float) -> void:
+func request(t:float,preview:bool=false) -> void:
     show_target=false
     goal=t
     requested=floori(t+was_remainder+EPS)
+    if preview and requested!=cursor:sprouts.show(state.garden,state.minute,anchor+requested)
+    else:sprouts.stop()
     restoring=goal+EPS<position() or requested<cursor or (goal==0. and events.applied>0)
     waiting=true
 
@@ -313,12 +323,19 @@ func seek_step() -> void:
     if goal>0.:events.replay(cursor,remainder)
     end=maxf(end,goal)
     waiting=false
+    sprouts.stop()
 
 ## Turn elapsed seconds into farm time. Paused, replaying and ordinary play each need
 ## different treatment. Keep the farmer's walking speed separate from this rate.
 func update(dt:float,stop_at:int=-1,working:bool=false) -> void:
     if confirm:return
     if waiting:
+        # Show the very first frame of a changed drag before paying for
+        # a restore or snapshot. A stationary pointer and mouse-up both
+        # resume normal budgeted replay, with the preview still visible.
+        if dragging_strip and sprouts.moved:
+            sprouts.moved=false
+            return
         seek_step()
         return
     if paused:return

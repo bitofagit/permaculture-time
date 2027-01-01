@@ -1,6 +1,6 @@
 # Permaculture Time · Living design document
 
-Updated for 0.2.68. Start here when adding a system. Keep the decisions that affect play in this file, the algorithms and tests in the linked notes, and ideas that have yet to ship under **Open questions**.
+Updated for 0.2.69. Start here when adding a system. Keep the decisions that affect play in this file, the algorithms and tests in the linked notes, and ideas that have yet to ship under **Open questions**.
 
 ## What a day at Mossbeck should feel like
 
@@ -85,6 +85,7 @@ See [MacBook playtest](MACBOOK.md) for the Apple silicon export, the Light defau
 | 0.2.66 | Wildlife keeps its home range and reacts to the walker, engines and tools. | Store encounters separately from the farm ledger. Keep animal identities when scenery changes. Exercise the river and orchard in `tests/hedgerows.gd` and the valley, wood and pollinators in `tests/ranges.gd`. |
 | 0.2.67 | The parish grows to 2,016 m across. Keep the canal level and the road below Nine Arches open. Starlings gather above Curlew Moss near sunset. | Use `sim/canal.gd` for the canal route and access points. Regenerate the relief after boundary changes. The flock uses fixed time steps and stores individual poses alongside the other wildlife. Exercise `tests/navigation.gd`, `tests/moor_ridge.gd` and `tests/starlings.gd`. |
 | 0.2.68 | Let the music breathe around wildlife sounds. | [Shuffle all 157 scores](PARLOUR.md) once per cycle. Give sustained chords and fast figures different colours. Keep optional private notes outside the project. |
+| 0.2.69 | Work the wheat field, watch the crew, pull up a cabbage and see growth during a time drag. | Keep the 4 m wheat parcels distinct from garden cells. The crew reads the live queue. Each cabbage belongs to one place at a time. Compare forecasts after release and rollback. Check music-only mute and opening a livestock scan with J. |
 
 When playtesting changes a decision, append the release, what changed, why and how to check it. Update the linked feature note with the data owner, load behaviour and a reproducible example. Keep proposals in the last section until they work in the playable farm.
 

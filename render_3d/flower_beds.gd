@@ -158,6 +158,8 @@ func sync(f:F,time:int)->void:
         var k:int=i+4 if wild else row[1]
         var p:Vector2=F.WILD[i] if wild else row[0]
         var born:int=0 if wild else row[2]
+        item.visible=wild or time>=born
+        if not item.visible:continue
         var scale_y:=1. if wild else F.size_at(k,born,time)
         var open:=k>=4 and scale_y>.79 and F.flowers(k,time)
         var model:=asset(k,open)

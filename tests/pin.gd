@@ -1,9 +1,11 @@
 extends "res://tests/pace.gd"
 
 func settle_pin() -> void:
-    for n:int in 600:
+    # A slow renderer may need more than 600 frame budgets for a full year.
+    for n:int in 1800:
         await frames(1)
         if not game.clock.waiting:break
+    test(not game.clock.waiting,"requested date reached before continuing")
     await frames(2)
 
 func _ready() -> void:

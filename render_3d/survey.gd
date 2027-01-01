@@ -10,6 +10,7 @@ var covered:=false
 var generation:=0
 var discoveries:=PackedInt32Array()
 var last_zoom:=0.
+var last_animal:=0
 var direction:=Vector3.INF
 var origin:=Vector3.INF
 
@@ -28,7 +29,9 @@ func scan(cam:Cam,w:Walk,grove:Grove,dt:float) -> void:
     # A cow can walk in front of a stationary player. Recheck at the
     # ordinary survey cadence even if the player hasn't turned their head.
     var dairy:=cam.sample_hit and Walk.Parish.patch(cam.aim)==Walk.Parish.DAIRY
-    if not dairy and eye.distance_squared_to(origin)<.005 and direction.distance_to(centre)<.002 and cam.mag==last_zoom:return
+    var changed_animal:=last_animal!=cam.animal_id
+    last_animal=cam.animal_id
+    if not dairy and not changed_animal and cam.animal_kind<0 and eye.distance_squared_to(origin)<.005 and direction.distance_to(centre)<.002 and cam.mag==last_zoom:return
     last_zoom=cam.mag
     direction=centre
     origin=eye
@@ -57,7 +60,7 @@ func scan(cam:Cam,w:Walk,grove:Grove,dt:float) -> void:
         # Using the soil as a target incorrectly hid the whole yard behind
         # the bottom rail. The same sight line still stops at a barn wall.
         var level:=1.24 if dairy else .3
-        var v:=V.point(cam.aim,level)-eye
+        var v:=(cam.animal_point if cam.animal_kind>=0 else V.point(cam.aim,level))-eye
         if clear(eye,v,grove,cam.tree,cam.clamber):
             if not V.Reach.plot(cam.aim):return
             var id:=V.cell(cam.aim)

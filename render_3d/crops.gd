@@ -17,6 +17,34 @@ var lift:=.15
 const SeedPreview:=preload("res://render_3d/seed_preview.gd")
 var preview:=SeedPreview.new()
 var seeds:Array[MeshInstance3D]=[]
+var runner_shapes:Dictionary[Vector2i,ArrayMesh]={}
+
+# A whole row can open at once. Share at most eight runner meshes rather
+# than rebuilding individual stems on every date change. Site-specific
+# shapes and terrain detail return with the completed forecast.
+func show_runner(vine:MeshInstance3D,bean:bool,h:float,reach:float,phase:int,support:Vector3,angle:float)->void:
+    var upright:=bean and support.is_finite()
+    var band:=2 if phase<3 else mini(phase,4 if bean else 3)
+    var key:=Vector2i((2 if upright else 1) if bean else 0,band)
+    if not runner_shapes.has(key):
+        if bean:
+            var pole:=Vector3.UP*h/.93 if upright else Vector3.INF
+            runner_shapes[key]=Runner.new().bean(Vector2.ZERO,band,h,pole)
+        else:runner_shapes[key]=Runner.new().trail(Vector2.ZERO,1.,0.,false,band>=3)
+    if vine.mesh!=runner_shapes[key]:
+        vine.set_meta("shape",[])
+        vine.mesh=runner_shapes[key]
+        vine.material_override=preload("res://render_3d/botanical.tres")
+    var amount:=reach/h
+    var basis:=Basis(Vector3.UP,angle).scaled(Vector3.ONE*amount)
+    if upright:
+        # Lean the stem towards the available support as the bean grows.
+        var across:=Vector3(support.x,0.,support.z)
+        var top:=across*smoothstep(0.,maxf(.26,across.length()*.81),reach)
+        top.y=maxf(.01,minf(support.y*.93,reach))
+        basis=Basis(Vector3.RIGHT*amount,top/h,Vector3.BACK*amount)
+    var parent:=vine.get_parent() as Node3D
+    vine.transform=Transform3D(parent.transform.basis.inverse()*basis,Vector3.ZERO)
 
 # Only real field trees follow the calendar. The plant book shows the
 # identifying features in leaf so a player can study them in any season.
@@ -54,7 +82,10 @@ func _ready() -> void:
 ## Match visible plants to the current garden, including after harvest and rewind.
 ## Garden entry zero is the existing apple, so the first extra model represents garden
 ## entry one.
-func tend(w:W) -> void:
+const Sprouts:=preload("res://sim/sprouts.gd")
+func tend(w:W,sprouts:Sprouts=null) -> void:
+    var projected:=sprouts!=null and sprouts.active
+    var when:=sprouts.minute(w.minute) if projected else w.minute
     var g:=w.garden
     tend_ivy(g)
     var kernels:=0
@@ -77,11 +108,15 @@ func tend(w:W) -> void:
             else:plant=model(k,nursery)
             models[i-1]=plant
             add_child(plant)
-        plant.position=V.point(p,w.water.offset(p)+g.flora.lift(p,w.minute)-.008)
+        var age:=sprouts.age(g,i,w.minute) if projected else g.ages[i]
+        if age<0:
+            plant.visible=false
+            continue
+        plant.position=V.point(p,w.water.offset(p)+g.flora.lift(p,when)-.008)
         plant.rotation=Vector3(0.,p.x*4.+p.y,0.)
-        var phase:=g.stage(i)
+        var phase:=g.card(i).stage_at(age)
         var h:=g.card(i).height
-        var growth:=g.card(i).phase(g.ages[i])
+        var growth:=g.card(i).phase(age)
         var scale_y:=h*g.vigour[i]*Form.scale_at(g.card(i),growth)
         # The cutting rig owns mature, separable crowns and their stubs.
         plant.visible=phase>0 and not (phase>=4 and w.holding.Pollard.species(g.card(i).id))
@@ -117,28 +152,35 @@ func tend(w:W) -> void:
             var host:=g.poles[i]
             if host>=0:
                 var base:=g.sites[host]
-                var top:=g.card(host).height*g.vigour[host]*Form.scale_at(g.card(host),g.card(host).phase(g.ages[host]))
+                var host_age:=maxi(0,sprouts.age(g,host,w.minute)) if projected else g.ages[host]
+                var top:=g.card(host).height*g.vigour[host]*Form.scale_at(g.card(host),g.card(host).phase(host_age))
                 support=V.point(base,top+w.water.offset(base))-plant.position
                 support.y=snappedf(support.y,.08)
-            # Quantise stem length, never rebuild a mesh per wind tick.
-            var length:=snappedf(scale_y,.035)
-            var tag:=[p,support,length,phase,roundi(growth*6.),lee.opening]
-            if vine.get_meta("shape",[])!=tag:
-                vine.set_meta("shape",tag)
-                if id=="climbing_bean":vine.mesh=Runner.new().bean(p,growth,length,support)
-                else:
-                    var dir:=lee.opening.angle() if lee.opening.length_squared()>.0004 else seed_form*PI
-                    vine.mesh=Runner.new().trail(p,length/h,dir,false,phase>=3)
-                vine.material_override=preload("res://render_3d/botanical.tres")
-            if id=="climbing_bean":
-                plant.scale=Vector3.ONE
-                plant.rotation=Vector3.ZERO
+            if projected:
+                var angle:=p.x*1.37+p.y*3.2
+                if id=="squash":angle=-lee.opening.angle() if lee.opening.length_squared()>.0004 else -seed_form*PI
+                show_runner(vine,id=="climbing_bean",h,scale_y,phase,support,angle)
             else:
-                vine.transform=Transform3D(plant.transform.basis.inverse(),Vector3.ZERO)
+                # Quantise stem length, never rebuild a mesh per wind tick.
+                var length:=snappedf(scale_y,.035)
+                var tag:=[p,support,length,phase,roundi(growth*6.),lee.opening]
+                if vine.get_meta("shape",[])!=tag:
+                    vine.set_meta("shape",tag)
+                    if id=="climbing_bean":vine.mesh=Runner.new().bean(p,growth,length,support)
+                    else:
+                        var dir:=lee.opening.angle() if lee.opening.length_squared()>.0004 else seed_form*PI
+                        vine.mesh=Runner.new().trail(p,length/h,dir,false,phase>=3)
+                    vine.material_override=preload("res://render_3d/botanical.tres")
+                if id=="climbing_bean":
+                    vine.transform=Transform3D.IDENTITY
+                    plant.scale=Vector3.ONE
+                    plant.rotation=Vector3.ZERO
+                else:
+                    vine.transform=Transform3D(plant.transform.basis.inverse(),Vector3.ZERO)
         # Newly planted trees already have juvenile stages. Give their
         # established crowns the same slow, age-limited secondary growth.
         if g.card(i).is_tree and phase>0:
-            var seasons:=Age.seasons(w.minute)-Age.seasons(g.planted_at[i])
+            var seasons:=Age.seasons(when)-Age.seasons(g.planted_at[i])
             plant.scale*=Age.growth(g.card(i).id,0,seasons)
         # One shared world-space root for every GLB submesh including
         # flowers and pods with their own growth pivots. Only upload a

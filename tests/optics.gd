@@ -7,9 +7,24 @@ func test(ok:bool,label:String) -> void:
     if not ok:failed=true
     else:count+=1
 
+func click(id:String)->void:
+    if not game.hud.hits.has(id):failed=true
+    super.click(id)
+
 func send(event:InputEvent) -> void:
     Input.parse_input_event(event)
     Input.flush_buffered_events()
+
+# A headless window still handles look events. Only a focused desktop
+# window may actually take the system cursor.
+func pointer_released()->bool:
+    return not game.owns_mouse and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE
+
+func look_active()->bool:
+    if not game.looking():return false
+    if DisplayServer.get_name()=="headless" or not get_window().has_focus():
+        return pointer_released()
+    return game.owns_mouse and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
 
 func key(code:Key,shift:bool=false) -> void:
     var e:=InputEventKey.new()
@@ -43,13 +58,48 @@ func wheel(factor:float) -> void:
     up.pressed=false
     send(up)
 
+# Aim at an actual moving subject. Mouse analysis should identify it in
+# one click, even if the player turns away before opening the journal.
+func sheep_scan()->void:
+    var h:=game.hud
+    var c:=game.cam
+    var sheep:=game.grove.flocks[0]
+    game.travel(Vector2(sheep.global_position.x,sheep.global_position.z+3.5))
+    key(KEY_G)
+    key(KEY_8)
+    # Allow for the eye-level transition and the slower visibility survey.
+    var elapsed:=0.
+    while elapsed<1.25:
+        var d:=sheep.to_global(Vector3(0.,.68,0.))-c.global_position
+        c.yaw=atan2(-d.x,-d.z)
+        c.pitch=atan2(d.y,Vector2(d.x,d.z).length())
+        await get_tree().process_frame
+        elapsed+=minf(get_process_delta_time(),.1)
+        if elapsed>.25 and c.lens>=.99 and c.sample_hit and c.animal_kind>=0:break
+    test(look_active() and c.optic==c.Optic.LIFE and c.sample_hit and h.readings()[0]=="Sheep","8 aims the wildlife lens at a sheep")
+    var slot:=h.scan_slot()
+    var centre:=h.size*.5
+    mouse(centre,true)
+    mouse(centre,false)
+    await frames(3)
+    test(slot>=h.STOCK_START and h.note_slot==slot and h.recent_scan() and h.note_caption=="Sheep","one click identifies the sheep in a new journal card")
+    var source:=c.animal_id
+    glance()
+    await frames(4)
+    test(c.animal_id!=source,"move the sight off the scanned sheep")
+    key(KEY_J)
+    test(h.menu=="Almanac" and h.note_open and h.note_slot==slot and h.note_line.contains("Sheep") and h.same_note(),"J opens the sheep entry after turning away")
+    key(KEY_ESCAPE)
+    await frames(3)
+    game.travel(Vector2(2,0))
+
 func _ready() -> void:
     var c:=game.cam
     var h:=game.hud
     var s:=game.state
     game.clock.paused=true
     await frames(17)
-    test(not c.first and s.held==0 and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"start empty-handed in mouse look")
+    test(not c.first and s.held==0 and look_active(),"start empty-handed in mouse look")
     for first_person:bool in [false,true]:
         var start_yaw:=c.yaw
         var start_pitch:=c.pitch
@@ -62,25 +112,25 @@ func _ready() -> void:
     mouse(Vector2(600,340),false)
     key(KEY_TAB)
     glance()
-    test(Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and c.yaw==last_yaw,"Tab frees empty-handed cursor")
+    test(not game.looking() and pointer_released() and c.yaw==last_yaw,"Tab frees empty-handed cursor")
     click("digital")
     test(not h.analogue,"clock operates with released cursor")
     click("digital")
     mouse(Vector2(600,340),true)
     mouse(Vector2(600,340),false)
-    test(Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"landscape resumes mouse look")
+    test(look_active(),"landscape resumes mouse look")
     key(KEY_I)
-    test(h.kit and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"empty-handed sidebar releases cursor")
+    test(h.kit and not game.looking() and pointer_released(),"empty-handed sidebar releases cursor")
     key(KEY_I)
-    test(not h.kit and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"closing sidebar restores mouse look")
+    test(not h.kit and look_active(),"closing sidebar restores mouse look")
     key(KEY_ESCAPE)
     glance()
-    test(Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and c.yaw==last_yaw,"pause menu stops mouse look")
+    test(not game.looking() and pointer_released() and c.yaw==last_yaw,"pause menu stops mouse look")
     key(KEY_ESCAPE)
-    test(Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"resume restores mouse look")
+    test(look_active(),"resume restores mouse look")
     key(KEY_B)
     glance()
-    test(Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and c.yaw==last_yaw,"map ignores unbuttoned mouse motion")
+    test(not game.looking() and pointer_released() and c.yaw==last_yaw,"map ignores unbuttoned mouse motion")
     await photo("bird",49)
     var anchor:=c.focus
     var high:=c.altitude
@@ -107,10 +157,10 @@ func _ready() -> void:
     test(is_equal_approx(c.altitude,further/1.13),"map zoom button")
     key(KEY_P)
     await frames(45)
-    test(Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"map exit restores mouse look")
+    test(look_active(),"map exit restores mouse look")
     key(KEY_G)
     await photo("normal",22)
-    test(c.kind==c.Kind.LENS and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"goggles capture cursor")
+    test(c.kind==c.Kind.LENS and look_active(),"goggles enable mouse look")
     var angle:=c.yaw
     var tilt:=c.pitch
     glance()
@@ -124,12 +174,12 @@ func _ready() -> void:
     await frames(4)
     angle=c.yaw
     glance()
-    test(Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and c.yaw==angle,"Tab frees pointer")
+    test(not game.looking() and pointer_released() and c.yaw==angle,"Tab frees pointer")
     key(KEY_TAB)
-    test(Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"Tab resumes aiming")
+    test(look_active(),"Tab resumes aiming")
     key(KEY_ESCAPE)
     await photo("menu")
-    test(h.menu=="Walk" and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"menu releases cursor")
+    test(h.menu=="Walk" and not game.looking() and pointer_released(),"menu releases cursor")
     high=c.mag
     scroll_map(0,-1.)
     test(c.mag==high,"menu blocks zoom")
@@ -144,9 +194,12 @@ func _ready() -> void:
     click("rain_mix")
     test(h.rain_level==1 and game.sound.rain_trim== -8.,"faint rain")
     click("rain_mix")
-    test(game.sound.players["shower"].stream_paused and not game.sound.players["beck"].stream_paused,"mute rain separately")
+    # Repeating sounds are not started on the headless audio driver.
+    test(h.rain_level==2 and game.sound.rain_level==2 and not game.sound.muted,"rain off leaves master sound on")
+    if DisplayServer.get_name()!="headless":
+        test(game.sound.players["shower"].stream_paused and not game.sound.players["beck"].stream_paused,"mute rain separately")
     click("rain_mix")
-    test(h.rain_level==0 and not game.sound.players["shower"].stream_paused,"resume soft rain")
+    test(h.rain_level==0 and game.sound.rain_level==0 and not game.sound.players["shower"].stream_paused,"resume soft rain")
     click("zoom_gain")
     click("zoom_gain")
     test(h.zoom_gain==0,"choose fine zoom")
@@ -167,35 +220,56 @@ func _ready() -> void:
     key(KEY_G)
     await frames(20)
     key(KEY_7)
+    test(c.optic==c.Optic.LIGHT,"7 selects light")
     key(KEY_X,true)
     await photo("contours",12)
-    test(c.overlay()==0 and c.sample_hit and h.readings()[0].ends_with("elevation"),"contour lens and reverse cycle")
+    test(c.optic==c.Optic.CONTOURS and c.overlay()==0 and c.sample_hit and h.readings()[0].ends_with("elevation"),"contour lens and reverse cycle")
     key(KEY_1)
     key(KEY_X)
     await photo("water",12)
     test(c.overlay()==1 and c.sample_hit and h.readings()[1].ends_with("L/min"),"live water lens")
-    key(KEY_4)
-    await frames(2)
-    mouse(Vector2(600,320),true)
-    mouse(Vector2(600,320),false)
+    key(KEY_5)
+    test(c.optic==c.Optic.SOIL,"5 selects soil")
     await photo("soil",12)
-    test(c.overlay()==2 and c.sample_hit and h.readings()[0].ends_with("in soil"),"click to inspect root zone")
+    test(c.overlay()==2 and c.sample_hit and h.readings()[0].ends_with("in soil"),"inspect root zone")
+    var slot:=h.scan_slot()
+    var hold:=InputEventKey.new()
+    hold.keycode=KEY_E
+    hold.pressed=true
+    send(hold)
+    await frames(2)
+    test(h.scan_down and h.scan_time>0. and not h.recent_scan(),"hold E to start a soil scan")
+    var elapsed:=0.
+    while not h.recent_scan() and elapsed<h.WAIT+.5:
+        await get_tree().process_frame
+        elapsed+=minf(get_process_delta_time(),.1)
+    hold.pressed=false
+    send(hold)
+    await frames(2)
+    test(h.recent_scan() and h.note_slot==slot and h.note_caption.ends_with("in soil") and h.hits.has("read_scan"),"completed scan identifies this soil sample")
+    key(KEY_J)
+    test(h.menu=="Almanac" and h.note_open and h.same_note() and h.note_slot==slot,"J opens that exact journal entry")
+    key(KEY_ESCAPE)
+    await frames(3)
     key(KEY_TAB)
     await frames(3)
-    click("optic4")
-    test(c.overlay()==0,"direct lens selection")
+    click("optic"+str(c.Optic.CONTOURS))
+    test(c.optic==c.Optic.CONTOURS and c.overlay()==0,"direct lens selection")
     click("menu")
     await frames(3)
+    test(h.menu=="Walk","open menu from optic picker")
     click("dev")
     test(s.mode==s.Mode.FARM and c.optic==c.Optic.CONTOURS,"Farm keeps its numbered lens when leaving Dev")
     click("close")
     await frames(3)
     key(KEY_TAB)
+    await sheep_scan()
     game._notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
-    test(Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"focus loss releases mouse")
+    test(pointer_released(),"focus loss releases mouse")
     game.sync_pointer()
+    test(look_active(),"resume look under the current focus rules")
     key(KEY_B)
-    test(Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and c.overhead(),"map restores cursor")
+    test(not game.looking() and pointer_released() and c.overhead(),"map restores cursor")
     key(KEY_T)
     key(KEY_ESCAPE)
     await frames(3)

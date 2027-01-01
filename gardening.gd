@@ -125,7 +125,7 @@ func plant_command(id:String) -> void:
             else:
                 if cam.kind==Cam.Kind.LENS:cam.change(Cam.Kind.WALK,state)
                 park_cart(false)
-                if state.held:choose(0)
+                if state.held or state.holding.barrow.carried:choose(0)
                 cam.free_pointer=false
                 hud.kit=false
                 if state.mode==Walk.Mode.FARM and hud.packet!=hud.selected:hud.start_stage=0
@@ -360,7 +360,7 @@ func garden_view(p:Vector2,planning:bool,cut:bool) -> void:
         hud.seed_stage=5
     var roots:=(planning and (planting or hud.layer==2)) or (walking and kind>=0) or (lens and (cam.optic==Cam.Optic.GUILD or (hud.crop_focus>=0 and cam.optic<=1)))
     crops.visible=not cut
-    crops.tend(state)
+    crops.tend(state,clock.sprouts)
     crops.roots(state,site,hud.ghost_kind,not hud.clean and not cut and roots,hud.can_sow,planning)
 
 var bedding:=preload("res://render_3d/flower_beds.gd").new()
@@ -374,6 +374,13 @@ func analyse_plant()->void:
             changed=true
         hud.toast(Walk.Lots.INSCRIPTIONS[clue-Walk.Lots.BOOK]+"    /    "+state.lots.lead())
         return
+    if cam.animal_kind>=0 and cam.sample_hit and not clock.testing:
+        hud.scan_down=true
+        if hud.scan_tick(hud.WAIT):
+            sound.play("bloom")
+            changed=true
+        hud.scan_down=false
+        return
     var read:=hud.reader
     if read.key<0:
         hud.toast("Aim at a plant until the green corners appear")
@@ -385,7 +392,10 @@ func analyse_plant()->void:
     var slot:=cam.optic*V.COUNT+V.cell(read.point)
     if not state.holding.scans.has(slot) and state.holding.scans.size()<512:
         state.holding.scans[slot]=(Walk.stamp(state.minute)+"   /   "+read.heading+"   ·   "+read.live+"   ·   "+read.observation).left(300)
-        hud.sparkle=1.45
+        hud.announce_scan(slot,read.heading)
+    elif state.holding.scans.has(slot) and str(state.holding.scans[slot]).contains("   /   "+read.heading+"   ·   "):
+        hud.announce_scan(slot,read.heading)
+    elif state.holding.scans.size()>=512:hud.toast("Lens notebook full   ·   512 entries")
     changed=true
     sound.play("bloom")
 

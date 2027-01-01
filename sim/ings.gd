@@ -48,6 +48,10 @@ const LOOP:Array[Vector2]=[Vector2(-28,-356),Vector2(-28,-461),Vector2(-68,-489)
 var parks:=PackedVector2Array(START)
 var headings:=PackedFloat32Array([0.,0.,0.,0.])
 var swaths:=PackedByteArray()
+# A tilled parcel is drillable like stubble, but has no stalks. The
+# combine's cut count is independent: burying standing wheat earns no pay.
+var tilled:=PackedByteArray()
+var helper_home:=Vector2.INF
 var covered_on:=PackedInt32Array()
 var cut:=0
 var sown:=0
@@ -69,6 +73,7 @@ var humus:=18
 
 func _init()->void:
     swaths.resize(COUNT)
+    tilled.resize(COUNT)
     covered_on.resize(COUNT)
 
 ## Only a new farm chooses a parking space. Continue and time travel
@@ -147,6 +152,15 @@ static func cell(p:Vector2)->int:
 static func centre(i:int)->Vector2:
     return ORIGIN+Vector2(2.+4.*(i%COLS),2.+4.*floorf(float(i)/COLS))
 
+func till(i:int)->bool:
+    if i<0 or i>=COUNT or tilled[i]:return false
+    if swaths[i]==2:sown-=1
+    swaths[i]=1
+    tilled[i]=1
+    covered_on[i]=0
+    changes+=1
+    return true
+
 func work(kind:int,p:Vector2,dir:Vector2,day:int)->int:
     var before:=cut
     var offset:=2.9 if kind==COMBINE else -1.9
@@ -160,6 +174,7 @@ func work(kind:int,p:Vector2,dir:Vector2,day:int)->int:
             changes+=1
         elif kind==TRACTOR and swaths[i]==1:
             swaths[i]=2
+            tilled[i]=0
             covered_on[i]=day
             sown+=1
             changes+=1
@@ -178,11 +193,12 @@ func next_crop(day:int)->void:
     if year<=season:return
     # The co-op drills next year's wheat. Living roots improve the next
     # crop, while repeatedly taking straw off the ground has a cost.
-    humus=clampi(quality(season*365+365)-roundi(6.*(cut-sown)/COUNT),9,96)
+    humus=clampi(quality(season*365+365)-roundi(6.*swaths.count(1)/COUNT),9,96)
     season=year
     cut=0
     sown=0
     swaths.fill(0)
+    tilled.fill(0)
     covered_on.fill(0)
     changes+=1
 
@@ -217,7 +233,9 @@ func exchange(i:int)->String:
 func pack()->Array:
     # Keep the earlier record layout until a rider actually finishes.
     var data:Array=[parks,headings,swaths,covered_on,jumps,best,joined,plots,consent,season,humus,dogs,wins,lids]
-    if cup_best>0:data.append_array([cup_best,cup_wins])
+    var cultivated:=tilled.has(1) or cut!=COUNT-swaths.count(0)
+    if cup_best>0 or cultivated:data.append_array([cup_best,cup_wins])
+    if cultivated:data.append_array([tilled,cut])
     return data
 
 func unpack(a:Array)->void:
@@ -237,14 +255,16 @@ func unpack(a:Array)->void:
     lids=PackedInt32Array([26,18,22,0]) if a.size()<14 else a[13]
     cup_best=0 if a.size()<16 else a[14]
     cup_wins=0 if a.size()<16 else a[15]
-    cut=swaths.count(1)+swaths.count(2)
+    tilled.fill(0)
+    if a.size()==18:tilled=a[16]
+    cut=a[17] if a.size()==18 else swaths.count(1)+swaths.count(2)
     sown=swaths.count(2)
 
 static func valid(data:Variant,low:Vector2,high:Vector2)->bool:
     if not data is Array:return false
     var a:Array=data
-    if a.size() not in [11,13,14,16]:return false
-    if a.size()==16:
+    if a.size() not in [11,13,14,16,18]:return false
+    if a.size()>=16:
         for j:int in [14,15]:
             if not a[j] is int or a[j]<0:return false
     if a.size()>=14:
@@ -263,6 +283,12 @@ static func valid(data:Variant,low:Vector2,high:Vector2)->bool:
         if not p[i].is_finite() or p[i]!=p[i].clamp(low,high) or not is_finite(y[i]):return false
     for i:int in COUNT:
         if slots[i]>2 or dates[i]<0:return false
+    if a.size()==18:
+        if not a[16] is PackedByteArray or len(a[16])!=COUNT or not a[17] is int:return false
+        var worked:PackedByteArray=a[16]
+        if a[17]<slots.count(1)-worked.count(1) or a[17]>COUNT-slots.count(0):return false
+        for i:int in COUNT:
+            if worked[i]>1 or (worked[i] and slots[i]!=1):return false
     if not a[6] is bool:return false
     for i:int in [4,5,7,8,9,10]:
         if not a[i] is int or a[i]<0:return false

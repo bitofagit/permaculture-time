@@ -2,6 +2,7 @@ extends RefCounted
 ## Only these counters travel through time. No references to live meshes, UI
 ## selection or basket arrays survive a rewind. The garden owns the basket.
 const Garden:=preload("res://sim/garden.gd")
+const Barrow:=preload("res://sim/barrow.gd")
 const CAPACITY:=60
 const NAMES:Array[String]=["Mabel","Kit"]
 const NEED:Array[String]=["winter_cabbage","apple"]
@@ -31,18 +32,24 @@ class Booking:
     var until:=0
     var plants:=0
     var festive:=false
+    # Heads already handed to Mabel, no longer available for sale or sharing.
+    var heads:=0
     func pack()->PackedInt64Array:
-        return PackedInt64Array([until,plants,int(festive)])
+        var data:=PackedInt64Array([until,plants,int(festive)])
+        if heads:data.append(heads)
+        return data
     func load_data(data:PackedInt64Array)->void:
         until=data[0]
         plants=data[1]
         festive=data[2]==1
+        heads=data[3] if data.size()==4 else 0
 var booking:=Booking.new()
 
 static func valid_booking(data:Variant)->bool:
     if not data is PackedInt64Array:return false
     var a:PackedInt64Array=data
-    if a.size()!=3 or a[1]<0 or a[1]>POTS or a[2] not in [0,1]:return false
+    if a.size() not in [3,4] or a[1]<0 or a[1]>POTS or a[2] not in [0,1]:return false
+    if a.size()==4 and (a[3]<1 or a[3]>POTS or (a[0]==0 and a[3]!=1)):return false
     if a[0]==0:return a[1]==0 and a[2]==0
     return a[0]>0 and a[0]%1440==0 and Garden.Season.day_of_year(a[0])==CHRISTMAS+1
 
@@ -64,6 +71,16 @@ func festive_order(minute:int)->bool:
 
 func target(person:int,minute:int)->int:
     return need(person)*(POTS if person==0 and festive_order(minute) else 1)
+
+func remaining_heads(minute:int)->int:
+    if requests[0]==THANKED:return 0
+    return maxi(0,(POTS if festive_order(minute) else 1)-booking.heads)
+
+# Whole order sizes stay stable for the noticeboard. The common larder
+# and bulk hand-in reserve only what the farmer has yet to supply.
+func outstanding(person:int,minute:int)->int:
+    if requests[person]==THANKED:return 0
+    return remaining_heads(minute)*need(0) if person==0 else target(person,minute)
 
 func reward(person:int,minute:int)->int:
     return REWARD[person]+(PREMIUM if person==0 and festive_order(minute) else 0)
@@ -126,16 +143,29 @@ func deliver(person:int,g:Garden,minute:int=0) -> bool:
     if not rules.neighbours():return false
     if person<0 or person>=requests.size() or requests[person]!=ACCEPTED:return false
     var k:=crop(person)
-    var n:=target(person,minute)
+    var n:=outstanding(person,minute)
     if g.basket[k]+barn[k]<n:return false
     var hand:=mini(n,g.basket[k])
     g.basket[k]-=hand
     barn[k]-=n-hand
+    _complete_delivery(person,minute)
+    return true
+
+# Each walk to Mabel accounts for one head, independently of basket stock.
+# A partial Christmas delivery also counts towards the late village supper.
+func give_head(barrow:Barrow,minute:int)->bool:
+    if not rules.neighbours() or requests[0]!=ACCEPTED or not barrow.carried:return false
+    if remaining_heads(minute)==0:return false
+    barrow.carried=false
+    booking.heads+=1
+    if remaining_heads(minute)==0:_complete_delivery(0,minute)
+    return true
+
+func _complete_delivery(person:int,minute:int)->void:
     if person==0:booking.festive=festive_order(minute)
     requests[person]=THANKED
     update_help()
     pennies+=reward(person,minute)
-    return true
 
 func together() -> bool:return requests[0]==THANKED and requests[1]==THANKED
 

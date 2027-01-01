@@ -1,10 +1,28 @@
 # The pan lid swap and the lower valley
 
-**Permaculture Time 0.2.68** · Mac playtest
+**Permaculture Time 0.2.69** · Mac playtest
+
+## In the field
+
+**Lower Ings wheat.** Get the rotavator at the shed. On foot, press **4**, face the wheat and hold the left mouse button while walking. **E** works one patch. Each new four-metre square uses 3 Wh in Farm mode. Rotavating buries the crop, so use the combine first if you want the grain payment. You can drill cover afterwards.
+
+**Plan a pass.** In Farm mode, make three passes by hand to unlock the brush. Press **P**, then **4**. Drag over the wheat to queue a strip. You can cross the same patch twice without adding a duplicate. **Z** undoes the last job. Press **Play** to watch the work happen. If you are elsewhere, Nell can take the job.
+
+**Watch the crew.** Press **backslash** or click **Crew** on the left. On foot, hold **Control** for the pointer. The roster shows you, Nell, and the extra hand if you have recruited one. The WWOOFer is the volunteer from **People**. A paid farmhand uses the same place. Look under **Rota** for the morning chores. Hide the roster to see the plan layers again.
+
+**A cabbage for Christmas.** Walk right up to a ripe winter cabbage with empty hands. Press **E** or click to pull it up. Face clear ground to put it down, or a loose head to gather it. **Q** puts the head in your basket. At the gate, face Mabel and press **E**. Accept her Christmas order and choose **Hand Mabel this cabbage**. She keeps each head and pays 60p for three by the end of Christmas Day. You can bring the rest from your basket and barn.
+
+**Through the goggles.** When a scan finishes, look for the small book and the name of the subject. Press **J** while the card is visible to read that entry. After six seconds **J** opens the journal as usual.
+
+**Watch spring arrive.** Press **T** and drag the time pin both ways. Existing plants change as you move. The preview estimates growth until you let go and the detailed forecast catches up with weather, soil and queued jobs. **Backspace** returns to the pin.
+
+**Keep the birdsong.** Choose **Settings → Sound mix** on the title or pause screen. Set **Music** to **Off** and leave the other sounds up. The game saves this mix on your Mac.
+
+**Mac shortcuts.** Press **/** for Farm & crew and **'** for the Farm book. **F9** and **F10** still work. Both books are also available from the pause menu. **Tab** frees the mouse on foot and **Esc** opens the menu.
 
 Use **F10 → Rides & dogs** during play. On a controller, open the journal and choose **Farm book**. The buttons take you to the rides where you last parked them. The rest of the valley stays connected, so you can walk or ride between places too.
 
-## New in the parlour
+## In the parlour
 
 Try **Next** on the title screen or pause menu. The new six-part mix plays each of 157 scores before repeating. [Adjust individual instruments](SOUND.md#personal-mix) or [browse the programme](PARLOUR.md).
 

@@ -132,6 +132,52 @@ func on_harvest()->void:
     # The current board may have been replaced by a seek or load.
     common.practise(Common.FARMER)
 
+# A hand pull uses the normal harvest, including journal, practice and guild
+# bonuses. Reserve exactly one head, leaving any extra portions in the basket.
+func pull_cabbage(i:int)->bool:
+    var cart:=holding.barrow
+    if cart.carried or cart.pushing or i<0 or i>=garden.sites.size():return false
+    var k:=Trade.crop(0)
+    var units:=Trade.need(0)
+    if garden.kinds[i]!=k or garden.stage(i)<5 or garden.yield_count(i)<units:return false
+    if garden.harvest(i)==0:return false
+    garden.basket[k]-=units
+    cart.carried=true
+    return true
+
+# Reuse the barrow's loose heads so a spill and a deliberate placement can
+# both be picked up, with a single owner and a single set of world locations.
+func can_put_cabbage(p:Vector2)->bool:
+    var cart:=holding.barrow
+    if not cart.carried or cart.fallen.size()>=cart.MAX_DROPS:return false
+    if not V.Reach.bounded(p) or V.blocked(p) or holding.fields.solid(p) or holding.in_bin(p):return false
+    if water.depth(p)>.12 or V.river_depth(p)>.12 or garden.nearest(p,.32)>=0:return false
+    for q:Vector2 in cart.fallen:
+        if p.distance_squared_to(q)<.16:return false
+    return true
+
+func put_cabbage(p:Vector2)->bool:
+    if not can_put_cabbage(p):return false
+    var cart:=holding.barrow
+    cart.fallen.append(p)
+    cart.roll_time=1.
+    cart.carried=false
+    return true
+
+func lift_cabbage(i:int)->bool:
+    var cart:=holding.barrow
+    if cart.carried or cart.pushing or i<0 or i>=cart.fallen.size():return false
+    cart.fallen.remove_at(i)
+    cart.roll_time=1.
+    cart.carried=true
+    return true
+
+func stow_cabbage()->bool:
+    if not holding.barrow.carried:return false
+    garden.basket[Trade.crop(0)]+=Trade.need(0)
+    holding.barrow.carried=false
+    return true
+
 func set_solid(i:int) -> void:
     net.set_point_solid(Vector2i(V.position_of(i)))
     valid[i]=0
@@ -221,7 +267,7 @@ func pots_free()->int:
     if spare>0:
         var job:=garden.job(Trade.crop(0),Trade.POT_STAGE)
         for code:int in orders:
-            var task:=floori(float(code)/V.COUNT)
+            var task:=order_tool(code)
             if task==job or task==job+garden.BED_OFFSET:spare-=1
     return maxi(0,spare)
 
@@ -237,7 +283,7 @@ func compost_left(include_orders:bool=true)->int:
     if garden.compost_year==compost_season():left-=garden.compost_used
     if include_orders:
         for code:int in orders:
-            if garden.with_compost(floori(float(code)/V.COUNT)):left-=1
+            if garden.with_compost(order_tool(code)):left-=1
     return maxi(0,left)
 
 func spread_issue(i:int,planning:bool=true,carried:bool=false)->String:
@@ -317,6 +363,29 @@ func grow(kind:int,p:Vector2,stage:int,by_hand:bool,mulch:bool=false) -> bool:
     else:garden.journal|=1<<11
     return true
 
+# Keep the garden's original address range. One extra job block handles
+# the wheat field without turning a distant tool pass into a garden job.
+const WHEAT_JOB:=Trade.Garden.JOB_END*V.COUNT
+
+static func wheat_cell(p:Vector2)->int:
+    if not p.is_finite():return -1
+    var k:=Ings.cell(p)
+    return V.COUNT+k if k>=0 else -1
+
+static func order_cell(code:int)->int:
+    return V.COUNT+code-WHEAT_JOB if code>=WHEAT_JOB else code%V.COUNT
+
+static func order_tool(code:int)->int:
+    return 4 if code>=WHEAT_JOB else floori(float(code)/V.COUNT)
+
+static func plan_position(i:int)->Vector2:
+    return Ings.centre(i-V.COUNT) if i>=V.COUNT else V.position_of(i)
+
+func farmer_for_job()->bool:
+    if orders.is_empty() or holding.barrow.pushing or holding.barrow.carried:return false
+    if orders[0]>=WHEAT_JOB:return wheat_cell(player)>=0
+    return order_tool(orders[0])<6 and V.Reach.plot(player) and practicable(V.cell(player))
+
 # Keep world-space tips out of V.cell(), which clamps distant points
 # onto the last row of the home garden.
 func field_dig(tip:Vector2)->bool:
@@ -362,7 +431,30 @@ func field_trial(i:int,feed:bool)->bool:
     outer.revision+=1
     return true
 
+# The field, combine, drill and soil simulation share four-metre parcels.
+# Charge once when a parcel changes, not once per frame over the same soil.
+func till_wheat(i:int,by_hand:bool,tip:Vector2,practice:bool)->bool:
+    if i<V.COUNT or i>=V.COUNT+Ings.COUNT:return false
+    if not tip.is_finite():tip=plan_position(i)
+    if wheat_cell(tip)!=i:return false
+    if by_hand and (not can_use(4) or not Ings.owns(player) or tip.distance_squared_to(player)>7.):return false
+    if mode==Mode.FARM and home.charge<Home.PASS:return false
+    var soil:=outer.at(tip)
+    if soil<0 or outer.wheat[soil]!=i-V.COUNT or not ings.till(i-V.COUNT):return false
+    if mode==Mode.FARM:home.charge-=Home.PASS
+    water.life.cover_outer(soil)
+    outer.rotavate(soil)
+    var radius:=water.tracks.RADII[4]
+    water.earth.disturb(tip,radius)
+    water.earth.spray.emit(tip,tip.direction_to(player),water.damp(tip),.85,radius*.51)
+    if by_hand and practice:
+        if mode==Mode.FARM:exercise(minute,false,air().temp>22.)
+        experience[4]+=1
+    return true
+
 func apply(i:int,t:int,by_hand:bool,tip:Vector2=Vector2.INF,previous:Vector2=Vector2.INF,practice:bool=true) -> bool:
+    if i>=V.COUNT:return t==4 and till_wheat(i,by_hand,tip,practice)
+    if i<0:return false
     if t==garden.SPREAD:return spread_compost(i,by_hand)
     if t>=6 and t<garden.JOB_END and not by_hand:return grow(garden.species(t),V.position_of(i),garden.initial_stage(t),false,garden.with_compost(t))
     if t<1 or t>5 or not practicable(i):return false
@@ -420,12 +512,16 @@ func known_plot(i:int,t:int) -> bool:
 
 func reserved(i:int) -> bool:
     for other:int in orders:
-        if other>=6*V.COUNT and other%V.COUNT==i:return true
+        if order_tool(other)>=6 and order_cell(other)==i:return true
     return false
 
 ## Ask for work at cell i using job number t. Return true only when a new order was
 ## added. The worker still has to reach the site and do the work.
 func queue_job(i:int,t:int) -> bool:
+    if i>=V.COUNT:
+        var k:=i-V.COUNT
+        if t!=4 or k>=Ings.COUNT or not learned(t) or ings.tilled[k]:return false
+        return add_order(WHEAT_JOB+k)
     if t<1 or t>=garden.JOB_END or not practicable(i):return false
     if t==garden.SPREAD:
         if spread_issue(i)!="":return false
@@ -440,12 +536,33 @@ func queue_job(i:int,t:int) -> bool:
     # One integer stores a pair. Each job gets a block of V.COUNT addresses. The
     # remainder after division (%) recovers the cell. Whole blocks give the job
     # number. work_frame() unpacks it below.
-    var code:=t*V.COUNT+i
+    return add_order(t*V.COUNT+i)
+
+func add_order(code:int)->bool:
     if orders.has(code) or orders.size()>=120:return false
     orders.append(code)
     return true
 
+# The home A* graph does not extend to Lower Ings. Nell joins a run of
+# field work at the first strip, walks between parcels in the open field,
+# and resumes at her previous garden position when that run ends.
+func meet_field(target:Vector2)->void:
+    if ings.helper_home.is_finite():return
+    ings.helper_home=helper
+    helper=target+Vector2(0.,3. if target.y<Ings.CENTRE.y else -3.)
+    route.clear()
+    duty=0
+
+func leave_field()->void:
+    if not ings.helper_home.is_finite():return
+    if not orders.is_empty() and orders[0]>=WHEAT_JOB:return
+    helper=ings.helper_home
+    ings.helper_home=Vector2.INF
+    pace_helper=Vector2.ZERO
+    route.clear()
+
 func end_work() -> void:
+    leave_field()
     if live_actor==1:pace=Vector2.ZERO
     if live_actor==2:pace_helper=Vector2.ZERO
     live_actor=0
@@ -457,7 +574,7 @@ func end_work() -> void:
 # Work from the path beside the plant. Both live walking and the minute
 # replay use a deterministic, accessible neighbour for the final step.
 func work_target(cell:int,tool:int)->Vector2:
-    var p:=V.position_of(cell)
+    var p:=plan_position(cell)
     if tool==garden.SPREAD:
         for side:Vector2 in [Vector2.UP,Vector2.LEFT,Vector2.RIGHT,Vector2.DOWN]:
             var q:=p+side
@@ -477,15 +594,17 @@ func finish_work(actor:int)->void:
 func work_frame(dt:float,farmer_available:bool) -> void:
     if orders.is_empty():return
     var code:=orders[0]
-    var cell:=code%V.COUNT
-    var tool:=floori(float(code)/V.COUNT)
+    var cell:=order_cell(code)
+    var tool:=order_tool(code)
     var target:=work_target(cell,tool)
     if not live_actor:
         route.clear()
         duty=0
-        live_actor=1 if farmer_available and tool<6 else 2
+        live_actor=1 if farmer_available and farmer_for_job() else 2
+        if cell>=V.COUNT and live_actor==2:meet_field(target)
         var start:=player if live_actor==1 else helper
-        live_route=net.get_point_path(Vector2i(start.round()),Vector2i(target))
+        if cell>=V.COUNT:live_route=PackedVector2Array([target])
+        else:live_route=net.get_point_path(Vector2i(start.round()),Vector2i(target))
         if live_route.is_empty():
             orders.remove_at(0)
             blocked+=1
@@ -528,10 +647,17 @@ func crew() -> void:
         stamina+=1
         return
     var code:=orders[0]
-    var cell:=code%V.COUNT
-    var tool:=floori(float(code)/V.COUNT)
+    var cell:=order_cell(code)
+    var tool:=order_tool(code)
     var target:=work_target(cell,tool)
-    if helper.distance_to(target)>.05:
+    if cell>=V.COUNT:
+        meet_field(target)
+        if helper.distance_to(target)>.05:
+            var from_here:=helper
+            helper=helper.move_toward(target,1.)
+            pace_helper=(helper-from_here)*4.
+            return
+    elif helper.distance_to(target)>.05:
         if route.is_empty():
             route=net.get_point_path(Vector2i(helper.round()),Vector2i(target))
             if route.is_empty():
@@ -551,6 +677,7 @@ func crew() -> void:
     stamina-=effort_cost
     duty=0
     orders.remove_at(0)
+    leave_field()
 
 ## Run a single ordinary farm minute. Read from top to bottom for the order of events.
 ## A plant experiences the water left after rain, soaking and runoff.
@@ -607,7 +734,7 @@ func snapshot() -> PackedByteArray:
     if not holding.pollards.dates.is_empty():data["pollards"]=holding.pollards.living(garden.sites)
     if not holding.cut_dates.is_empty():data["verge"]=holding.cut_dates
     var cart:=holding.barrow
-    if holding.litter or cart.heads or not cart.fallen.is_empty() or cart.pushing or cart.raw or cart.ripe or cart.waiting or cart.location!=cart.HOME or cart.yaw or cart.assigned():
+    if holding.litter or cart.carried or cart.heads or not cart.fallen.is_empty() or cart.pushing or cart.raw or cart.ripe or cart.waiting or cart.location!=cart.HOME or cart.yaw or cart.assigned():
         data["barrow"]=cart.pack()
     if holding.manure_pairs or holding.batch_length or holding.manure_ready:data["heap_record"]=holding.heap_record()
     if not garden.soil.dressings.is_empty():data["dressings"]=garden.soil.pack_dressings()
@@ -618,6 +745,7 @@ func snapshot() -> PackedByteArray:
     if not holding.scans.is_empty():data["scans"]=holding.scans
     data["fold"]=2
     data["ings"]=ings.pack()
+    if ings.helper_home.is_finite():data["wheat_return"]=ings.helper_home
     if parish.visits:data["parish"]=parish.pack()
     if lots.heard:data["thimble"]=lots.pack()
     if trailer.changed:data["trailer"]=trailer.pack()
@@ -684,7 +812,7 @@ func move_to_fold(a:Dictionary,b:Dictionary,old_house:bool) -> void:
     # Replan retained work on the new grid. Discard only jobs on lost soil.
     var pending:PackedInt32Array=a.orders
     for j:int in range(pending.size()-1,-1,-1):
-        if not practicable(pending[j]%V.COUNT):pending.remove_at(j)
+        if pending[j]<WHEAT_JOB and not practicable(order_cell(pending[j])):pending.remove_at(j)
 
 ## Replace the current farm from a saved snapshot. If an older snapshot lacks a value,
 ## give it a fresh default here. Otherwise a second farm could inherit the first one's
@@ -714,6 +842,7 @@ func restore(raw:PackedByteArray) -> void:
     if all.has("ings"):
         var vale_data:Array=all.ings
         ings.unpack(vale_data)
+        if all.has("wheat_return"):ings.helper_home=all.wheat_return
     else:
         var prior_day:int=all.walk.minute
         ings.season=floori(prior_day/525600.)

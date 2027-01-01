@@ -132,6 +132,15 @@ func village_action(id:String) -> void:
     if person>=0:
         if id=="promise" and t.accept(person,state.minute):sound.play("brass")
         elif id=="festive" and person==0 and t.book_christmas(state.minute):sound.play("brass")
+        elif id=="give_head" and person==0 and t.give_head(state.holding.barrow,state.minute):
+            village_close()
+            cabbage_lift.give()
+            sound.play("bloom")
+            if t.requests[0]==Trade.THANKED:
+                state.holding.trust+=3
+                hud.toast("Mabel   ·   Thank you for the cabbages!   ·   +%d p"%t.reward(0,state.minute))
+            else:
+                hud.toast("Mabel has %d of 3 for Christmas   ·   %d to bring"%[t.booking.heads,t.remaining_heads(state.minute)])
         elif id=="give" and t.deliver(person,g,state.minute):
             sound.play("bloom")
             state.holding.trust+=3

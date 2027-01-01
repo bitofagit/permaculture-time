@@ -150,7 +150,7 @@ func conversation(i:int) -> void:
     var words:=""
     var y:=size.y-273.
     var x:=(size.x-1070.)*.5
-    var amount:=t.target(i,now)
+    var amount:=t.outstanding(i,now)
     panel(Rect2(x-38,y,1146,247),DEEP,23,EDGE)
     txt(Vector2(x,y+50),Trade.NAMES[i],34,BRASS,display)
     var aside:=state.common.thanks(i,state.day())
@@ -166,13 +166,27 @@ func conversation(i:int) -> void:
     elif status==Trade.ACCEPTED:
         var ready:=available(i)>=amount
         var spare:=state.pots_free()
-        if i==0 and t.booking.until==0:
+        if i==0 and state.holding.barrow.carried and amount>0:
+            words="A beauty, and still cool from the garden! Bring them one at a time if you like. I’ll keep them fresh for Christmas dinner." if christmas else "That one in your hands looks perfect for our soup. May I have it?"
+            if christmas and t.booking.heads==1:words="That’s our second! Just one more and I can start the slaw."
+            if christmas and t.booking.heads==2:words="Here comes the centrepiece! That makes three for Christmas dinner."
+            button("give_head",Rect2(x,y+173,302,49),"Hand Mabel this cabbage",true)
+            if t.booking.until==0:button("festive",Rect2(x+315,y+173,193,49),"Swap to Christmas")
+        elif i==0 and t.booking.until==0:
             words="Our soup’s still on. But The Dales Dish says cabbage is all the rage. Fancy swapping to three for Christmas dinner? I’ll bring three potted plants and pay 60p."
             button("give" if ready else "seeds",Rect2(x,y+173,171,49),"Give one" if ready else "Take seeds")
             button("festive",Rect2(x+180,y+173,193,49),"Swap to Christmas",true)
         elif ready:
             words="Three beauties! One for the slaw, one for the braise and one for the centrepiece. Are you sure I can take all three?" if christmas else ("That’ll do nicely for soup. Shall I take one head for the hall?" if i==0 else "Pip heard those apples before I did. Shall we take three off your hands?")
-            button("give",Rect2(x,y+173,319,49),("Give three cabbages" if christmas else "Give one cabbage") if i==0 else "Hand over three apples",true)
+            var offer:="Give three cabbages" if christmas else "Give one cabbage"
+            if i==0 and t.booking.heads>0:
+                if not christmas:
+                    words="I’ve still got the cabbage you brought. I can use that for the hall’s soup. Let me pay you."
+                    offer="Settle up for soup"
+                else:
+                    offer="Give one more cabbage" if t.remaining_heads(now)==1 else "Give two more cabbages"
+                    words="I’ve kept yours cool. Shall I take the rest from the basket and barn for Christmas dinner?"
+            button("give",Rect2(x,y+173,319,49),offer if i==0 else "Hand over three apples",true)
         elif i==0:
             if late:words="The sprouts stood in at Christmas. Your cabbages are still welcome! One head for the soup at the hall will do nicely."
             elif state.mode!=state.Mode.FARM:words="Pick winter cabbage in the plant book. You can choose a later stage there. I’ll take three heads for Christmas, or one for soup afterwards."
@@ -185,7 +199,11 @@ func conversation(i:int) -> void:
         else:
             words="Through the gate, on your right. The big apple tree’s ready when you first arrive. Press 0 for empty hands, face the tree from a few steps away and press E."
         var unit:=" portions" if i==0 else ""
-        txt(Vector2(x+397,y+204),"Basket + barn    %d / %d%s"%[available(i),amount,unit],18,MINT,bold)
+        var progress:="Basket + barn    %d / %d%s"%[available(i),amount,unit]
+        if christmas and (t.booking.heads or state.holding.barrow.carried):
+            progress="With Mabel   %d / 3    ·    In store   %d heads"%[t.booking.heads,floori(float(available(i))/Trade.need(0))]
+        if not (i==0 and t.booking.until==0 and state.holding.barrow.carried):
+            txt(Vector2(x+397,y+204),progress,18,MINT,bold)
     else:
         if t.supper:
             words="We had to fetch the piano stool for the last guest. Next year I’m growing twice as many." if i==0 else "We got everybody home before the rain. Pip’s still wearing her best ribbon."
@@ -214,9 +232,13 @@ func errands() -> void:
         if festive:task="3 Christmas cabbages" if status==Trade.THANKED else "3 heads   ·   "+t.due(state.minute)
         var unit:="portions" if i==0 else "in basket + barn"
         var count:="   ·   %d / %d %s"%[available(i),t.target(i,state.minute),unit]
+        if i==0 and t.requests[0]==Trade.ACCEPTED and festive:
+            count="   ·   With Mabel   %d / 3"%t.booking.heads
         txt(line+Vector2(22,84),task+(count if status!=Trade.THANKED else "   ·   Delivered"),20,PALE)
         var label:="Meet at the gate"
-        if status==Trade.ACCEPTED:label="Ready to give" if available(i)>=t.target(i,state.minute) else "Under way"
+        if status==Trade.ACCEPTED:
+            label="Ready to give" if available(i)>=t.outstanding(i,state.minute) else "Under way"
+            if i==0 and state.holding.barrow.carried:label="Carrying a cabbage"
         if status==Trade.THANKED:label="Earned %d p"%t.reward(i,state.minute)
         txt(line+Vector2(604,65),label,20,MINT,bold,HORIZONTAL_ALIGNMENT_RIGHT,278)
     var note:="Facing uphill, the garage is on your left and the barn is on your right."

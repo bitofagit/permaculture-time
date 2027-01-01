@@ -61,6 +61,9 @@ var angle_home:=0.
 var facing:=0.
 var sample_hit:=false
 var stock_ray:Callable
+var animal_kind:=-1
+var animal_id:=0
+var animal_point:=Vector3.ZERO
 var sampled_at:=Vector2(99,99)
 var shown_high:=false
 
@@ -93,7 +96,9 @@ func reach(w:Walk) -> float:
     return 2.15 if w.held else 3.5
 
 func target(w:Walk) -> Vector2:
-    return (w.player+forward()*reach(w)).clamp(Vector2(-37,-37),Vector2(37,37))
+    var point:=w.player+forward()*reach(w)
+    if w.held==4 and not V.Reach.plot(w.player):return point
+    return point.clamp(Vector2(-37,-37),Vector2(37,37))
 
 func change(next:int,w:Walk) -> void:
     end_glance()
@@ -405,7 +410,7 @@ func refresh(w:Walk,g:Grove,dt:float) -> void:
 ## Find the spot under a screen pixel. Picture a ray from the eye through the pointer.
 ## Step along it until it reaches the ground or a close specimen. Vector2.INF is a
 ## miss. Check is_finite() before turning it into a garden cell.
-func pick(pixel:Vector2,w:Walk) -> Vector2:
+func pick(pixel:Vector2,w:Walk,wheat:bool=false) -> Vector2:
     var eye:=project_ray_origin(pixel)
     var ray:=project_ray_normal(pixel)
     if kind==Kind.LENS and stock_ray.is_valid() and eye.z< -390. and eye.x>8.:
@@ -427,8 +432,9 @@ func pick(pixel:Vector2,w:Walk) -> Vector2:
                 var h:=.51 if plant==V.MINT else .82
                 if p.distance_to(plant)<.31 and diff<h and diff>=0.:return plant
         if diff<=.016:
-            # Only extend the inspection ray. Seeds, job brushes and
-            # foundations still use their own garden bounds.
+            # Only the rotavator can plan jobs in the distant wheat.
+            # Keep seeds, foundations and ordinary tools in the garden.
+            if wheat and kind==Kind.PLAN and Walk.Ings.cell(p)>=0:return p
             if kind==Kind.LENS and not V.Reach.plot(p):
                 return p if w.outer.at(p)>=0 or Walk.Turf.zone(p)>=0 or Walk.Parish.patch(p)>=0 else Vector2.INF
             if absf(p.x)>38. or absf(p.y)>38.:return Vector2.INF

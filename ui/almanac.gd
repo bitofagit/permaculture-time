@@ -32,7 +32,12 @@ func pencil(p:Vector2,s:String,w:float,colour:Color=PEN)->void:
     draw_multiline_string(ui if print_notes else scrawl,p,prompt(s),HORIZONTAL_ALIGNMENT_LEFT,w,19 if print_notes else 27,3,colour)
 
 func book_command(id:String)->void:
-    if id=="close":
+    if id!="print_notes":note_open=false
+    if id=="all_scans":
+        leaf=3
+        filter_id=-1
+        offset=0
+    elif id=="close":
         if manual:manual=false
         else:menu=""
     elif id=="manual":
@@ -215,6 +220,80 @@ func watch_list(a:Vector2,b:Vector2)->void:
 var manual:=false
 var volume:=0
 var filter_id:=-1
+# A notification refers to one saved note, never whatever is now under
+# the crosshair. The timer and selection are UI state, outside the save.
+var note_slot:=-1
+var note_caption:=""
+var note_line:=""
+var note_left:=0.
+var note_open:=false
+
+func announce_scan(slot:int,caption:String)->void:
+    if not state.holding.scans.has(slot):return
+    note_slot=slot
+    note_caption=caption.strip_edges()
+    note_line=state.holding.scans[slot]
+    note_left=6.
+    note_open=false
+    sparkle=1.45
+    filter_id=-1
+    offset=0
+
+func same_note()->bool:
+    return note_slot>=0 and state.holding.scans.get(note_slot,"")==note_line
+
+func recent_scan()->bool:
+    return note_left>0. and not clock.testing and menu=="" and same_note()
+
+func open_scan()->void:
+    if not recent_scan():return
+    note_left=0.
+    note_open=true
+    scan_down=false
+    manual=false
+    leaf=3
+    filter_id=-1
+    offset=0
+    menu="Almanac"
+    hits.clear()
+    queue_redraw()
+
+func scan_card()->void:
+    if not recent_scan() or clean or clock.confirm or dial>=0:return
+    var w:=minf(414.,size.x-880.)
+    if w<315.:w=315.
+    var p:=Vector2((size.x-w)*.5,maxf(202.,size.y*.5-156.)).round()
+    var r:=Rect2(p,Vector2(w,78))
+    hits["read_scan"]=r
+    plate(r)
+    var focus:=r.has_point(pointer)
+    if focus:panel(r.grow(-4),TILE,8,BRASS)
+    # A two-page journal mark, readable without icon fonts.
+    var mark:=p+Vector2(40,39)
+    for side:float in [-1.,1.]:
+        var dx:=Vector2(side*17.,0.)
+        draw_colored_polygon(PackedVector2Array([mark+Vector2(side,-10),mark+dx+Vector2(0,-14),mark+dx+Vector2(0,10),mark+Vector2(side,14)]),BRASS)
+        for line:int in 3:
+            var y:=-5.+line*5.
+            draw_line(mark+Vector2(4.*side,y),mark+Vector2(13.*side,y-2.),ETCH,1.4,true)
+    var caption:="Scanned   ·   "+note_caption
+    while caption.length()>15 and bold.get_string_size(caption+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,20).x>w-91.:
+        caption=caption.left(-1)
+    if caption!="Scanned   ·   "+note_caption:caption+="…"
+    txt(p+Vector2(74,33),caption,20,SNOW,bold)
+    txt(p+Vector2(74,59),(minus() if pad_active else "J")+"   Read journal entry",17,MINT,bold)
+    draw_line(p+Vector2(13,72),p+Vector2(13+(w-26)*note_left/6.,72),GILT,2.,true)
+
+func scan_detail(a:Vector2,b:Vector2)->void:
+    txt(a+Vector2(0,183),Camera.OPTICS[slot_lens(note_slot)].to_upper()+"   /   OBSERVATION",16,FERN,caps)
+    draw_multiline_string(display,a+Vector2(0,244),note_caption,HORIZONTAL_ALIGNMENT_LEFT,446,32,3,PEN)
+    txt(a+Vector2(0,386),note_line.get_slice("   /   ",0),20,FOX,bold)
+    choice("all_scans",a+Vector2(0,550),"All scans",208)
+    txt(b+Vector2(0,115),"Field note",34,FERN,display)
+    var start:=note_line.find("   /   ")
+    var body:=note_line.substr(start+7) if start>=0 else note_line
+    draw_multiline_string(ui if print_notes else scrawl,b+Vector2(0,189),body,HORIZONTAL_ALIGNMENT_LEFT,443,20 if print_notes else 26,-1,PEN)
+
 var scan_down:=false
 var scan_time:=0.
 var scan_cell:=-1
@@ -224,6 +303,7 @@ const WAIT:=1.55
 # observation there. Looking twice at the very same sample stays quiet.
 func filed(slot:int)->bool:
     if not state.holding.scans.has(slot):return false
+    if slot>=STOCK_START:return true
     if slot>=PARISH_START:return str(state.holding.scans[slot]).ends_with(" · ".join(readings()))
     if slot>=CLUB_START:
         # A new week's ledger may replace an older observation. Looking
@@ -241,6 +321,8 @@ const OUTER_START:=9*V.COUNT
 # parcel indices keep their meaning, including in old saved notebooks.
 const CLUB_START:=OUTER_START+9*W.Outer.SIZE
 const PARISH_START:=CLUB_START+9*Turf.ZONES
+# Separate mobile subjects from stationary sites. Keep every earlier index.
+const STOCK_START:=PARISH_START+9*W.Parish.OBSERVATIONS
 func club_entry()->String:
     var k:=course_zone()
     var b:=state.turf
@@ -254,6 +336,7 @@ func club_entry()->String:
 ## Give each combination of lens and patch a different notebook address. A water
 ## reading and a wildlife reading at the same spot can then coexist.
 func scan_slot()->int:
+    if cam.sample_hit and cam.animal_kind>=0:return STOCK_START+cam.optic*W.Pasture.NAMES.size()+cam.animal_kind
     var k:=course_zone()
     if k>=0:return CLUB_START+cam.optic*Turf.ZONES+k
     if cam.sample_hit:
@@ -264,6 +347,7 @@ func scan_slot()->int:
     return cam.optic*V.COUNT+(nutrient_cell() if cam.optic==Camera.Optic.NITROGEN else V.cell(cam.aim))
 
 static func slot_lens(k:int)->int:
+    if k>=STOCK_START:return floori(float(k-STOCK_START)/W.Pasture.NAMES.size())
     if k>=PARISH_START:return floori(float(k-PARISH_START)/W.Parish.OBSERVATIONS)
     if k>=CLUB_START:return floori(float(k-CLUB_START)/Turf.ZONES)
     return floori(float(k-OUTER_START)/W.Outer.SIZE) if k>=OUTER_START else floori(float(k)/V.COUNT)
@@ -272,6 +356,8 @@ static func slot_lens(k:int)->int:
 ## Return true when a new entry deserves a sound.
 func scan_tick(dt:float)->bool:
     sparkle=maxf(0.,sparkle-dt)
+    note_left=maxf(0.,note_left-dt)
+    if clock.testing or menu!="":note_left=0.
     if cam.kind!=Camera.Kind.LENS or menu!="" or clock.testing or dial>=0:
         scan_down=false
     if not scan_down or not cam.sample_hit:
@@ -283,7 +369,14 @@ func scan_tick(dt:float)->bool:
         scan_time=0.
         scan_cell=slot
     var records:=state.holding.scans
-    if filed(slot):return false
+    if filed(slot):
+        if slot>=STOCK_START:
+            scan_time+=dt
+            if scan_time>=WAIT:
+                announce_scan(slot,W.Pasture.NAMES[cam.animal_kind])
+                scan_down=false
+                scan_time=0.
+        return false
     scan_time+=dt
     if scan_time<WAIT:return false
     if records.size()>=512 and not records.has(slot):
@@ -296,14 +389,16 @@ func scan_tick(dt:float)->bool:
     # Completion consumes the entire hold. A changed reading, including
     # a new report at midnight, needs a full scan before replacing it.
     scan_time=0.
-    var entry:=club_entry() if slot>=CLUB_START and slot<PARISH_START else " · ".join(readings())
+    var detail:=readings()
+    var entry:=club_entry() if slot>=CLUB_START and slot<PARISH_START else " · ".join(detail)
+    if slot>=STOCK_START:
+        entry=detail[0]+"   ·   "+W.Pasture.TIPS[cam.animal_kind]+"   ·   "+detail[2]
     records[slot]=(W.stamp(observed)+"   /   "+entry).left(300)
     if cam.optic==Camera.Optic.NITROGEN and state.story.in_plot(cam.aim) and not state.story.inspected:
         state.story.inspected=true
         toast("Orchard soil recorded   ·   Plant in a gap. The farm book has white clover.")
-    sparkle=1.45
-    filter_id=-1
-    offset=0
+    announce_scan(slot,detail[0])
+    scan_down=false
     return true
 
 func scan_ring(line_y:int=-1)->void:
@@ -319,12 +414,11 @@ func scan_ring(line_y:int=-1)->void:
     if scan_time>0. and not known:
         draw_arc(c,34,0.,TAU,66,DEEP,8.,true)
         draw_arc(c,34,-PI*.5,TAU*minf(1.,scan_time/WAIT)-PI*.5,66,BRASS,5.,true)
-    if sparkle>0. and not specimen_visible:
-        var p:=c+Vector2(-105,-67+sparkle*12)
-        plate(Rect2(p,Vector2(210,37)),12)
-        txt(p+Vector2(17,26),"+1   •   Journal entry",19,MINT,bold)
 
 func observations(a:Vector2,b:Vector2)->void:
+    if note_open and same_note():
+        scan_detail(a,b)
+        return
     var logbook:=state.holding.scans
     var keys:Array[int]=[]
     for slot:int in logbook:
@@ -342,7 +436,9 @@ func observations(a:Vector2,b:Vector2)->void:
         var p:=(a if j<2 else b)+Vector2(0,182+219*(j%2))
         if k>=CLUB_START:
             var title:="MOOR END   /   "+Turf.NAMES[(k-CLUB_START)%Turf.ZONES]
-            if k>=PARISH_START:
+            if k>=STOCK_START:
+                title="LIVESTOCK   /   "+W.Pasture.NAMES[(k-STOCK_START)%W.Pasture.NAMES.size()]
+            elif k>=PARISH_START:
                 var patch:=(k-PARISH_START)%W.Parish.OBSERVATIONS
                 title="PARISH   /   "+state.parish.clues(patch,false,state.day())[0]
             txt(p,title+"   ·   "+Camera.OPTICS[slot_lens(k)],16,FERN,bold)

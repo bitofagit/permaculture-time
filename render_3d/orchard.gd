@@ -314,7 +314,8 @@ func tool_clear(from:Vector2,tip:Vector2,wide:bool) -> bool:
         if not (clear_position(sample) if V.Reach.plot(sample) else can_walk(sample)):return false
     if wide:
         for k:int in 10:
-            if not clear_position(tip+Vector2.from_angle(k*TAU/10.)*1.14):return false
+            var rim:=tip+Vector2.from_angle(k*TAU/10.)*1.14
+            if not (clear_position(rim) if V.Reach.plot(from) else can_walk(rim)):return false
     return true
 
 func grass_mesh(flora:bool) -> ArrayMesh:

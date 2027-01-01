@@ -96,7 +96,7 @@ func valid_world(raw:PackedByteArray) -> bool:
     if data.has("scans"):
         if not data.scans is Dictionary or len(data.scans)>512:return false
         for stamp:Variant in data.scans:
-            if not stamp is int or stamp<0 or stamp>=9*(V.COUNT+W.Outer.SIZE+W.Turf.ZONES+W.Parish.OBSERVATIONS):return false
+            if not stamp is int or stamp<0 or stamp>=9*(V.COUNT+W.Outer.SIZE+W.Turf.ZONES+W.Parish.OBSERVATIONS+W.Pasture.NAMES.size()):return false
             if not data.scans[stamp] is String or len(data.scans[stamp])>300:return false
     if data.has("field_soil") and not W.Outer.valid(data.field_soil):return false
     if data.has("soil_life") and not W.Field.Life.valid(data.soil_life):return false
@@ -155,10 +155,14 @@ func valid_world(raw:PackedByteArray) -> bool:
     var boots:Vector2=walk.player
     if not V.Reach.bounded(boots):return false
     var helper:Vector2=walk.helper
+    if data.has("wheat_return"):
+        if not data.wheat_return is Vector2 or not data.has("ings") or W.wheat_cell(helper)<0:return false
+        if len(walk.orders)==0 or walk.orders[0]<W.WHEAT_JOB:return false
+        helper=data.wheat_return
     if not helper.is_finite() or maxf(absf(helper.x),absf(helper.y))>40.:return false
     if len(walk.orders)>120:return false
     for code:int in walk.orders:
-        if code<V.COUNT or code>=G.JOB_END*V.COUNT:return false
+        if code<V.COUNT or code>=W.WHEAT_JOB+W.Ings.COUNT:return false
     for k:String in field:
         if typeof(field[k]) in [TYPE_PACKED_INT32_ARRAY,TYPE_PACKED_INT64_ARRAY] and length_of(field[k])!=length_of(schema.field[k]):return false
     # The roof and downpipe are fixed catchment geometry. Validate them
@@ -169,6 +173,13 @@ func valid_world(raw:PackedByteArray) -> bool:
     for i:int in roof.size():
         if field.roof[i]!=roof[i]+rows:return false
     if len(trade.requests)!=2 or len(trade.barn)!=G.TYPES or len(trade.cart)!=G.TYPES:return false
+    if data.has("booking") and len(data.booking)==4:
+        # Only an accepted job can have partial credit, and its final head
+        # settles it immediately. Pre-handover saves have three fields.
+        var order:PackedInt64Array=data.booking
+        if trade.requests[0]==W.Trade.ACCEPTED:
+            if order[0]==0 or order[2] or order[3]>=W.Trade.POTS:return false
+        elif trade.requests[0]!=W.Trade.THANKED:return false
     if not data.get("garden") is Array or not data.get("traces") is PackedByteArray:return false
     var garden:Array=data.garden
     var model:Array=schema.garden

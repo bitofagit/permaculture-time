@@ -25,6 +25,7 @@ var rills:=Rills.new()
 var wildlife:=Wildlife.new()
 var ranch:=preload("res://render_3d/ranch.gd").new()
 var trimmer:=preload("res://render_3d/cutting.gd").new()
+var cabbage_lift:=preload("res://render_3d/cabbage_lift.gd").new()
 var yard_rig:=preload("res://render_3d/muck_yard.gd").new()
 var stock:=preload("res://render_3d/smallholding.gd").new()
 var land:=Land.new()
@@ -90,7 +91,10 @@ func choose(t:int) -> void:
     hud.no_dig=false
     if cam.kind==Cam.Kind.PLAN:
         if not state.learned(t):
-            hud.toast("Practise with this tool three times first")
+            if t==4:
+                var hint:="On foot, equip 4 and hold click while walking" if state.can_use(t) else "Collect it from the shed, then work on foot"
+                hud.toast("Rotavator   ·   %d/%d passes   ·   %s"%[state.experience[t],Walk.USES,hint])
+            else:hud.toast("Practise with this tool three times first")
             return
         hud.brush=t
         hud.watch_cell=-1
@@ -98,6 +102,14 @@ func choose(t:int) -> void:
     if not state.can_use(t):
         hud.toast("Collect this tool from the shed first")
         return
+    if state.holding.barrow.carried:
+        if clock.testing:
+            hud.toast("Return to the present to stow the cabbage")
+            return
+        if state.stow_cabbage():
+            cabbage_lift.reset()
+            changed=true
+            hud.toast("Winter cabbage   ·   In the basket")
     park_cart(t==0)
     if trimmer.cutting.tool==trimmer.Cut.SAW and trimmer.cutting.progress>0.:sound.timber("cancel")
     trimmer.cutting.tool=trimmer.Cut.NONE

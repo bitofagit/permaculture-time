@@ -136,7 +136,8 @@ func soil_window()->void:
     if home:status="Try compost in the garden planner"
     elif field.terrain[i]==SoilGrid.GRAIN:
         var k:=field.wheat[i]
-        status=["Wheat   ·   Cut, then drill cover","Stubble   ·   Drill cover by tractor","Cover drilled   ·   Watch the roots"][state.ings.swaths[k]]
+        if state.ings.tilled[k]:status="Rotavated   ·   Drill cover by tractor"
+        else:status=["Wheat   ·   Cut, then drill cover","Stubble   ·   Drill cover by tractor","Cover drilled   ·   Watch the roots"][state.ings.swaths[k]]
     elif field.terrain[i]<4 and state.story.start[field.terrain[i]]>=0:
         status="Restoration   ·   %d%% established"%roundi(state.story.progress(field.terrain[i],state.day())*100.)
     elif field.terrain[i]==SoilGrid.LANE:status="Track   ·   Compare the verge"

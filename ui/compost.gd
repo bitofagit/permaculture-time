@@ -311,5 +311,7 @@ func yard_panel()->void:
         var text:="" if cart_blocked else use+"   ·   "
         text+=cart_prompt
         var width:=bold.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+54
-        panel(Rect2(size.x*.5-width*.5,size.y-193,width,48),NIGHT,17,GILT)
-        centre(Vector2(size.x*.5,size.y-162),text,19,BRASS if cart_blocked else MINT,bold)
+        # Leave the lower middle free for the cabbage held at eye level.
+        var cx:=size.x*.27 if c.carried and cam.first else size.x*.5
+        panel(Rect2(cx-width*.5,size.y-193,width,48),NIGHT,17,GILT)
+        centre(Vector2(cx,size.y-162),text,19,BRASS if cart_blocked else MINT,bold)

@@ -1,5 +1,11 @@
 # Listening to the garden
 
+## Choose what to hear
+
+Open **Settings → Sound mix** from the title or pause menu. Set **Music** to **Off** for a quiet walk with birdsong, running water, rain, footsteps and tool sounds. To bring music back, open **Sound mix** again and choose a level above zero.
+
+Music, birdsong, running water and effects each have five settings from off to full. Footsteps and rain have their own three levels. **Mute all** silences every channel and keeps those choices. **M** toggles it from the settings screen. During a walk **M** opens the map. **Restore mix defaults** resets the channel levels. This mix stays on the device and applies across farms.
+
 ## Timber and your own recordings
 
 Listen for the motor loading up, a creak, the break, the rush of leaves and the first heavy impact. The last twigs patter down as the music returns. Impact follows the moving branch or bole. A short branch can hit the ground long before a whole crown.
