@@ -1,0 +1,49 @@
+name: Check Windows downloads
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v0.2.69
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        quality: [Low, High]
+    name: Windows ${{ matrix.quality }} Res
+    env:
+      TAG: ${{ inputs.tag }}
+      QUALITY: ${{ matrix.quality }}
+    steps:
+      - name: Download the Windows release asset
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected a version tag' }
+          $zip = "Permaculture-Time-$($env:TAG)-Windows-$($env:QUALITY)-Res.zip"
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern $zip
+          if ($LASTEXITCODE -ne 0) { throw 'Release asset unavailable' }
+          Get-FileHash -Path $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath game
+      - name: Run the packaged farm checks
+        shell: pwsh
+        run: |
+          $app = @(Get-ChildItem game -Recurse -Filter "Permaculture Time - $env:QUALITY Res.exe")
+          if ($app.Count -ne 1) { throw 'Expected one game executable' }
+          $log = Join-Path $env:RUNNER_TEMP 'game.log'
+          $process = Start-Process -FilePath $app[0].FullName -WorkingDirectory $app[0].DirectoryName -ArgumentList "--headless --fixed-fps 30 --log-file `"$log`" --quit-after 2000 -- --verify --capture" -Wait -PassThru
+          $report = Get-Content -LiteralPath $log -Raw
+          Write-Output $report
+          if ($process.ExitCode -ne 0 -or $report -match 'CHECK FAIL|SCRIPT ERROR|ERROR:') { throw 'Game check failed' }
+          foreach ($expected in @("Edition | $env:QUALITY Res", 'CHECK PASS timeline', 'CHECK PASS load, travel')) {
+            if (-not $report.Contains($expected)) { throw "Expected $expected" }
+          }
