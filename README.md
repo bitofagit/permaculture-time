@@ -1,6 +1,23 @@
 # Permaculture Time 0.2.69
 
-Explore the valley around Mossbeck, tend a forest garden and watch the seasons change in this 3D permaculture game. To play from source, import [project.godot](project.godot) in Godot 4.6.2 and press **F5**.
+Explore the valley around Mossbeck, tend a forest garden and watch the seasons change in this 3D permaculture game.
+
+## Download and play
+
+| Your computer | Low Res | High Res |
+| --- | --- | --- |
+| Windows · x64 | [Download Windows Low Res](https://github.com/bitofagit/permaculture-time/releases/download/v0.2.69/Permaculture-Time-v0.2.69-Windows-Low-Res.zip) | [Download Windows High Res](https://github.com/bitofagit/permaculture-time/releases/download/v0.2.69/Permaculture-Time-v0.2.69-Windows-High-Res.zip) |
+| Mac · Apple silicon or Intel | [Download Mac Low Res](https://github.com/bitofagit/permaculture-time/releases/download/v0.2.69/Permaculture-Time-v0.2.69-Mac-Low-Res.zip) | [Download Mac High Res](https://github.com/bitofagit/permaculture-time/releases/download/v0.2.69/Permaculture-Time-v0.2.69-Mac-High-Res.zip) |
+
+**Low Res** starts on Light. It scales down the 3D world and keeps the menus sharp. Start here if you’re unsure. **High Res** starts on Full for sharper scenery and more detailed shadows. Both have the whole game. Press **L** to change graphics while playing.
+
+**Windows** — Extract the whole ZIP to a folder. Open the game’s `.exe` and keep the matching `.pck` file beside it.
+
+**Mac** — Unzip the download and open the labelled `.app`. Both Mac editions are locally signed and have no Apple notarisation. [Apple’s guide to opening apps safely](https://support.apple.com/en-gb/102445) explains the checks you may see.
+
+These are playtest builds. Windows downloads are unsigned. Only download from this repository. The two editions share local saves on the same computer. Close one before opening the other.
+
+[Release notes and checksums](https://github.com/bitofagit/permaculture-time/releases/tag/v0.2.69) · [Play guide](docs/THE_INGS.md) · [Build from source](docs/MACBOOK.md) · [Non-commercial licence](LICENSE)
 
 ## In the field
 
