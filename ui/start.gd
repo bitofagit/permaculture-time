@@ -120,7 +120,9 @@ func home_view() -> void:
     txt(o+Vector2(3,692),file_notice,16,BRASS)
     mute_button()
     button("quit",Rect2(256,size.y-74,105,44),"Quit")
-    txt(Vector2(383,size.y-46),"v"+str(ProjectSettings.get_setting("application/config/version")),16,DIM)
+    if edition!="":txt(Vector2(376,size.y-55),edition,16,BRASS,bold,HORIZONTAL_ALIGNMENT_CENTER,89)
+    var version_y:=size.y-(35 if edition!="" else 46)
+    txt(Vector2(376,version_y),"v"+str(ProjectSettings.get_setting("application/config/version")),16,DIM,ui,HORIZONTAL_ALIGNMENT_CENTER,89)
     choice("farmers",size-Vector2(398,179),"Farmers   ·   "+farmers.names[farmers.active],346)
     var badge:=Rect2(size-Vector2(398,120),Vector2(346,80))
     hits["biomes"]=badge

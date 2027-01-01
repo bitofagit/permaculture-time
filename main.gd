@@ -53,14 +53,16 @@ func _ready() -> void:
     # the live scene so Godot can display it and send it events.
     for node:Node in [weather,land,grove,crops,bedding,wildlife,rills,farmer,mate,extra_hand,cam,marks,sound,equipment,lane,picking]:add_child(node)
     weather.setup()
-    # The smaller Mac preset affects presentation only. Set Light before
-    # estate construction so it never builds the full-detail scene first.
-    if OS.has_feature("mac_lite"):
+    # Pick the graphics profile before constructing the valley. All four
+    # desktop exports use the same simulation, native UI and save format.
+    if hud.edition!="":get_window().title="Permaculture Time · "+hud.edition
+    if OS.has_feature("low_res"):
         hud.high=false
         clock.replay_budget_usec=clock.LIGHT_BUDGET_USEC
         weather.set_quality(false)
         get_window().size_changed.connect(weather.fit_scene)
-        print("MacBook Light | 3D scale ",get_viewport().scaling_3d_scale,
+    if hud.edition!="":
+        print("Edition | ",hud.edition," | 3D scale ",get_viewport().scaling_3d_scale,
             " | shadow map ",ProjectSettings.get_setting_with_override("rendering/lights_and_shadows/directional_shadow/size"))
     land.build()
     land.horizon(climbing_rig.foliage)

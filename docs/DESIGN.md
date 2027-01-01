@@ -49,7 +49,7 @@ Start with `main.tscn` and `main.gd` for the playable farm. Workshop scenes are 
 | A person or prop | `main.gd` in `present()`, then `render_3d/` and the related `ui/` view | Reuse the same actor. Draw from farm state and current time. Talking, collision and camera aim follow the visible person. |
 | A visible hint | The view that owns the interaction and `tests/controls.gd`, `tests/controller.gd` | Make it readable near the action. Keep Back available. Never seize the camera to explain an ordinary routine. |
 
-See [MacBook playtest](MACBOOK.md) for the Apple silicon export, the Light defaults and a repeatable Retina check.
+See [Low Res and High Res](MACBOOK.md) for the desktop presets, default settings and export checks.
 
 ## Decision history
 
@@ -58,7 +58,7 @@ See [MacBook playtest](MACBOOK.md) for the Apple silicon export, the Light defau
 | 0.2.52 | Show soil recovery in the valley through living soil. | Compare spadefuls before and after care. A number alone tells the player little about what changed. |
 | 0.2.53 | Share surplus by default and keep figures on the chalkboard. | Protect the pantry and accepted orders, then let neighbours help each other. Check the reserve and the option to stop. |
 | 0.2.54 | Give the neighbours a private life as well as a route for household exchanges. | A weekly transaction is easy to miss at normal speed. Check that an empty barn still allows a chat, a real basket changes stock exactly once and absent players suffer no penalty. |
-| 0.2.54 MacBook | Scale the 3D world on high-resolution displays while preserving the same simulation. | Keep the HUD readable on an 8 GB laptop. Check the actual scale, memory footprint and saved farm. |
+| 0.2.54 Low Res | Scale the 3D world on high-resolution displays while preserving the same simulation. | Keep the HUD readable on lighter hardware. Check the actual scale, memory footprint and saved farm. |
 | 0.2.55 | Park the [quad](THE_INGS.md) within reach on a fresh farm. | In tests/quad_start.gd, mount straight away at either entrance, ride forward past the first obstacles and save. Continue restores the new parking place. Keep the recovery point next to Miller’s Run. |
 | 0.2.55 | Let the player hear birds and water over their boots. | Store the footstep level with sound preferences, independently of farm saves. In tests/footsteps.gd, check both menus, mute, reload and [personal recordings](RECORDING.md). |
 | 0.2.55 | Keep [Moor End](THE_INGS.md) open for wandering, jumping and two-lap quad races. | A rider can join directly or follow the high lane. Prize vegetables enter ordinary barn stock. Check the finish once, retire without payment, reload the best time, and wash the tyre marks away with rain. |

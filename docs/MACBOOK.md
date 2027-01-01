@@ -1,24 +1,33 @@
-# MacBook playtest · Apple silicon · 8 GB
+# Low Res and High Res
 
-Permaculture Time 0.2.54
+The [downloads](../README.md#download-and-play) contain the same game, controls and farm data in two graphics profiles. Each ZIP contains one edition. Changing the graphics setting during play leaves the edition name alone. Restarting restores the download’s starting graphics profile.
 
-Download the ZIP, expand it and open **Permaculture Time.app**. Keep the extracted app in its own folder if you also have the universal version. The two versions share a farm folder on the same Mac. Farm saves stay on that computer. The download contains the game only.
+| Default | Low Res | High Res |
+| --- | --- | --- |
+| Graphics | Light | Full |
+| 3D image | Scales with the window | Full viewport |
+| Directional shadow map | 2048 | 4096 |
+| Interface | Native | Native |
+| Windows | x64 | x64 |
+| macOS | Intel and Apple silicon | Intel and Apple silicon |
 
-The title screen should show **Settings → Graphics → Light**. Try the lane visit, a look around town and a year in Timey-wimey. Full and Ultra are still selectable. The MacBook version starts on Light again after a restart. This private playtest has a local signature and has not been notarised by Apple.
+The Low Res profile sets the `low_res` feature. In Light mode it aims for 1,024,000 rendered pixels with a scale from 0.25 to 0.76 per axis. It uses shorter shadows and turns off glow, multisampling and ambient occlusion. It budgets 4 ms per frame for forecast replay. The game uses the same simulation step in both editions.
 
-## Decision
+## Build from source
 
-Keep the whole valley, all characters, farm rules and save data in the 8 GB edition. Reduce graphics work first. The display can have four times as many pixels in full screen as the window, so a fixed percentage alone is a poor way to control the cost. The UI remains at display resolution.
+Open `project.godot` with Godot 4.6.2 and install its matching export templates. Press **F5** to run in the editor. To build from the project root, choose one of the four presets under **Project → Export**, or run these commands from a Mac with Godot on your path. Put builds outside the project directory.
 
-- The Godot **MacBook** export preset sets `mac_lite`. The **Mac** preset keeps its existing defaults.
-- `main.gd` selects Light before building the estate. It also uses the existing 4 ms replay budget for background forecast work. The simulated time step and crop rules are unchanged.
-- `physics_juice/weather.gd` uses the square root of the target pixel count divided by the current pixel count as the linear scale, clamped to 0.25–0.76. At 2560 × 1664 this is about 0.49 on each axis, giving roughly one million 3D pixels. Recalculate on resize. Leave the HUD and pointer mapping alone.
-- Light uses distance haze and shorter shadows. Multisample antialiasing, glow, screen-space ambient occlusion and volumetric fog are off. The MacBook preset uses a 2048-pixel directional shadow map at all settings.
+```sh
+mkdir -p ../builds
+godot --headless --import
+godot --headless --export-release "Mac - Low Res" "../builds/Permaculture Time - Mac - Low Res.zip"
+godot --headless --export-release "Mac - High Res" "../builds/Permaculture Time - Mac - High Res.zip"
+godot --headless --export-release "Windows - Low Res" "../builds/Permaculture Time - Windows - Low Res.exe"
+godot --headless --export-release "Windows - High Res" "../builds/Permaculture Time - Windows - High Res.exe"
+```
 
-## Reproduce and check
+Keep each Windows executable next to its matching data pack. Extract the Mac ZIPs into separate folders. The public Mac apps have edition labels in Finder and use the universal template. The older `tools/macbook.sh` helper produces an Apple silicon only build for local testing.
 
-From the project root on macOS with Godot 4.6.2 and its Mac export templates, run `bash tools/macbook.sh "/absolute/path/to/new.zip"`. The stock template includes both architectures. The script copies the arm64 slice into a fresh staged app, signs that copy locally, checks the signature and zips the app. The staging directory is printed so the export log can be inspected.
+## Check an export
 
-Extract the resulting archive into an empty folder. Use the executable inside the bundle with `--resolution 2560x1664 --audio-driver Dummy --fixed-fps 30 --quit-after 740 -- --verify --capture`. Capture suppresses automatic window sizing. Confirm the launch log shows Light, scale about 0.49 and shadow size 2048. Check the timeline rollback and market round trip. Follow up with an ordinary launch to check the menu and a full-screen resize. Fixed time steps support repeatable checks and cannot establish actual frame rate.
-
-The 0.2.54 automated release run on an M4 Pro measured roughly 1.88 GB peak process footprint at that resolution using macOS time -l. That is a short run on different hardware. Long play sessions and the actual frame rate on an 8 GB M2 still need physical playtesting.
+Run the executable with `--headless --fixed-fps 30 --quit-after 2000 -- --verify --capture`. Check for the correct edition, the shadow map size and both gameplay pass messages. Use the game’s title screen and **Settings → Graphics** for a visual check. Try **L** on foot, then resize the window and verify the text remains clear.

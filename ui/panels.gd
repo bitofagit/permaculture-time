@@ -17,6 +17,7 @@ var cam:Camera
 var menu:=""
 var hop_error:=""
 var clean:=false
+var edition:="Low Res" if OS.has_feature("low_res") else ("High Res" if OS.has_feature("high_res") else "")
 var high:=true
 var ultra:=false
 var muted:=false

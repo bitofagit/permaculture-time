@@ -142,7 +142,7 @@ func set_quality(high:bool) -> void:
 # full viewport on an explicit Full or Ultra selection.
 func fit_scene()->void:
     var factor:=1. if quality else .76
-    if not quality and OS.has_feature("mac_lite"):
+    if not quality and OS.has_feature("low_res"):
         var pixels:=get_window().size
         if pixels.x>0 and pixels.y>0:
             factor=clampf(sqrt(1024000./float(pixels.x*pixels.y)),.25,.76)

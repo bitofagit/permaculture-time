@@ -1,13 +1,13 @@
 #!/bin/bash
 # Run with bash tools/macbook.sh /absolute/path/to/new.zip on an Apple silicon Mac.
-# Export to a private staging directory. Leave the original Mac preset alone.
+# Export to a private staging directory. The public Low Res package keeps both architectures.
 set -eu
 out="${1:?Supply a new output zip path}"
 test ! -e "$out" || { echo "Choose a new output path" >&2; exit 1; }
 root="$(cd "$(dirname "$0")/.." && pwd)"
 staging="$(mktemp -d "${TMPDIR:-/tmp}/permatime.XXXXXXXX")"
-echo "MacBook staging directory $staging"
-"${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}" --headless --path "$root" --log-file "$staging/export.log" --export-release MacBook "$staging/universal.zip"
+echo "Low Res arm64 staging directory $staging"
+"${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}" --headless --path "$root" --log-file "$staging/export.log" --export-release "Mac - Low Res" "$staging/universal.zip"
 ditto -x -k "$staging/universal.zip" "$staging/game"
 app="$staging/game/Permaculture Time.app"
 binary="$app/Contents/MacOS/Permaculture Time"
