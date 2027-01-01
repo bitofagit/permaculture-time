@@ -1,4 +1,4 @@
-extends "res://audio/field_player.gd"
+extends "res://audio/ensemble.gd"
 ## A shuffle bag is a deck of cards. Deal one piece at a time and do
 ## not put anything back until the deck is empty. Its private random
 ## generator cannot affect crops or which neighbour calls next.
@@ -27,7 +27,7 @@ func prepare()->bool:
         if not tone:return false
         tone.loop_mode=AudioStreamWAV.LOOP_DISABLED
         octaves.append(tone)
-    make_voices()
+    build_ensemble()
     pick.randomize()
     return advance_piece()
 
@@ -58,6 +58,7 @@ func advance_piece()->bool:
     for i:int in files.size():
         var index:=choose()
         if not decode(FileAccess.get_file_as_bytes(DIR+files[index])):continue
+        arrange(files[index].get_basename().to_int())
         current=index
         available=true
         begin()

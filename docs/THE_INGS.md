@@ -1,8 +1,12 @@
 # The pan lid swap and the lower valley
 
-**Permaculture Time 0.2.67** · Mac playtest
+**Permaculture Time 0.2.68** · Mac playtest
 
 Use **F10 → Rides & dogs** during play. On a controller, open the journal and choose **Farm book**. The buttons take you to the rides where you last parked them. The rest of the valley stays connected, so you can walk or ride between places too.
+
+## New in the parlour
+
+Try **Next** on the title screen or pause menu. The new six-part mix plays each of 157 scores before repeating. [Adjust individual instruments](SOUND.md#personal-mix) or [browse the programme](PARLOUR.md).
 
 ## The wider parish
 
@@ -53,7 +57,7 @@ This is the first chapter. The Keepers, the priory roll and the ancient oath are
 
 ## Music on the farm
 
-A soft piano plays 26 public-domain MIDI pieces, about 68½ minutes of music. The title and pause screens show the piece and a **Next** button. Each session starts with a new shuffle. Four seconds of garden sounds separate pieces. Seasonal arrivals and your own time-pin performance take priority. Farm time never alters the pianist’s speed. See the [list of works and source editions](PARLOUR.md).
+The parlour ensemble shuffles 157 public-domain scores, about 7 hours and 8 minutes of music. Listen for strings under Debussy’s *Clair de lune*, or a glint of chip sound among the faster notes. Use **Next** on the title or pause screen to change pieces. You’ll hear every piece once before the next shuffle. Four seconds of garden sounds separate pieces. The ensemble makes room for the seasons, falling timber and time-pin music. Changing farm speed leaves the music at its original tempo. See the [scores and editions](PARLOUR.md).
 
 ### How the puzzle is saved
 

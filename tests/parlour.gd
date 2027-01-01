@@ -11,7 +11,7 @@ func run()->void:
     game.start_files(OS.get_user_data_dir().path_join("test-farms/parlour-"+str(Time.get_ticks_usec())))
     game.front_open()
     var player:=game.sound.parlour
-    check(player.available and player.files.size()==26 and player.octaves.size()==5,"26 scores and 5 samples")
+    check(player.available and player.files.size()==157 and player.octaves.size()==5,"157 scores and 5 piano samples")
     h.bindings.connect_pad("8BitDo Pro 3")
     h.pad_name=h.bindings.device_name
     if DisplayServer.get_name()!="headless":
@@ -36,15 +36,16 @@ func run()->void:
     player.bag.clear()
     for pass_no:int in 2:
         var heard:Dictionary={}
-        for i:int in 26:
+        for i:int in player.files.size():
             var old:=last
             var ok:=player.advance_piece()
             last=player.current
             check(ok and last!=old and not heard.has(last) and player.times[-1]>20.,"Deal "+str(pass_no)+"  "+player.files[last])
             heard[last]=true
             if pass_no==0:duration+=player.times[-1]
+        check(heard.size()==157,"Every score played once")
     print("SCORE SECONDS ",duration)
-    check(duration>4100. and duration<4120.,"Full programme")
+    check(absf(duration-25708.453)<.1,"Full programme")
     player.silence()
     before=player.current
     player.tick(3.,.4)

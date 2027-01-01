@@ -1,4 +1,4 @@
-# Permaculture Time 0.2.67
+# Permaculture Time 0.2.68
 
 Explore the valley around Mossbeck, tend a forest garden and watch the seasons change in this 3D permaculture game. To play from source, import [project.godot](project.godot) in Godot 4.6.2 and press **F5**.
 
@@ -18,7 +18,7 @@ Explore the valley around Mossbeck, tend a forest garden and watch the seasons c
 
 **[The Thirteenth Plot](docs/THE_INGS.md#the-thirteenth-plot)** · F10 → Neighbours → Thimble End plots. Two societies, twelve allotments and a bill for thirteen. Look for the padlock on the free beans.
 
-**[Music on the farm](docs/PARLOUR.md)** · The new piano plays 26 works in a shuffled order. Choose Next on the title or pause screen.
+**[Music on the farm](docs/PARLOUR.md)** · The parlour ensemble plays 157 public-domain scores in a different order each session. Hear Debussy, Joplin, Beethoven and more across seven hours. Choose **Next** on the title or pause screen. [Adjust the mix](docs/SOUND.md#personal-mix).
 
 **[Around the parish](docs/THE_INGS.md#around-the-parish)** · Start with F10 → Neighbours → Spindle Dairy. Compare the cows at feeding time before and after the village vote. Come back tomorrow for Gran’s letter.
 

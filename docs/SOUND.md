@@ -8,9 +8,43 @@ Start with the Pollarding sheet in the recording workbook beside the Playtests f
 
 The stems are chainsaw_limb, chainsaw_cut_wood, tree_strain, limb_snap, trunk_crack, limb_rush, trunk_rush, limb_land, trunk_land and twig_settle. Older branch_creak and chainsaw_cut_wood takes also cover missing strain and limb motor takes. All ten built-in effects were synthesised for this build with audio/make_timber.py. Piano and seasonal cues dip by up to 9 dB. Dialogue and unconnected ideas in the workbook are recording plans.
 
-A soft piano plays 26 public-domain MIDI pieces, about 68½ minutes of music. The title and pause screens show the piece and a **Next** button. Each session starts with a new shuffle. Four seconds of garden sounds separate pieces. Seasonal arrivals and your own time-pin performance take priority. Farm time never alters the pianist’s speed. See the [list of works and source editions](PARLOUR.md).
+The parlour ensemble shuffles 157 public-domain scores, about 7 hours and 8 minutes of music. Listen for strings under Debussy’s *Clair de lune*, or a glint of chip sound among the faster notes. Use **Next** on the title or pause screen to change pieces. You’ll hear every piece once before the next shuffle. Four seconds of garden sounds separate pieces. The ensemble makes room for the seasons, falling timber and time-pin music. Changing farm speed leaves the music at its original tempo. See the [scores and editions](PARLOUR.md).
 
-The [piano programme](../audio/parlour.gd) draws from a separate random generator, keeping playlist choices independent of farming outcomes. Only one MIDI score is decoded at a time. Five pitched samples share sixteen reusable voices. Rebuild the samples with `python3 tools/parlour_piano.py`. Run `tests/parlour.gd` and `tests/quick_mute.gd` after changing the mix.
+## Behind the scenes
+
+The pianist reads the entire score. Low notes bring in the bass, held chords bring in the strings, and the top line passes between a soft reed and bell tones. In a few arrangements, a brief chip voice doubles quick notes. Every part follows the score's timing and pitches. The orchestrator never rolls the farm's random generator.
+
+There are 36 reusable voices across six stereo mixer strips. Each strip has its own gain, panning and low cut. The chip strip also rolls off the top end. Busy passages ease back automatically. The music shares a small room, a compressor and a peak limiter before it reaches the master bus. Wildlife, tools and your own `garden.mid` use separate paths.
+
+### Personal mix
+
+To change the balance on Mac, choose **Go → Go to Folder** in Finder and enter `~/Library/Application Support/Godot/app_userdata/P4S - Mossbeck/`. Open or create **parlour-mix.cfg** as plain text. Restart after changing it. Set any channel to **-60** for silence. Set `room` between 0 and 0.38. To hear the built-in instruments only, set `local_samples=false`. Remove the settings file to restore defaults.
+
+```ini
+; Permaculture Time • personal music mix
+; Values are dB. Set a part to -60 to silence it. Restart to apply.
+[mix]
+master_db=2.0
+piano_db=-1.3
+bass_db=-7.5
+strings_db=-11.8
+reed_db=-12.4
+bells_db=-11.5
+chip_db=-18.0
+room=0.135
+local_samples=true
+```
+
+The game can also use single notes you are licensed to play locally. Keep these in the **parlour_instruments** folder beside the mix file, outside the game and any shared archive. Use PCM WAVs shorter than 10 seconds and smaller than 1.5 MB. Name them by sound and MIDI key, for example `grand60.wav` for middle C.
+
+| Sound | MIDI roots |
+|---|---|
+| grand | 36, 48, 60, 72, 84 |
+| mallet | 36, 48, 60, 72 |
+| thumb | 60, 72 |
+| byte | 60, 72 |
+
+Missing notes use the built-in instruments. The shared game contains no Ableton samples. The original instrument samples can be rebuilt with `python3 tools/parlour_piano.py` and `python3 tools/ensemble_tones.py`. Run `tests/parlour.gd`, `tests/ensemble.gd` and `tests/quick_mute.gd` after changing the mix. Pass `-- --capture` for isolated game tests. The ensemble test also accepts `-- --capture --stock` to check the shared bank.
 
 
 Spring begins with plucked strings and a rising answer. Summer brings a broad brass swell. Autumn leaves space around the lower instruments. Winter has a short, quiet hearth theme. February brings a planting reminder without a second winter cue. The earlier backing loop and time-pin beat remain as a fallback when the piano is unavailable. The seasonal cues still play over a dip in the piano level.
