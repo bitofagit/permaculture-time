@@ -604,6 +604,7 @@ func snapshot() -> PackedByteArray:
     data["holding"]=holding.pack()
     if holding.lambing.joined>=0:data["tupping"]=holding.lambing.joined
     if holding.leys.moves:data["leys"]=holding.leys.pack()
+    if not holding.pollards.dates.is_empty():data["pollards"]=holding.pollards.living(garden.sites)
     if not holding.cut_dates.is_empty():data["verge"]=holding.cut_dates
     var cart:=holding.barrow
     if holding.litter or cart.heads or not cart.fallen.is_empty() or cart.pushing or cart.raw or cart.ripe or cart.waiting or cart.location!=cart.HOME or cart.yaw or cart.assigned():
@@ -734,6 +735,9 @@ func restore(raw:PackedByteArray) -> void:
     if all.has("leys"):
         var fields:PackedInt32Array=all.leys
         holding.leys.restore(fields)
+    if all.has("pollards"):
+        var limbs:Dictionary=all.pollards
+        holding.pollards.dates.assign(limbs)
     if all.has("verge"):
         var dates:Dictionary=all.verge
         holding.cut_dates.assign(dates)

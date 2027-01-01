@@ -110,14 +110,143 @@ func build()->void:
             hoops.beam(q+u,q+u.rotated(Vector3.UP,TAU/5.),.024,"615741")
     guards=make(hoops,self,Vector3.ZERO)
 
-func amble(a:Node3D,p:Vector2,phase:float,yaw:float,browse:float,walk:float)->void:
-    a.position=V.point(p,.007)
-    a.rotation.y=yaw
-    (a.get_child(1) as Node3D).rotation.x=browse+.061*sin(phase*3.)
-    for j:int in 4:(a.get_child(j+2) as Node3D).rotation.x=walk*(1. if j in [0,3] else -1.)*sin(phase*6.)
+# All five positions are relative to the patch, independent of the view.
+# One tick advances both groups, including the moments out of sight.
+const STEP:=1./60.
+const SPACING:Array[float]=[-2.6,.7,2.]
+const HOLE:=Vector2(0,-3.57)
+const MOUTH:=Vector2(0,-1.57)
+var noise:=0.
+var remainder:=0.
+var alert:=0.
+var alarm:=0.
+var shy:=0.
+var refuge:=Vector2.ZERO
+var owl_yaw:=0.
+var cub_delay:=1.55
+var places:=PackedVector2Array()
+var speeds:=PackedVector2Array()
+var headings:=PackedFloat64Array()
+var strides:=PackedFloat64Array()
+var nods:=PackedFloat64Array()
+var glances:=PackedFloat64Array()
+
+func reset()->void:
+    t=0.
+    remainder=0.
+    alarm=0.
+    alert=0.
+    shy=0.
+    refuge=Vector2.ZERO
+    owl_yaw=0.
+    cub_delay=1.55
+    places=PackedVector2Array([Vector2(-3.8,-8.3),Vector2(.9,-8.9),Vector2(2.76,-7.83),HOLE,HOLE])
+    speeds=PackedVector2Array([Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO])
+    headings=PackedFloat64Array([.36,-.19,-.52,0.,0.])
+    strides=PackedFloat64Array([0.,1.66,4.1,0.,2.5])
+    nods=PackedFloat64Array([1.,.82,.23,.34,.38])
+    glances=PackedFloat64Array([0.,0.,0.,0.,0.])
+
+func move_animal(i:int,goal:Vector2,pace:float,turn:float)->void:
+    var q:=places[i]
+    var d:=goal-q
+    var speed:=minf(pace,sqrt(11.*d.length()))
+    var desired:=d.normalized()*speed
+    var v:=speeds[i].move_toward(desired,STEP*(9. if i<3 else 5.))
+    if d.length_squared()<.001 and v.length_squared()<.01:v=Vector2.ZERO
+    if v.length_squared()>.006:headings[i]=rotate_toward(headings[i],atan2(v.x,v.y),STEP*turn)
+    places[i]=q+v*STEP
+    speeds[i]=v
+    strides[i]=fposmod(strides[i]+STEP*v.length()*(5.4+.48*i if i<3 else 12.4),TAU)
+
+func browse(i:int)->Vector2:
+    # Pick a few mouthfuls at a time. The fawn keeps the doe in sight.
+    var u:=t*(.119+.016*i)+i*1.56
+    var meal:=floorf(u)+smoothstep(.58,.98,fposmod(u,1.))
+    if i==2:return places[1]+Vector2(1.58+.54*cos(1.28*meal),.74*sin(2.27*meal))
+    return Vector2(i*4.7-3.84+1.38*sin(2.4*meal),-8.81+.84*cos(1.74*meal+i))
+
+func woodland(viewer:Vector2,loud:float,count:int)->void:
+    var closest:=INF
+    var from:=Vector2.ZERO
+    for i:int in count:
+        var gap:=places[i]-viewer
+        if gap.length_squared()<closest:
+            closest=gap.length_squared()
+            from=gap
+    alert=maxf(0.,alert-STEP)
+    alarm=maxf(0.,alarm-STEP)
+    if closest<pow(9.4+9.*loud,2.):alert=4.1
+    if closest<pow(4.5+8.6*loud,2.):
+        if alarm<6. or viewer.distance_squared_to(refuge)<36.:
+            var side:=1. if from.x>=0. else -1.
+            if absf(viewer.x)>6.:side=-signf(viewer.x)
+            refuge=Vector2(7.5*side,-13.7 if viewer.y> -11. else -8.4)
+        alarm=12.
+    for i:int in count:
+        var goal:=browse(i)
+        var pace:=.79 if i!=2 else 1.18
+        if alarm>0.:
+            goal=refuge+Vector2(SPACING[i],sin(i*1.9)*.8)
+            pace=4.8 if i!=2 else 5.3
+        elif alert>0. and places[i].distance_squared_to(goal)<2.:
+            goal=places[i]
+        move_animal(i,goal,pace,4.8)
+        var watching:=alarm>0. or alert>0.
+        var head:=1.02+.29*sin(t*.9+i) if not watching and speeds[i].length()<.32 else .06
+        nods[i]=move_toward(nods[i],head,STEP*(5. if watching else 1.55))
+        var gap:=viewer-places[i]
+        var look:=.19*sin(t*.9+i)
+        if alert>0.:look=clampf(angle_difference(headings[i],atan2(gap.x,gap.y)),-.86,.86)
+        glances[i]=move_toward(glances[i],look,STEP*3.)
+
+func sett_walk(viewer:Vector2,loud:float,dusk:bool)->void:
+    shy=maxf(0.,shy-STEP)
+    for i:int in range(3,5):
+        if places[i].distance_to(viewer)<1.8+loud*7.:shy=9.
+    if not dusk or shy>0.:cub_delay=1.55
+    else:cub_delay=maxf(0.,cub_delay-STEP)
+    for i:int in range(3,5):
+        var outside:=dusk and shy<=0. and (i==3 or cub_delay<=0.)
+        var q:=places[i]
+        var target:=MOUTH
+        var pace:=.86
+        if outside:
+            if q.y> -1.8:
+                target=Vector2(2.92*sin(.248*t),.68+.79*cos(.54*t))
+                if i==4:
+                    target=places[3]+Vector2(.71*cos(.41*t),.67+.24*sin(.6*t))
+                    pace=1.12
+                # Leave a little berth around the owl post.
+                if target.length()<.68:target.y=.73
+        else:
+            if q.distance_squared_to(MOUTH)<.09 or q.y<MOUTH.y:target=HOLE
+            pace=2.65 if shy>0. else 1.22
+        move_animal(i,target,pace,6.)
+        var sniff:=.32+.25*sin(t*3.+i) if shy<=0. else .055
+        nods[i]=move_toward(nods[i],sniff,STEP*2.)
+        glances[i]=.17*sin(t*2.2+i)
+    owl_yaw=rotate_toward(owl_yaw,atan2(viewer.x,viewer.y),STEP*2.)
+
+func pose(a:Node3D,i:int,origin:Vector2)->void:
+    var pace:=speeds[i].length()
+    var leg:=strides[i]
+    var bounding:=smoothstep(1.4,4.,pace) if i<3 else 0.
+    var height:=.007+.168*bounding*pow(sin(leg*.5),2.)
+    if i>=3:height-=.48*(1.-smoothstep(-3.44,-2.28,places[i].y))
+    a.position=V.point(origin+places[i],height)
+    a.rotation.y=headings[i]
+    var head:=a.get_child(1) as Node3D
+    head.rotation.x=nods[i]+.049*sin(t*3.+i)
+    head.rotation.y=glances[i]
+    var swing:=smoothstep(.0,.49,pace)*(.29+.32*bounding)
+    for j:int in 4:
+        var trot:=sin(leg)*(1. if j in [0,3] else -1.)
+        var leap:=sin(leg+j*.19)*(1. if j<2 else -1.)
+        (a.get_child(j+2) as Node3D).rotation.x=swing*lerpf(trot,leap,bounding)
 
 func update(book:N,p:Vector2,day:int,minute:int,dt:float)->void:
-    t+=dt
+    if places.is_empty():reset()
     if old_day!=day or old_plan!=book.future:
         old_day=day
         old_plan=book.future
@@ -125,22 +254,64 @@ func update(book:N,p:Vector2,day:int,minute:int,dt:float)->void:
         for i:int in shoots.size():
             var size:=book.sapling(day,i%2==0)
             shoots[i].scale=Vector3(.74+.26*size,size,.74+.26*size)
-    var by_wood:=p.distance_squared_to(N.AT[N.WOOD])<70.*70.
-    var by_sett:=p.distance_squared_to(N.AT[N.LINT])<59.*59.
+    var count:=1 if book.future==2 and day-book.started>=14 else 3
+    var dusk:=minute%1440>=1080 or minute%1440<490
+    var loud:=clampf(noise,0.,1.)
+    remainder+=clampf(dt,0.,1.)
+    var ticks:=floori(remainder/STEP+.000001)
+    remainder-=ticks*STEP
+    for tick:int in ticks:
+        t+=STEP
+        woodland(p-N.AT[N.WOOD],loud,count)
+        sett_walk(p-N.AT[N.LINT],loud,dusk)
     for i:int in deer.size():
-        var a:=deer[i]
-        a.visible=by_wood and (book.future!=2 or i==0 or day-book.started<14)
-        if a.visible:
-            var u:=t*.23+i*2.1
-            var q:=N.AT[N.WOOD]+Vector2(i*4.6-4.+.87*cos(u),-7.9+1.12*sin(u))
-            amble(a,q,t+i,-u,1.23*maxf(0.,cos(u*.66)),.14)
-    lint.rotation.y=atan2(p.x-N.AT[N.LINT].x,p.y-N.AT[N.LINT].y)
+        deer[i].visible=i<count
+        if i<count:pose(deer[i],i,N.AT[N.WOOD])
+    lint.rotation.y=owl_yaw
     lint.rotation.z=.07*sin(t*1.85)
     for i:int in badgers.size():
         var b:=badgers[i]
-        var dusk:=minute%1440>=1080 or minute%1440<490
-        b.visible=by_sett and (dusk or (i==0 and fmod(t,30.)<8.))
-        if not b.visible:continue
-        var u:=t*.34+i*1.17
-        var q:=N.AT[N.LINT]+Vector2(sin(u)*2.82,-.87+1.39*cos(u))
-        amble(b,q,t+i,atan2(2.82*cos(u),-1.39*sin(u)),.32+.25*sin(t*3.),.38)
+        b.visible=places[i+3].y> -3.36
+        pose(b,i+3,N.AT[N.LINT])
+
+func pack()->PackedFloat64Array:
+    if places.is_empty():return PackedFloat64Array()
+    var a:=PackedFloat64Array([1.,t,remainder,alert,alarm,shy,refuge.x,refuge.y,owl_yaw,cub_delay])
+    for i:int in 5:
+        a.append_array(PackedFloat64Array([places[i].x,places[i].y,speeds[i].x,speeds[i].y,
+            headings[i],strides[i],nods[i],glances[i]]))
+    return a
+
+static func valid(a:PackedFloat64Array)->bool:
+    if a.size()!=50 or a[0]!=1.:return false
+    for n:float in a:
+        if not is_finite(n):return false
+    if a[1]<0. or a[1]>1.e10 or absf(a[2])>STEP:return false
+    for i:int in [3,4,5,9]:
+        if a[i]<0. or a[i]>12.:return false
+    if absf(a[6])>12. or absf(a[7])>16. or absf(a[8])>1.e8:return false
+    for i:int in range(10,50,8):
+        if absf(a[i])>16. or absf(a[i+1])>18.:return false
+        if absf(a[i+2])>6. or absf(a[i+3])>6. or absf(a[i+4])>1.e8:return false
+        if a[i+5]<0. or a[i+5]>TAU or absf(a[i+6])>2. or absf(a[i+7])>1.:return false
+    return true
+
+func restore(a:PackedFloat64Array)->void:
+    reset()
+    if not valid(a):return
+    t=a[1]
+    remainder=a[2]
+    alert=a[3]
+    alarm=a[4]
+    shy=a[5]
+    refuge=Vector2(a[6],a[7])
+    owl_yaw=a[8]
+    cub_delay=a[9]
+    for i:int in 5:
+        var k:=10+i*8
+        places[i]=Vector2(a[k],a[k+1])
+        speeds[i]=Vector2(a[k+2],a[k+3])
+        headings[i]=a[k+4]
+        strides[i]=a[k+5]
+        nods[i]=a[k+6]
+        glances[i]=a[k+7]

@@ -1,8 +1,26 @@
 # The pan lid swap and the lower valley
 
-**Permaculture Time 0.2.63** · Mac playtest
+**Permaculture Time 0.2.67** · Mac playtest
 
 Use **F10 → Rides & dogs** during play. On a controller, open the journal and choose **Farm book**. The buttons take you to the rides where you last parked them. The rest of the valley stays connected, so you can walk or ride between places too.
+
+## The wider parish
+
+Open **F10 → Walking map → Wider parish** to visit any of eight marked places. **M → Fit all** shows the whole valley. Each side is now 2,016 metres.
+
+* **Curlew Moss**. Look up from the boardwalk. Small flocks pass over the beck and the reedbed by day. For the biggest murmuration, come back in the last twenty minutes before sunset. Watch one end change direction and follow the wave to the other end. The flocks quieten after sundown. Follow the path to the hide for the wetland birds.
+* **Wharf & boats**. Follow a narrowboat north on the towpath over Nine Arches. Visit **Nine Arches** separately to walk the valley road beneath it. South of the wharf, look for the raised lift bridge and the open stop gates. The canal stays at one level. You can walk the banks and watch the traffic. The boats, gates and bridge have no player controls.
+* **Back fields**. Follow the farm entrances to the grazing stock, pig arks, fruit rows, crops and fallow land.
+* **South plots**. From the old allotments, walk through the gate by the cistern. Twenty more plots lead to the fourteen cottage gardens of **Windfall Lane**. They are places to explore. The original allotment story still centres on its twelve plots.
+* **Moor End ridge**. Try the three new holes at Brae, Ridgeline and Harebell. Stand at a tee and press **E** to play. The course now has nine holes.
+
+## A quiet walk
+
+In **Quick Start**, walk from the gate towards the old apple. Stop when a rabbit lifts its head. Give it a few metres and wait for it to feed again. Try the same approach at a run or on the quad, then follow the prints before they fade. Watch for a robin taking off when the tools come out.
+
+Follow the beck past **Packhorse bridge** towards the **Watermill**. Look for the ducklings following the bends their mother took. Approach the heron and watch where it lands. Give it some space and it may come back. Visit **Birch Wood** to see the deer, or wait quietly by **Badger walk** just after 6 pm for the first nose to appear.
+
+Press **F4** for a valley walk. Use **G** for binoculars, centre an animal and press **E** when the record prompt appears. Follow it across the landscape or come back after a detour. Distant animals keep their last position and resume when you return. Your save remembers encounters, including animals still in flight.
 
 ## Survey map
 
@@ -124,7 +142,7 @@ The bed designs draw on the [RHS raised bed guide](https://www.rhs.org.uk/garden
 
 ## Quad rewind
 
-Start in **Quick Start** or **Inheritance** and press **E** to mount the quad. Stop near the trailer. A brass square on the minimap points towards it. Try loading a log, following the river downhill and crossing between a pair of striped posts. The nine blue rings on the local map mark fords as you come within range.
+In **Quick Start**, walk left past Mabel to the quad by the lane. In **Inheritance**, it’s beside you in the orchard. Face the quad and press **E** to ride. Stop near the trailer. A brass square on the minimap points towards it. Try loading a log, following the river downhill and crossing between a pair of striped posts. The nine blue rings on the local map mark fords as you come within range.
 
 | On the quad | Keyboard | Controller |
 | --- | --- | --- |
@@ -223,7 +241,7 @@ Save after finishing to keep the prize. Continuing a farm brings back your parke
 - `sim/moor_road.gd` shares a baked line between the minibus and its road texture. The surface texture is painted once. Both terrain meshes call the same grade function. Change the stops, shelter positions and terrain together. The minibus uses a separate camera state and never occupies one of the four saved vehicle slots.
 - `render_3d/precinct.gd` places shopfronts, the clock, stalls and pedestrians. Walks are closed lists of points in metres. Check every segment for collisions after moving a planter or a table. Interaction priority lives in `controls.gd`. A pedestrian cannot take an interaction away from a bed.
 - `sim/links.gd` pairs each tee with one pin. ORDER describes the way round, starting near the coach stop. `render_3d/pitch_putt.gd` moves from aim through power, swing and flight to the next lie. It uses an assisted range estimate, a ballistic arc and a short roll. The scorecard, walking circuits and bus position are transient.
-- `tests/village_life.gd` samples three tracks across the road, checks pedestrian paths and old positions, tests trade and wildlife controls, rides both ways, plays six holes and enters a race. The controller checks inject logical buttons. Check the feel on hardware too.
+- `tests/village_life.gd` samples three tracks across the road, checks pedestrian paths and old positions, tests trade and wildlife controls, rides both ways, plays nine holes and enters a race. The controller checks inject logical buttons. Check the feel on hardware too.
 
 
 **Rider.** In `render_3d/sorrel.gd`, the moving saddle is the parent of the seated legs. The wardrobe supplies the boots. Each boot keeps its own indexed mesh. Fit once on mount, then reuse those meshes as the rider moves. On the ground the hooves sample terrain after the horse reaches its new position. In the air the knees fold and the rider tips forward. Match the reins to the palms after the torso rotates. Restore the walking rig on dismount.
@@ -251,7 +269,7 @@ Run `tests/quad_start.gd` for mounting and parking, `tests/cup.gd` for a complet
 3. **Pip** is the scruffy terrier with the blue collar. Stand still on the green south of the chapel and watch the dogs meet. Give Pip time to settle on the farm or send her home from the book. Bracken, the working collie, still needs adopting through Farm & crew. Herding takes precedence over play.
 4. **Pip’s rat run** starts on your land. Hold **W** to run, steer with **A/D** and tap **Space** to leap. On a pad use the left stick and the confirm button. The scent helps steer around bends. Time a dash alongside a rat to tag it or stay within nine metres as it bolts down a hole. Clear all three. Hop logs and avoid bales and barrels. Follow the sticks and planks for a boost. **R** retries the same run. **Q** or Back leaves. Try again after parking somewhere different.
 5. **Ride Sorrel** for a wall jump. Build up speed and press **Space** just before the stones. On foot, press Space once to jump and again to catch a reachable lip. Look for stacked timber and crates leading to the shop roofs.
-6. **Quad bike** waits by the open gate in Quick Start and beside the orchard in Inheritance. Press **E** or confirm without taking a step. Ride straight ahead to explore or press **R** while mounted to line up with the hay jump. Accelerate straight between the flags. The orange dot shows the next turn of Miller’s Run. For the beck jump, take the boards northwards beside the harvest bridge. The mill and viaduct have their own jumps. Allow about 20 metres to get up to speed.
+6. **Quad bike** waits along the lane to the left of Mabel in Quick Start and beside the orchard in Inheritance. Stand near it, face it and press **E** or confirm. Ride straight ahead to explore or press **R** while mounted to line up with the hay jump. Accelerate straight between the flags. The orange dot shows the next turn of Miller’s Run. For the beck jump, take the boards northwards beside the harvest bridge. The mill and viaduct have their own jumps. Allow about 20 metres to get up to speed.
 7. **Combine** starts on the north edge of the wheat. Lower its header and drive south. **Tractor** lowers the seed drill instead. Go over stubble to establish living cover. Compare the soil score today and after six weeks. The model rewards coverage and time, with a penalty at year end for leaving land bare. The score is a gameplay index.
 8. **Timey Wimey** starts with **T** on your own ground. Play the forecast without a queued job. Watch the farmer nip off on errands and come back. Queued jobs take priority. These little trips leave your saved position, resources and time points alone.
 
@@ -270,8 +288,24 @@ Driving and the pursuit hold the farm clock. Leave a ride on the ground before w
 
 ## Inside the project
 
-- The playable square is 1,440 metres across. The nearby garden has individual crops. The valley wheat uses 720 four-metre cells. See `sim/ings.gd` for the land boundary, road survey and save fields. Older saves receive a fresh valley ledger.
+- The playable square is 2,016 metres across. The nearby garden has individual crops. The valley wheat uses 720 four-metre cells. See `sim/ings.gd` for the land boundary, road survey and save fields. Older saves receive a fresh valley ledger.
 - `sim/rat_run.gd` samples a 79 × 79 metre patch once per start. It blocks the live buildings, plant sites, walls, water and parked vehicles. A weighted grid search discourages retracing the last leg. It samples the path every 40 cm, checks the width at each point and leaves intersections clear of props. A retry keeps the route seed. A new outing changes it. If the local area is too confined, the course tries the home yard.
 - `render_3d/kennel.gd` owns the temporary scenery and camera. A tag is nonlethal. Steering is assisted along a path. The event does not simulate a permanent rodent population. The dogs use local movement rules and animation. They can regroup after a long separation.
 - `render_3d/chapel.gd` draws the neighbours, tables and procession. Only the arrangement of the lids persists. The chapel is open. Most shopfronts are exterior scenery.
 - The Godot Workshop has a separate editable Parish scene. Run the project to see the scripted game. Changes to the study scene do not propagate to the procedural game automatically.
+
+## Rani’s forest garden
+
+From a Quick Start farmyard, press **F10 → Rani’s PDC · Tutorial**. In Inheritance choose **F10 → Neighbours → Pear Tree · PDC**. Press **E** at Pear Tree Croft to talk to Rani. Join her Permaculture Design Course and follow the gold marker between the numbered signs. Press **E** at each stop. Look around before deciding. Rani will give a hint if you want to try again.
+
+The six stops cover observation, compost, water, planting layers, habitat and sharing the harvest. Walk under the vines, follow the overflow and look for places where light reaches the ground. Each lesson leaves you a practical idea to try back home. Progress travels with your save. Ask Rani for your field notes to revisit a lesson. This is an optional introduction to play.
+
+## A crown or a whole tree
+
+Inside the tool shed press **I → Cutting → Chainsaw**. Find mature hazel on the verge near the shed or grow hazel, willow or alder. Face the stem from about a metre and a half away. Look for the cut ring.
+
+* Hold **right mouse / LT** for a vertical strike. The branch on your side goes first. Release, walk round and choose another. Each gives one green for the heap. Taking all four leaves a high pollard. Individual shoots take 180 game days to fill out again.
+* Hold **left mouse / RT** for a horizontal strike. The trunk carries its remaining branches down. You get one log and the base starts growing again. The axe still takes three chops.
+* Release early or look away to stop the cut. Press **0** to put the tool away. The old apple, scenery and neighbours’ gardens stay intact.
+
+The fall is a visual and sound effect. Timber goes into your inventory on the cut. Fallen branches settle and disappear.

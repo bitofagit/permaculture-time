@@ -1,5 +1,13 @@
 # Listening to the garden
 
+## Timber and your own recordings
+
+Listen for the motor loading up, a creak, the break, the rush of leaves and the first heavy impact. The last twigs patter down as the music returns. Impact follows the moving branch or bole. A short branch can hit the ground long before a whole crown.
+
+Start with the Pollarding sheet in the recording workbook beside the Playtests folder. Put your PCM WAV files in the **overrides/sfx** folder beside the app and restart. Use the names on the Takes sheet. The game rotates through available suffixes from _01.wav to _08.wav, skipping gaps. Keep each file under 8 MiB. A missing file uses the built-in effect. Try one replacement first, such as **trunk_land_01.wav**. Listen to a full cut and to one you stop partway through.
+
+The stems are chainsaw_limb, chainsaw_cut_wood, tree_strain, limb_snap, trunk_crack, limb_rush, trunk_rush, limb_land, trunk_land and twig_settle. Older branch_creak and chainsaw_cut_wood takes also cover missing strain and limb motor takes. All ten built-in effects were synthesised for this build with audio/make_timber.py. Piano and seasonal cues dip by up to 9 dB. Dialogue and unconnected ideas in the workbook are recording plans.
+
 A soft piano plays 26 public-domain MIDI pieces, about 68½ minutes of music. The title and pause screens show the piece and a **Next** button. Each session starts with a new shuffle. Four seconds of garden sounds separate pieces. Seasonal arrivals and your own time-pin performance take priority. Farm time never alters the pianist’s speed. See the [list of works and source editions](PARLOUR.md).
 
 The [piano programme](../audio/parlour.gd) draws from a separate random generator, keeping playlist choices independent of farming outcomes. Only one MIDI score is decoded at a time. Five pitched samples share sixteen reusable voices. Rebuild the samples with `python3 tools/parlour_piano.py`. Run `tests/parlour.gd` and `tests/quick_mute.gd` after changing the mix.

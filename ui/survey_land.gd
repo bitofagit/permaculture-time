@@ -41,6 +41,7 @@ var tags:Array[String]=[]
 var min_zoom:=PackedFloat32Array()
 var routes:Array[PackedVector2Array]=[]
 var water:Array[PackedVector2Array]=[]
+var navigation:=PackedVector2Array()
 var widths:=PackedFloat32Array()
 var places:Array[Rect2]=[]
 var hand:=Vector2.INF
@@ -82,7 +83,16 @@ func make_routes()->void:
     for x:int in range(13,311,2):branch.append(R.ORIGIN+Vector2(x,R.T.arm_z(x)))
     water.append(branch)
     var low:=PackedVector2Array()
-    for z:int in range(-720,721,2):low.append(R.ORIGIN+Vector2(R.T.channel(z),z))
+    for z:int in range(-int(R.T.LIMIT),int(R.T.LIMIT)+1,2):
+        low.append(R.ORIGIN+Vector2(R.T.channel(z),z))
+        var at:=z+R.ORIGIN.y
+        navigation.append(Vector2(I.Canal.centre(at),at))
+    road(PackedVector2Array([Vector2(-230,-448),Vector2(-230,-465),Vector2(-227,-469),Vector2(-230,-477),Vector2(-230,-569)]),3.9)
+    for z:float in [-500.,-519.,-543.,-567.]:road(PackedVector2Array([Vector2(-268,z),Vector2(-176,z)]),2.8 if z!=-543. else 5.8)
+    for i:int in 6:
+        var x:=W.Parish.AT[i].x
+        road(PackedVector2Array([Vector2(x,-432),Vector2(x,-490 if i==5 else -543)]),2.4)
+    road(PackedVector2Array([Vector2(-1108,-370),Vector2(-1108,-337),Vector2(-1175,-337),Vector2(-1175,-362),Vector2(-1162,-362),Vector2(-1162,-445),Vector2(-1052,-445),Vector2(-1052,-337),Vector2(-1108,-337)]),2.5)
     water.append(low)
     for e:Vector4 in I.Streets.RUNS:road(PackedVector2Array([Vector2(e.x,e.y),Vector2(e.z,e.w)]),6.2)
     var bus:=I.Road.new()
@@ -164,6 +174,16 @@ func capture(w:W,land:Estate,orchard:Grove,visit:Visit)->void:
     landmark(I.GROUP,"Mossbeck")
     landmark(I.Road.CLUB,"Moor End")
     landmark(R.ORIGIN,"Low Beck")
+    landmark(I.Canal.MOSS,"Curlew Moss")
+    landmark(Vector2(234,-436),"Nine Arches")
+    landmark(I.Canal.QUAY,"Mossbeck Wharf",.35)
+    landmark(Vector2(234,-644),"Lift bridge",.8)
+    landmark(I.Canal.LANE,"Windfall Lane",.4)
+    landmark(I.Canal.GARDENS,"South plots",1.25)
+    landmark(Vector2(119,-491),"Back fields",.56)
+    landmark(Vector2(534,46),"Mossbeck Canal",.33)
+    landmark(Vector2(-1108,-370),"Bird hide",1.9)
+    landmark(Vector2(423,-110),"Moor End ridge",.7)
     landmark(L.CENTRE,"Thimble End",1.35)
     landmark(R.BYRE,"Byre",1.6)
     landmark(R.BRIDGE,"Packhorse Bridge",1.3)
@@ -194,6 +214,8 @@ func area(p:Vector2)->String:
             distance=d
             label=tags[i]
     if label!="":return label
+    if absf(I.Canal.across(p))<6.4:return "Mossbeck Canal"
+    if p.distance_to(I.Canal.MOSS)<96.:return "Curlew Moss"
     if I.owns(p):return "Mossbeck Farm"
     if I.town(p):return "Mossbeck"
     if I.Links.on_grass(p):return "Moor End"
@@ -233,6 +255,17 @@ func terrain()->void:
         chart.draw_line(local(g),local(tee),GRASS,12.*metres,true)
         chart.draw_circle(local(g),6.*metres,Color("74A15D"))
     for sand:Vector2 in I.Links.SAND:chart.draw_circle(local(sand),4.*metres,Color("ECE0AE"))
+    for i:int in 6:
+        var x:=W.Parish.AT[i].x
+        chart.draw_rect(box(Rect2(x-15,-490 if i==5 else -543,30,30 if i==5 else 77)),Color("739552" if i in [0,1,3] else "BB9568"))
+    for side:float in [-1.,1.]:
+        for x:float in Estate.Quarter.PLOTS:
+            chart.draw_rect(box(Rect2(x-3.8,-506.4+side*8.8,7.6,12.8)),Color("678B49" if side<0 else "76974D"))
+    for pond:Vector4 in [Vector4(-1108,-408,43,27),Vector4(-1146,-337,21,17)]:
+        var shore:=PackedVector2Array()
+        for j:int in 42:
+            shore.append(local(Vector2(pond.x,pond.y)+Vector2.from_angle(j*TAU/42.)*Vector2(pond.z,pond.w)))
+        chart.draw_colored_polygon(shore,LAKE)
     for j:int in water.size():
         var width:float=[5.7,1.6,5.2,4.9][j]
         ribbon(water[j],width,LAKE)
@@ -240,6 +273,11 @@ func terrain()->void:
         for i:int in routes.size():
             var width:=widths[i]
             ribbon(routes[i],width+(1.35/metres if pass_no==0 else 0.),Color("886F50") if pass_no==0 else ROAD)
+    ribbon(navigation,12.7,Color("B09971"))
+    ribbon(navigation,6.5,Color("2E7882"))
+    chart.draw_rect(box(Rect2(227.85,-602,12.3,45)),Color("2E7882"))
+    for s:float in [-5.6,5.6]:
+        chart.draw_line(local(Vector2(234.+s,-517)),local(Vector2(234.+s,-355)),Color("614839"),maxf(1.,metres*.69),true)
     for j:int in range(0,walls.size(),2):
         if view.intersects(Rect2(walls[j],walls[j+1]-walls[j]).abs().grow(.01)):
             chart.draw_line(local(walls[j]),local(walls[j+1]),Color("59543E"),maxf(1.35,.43*metres),true)

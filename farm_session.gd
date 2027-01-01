@@ -26,7 +26,7 @@ func farm_menu(startup:bool=false) -> void:
 ## Bundle the farm, pose, camera and clock settings into one save. The farm snapshot
 ## alone cannot tell us which way the player was looking.
 func record(snapshot:PackedByteArray,actor:PackedByteArray,view:Dictionary,rate:int,part:float,paused:bool) -> Dictionary:
-    return {"world":snapshot,"actor":actor,"view":view,"rate":rate,"part":part,"paused":paused}
+    return {"wildlife":estate.remember_wildlife(),"flight":wildlife.pack_wings(),"world":snapshot,"actor":actor,"view":view,"rate":rate,"part":part,"paused":paused}
 
 func prior_present() -> Dictionary:
     # Even if a seek is halfway through a year, this is always the actual
@@ -104,6 +104,8 @@ func load_present(key:String) -> bool:
     rides.erase_tape()
     hud.bed_hand=-1
     state.restore(raw)
+    estate.recall_wildlife(state,data.get("wildlife",{}))
+    wildlife.restore_wings(data.get("flight",null))
     sound.month_seen=-1
     sound.announced=-1
     hud.turn_left=0.
@@ -128,7 +130,8 @@ func load_present(key:String) -> bool:
     var moved_yard:bool=world.get("fold",0)<2
     var old_gate:=not world.has("fold") and state.player.y>19. and state.player.x< -2. and absf(state.player.y-V.GATE)<1.
     var old_shed:=V.shed(state.player-Vector2(0,3)) or state.player.distance_to(V.BUTT+Vector2(0,3))<.7
-    var restored:=state.player if cam.feet.support==cam.feet.Steps.OUTSIDE else estate.safe_return(state.player)
+    var on_top:=V.Reach.Vale.Canal.deck_at(state.player,cam.feet.floor_y(state,state.player)+cam.feet.up)
+    var restored:=state.player if on_top or cam.feet.support==cam.feet.Steps.OUTSIDE else estate.safe_return(state.player)
     var moved_wall:=restored!=state.player
     if moved_wall:state.player=restored
     if moved_wall or old_gate or (moved_yard and (world.walk.player!=state.player or old_shed)):
@@ -206,6 +209,8 @@ func farm_command(id:String) -> void:
         hud.file_action=id
         return
     if id=="new_farm":
+        estate.recall_wildlife(state,{})
+        wildlife.reset_wings()
         cam.make_current()
         fresh_load=true
         hud.menu=""

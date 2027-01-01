@@ -243,16 +243,16 @@ func run()->void:
     tap(JOY_BUTTON_LEFT_STICK)
     await see()
     check(not c.pad_sprint and game.state.player.x<=game.V.Reach.MAX.x,"contact stops sprint with stick still held")
-    # The same button mounts while looking at the quad and jumps on
-    # open ground. Check both from the original gate spawn.
+    # The same button mounts beside the quad and jumps at the gate.
     axis(JOY_AXIS_LEFT_X,0.)
-    game.travel(origin)
+    var bike:=game.state.ings.parks[game.state.ings.QUAD]
+    game.travel(bike+Vector2(0,1.6))
     await see()
     check(h.climb_hint==h.jump_label()+"    Ride Quad bike","show the right cap beside the quad")
     tap(ok)
-    check(h.menu=="Riding" and game.rides.id==game.state.ings.QUAD,"Nintendo A mounts at the gate")
+    check(h.menu=="Riding" and game.rides.id==game.state.ings.QUAD,"Nintendo A mounts in the lane")
     tap(back)
-    check(h.menu=="" and game.rides.id<0,"Nintendo B dismounts at the gate")
+    check(h.menu=="" and game.rides.id<0,"Nintendo B dismounts in the lane")
     game.travel(origin)
     c.yaw=PI
     await see()

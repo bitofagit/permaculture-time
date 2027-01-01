@@ -2,7 +2,7 @@ extends RefCounted
 ## Stable stamp IDs follow book order. Add sites at the end to keep old saves.
 ## Coordinates are metres, +Z north and -X east as on the farm compass.
 const Bed:=preload("res://sim/river_bed.gd")
-const LIMIT:=720.
+const LIMIT:=1008.
 const Vale:=preload("res://sim/ings.gd")
 const BITS:=30
 const ROUTES:Array[String]=["Beckside","North woods","East pastures","South moor","West fold","High ridge"]
@@ -100,10 +100,10 @@ static func uncut(p:Vector2)->float:
     var outer_land:=waves+ridge+8.*sin(.011*p.x-.015*p.y)+.009*p.y
     var valley:=lerpf(field,outer_land,outer)+hill
     var rim:=maxf(absf(p.y)+13.*sin(.027*p.x),absf(p.x)+16.*cos(.034*p.y))
-    if rim>624.:
+    if rim>912.:
         var crest:=31.+9.*sin(.023*p.x+.016*p.y)+6.*cos(.036*p.y-.02*p.x)
-        valley+=crest*smoothstep(624.,765.,rim)*(1.-smoothstep(765.,945.,rim))
-        valley+=smoothstep(839.,1017.,rim)*(59.+24.*cos(.013*p.x-.012*p.y)+14.*sin(.032*p.x+.027*p.y))
+        valley+=crest*smoothstep(912.,1053.,rim)*(1.-smoothstep(1053.,1233.,rim))
+        valley+=smoothstep(1127.,1305.,rim)*(59.+24.*cos(.013*p.x-.012*p.y)+14.*sin(.032*p.x+.027*p.y))
     var bed:=water_y(p.y)
     var low:=absf(p.x-channel(p.y))
     var bank:=lerpf(bed-.23,maxf(bed+.35,valley),smoothstep(1.5,17.+14.*outer,low))

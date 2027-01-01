@@ -12,6 +12,7 @@ const Dress:=preload("res://render_3d/chapel.gd")
 const PAINT:=["435C60","476748","813E2B","31504B","856B4B","75614F"]
 var cottage:=preload("res://render_3d/red_shawl.gd").new()
 var wood:=preload("res://render_3d/birch_wood.gd").new()
+var forest:=preload("res://render_3d/food_forest.gd").new()
 var people:Dictionary[int,Actor]={}
 var animals:Array[Animal]=[]
 var fields:PackedInt32Array=[]
@@ -101,21 +102,6 @@ func shed(m:J,i:int,where:Vector2)->void:
             var a:=q+Vector3(-1.95,-.2+j*.47,-depth-.36)
             m.beam(a,a+Vector3(3.9,.051*j,.028),.17,"86643E")
 
-func orchard(m:J,p:Vector2)->void:
-    for j:int in 6:
-        var a:=V.point(p+Vector2(4.+(j%3)*3.5,5.+floorf(j/3.)*4.5))
-        m.cone(a-Vector3.UP*.21,a+Vector3.UP*2.8,.172,.093,"604130")
-        for n:int in 6:
-            var q:=a+Vector3(1.1*sin(n*2.4),2.24+.26*n,1.13*cos(n*2.4))
-            m.beam(a+Vector3.UP*1.7,q,.114,"604130")
-            m.cone(q-Vector3.UP*.61,q+Vector3.UP*.52,.917,.643,"557535" if n%2 else "789135")
-            for k:int in 4:
-                var pear:=q+Vector3(.738*sin(k*2.),-.42,.75*cos(k*2.))
-                m.cone(pear,pear+Vector3.UP*.195,.091,.033,"D7B94F")
-        for n:int in 5:
-            var fruit:=a+Vector3(.85*sin(n),.026,.75*cos(n))
-            m.cone(fruit,fruit+Vector3.UP*.156,.089,.021,"DBAA3C")
-
 func farm(i:int)->void:
     var q:=N.AT[i]
     var m:=J.new()
@@ -165,7 +151,9 @@ func farm(i:int)->void:
             kits.box(a+Vector3.UP*.32,Vector3(.82,.65,.62),"22685E")
             kits.box(a+Vector3.UP*.69,Vector3(.88,.132,.66),"F7EBD3")
         team=mesh(kits)
-    elif i==N.ORCHARD:orchard(m,q)
+    elif i==N.ORCHARD:
+        add_child(forest)
+        forest.build(slab)
     elif i in [N.PIGS,N.BANK,N.FALLOW]:
         var cover:=J.new()
         for j:int in 18:
@@ -264,6 +252,7 @@ func sight(eye:Vector3,ray:Vector3)->Vector2:
             spot=Vector2(a.position.x,a.position.z)
     return spot
 
+var hold_wood:=false
 func update(w:W,p:Vector2,dt:float)->void:
     var day:=w.day()
     var book:=w.parish
@@ -273,8 +262,9 @@ func update(w:W,p:Vector2,dt:float)->void:
     second_rail.visible=open
     team.visible=book.badgers==2
     new_crop.visible=book.helped>0
+    forest.update(p,book.course,book.enrolled,t)
     cottage.update(p,book.meals)
-    wood.update(book,p,day,w.minute,dt)
+    wood.update(book,w.player,day,w.minute,0. if hold_wood else dt)
     for i:int in people:
         var a:=people[i]
         var point:=N.AT[i]

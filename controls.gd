@@ -868,6 +868,7 @@ func estate_open()->void:
     if clock.waiting or clock.confirm or hud.growing or hud.resting:return
     hud.menu="Estate"
     hud.station=-1
+    hud.speaker=-1
     hud.message_line=""
     hud.room_history.clear()
     hud.estate_tab=(0 if state.story.active else 4) if Walk.Ings.owns(state.player) else 6
@@ -941,7 +942,7 @@ func estate_back()->void:
     elif hud.trip:
         hud.menu="District"
         hud.station=-1
-    elif hud.estate_tab in [5,6,7,8] or (hud.station>=0 and V.Reach.indoors(state.player)):district_end()
+    elif hud.estate_tab in [5,6,7,8,9,10] or (hud.station>=0 and V.Reach.indoors(state.player)):district_end()
     elif hud.estate_tab!=0 and state.story.active:
         hud.estate_tab=0
         hud.station=-1
@@ -1009,10 +1010,30 @@ func estate_action(id:String)->void:
     hud.hits.clear()
     hud.message_line=""
     var code:=id.trim_prefix("estate_")
+    if code.begins_with("pdc_"):
+        course_action(code)
+        return
     if code=="parish":
         hud.estate_tab=7
         hud.station=-1
         hud.speaker=-1
+        return
+    if code=="wider" and hud.estate_tab==5:
+        hud.estate_tab=10
+        hud.station=-1
+        return
+    if code.begins_with("wider_") and hud.estate_tab==10 and not clock.testing:
+        var n:=code.trim_prefix("wider_").to_int()
+        if n not in range(Walk.Ings.Canal.SITES.size()):return
+        district_end()
+        travel(Walk.Ings.Canal.SITES[n])
+        var dir:=Walk.Ings.Canal.LOOK[n]-state.player
+        cam.yaw=atan2(-dir.x,-dir.y)
+        cam.pitch=.315 if n==2 else (.185 if n==0 else -.115)
+        fresh_load=true
+        hud.goal_pin=-1
+        if n==2:hud.toast("Curlew Moss   ·   Look up for starlings near sunset")
+        else:hud.toast(Walk.Ings.Canal.NAMES[n]+"   ·   M for the survey")
         return
     if code=="allotments" and hud.estate_tab==7 and not clock.testing:
         district_end()
@@ -1268,6 +1289,7 @@ const BREAD_ID:=21
 const FRIEND_ID:=22
 const TEE_ID:=30
 const CALL_ID:=64
+const COURSE_ID:=88
 const ALLOTMENT_ID:=96
 func local_target()->int:
     var which:=rides.nearest(state)
@@ -1287,6 +1309,9 @@ func local_target()->int:
     if cam.kind!=Cam.Kind.WALK or not cam.on_field():return -1
     var plot_visit:=Walk.Lots.near(state.player)
     if plot_visit>=0:return ALLOTMENT_ID+plot_visit
+    if state.parish.enrolled:
+        var lesson:=Walk.Parish.stop_at(state.player)
+        if lesson>=0:return COURSE_ID+lesson
     var visitor:=Walk.Parish.near(state.player)
     if visitor>=0:return CALL_ID+visitor
     for j:int in Walk.Ings.Road.STOPS.size():
@@ -1325,6 +1350,7 @@ func local_hint()->String:
     if k>=ALLOTMENT_ID:
         var who:=k-ALLOTMENT_ID
         return use+("Talk to " if who<Walk.Lots.BOOK else "Inspect ")+Walk.Lots.NAMES[who]
+    if k>=COURSE_ID:return use+"PDC   ·   "+Walk.Parish.LESSONS[k-COURSE_ID]
     if k>=CALL_ID:return use+Walk.Parish.WHO[k-CALL_ID]
     if k>=TEE_ID:return use+"Pitch & putt   ·   Hole "+str(Walk.Ings.Links.ORDER.find(k-TEE_ID)+1)
     if k>=FRIEND_ID:return use+"Chat to "+estate.precinct.PEOPLE[k-FRIEND_ID]
@@ -1434,6 +1460,13 @@ func local_use()->bool:
         state.lots.mark(hud.speaker)
         changed=true
         return true
+    if k>=COURSE_ID:
+        estate_open()
+        if hud.menu=="Estate":
+            hud.estate_tab=9
+            hud.course_stop=k-COURSE_ID
+            hud.rethink=false
+        return true
     if k>=CALL_ID:
         estate_open()
         if hud.menu!="Estate":return true
@@ -1512,3 +1545,50 @@ func local_use()->bool:
             sound.play("bloom")
     changed=true
     return true
+
+func course_action(code:String)->void:
+    if clock.testing or clock.waiting or clock.confirm or hud.station>=0:return
+    var b:=state.parish
+    var n:=Walk.Parish.ORCHARD
+    if code=="pdc_visit":
+        district_end()
+        travel(Walk.Parish.arrival(n))
+        cam.yaw=PI
+        cam.pitch=-.19
+        hud.toast("Pear Tree Croft    ·    Talk to Rani at the gate")
+        return
+    if code in ["pdc_join","pdc_notes"]:
+        if hud.estate_tab!=7 or hud.speaker!=n or not b.heard(n) or Walk.Parish.near(state.player)!=n:return
+        if code=="pdc_notes":
+            if not b.enrolled or b.course<1:return
+            hud.estate_tab=9
+            hud.course_stop=b.course-1
+            hud.rethink=false
+            return
+        b.enrolled=true
+        changed=true
+    elif hud.estate_tab!=9 or not b.enrolled:return
+    if code=="pdc_home" and b.course==6:
+        district_end()
+        travel(V.SPAWN)
+        return
+    if code=="pdc_walk" or code=="pdc_join":
+        district_end()
+        if b.course<6:
+            var target:=Walk.Parish.AT[n]+Walk.Parish.STATIONS[b.course]
+            cam.yaw=(target-state.player).angle_to(Vector2.UP)
+            cam.pitch=-.25
+            hud.toast("Follow the gold marker    ·    %d   %s"%[b.course+1,Walk.Parish.LESSONS[b.course]])
+        return
+    if code.begins_with("pdc_read"):
+        var tag:=code.trim_prefix("pdc_read")
+        if tag.is_valid_int() and int(tag) in range(6) and (int(tag)<b.course or int(tag)==Walk.Parish.stop_at(state.player)):
+            hud.course_stop=int(tag)
+            hud.rethink=false
+        return
+    if code not in ["pdc_a","pdc_b"] or hud.course_stop!=b.course or b.course>=6:return
+    if b.answer(state.player,hud.course_stop,0 if code=="pdc_a" else 1):
+        changed=true
+        hud.rethink=false
+        sound.play("bloom")
+    else:hud.rethink=true

@@ -99,6 +99,7 @@ func choose(t:int) -> void:
         hud.toast("Collect this tool from the shed first")
         return
     park_cart(t==0)
+    if trimmer.cutting.tool==trimmer.Cut.SAW and trimmer.cutting.progress>0.:sound.timber("cancel")
     trimmer.cutting.tool=trimmer.Cut.NONE
     trimmer.cutting.reset()
     dragging=""

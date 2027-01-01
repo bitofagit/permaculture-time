@@ -145,6 +145,7 @@ func valid_world(raw:PackedByteArray) -> bool:
     var trade:Dictionary=data.trade
     if walk.minute<0 or walk.mode not in [0,1,2] or walk.held not in range(6):return false
     var saved_minute:int=walk.minute
+    if data.has("pollards") and not W.Holding.Pollard.valid(data.pollards,saved_minute):return false
     if data.has("thimble") and not W.Lots.valid(data.thimble):return false
     if data.has("parish") and not W.Parish.valid(data.parish,floori(saved_minute/1440.)):return false
     if data.has("web") and not G.Web.valid(data.web,floori(saved_minute/1440.)):return false

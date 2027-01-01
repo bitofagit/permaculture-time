@@ -230,7 +230,9 @@ func build(add_slab:Callable)->void:
             for k:int in 2:
                 plot((5.59+7.68*k)*s,8.-7.*j,1+j*2+k+(6 if s>0 else 0))
         shed(13.66*s,-11.87,PINE if s<0 else "60463B")
-    railing(Vector2(-17.2,-14.6),Vector2(17.2,-14.6))
+    railing(Vector2(-17.2,-14.6),Vector2(-4.4,-14.6))
+    railing(Vector2(4.4,-14.6),Vector2(17.2,-14.6))
+    signboard(site(5.95,-14.6,1.43),"More plots  •  Windfall Lane",3.4,"284D3B",.0055)
     signboard(site(0,14,3.49),"Thimble End   •   Allotments",5.89,"583B31",.0069)
     var lane:=site(0,24.95)
     whole.box(lane+Vector3.UP*.025,Vector3(3.92,.069,21.9),"977D61")

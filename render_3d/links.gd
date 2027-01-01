@@ -10,6 +10,17 @@ var bikes:Array[Fleet]=[]
 var race:Race
 var beacon:=Node3D.new()
 var timer:=0.
+var hole_times:Array[float]=[]
+var round_time:=0.
+
+func _init()->void:
+    for n:int in C.ORDER.size():
+        var index:=C.ORDER[n]
+        var distance:=C.TEES[index].distance_to(C.GREENS[index])
+        var onward:=C.GREENS[index].distance_to(C.TEES[C.ORDER[(n+1)%C.ORDER.size()]])
+        var seconds:=6.*ceili(distance/54.)+distance/1.94+maxf(1.,onward/1.94)
+        hole_times.append(seconds)
+        round_time+=seconds
 const Road:=preload("res://sim/moor_road.gd")
 const Actor:=preload("res://render_3d/walker.gd")
 var equipment:MeshInstance3D
@@ -54,6 +65,7 @@ func build(run:Race)->void:
     race=run
     irrigation()
     wildflowers()
+    ridges()
     name="Moor End Golf Club"
     var m:=J.new()
     for i:int in C.GATES.size():
@@ -213,12 +225,12 @@ func wildflowers()->void:
     var tufts:=MultiMesh.new()
     tufts.transform_format=MultiMesh.TRANSFORM_3D
     tufts.mesh=head.bake()
-    tufts.instance_count=420
+    tufts.instance_count=790
     var rng:=RandomNumberGenerator.new()
     rng.seed=876
     var i:=0
-    for j:int in 1200:
-        var p:=Vector2(rng.randf_range(112.,293.),rng.randf_range(-135.,55.))
+    for j:int in 2400:
+        var p:=Vector2(rng.randf_range(112.,464.),rng.randf_range(-135.,55.))
         if Care.zone(p)!=Care.ROUGH:continue
         if p.y<=35. and absf(p.x-Road.path_x(p.y))<1.9:continue
         var basis_at:=Basis(Vector3.UP,rng.randf_range(0.,TAU))
@@ -229,6 +241,46 @@ func wildflowers()->void:
     add_child(verge)
     verge.multimesh=tufts
     verge.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+# Low scrub marks the route back to the valley. Keep a clear line of
+# sight from the tee, plus space on the rough to recover from a miss.
+func ridges()->void:
+    var m:=J.new()
+    var rng:=RandomNumberGenerator.new()
+    rng.seed=4728
+    for i:int in range(6,9):
+        var tee:=C.TEES[i]
+        var pin:=C.GREENS[i]
+        var aim:=tee.direction_to(pin)
+        var across:=aim.orthogonal()
+        for sign_x:float in [-1.,1.]:
+            for metres:int in [50,100]:
+                var pos:=V.point(pin-aim*metres+across*sign_x*9.5)
+                m.rod(pos-Vector3.UP*.34,pos+Vector3.UP*1.17,.099,"644133",6)
+                var paint:="F0B74A" if metres==100 else "B53C2E"
+                m.rod(pos+Vector3.UP*.72,pos+Vector3.UP*1.13,.106,paint,6)
+                m.rod(pos+Vector3.UP*.93,pos+Vector3.UP*1.01,.11,"FFFAE1",6)
+            for j:int in 9:
+                var mid:=tee.lerp(pin,(.25+j+rng.randf()*.45)/9.)
+                mid+=across*sign_x*rng.randf_range(12.8,23.)
+                for k:int in rng.randi_range(3,8):
+                    var p:=mid+aim*rng.randf_range(-5.,5.)+across*rng.randf_range(-2.4,2.4)
+                    if Care.zone(p)!=Care.ROUGH:continue
+                    var base:=V.point(p,-.26)
+                    var height:=rng.randf_range(.67,1.39)
+                    var stone:=(j+k)%7==0
+                    var cap:=base+Vector3(.11,height*.78,-.08)
+                    var radius:=height*rng.randf_range(.65,1.2)
+                    m.cone(base,cap,radius*.76,radius,"716C5B" if stone else "475224",6)
+                    var peak:=cap+Vector3(.17,height*.42,-.17)
+                    m.cone(cap,peak,radius,radius*.28,"A29B85" if stone else ("65712D" if j%2 else "61663A"),6)
+                    if stone:continue
+                    for petal:int in 3:
+                        var tilt:=Vector3.RIGHT.rotated(Vector3.UP,petal*2.094)*radius
+                        var tuft:=cap+tilt*.48+Vector3.UP*(height*.23)
+                        m.cone(tuft-Vector3.UP*.14,tuft+Vector3.UP*.1,.23,.1,"CC983E" if j%3 else "976A79",5)
+    var bank:=mesh(m,self)
+    bank.visibility_range_end=280.
 
 func morning(active:bool)->void:
     spray.visible=active
@@ -342,22 +394,36 @@ func add_golfer(i:int)->void:
 ## Six equal slots keep the groups apart. Strike, watch the flight,
 ## walk to the pin, then take the short path to the next tee.
 func round_of_golf(i:int,dt:float)->void:
-    var phase:=timer+i*88.
-    var hole:=floori(phase/44.)%6
+    # Walk the longer route at the same pace. Stagger the players
+    # and let them take a fresh swing after each 50 metres of carry.
+    var phase:=fmod(timer+i*88.,round_time)
+    var hole:=0
+    while phase>=hole_times[hole]:
+        phase-=hole_times[hole]
+        hole+=1
     var index:=C.ORDER[hole]
     var start:=C.TEES[index]
     var pin:=C.GREENS[index]
-    var next:=C.TEES[C.ORDER[(hole+1)%6]]
-    var t:=fmod(phase,44.)
+    var next:=C.TEES[C.ORDER[(hole+1)%C.ORDER.size()]]
+    var strokes:=ceili(start.distance_to(pin)/54.)
+    var leg:=start.distance_to(pin)/strokes
+    var play:=6.+leg/1.94
+    var shot:=mini(floori(phase/play),strokes-1)
+    var t:=phase-shot*play
+    var home:=pin
+    pin=start.lerp(home,float(shot+1)/strokes)
+    start=start.lerp(home,float(shot)/strokes)
     var golfer:=players[i]
     var side:=start.direction_to(pin).orthogonal()
     var stance:=start+side*.66
-    var walk:=clampf((t-6.)/24.,0.,1.)
-    var leave:=clampf((t-31.)/13.,0.,1.)
-    var stride:=stance.lerp(pin,walk).lerp(next+next.direction_to(C.GREENS[C.ORDER[(hole+1)%6]]).orthogonal()*.66,leave)
+    var walk:=clampf((t-6.)/(play-6.),0.,1.)
+    var stroll:=hole_times[hole]-strokes*play
+    var leave:=clampf((t-play)/stroll,0.,1.) if shot==strokes-1 else 0.
+    var arrival:=pin if shot==strokes-1 else pin+side*.66
+    var stride:=stance.lerp(arrival,walk).lerp(next+next.direction_to(C.GREENS[C.ORDER[(hole+1)%C.ORDER.size()]]).orthogonal()*.66,leave)
     var v:=Vector2.ZERO
-    if t>31.:v=(next-pin)/13.
-    elif t>6. and t<30.:v=(pin-stance)/24.
+    if t>play:v=(next-pin)/stroll
+    elif t>6. and t<play:v=(arrival-stance)/(play-6.)
     golfer.move_to(stride,v,dt)
     var swing:=smoothstep(.7,1.9,t)-2.*smoothstep(1.9,2.38,t)+smoothstep(2.38,3.5,t)
     if t<6.:
@@ -374,10 +440,10 @@ func round_of_golf(i:int,dt:float)->void:
     var hit:=V.point(start,.09).lerp(V.point(pin,.09),u)
     hit.y=maxf(hit.y+45.*u*(1.-u),V.height(hit.x,hit.z)+.07)
     balls[i].position=hit
-    balls[i].visible=t<30.
+    balls[i].visible=t<play
 
 func sync(p:Vector2,dt:float,minute:float=480.,playing:bool=false)->void:
-    visible=p.distance_squared_to(Vector2(192,-48))<340.*340.
+    visible=p.distance_squared_to(p.clamp(C.BOUNDS.position,C.BOUNDS.end))<215.*215.
     if not visible:return
     timer+=dt
     equipment.visible=race.running or (race.done and race.results>0.)

@@ -5,13 +5,13 @@ const V:=preload("res://sim/valley.gd")
 const W:=preload("res://sim/walk.gd")
 enum {NONE,SCYTHE,TRIM,CLIP,SAW,AXE,LOPPERS,SECATEURS,SICKLE}
 const NAMES:Array[String]=["","Scythe","Strimmer","Hedge trimmer","Chainsaw","Axe","Loppers","Secateurs","Sickle"]
-const HINTS:Array[String]=["","Wide sweep through soft growth","Tight cut around beds","Shape established bushes","Hold on a mature woody stem","Hold for three steady chops","Cut back woody growth","Snip one fruit cane","Reap one soft stem"]
+const HINTS:Array[String]=["","Wide sweep through soft growth","Tight cut around beds","Shape established bushes","Left · trunk    Right · limb","Hold for three steady chops","Cut back woody growth","Snip one fruit cane","Reap one soft stem"]
 const NOTES:Array[String]=[
     "",
     "Sweep several clumps of grass, bracken or nettles at once. The cuttings go to your greens.",
     "Clear a narrow strip, including bramble. Balsam is kept out of the compost.",
     "Shape a hedge or fruit bush. The established base stays to put out new growth.",
-    "Coppice mature hazel, willow or alder for logs. Hold on the same stem until the ring fills.",
+    "Mature hazel, willow or alder. Hold left for a horizontal trunk cut, right for a vertical limb cut. On a pad use RT or LT.",
     "Coppice mature hazel, willow or alder by hand. Keep the same stem in sight for all three blows.",
     "Cut a hazel, willow or bramble back hard. The base will resprout. Gather the cuttings as greens.",
     "Pick one bramble, blackcurrant or gooseberry cane. Keep the established plant and collect greens.",
@@ -24,6 +24,12 @@ const VERGES:Array[Vector2]=[Vector2(-11,10),Vector2(-8,10),Vector2(10,-3),Vecto
 const SOFT:=["bracken","grass","nettle","himalayan_balsam","reed","dandelion"]
 const HEDGES:=["bramble","hazel","blackcurrant","gooseberry","willow","heather"]
 const TIMES:Array[float]=[0.,.68,.19,.33,1.05,1.68,.56,.34,.49]
+const P:=preload("res://sim/pollard.gd")
+var vertical:=false
+var limb:=-1
+var last_limb:=-1
+var born:=-1
+var branch_count:=0
 var tool:int=NONE
 var target:=Vector2.INF
 var label:=""
@@ -99,28 +105,48 @@ func select(w:W,f:Vector2)->Array[int]:
             target=p
             label=LABELS[kinds[j]] if i<0 else w.garden.card(i).title
     if tool!=SCYTHE and index:targets.append(index)
+    limb=-1
+    if index and tool==SAW:
+        born=-1 if index<0 else w.garden.planted_at[index]
+        var stool:=w.holding.pollards
+        branch_count=0
+        for arm:int in P.COUNT:
+            if stool.fraction(target,born,arm,w.minute)>=1.:branch_count+=1
+        if vertical:
+            limb=stool.next_limb(target,born,w.minute,w.player-target)
+            if limb<0:targets.clear()
+        label+="   ·   "+("Regrowing" if vertical and limb<0 else ("Limb %d"% (limb+1) if vertical else "Trunk"))
     return targets
 
 func reset()->void:
+    vertical=false
+    limb=-1
+    last_limb=-1
     progress=0.
     contact=Vector2.INF
     stroke=0.
 
 func work(w:W,targets:Array[int],dt:float)->String:
-    if contact!=target:
+    if contact!=target or last_limb!=limb:
+        last_limb=limb
         progress=0.
         contact=target
     if targets.is_empty():
         if stroke<=0.:stroke=1.
         return ""
     if tool in [SAW,AXE]:
-        progress+=dt/TIMES[tool]
+        progress+=dt/(.78 if tool==SAW and vertical else TIMES[tool])
         if progress<1.:return ""
     elif stroke>.06:return ""
     strike=target
     progress=0.
     stroke=1.
     wood=tool in [SAW,AXE]
+    if tool==SAW and vertical:
+        if limb<0 or w.holding.pollards.fraction(target,born,limb,w.minute)<1.:return ""
+        w.holding.pollards.prune(target,born,limb,w.minute)
+        w.holding.green+=1
+        return "Pollarded   ·   +1 greens   ·   "+("Crown regrowing" if branch_count==1 else "%d limbs left"%(branch_count-1))
     var logs:=0
     var greens:=0
     var contained:=0
@@ -129,6 +155,7 @@ func work(w:W,targets:Array[int],dt:float)->String:
     targets.reverse()
     for i:int in targets:
         var id:=TYPES[kinds[-i-1]] if i<0 else w.garden.card(i).id
+        if P.species(id):w.holding.pollards.forget(sites[-i-1] if i<0 else w.garden.sites[i])
         if i<0:w.holding.cut_dates[-i-1]=w.minute
         elif id=="himalayan_balsam":w.garden.lift_plant(i)
         else:

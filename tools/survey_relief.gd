@@ -5,7 +5,7 @@ extends SceneTree
 ## This texture supplies colour only. Pins never snap to these samples.
 const V:=preload("res://sim/valley.gd")
 const R:=V.Reach
-const N:=1440
+const N:=int(R.T.LIMIT*2.)
 func _initialize()->void:
     var heights:=PackedFloat32Array()
     heights.resize(N*N)

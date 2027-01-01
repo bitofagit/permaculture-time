@@ -83,7 +83,8 @@ func tend(w:W) -> void:
         var h:=g.card(i).height
         var growth:=g.card(i).phase(g.ages[i])
         var scale_y:=h*g.vigour[i]*Form.scale_at(g.card(i),growth)
-        plant.visible=phase>0
+        # The cutting rig owns mature, separable crowns and their stubs.
+        plant.visible=phase>0 and not (phase>=4 and w.holding.Pollard.species(g.card(i).id))
         if phase==0:
             if kernels==seeds.size():
                 var bean:=SeedPreview.kernel()

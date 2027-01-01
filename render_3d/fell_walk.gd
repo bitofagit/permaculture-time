@@ -51,6 +51,7 @@ static func terrain(p:Vector2)->float:
 static func point(p:Vector2,lift:float=0.)->Vector3:return Vector3(p.x,terrain(p)+lift,p.y)
 
 func travel_to(id:int)->void:
+    high_water=false
     destination=clampi(id,0,29)
     page=floori(destination/5.)
     var anchor:=T.SITES[destination]
@@ -71,22 +72,18 @@ func travel_to(id:int)->void:
     country.move(pos,true)
     update(0.,Vector2.ZERO)
 
+var ranges:=preload("res://render_3d/range_book.gd").new()
+var loudness:=0.
+var stop_animals:=false
+
 func focus_area()->void:
-    var key:=Country.tile(pos)
-    if key==old_chunk:return
-    old_chunk=key
-    # Reuse the seven rigs twice. Outside the original reserve their
-    # home ranges move in broad steps. No extra per-animal node growth.
-    for i:int in actors.size():
-        var a:=actors[i]
-        var anchor:=SITES[i]
-        if pos.length()>73.:
-            anchor+=Country.centre(key)
-            if i%7==2 and absf(pos.x)<65.:anchor.x=T.channel(anchor.y)+2.7
-        if anchor.distance_to(a.nest)>1.:
-            a.nest=anchor
-            a.place=anchor
-            a.escape=0.
+    old_chunk=Country.tile(pos)
+    ranges.move(self,actors,pos)
+
+func restore_animals(data:Variant)->void:
+    focus=-1
+    ranges.restore(actors,SITES,data)
+    for animal:Guest in actors:animal.position=point(animal.place,animal.height)
 
 func setup(s:W,foliage:ShaderMaterial,meadow:ShaderMaterial,high:bool=true)->void:
     world=s
@@ -196,6 +193,10 @@ func interact()->void:
         walker.show()
         tell("Sit quietly for a moment")
 
+const Canal:=T.Vale.Canal
+const Origin:=Vector2(-304,-350)
+var high_water:=false
+var crossing:Callable
 var edge_contact:=false
 func update(dt:float,motion:Vector2,sprint:bool=false)->void:
     edge_contact=false
@@ -211,7 +212,17 @@ func update(dt:float,motion:Vector2,sprint:bool=false)->void:
     else:
         var speed:=1.9 if binoculars else (7.4 if sprint else 5.1)
         var next:=pos+motion.rotated(-yaw)*dt*speed
-        pos=next.clamp(Vector2.ONE*-T.LIMIT,Vector2.ONE*T.LIMIT)
+        var target_pos:=next.clamp(Vector2.ONE*-T.LIMIT,Vector2.ONE*T.LIMIT)
+        for axis:int in 2:
+            if pos[axis]==target_pos[axis]:continue
+            var q:=pos
+            q[axis]=target_pos[axis]
+            var at:=pos+Origin
+            var tip:=q+Origin
+            var route:=Canal.passage(at,tip,high_water or not Canal.span(at.y))
+            if route<0 or (route==0 and crossing.is_valid() and not crossing.call(tip,.29)):continue
+            if route==1 or not Canal.span(tip.y):high_water=route==1
+            pos=q
         edge_contact=pos!=next
     country.move(pos)
     focus_area()
@@ -219,11 +230,13 @@ func update(dt:float,motion:Vector2,sprint:bool=false)->void:
     near_town=pos.distance_to(Country.TOWN)<7.
     for i:int in T.SITES.size():
         if pos.distance_to(T.SITES[i])<5.1:monument=i
-    eye.position=point(pos,1.61)
+    var boot:=point(pos)
+    if high_water and Canal.deck(pos+Origin) or Canal.on_bank(pos+Origin):boot.y=Canal.PATH+4.
+    eye.position=boot+Vector3.UP*1.61
     eye.rotation=Vector3(pitch,yaw,0.)
     eye.fov=zoom if binoculars else 69.
     if seated or binoculars:boots_view.hide()
-    else:boots_view.pose(point(pos),yaw,pitch,(pos-last_pos)/maxf(dt,.00001),dt,kit)
+    else:boots_view.pose(boot,yaw,pitch,(pos-last_pos)/maxf(dt,.00001),dt,kit)
     if seated:
         eye.position+=Vector3(sin(yaw+.62)*3.3,1.12,cos(yaw+.62)*3.3)
         eye.look_at(global_position+point(pos,.86))
@@ -235,7 +248,8 @@ func update(dt:float,motion:Vector2,sprint:bool=false)->void:
     var closest:=.0
     for i:int in actors.size():
         var guest:=actors[i]
-        var height:=guest.advance(dt,pos,seated)
+        guest.loud=0. if seated else maxf(loudness,motion.length()*(.06 if binoculars else (.82 if sprint else .22)))
+        var height:=guest.advance(0. if stop_animals else dt,pos,seated)
         guest.position=point(guest.place,height)
         var target:=guest.position+Vector3.UP*(.71 if guest.species==5 else .26)
         var ray:=target-eye.position
@@ -253,7 +267,7 @@ func update(dt:float,motion:Vector2,sprint:bool=false)->void:
             focus=i
     prompt="Follow the winding path   ·   Look for movement near the beck"
     if pos.length()>74.:prompt=T.PLACES[destination]+"   ·   "+T.bearing(T.SITES[destination]-pos)+"   ·   "+str(roundi(pos.distance_to(T.SITES[destination])))+" m"
-    if maxf(absf(pos.x),absf(pos.y))>477.:prompt="Boundary wall   ·   B to choose another trail"
+    if maxf(absf(pos.x),absf(pos.y))>T.LIMIT-4.:prompt="Boundary wall   ·   B to choose another trail"
     if patch>=0:prompt="E   Gather "+Notes.CROP[patch].to_lower()
     if on_hill:prompt="E   Sit among the stones"
     if focus>=0:

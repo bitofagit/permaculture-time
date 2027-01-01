@@ -82,9 +82,9 @@ func park_for_start(in_orchard:bool)->void:
         parks[QUAD]=Vector2(11.46,19.34)
         headings[QUAD]=.27
     else:
-        # Nose towards the opening, rear rack to the side of the flags.
-        parks[QUAD]=Vector2(1.85,25.49)
-        headings[QUAD]=.365
+        # Park beyond Mabel on the edge of the lane, facing past the house.
+        parks[QUAD]=Vector2(-4.75,26.35)
+        headings[QUAD]=1.62
 
 static func town(p:Vector2)->bool:
     return (p.x< -169. and p.x> -277. and p.y< -283. and p.y> -454.) or Rect2(-250,-475,40,34).has_point(p)
@@ -111,7 +111,11 @@ static func within(p:Vector2)->Vector2:
 # Below the market the old river terrace opens onto a broad floodplain.
 # Bound the blend before reaching Low Beck on the east and keep the
 # village approach on the exact old bridgehead.
+const Canal:=preload("res://sim/canal.gd")
 static func terrace(p:Vector2,h:float)->float:
+    return Canal.grade(p,lower_valley(p,h))
+
+static func lower_valley(p:Vector2,h:float)->float:
     if p.y> -267.:return Road.grade(p,Links.grade(p,h) if p.x>96. else h)
     if p.distance_squared_to(Vector2(-324,-330))<196.:
         # One level pad. The physical floor, the doorway and the same
@@ -128,6 +132,7 @@ static func terrace(p:Vector2,h:float)->float:
     return Road.grade(p,lerpf(h,plain,weight))
 
 static func clear_land(p:Vector2)->bool:
+    if Canal.reserved(p):return true
     if p.x< -300. and p.x> -346. and p.y> -361. and p.y< -319.:
         if absf(p.y+323.)<2.4 or p.distance_squared_to(Vector2(-324,-330))<81. or p.distance_squared_to(Vector2(-335,-350))<121.:return true
         if absf(p.x+335.)<2.1:return true

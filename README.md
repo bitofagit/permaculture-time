@@ -1,4 +1,16 @@
-# Permaculture Time 0.2.63
+# Permaculture Time 0.2.67
+
+Explore the valley around Mossbeck, tend a forest garden and watch the seasons change in this 3D permaculture game. To play from source, import [project.godot](project.godot) in Godot 4.6.2 and press **F5**.
+
+**[Source available for non-commercial use](LICENSE)** · You can play, study, change and share the game at no charge for non-commercial purposes. Keep the credits and licence with your copy and describe any changes. Commercial use, including paid courses, requires separate written permission from the relevant rights holders.
+
+[Make your first contribution](CONTRIBUTING.md) · [Engine notices](docs/THIRD_PARTY.txt) · [Font licences](art/) · [Piano scores](docs/PARLOUR.md)
+
+**[The wider parish](docs/THE_INGS.md#the-wider-parish)** · Watch the starlings over Curlew Moss at sunset or follow a narrowboat across Nine Arches. F10 → Walking map → Wider parish.
+
+**[A quiet walk](docs/THE_INGS.md#a-quiet-walk)** · Pause by the old apple for rabbits or head down to the beck for the heron. Try following an animal across the valley in F4.
+
+**[Rani’s forest garden](docs/THE_INGS.md#ranis-forest-garden)** · F10 → Rani’s PDC · Tutorial. Visit Pear Tree Croft for six field lessons. Back at the tool shed, choose the chainsaw and try taking a single limb with right click or LT.
 
 **[Survey map](docs/THE_INGS.md#survey-map)** · Press **M**, click the problem spot and press **C**. Paste the location into chat with the change you want.
 
@@ -16,9 +28,9 @@
 
 **Moor End through the goggles** · On foot, press **G** and look at the turf. Compare the fairway with the rough. **2** reads the water bill and **3** checks the treatments. Hold **E** or the right stick button to [file a reading](docs/THE_INGS.md#reading-the-turf).
 
-Walk into [Mossbeck](docs/THE_INGS.md) with **F10 → Rides & dogs → Unknowable Growable**. Talk to Jo, read the library noticeboard, or follow the red 6 to Moor End for six holes of pitch and putt. The community bus is free. Use **F4** for a wildlife survey.
+Walk into [Mossbeck](docs/THE_INGS.md) with **F10 → Rides & dogs → Unknowable Growable**. Talk to Jo, read the library noticeboard, or follow the red 6 to Moor End for nine holes of pitch and putt. The community bus is free. Use **F4** for a wildlife survey.
 
-**Quick Start** and **Inheritance** leave the [quad](docs/THE_INGS.md) within reach. Press **E** or confirm to ride. On the quad, **G** visits [Moor End Golf Club](docs/THE_INGS.md). Press it again to race. Use **Settings → Footsteps** for a quieter walk or [record your own steps](docs/RECORDING.md).
+In **Quick Start**, walk left past Mabel to the [quad](docs/THE_INGS.md) by the lane. In **Inheritance**, it’s beside you in the orchard. Press **E** or confirm to ride. On the quad, **G** visits [Moor End Golf Club](docs/THE_INGS.md). Press it again to race. Use **Settings → Footsteps** for a quieter walk or [record your own steps](docs/RECORDING.md).
 
 [New to coding? Make your first change](CONTRIBUTING.md)   |   [Follow a feature through the code](docs/CODE_MAP.md)
 
@@ -93,7 +105,7 @@ In the shed, **I → Cutting** opens the blades. To hang a favourite, unstar a t
 | Strimmer | A narrow strip of weeds or bramble |
 | Hedge trimmer | An established bush to leave its base growing |
 | Secateurs or loppers | Prune a fruit cane lightly or cut back woody growth harder |
-| Axe or chainsaw | Mature hazel, willow or alder for logs. Hold for three axe strokes or a continuous saw cut |
+| Axe or chainsaw | On mature hazel, willow or alder hold left / RT to coppice for a log. With the saw hold right / LT to pollard a limb for greens. The axe needs three strokes |
 
 ## A visit from the tup
 

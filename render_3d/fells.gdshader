@@ -172,11 +172,11 @@ void fragment(){
       path=max(path,flags);
   }
   // Moor End shares the fell surface, including snow, rain and tread.
-  if(x>96. && x<298. && z> -152. && z<64.){
-      vec3 cut=texture(links,(p-vec2(64.,-168.)+.44*vec2(rough-.5,fleck-.5))/256.).rgb;
+  if(x>96. && x<470. && z> -152. && z<64.){
+      vec3 cut=texture(links,(p-vec2(64.,-168.)+.44*vec2(rough-.5,fleck-.5))/vec2(416.,256.)).rgb;
       // Moor End waters the short turf. Tall grass outside the sprinklers
       // turns tawny with the local rain deficit. Feather the estate edge.
-      float edge_dist=min(min(x-102.,298.-x),min(z+152.,64.-z));
+      float edge_dist=min(min(x-102.,470.-x),min(z+152.,64.-z));
       vec3 straw=vec3(.46,.303,.098)*(.53+.5*fleck+.32*rough);
       tint=mix(tint,straw,dry_links*.92*smoothstep(0.,13.,edge_dist));
       float stripe=smoothstep(-.15,.15,sin(.65*x+.35*z));

@@ -256,8 +256,8 @@ func arches()->void:
     for i:int in 10:
         var z:=-436.+(i-4.5)*18.
         var p:=Vector3(234.,0,z)
-        m.box(p+Vector3.UP*7.,Vector3(6.3,24.,3.4),"897663")
-        add_slab(Vector2(234,z),Vector2(6.3,3.4),20.)
+        m.box(p+Vector3.UP*7.,Vector3(7.4,24.,3.4),"897663")
+        add_slab(Vector2(234,z),Vector2(7.4,3.4),19.)
         if i==9:continue
         for k:int in 17:
             var a:=k*PI/17.
@@ -265,10 +265,10 @@ func arches()->void:
             var q:=p+Vector3(0,10.1,9.)
             var a1:=q+Vector3(0,sin(a),cos(a))*7.47
             var b1:=q+Vector3(0,sin(b),cos(b))*7.47
-            m.prism(a1,b1,Vector3.RIGHT*3.25,(a1-q).normalized()*.64,STONE[k%5])
+            m.prism(a1,b1,Vector3.RIGHT*3.86,(a1-q).normalized()*.64,STONE[k%5])
             var from:=(a1+b1)*.5
-            m.box(Vector3(234.,(from.y+19.)*.5,from.z),Vector3(6.2,19.-from.y,absf(a1.z-b1.z)+.15),"867362")
-    m.box(Vector3(234,19,-436),Vector3(7.,1.2,166.),"64594D")
+            m.box(Vector3(234.,(from.y+19.)*.5,from.z),Vector3(7.4,19.-from.y,absf(a1.z-b1.z)+.15),"867362")
+    m.box(Vector3(234,19,-436),Vector3(9.2,1.2,166.),"64594D")
     mesh_for(m,self).name="Nine Arches"
 
 func build()->void:

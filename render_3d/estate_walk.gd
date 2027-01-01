@@ -10,6 +10,13 @@ const Mill:=preload("res://render_3d/waterworks.gd")
 const H:=preload("res://render_3d/longhouse.gd")
 const J:=H.J
 var house:=H.new()
+const Flight:=preload("res://render_3d/murmuration.gd")
+var starlings:=Flight.new()
+var beck_flock:=Flight.new()
+var canal:=preload("res://render_3d/navigation.gd").new()
+const Quarter:=preload("res://render_3d/garden_quarter.gd")
+var quarter:=Quarter.new()
+var outer_fields:=preload("res://render_3d/outer_fields.gd").new()
 var trail:=preload("res://render_3d/fell_walk.gd").new()
 var fields:D
 var parked:=Node3D.new()
@@ -91,6 +98,17 @@ func setup(w:W,leaves:ShaderMaterial,grass:ShaderMaterial,full:bool)->void:
     neighbours.build(precinct.add_slab)
     add_child(allotments)
     allotments.build(precinct.add_slab)
+    add_child(canal)
+    canal.build(solid)
+    add_child(starlings)
+    starlings.build(true)
+    add_child(beck_flock)
+    beck_flock.build(false)
+    add_child(quarter)
+    quarter.build(solid)
+    add_child(outer_fields)
+    outer_fields.build(solid)
+    trail.crossing=passable
     solid(R.BYRE,Vector2(8.2,6.1))
     roadside()
     skyline()
@@ -104,7 +122,7 @@ func hold_at(p:Vector2)->Vector3:
     return precinct.ledge(p)
 
 func passable(p:Vector2,gap:float,clearance:float=0.)->bool:
-    if not R.bounded(p):return false
+    if not R.bounded(p) or R.Vale.Canal.blocked(p,gap):return false
     if clearance<1.24 and intakes.blocks_path(p,gap):
         # A raised crossing carries the front wheels onto the cap while
         # the axle is still a metre back. Keep the rest of the wall solid.
@@ -122,7 +140,7 @@ func safe_return(p:Vector2)->Vector2:
     # Retain a clear spot exactly, otherwise find the closest clear ring.
     if R.plot(p):return p
     var blocked:=not precinct.clear_at(p,.29)
-    if not blocked and not intakes.blocks_path(p,.29) and not Rect2(R.BYRE-Vector2(4.4,3.35),Vector2(8.8,6.7)).has_point(p):return p
+    if not blocked and passable(p,.29):return p
     for radius:int in range(1,19):
         for k:int in 24:
             var q:=p+Vector2.from_angle(k*TAU/24.)*(.5*radius)
@@ -240,6 +258,7 @@ func update(w:W,p:Vector2,look:Vector2,over:bool,dt:float,halted:bool)->void:
     if R.apron(w.player)<0. and not over:
         trail.pos=w.player-R.ORIGIN
         trail.yaw=atan2(-look.x,-look.y)
+        trail.stop_animals=halted or wildlife_hold
         trail.update(dt,Vector2.ZERO)
         trail.boots_view.hide()
     if not halted:clockwork+=dt
@@ -256,7 +275,6 @@ func update(w:W,p:Vector2,look:Vector2,over:bool,dt:float,halted:bool)->void:
     section=R.in_field(p)
     budget-=dt
     refreshments(w)
-    nature(dt)
 
 # The hills are always present. Stream only small props, grass and near
 # woodland. The old depressed backdrop exposed the unloaded tile edges.
@@ -296,8 +314,8 @@ func skyline()->void:
     add_child(water)
 
 func landscape_chunk(a:Vector2i,b:Vector2i)->void:
-    var step_x:=2 if a.x>=-504 and b.x<=504 else (4 if a.x>=-744 and b.x<=744 else 12)
-    var step_z:=2 if a.y>=-504 and b.y<=504 else (4 if a.y>=-744 and b.y<=744 else 12)
+    var step_x:=2 if a.x>=-504 and b.x<=504 else (4 if a.x>=-1080 and b.x<=1080 else 12)
+    var step_z:=2 if a.y>=-504 and b.y<=504 else (4 if a.y>=-1080 and b.y<=1080 else 12)
     var cols:=1+floori(float(b.x-a.x)/step_x)
     var st:=SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -335,6 +353,11 @@ const Bee:=preload("res://render_3d/bee_lane.gd")
 const Bird:=preload("res://render_3d/flight.gd")
 const Wet:=preload("res://render_3d/waterside.gd")
 var sky:Array[MeshInstance3D]=[]
+var heron:MeshInstance3D
+var hare_stop:=-1
+var wildlife_hold:=false
+var hedges:=preload("res://render_3d/hedge_life.gd").new()
+var river:=preload("res://render_3d/river_life.gd").new()
 var stops:Array[Vector2]=[]
 var tags:Array[String]=[]
 var tales:Array[String]=[]
@@ -362,7 +385,10 @@ func roadside()->void:
     stop(Wet.gauge,Vector2(1.5,-68),"Flood gauge","The notch above your head marks the year the Ings became a lake.")
     stop(Wet.sampler,Vector2(-1,-72),"Beck samples","Compare the beck after a shower with the bare ground uphill.")
     stop(Wet.hide,Vector2(14,-122),"Kingfisher hide","Wait for a flash of blue just above the water.",PI*.5)
-    stop(Bird.hare,Vector2(-72,-68),"Hare","The one pair of ears that hears the tractor before Dad starts it.")
+    hare_stop=stops.size()
+    stops.append(Vector2(-72,-68))
+    tags.append("Hare")
+    tales.append("The one pair of ears that hears the tractor before Dad starts it.")
     for i:int in 5:
         var make:=Bird.kite if i==0 else (Bird.lapwing if i<4 else Bird.fisher)
         sky.append(place(make,Vector2.ZERO))
@@ -371,8 +397,8 @@ func roadside()->void:
     place(Mail.postbox,Vector2(-199,-289))
     place(Mail.board,Vector2(-42.4,25.45),PI*.5)
     place(Mail.board,Vector2(-85.,-66.),.5)
-    place(Fowl.heron,Vector2(9.78,-97.),-.8)
-    for i:int in 5:ducks.append(place(Fowl.mallard if i==0 else Fowl.duckling,Vector2.ZERO))
+    heron=place(Fowl.heron,Vector2(9.78,-97.),-.8)
+    for i:int in 5:ducks.append(place(Fowl.mallard_hen if i==0 else Fowl.duckling,Vector2.ZERO))
     var rng:=RandomNumberGenerator.new()
     rng.seed=6092
     var hedge:Array[Transform3D]=[]
@@ -430,28 +456,46 @@ func batch(make:Callable,poses:Array[Transform3D])->void:
     group.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(group)
 
-func nature(_dt:float)->void:
-    # Stagger phase along a closed curve so the brood stays in single
-    # file and the turn through the shallows has a continuous heading.
-    for i:int in ducks.size():
-        var a:=clockwork*.116-.145*i
-        var z:=-112.+cos(a)*6.2
-        var duck:=ducks[i]
-        duck.position=Vector3(6.+sin(a)*2.42,R.water(z)+.012+.012*sin(3.*clockwork+i),z)
-        duck.rotation.y=atan2(cos(a)*2.42,-sin(a)*6.2)
-    for i:int in sky.size():
-        var bird:=sky[i]
-        var a:=clockwork*(.22 if i==0 else .46)+i*1.71
-        var r:=31. if i==0 else 13.+float(i)
-        var p:=Vector2(-40.,-30.) if i==0 else Vector2(-29.,-109.)
-        p+=Vector2(cos(a),sin(a))*r
-        if i==4:
-            p=Vector2(6.+1.7*sin(a),-98.-31.*cos(a*.5))
-            bird.position=Vector3(p.x,R.water(p.y)+.88+.37*sin(a*2.),p.y)
-            bird.rotation.y=atan2(1.7*cos(a),15.5*sin(.5*a))
-        else:
-            bird.position=Vector3(p.x,(26. if i==0 else 6.)+1.7*sin(.8*a),p.y)
-            bird.rotation=Vector3(.08*cos(a),-a,.28+.11*sin(a))
+func nature(w:W,where:Vector2,dt:float,loud:float)->void:
+    canal.sync(dt)
+    starlings.sync(w,where,dt)
+    beck_flock.sync(w,where,dt)
+    outer_fields.update(where,dt)
+    hedges.sync(w,where,dt,loud)
+    stops[hare_stop]=hedges.hare.pos
+    river.observer=where
+    river.sync(w,ducks,sky,heron,dt,loud)
+
+func remember_wildlife()->Dictionary:
+    return {"starlings":starlings.pack(),"beck_flock":beck_flock.pack(),"navigation":canal.elapsed,"land":hedges.pack(),"tracks":hedges.tracks(),"beck":river.pack(),"reserve":trail.ranges.save(trail.actors),"wood":neighbours.wood.pack()}
+
+func recall_wildlife(w:W,raw:Variant)->void:
+    var d:Dictionary={}
+    if raw is Dictionary:d=raw
+    canal.elapsed=0.
+    if d.get("navigation") is float:
+        var canal_time:float=d.navigation
+        if is_finite(canal_time):canal.elapsed=clampf(canal_time,0.,1.e8)
+    outer_fields.elapsed=canal.elapsed
+    starlings.restore(d.get("starlings"))
+    beck_flock.restore(d.get("beck_flock"))
+    trail.restore_animals(d.get("reserve",{}))
+    if d.get("wood") is PackedFloat64Array:
+        var wood_data:PackedFloat64Array=d.wood
+        neighbours.wood.restore(wood_data)
+    else:neighbours.wood.reset()
+    if d.get("land") is PackedFloat64Array:
+        var land:PackedFloat64Array=d.land
+        hedges.restore(land)
+        if d.get("tracks") is PackedFloat64Array and hedges.valid(land):
+            var prints:PackedFloat64Array=d.tracks
+            hedges.recall_tracks(prints)
+    else:hedges.reset()
+    if d.get("beck") is PackedFloat64Array:
+        var water:PackedFloat64Array=d.beck
+        river.restore(water)
+    else:river.reset()
+    nature(w,w.player,0.,0.)
 
 func nearest(p:Vector2)->int:
     var best:=3.25
@@ -466,6 +510,9 @@ func nearest(p:Vector2)->int:
 func read(w:W)->String:
     var i:=nearest(w.player)
     if i<0:return ""
+    if i==hare_stop:
+        if hedges.hare.alarm>0.:return "Hare   ·   Long hind prints in front of the forefeet. Stand back and watch the field edge."
+        if hedges.hare.state==hedges.LOOK:return "Hare   ·   Head up. Both ears turned towards us. Stay still."
     if tags[i]=="Beck samples" and w.story.active:
         return "Beck stress %d / 100   ·   Nitrogen %d   ·   Residues %d"%[w.story.pressure,w.story.nitrogen,w.story.residues]
     return tales[i]

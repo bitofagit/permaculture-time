@@ -181,8 +181,7 @@ func header() -> void:
     button("plants",Rect2(507,31,110,40),"Plants   K",packet>=0 or (brush>=6 and brush!=G.SPREAD and cam.kind==Camera.Kind.PLAN))
     var yard_y:=89 if cam.kind==Camera.Kind.PLAN and not plain else 92
     button("yard",Rect2(41,yard_y,193,36),"Compost   F9" if clock.testing else "Farm & crew  F9",false,false,16)
-    if state.story.active or context=="house" or cam.overhead() or not V.Reach.plot(state.player):
-        button("estate",Rect2(449,yard_y,169,36),"Farm book   F10",false,false,16)
+    button("estate",Rect2(449,yard_y,169,36),"Farm book   F10",false,false,16)
     var back_action:=""
     if readout or kit or cam.free_pointer:back_action="Back"
     elif cam.kind==Camera.Kind.LENS:back_action="Lift goggles"
@@ -432,12 +431,24 @@ func bottom() -> void:
     if cut_kit and cut_kit.tool and cam.kind==Camera.Kind.WALK:
         title=cut_kit.NAMES[cut_kit.tool]
         sub=cut_kit.HINTS[cut_kit.tool]
+        if cut_kit.tool==cut_kit.SAW:
+            sub="RT   Trunk     LT   Limb" if pad_active else "Hold left   Trunk     Right   Limb"
         if cut_kit.target.is_finite():
-            var p:=cam.unproject_position(V.point(cut_kit.target,.51))
+            var spot:=cut_kit.target
+            var mark_height:=.51
+            if cut_kit.tool==cut_kit.SAW:
+                mark_height=cut_kit.P.LOW
+                if cut_kit.vertical and cut_kit.limb>=0:
+                    mark_height=cut_kit.P.union_height(cut_kit.limb)
+                    spot+=cut_kit.P.direction(spot,cut_kit.limb)*.2
+                title+="   /   "+("Vertical" if cut_kit.vertical else "Horizontal")
+            var p:=cam.unproject_position(V.point(spot,mark_height))
             draw_circle(p,15.,NIGHT,false,5.,true)
             draw_arc(p,15.,-.5*PI,1.5*PI,36,BRASS,2.,true)
             if cut_kit.progress>0.:draw_arc(p,15.,-.5*PI,(cut_kit.progress*2.-.5)*PI,36,MINT,5.,true)
-            table_tag(Vector2(size.x*.5,size.y-157),cut_kit.label+"   ·   "+(cap(Bindings.RT) if pad_active else "Hold click"))
+            var instruction:=cap(Bindings.RT) if pad_active else "Hold click"
+            if cut_kit.tool==cut_kit.SAW:instruction="%d ready"%cut_kit.branch_count
+            table_tag(Vector2(size.x*.5,size.y-157),cut_kit.label+"   ·   "+instruction)
         elif cut_kit.near.is_finite():
             var d:=cut_kit.near-state.player
             var dir:=Vector2(cam.right().dot(d),-cam.forward().dot(d)).normalized()
@@ -729,6 +740,7 @@ func places() -> void:
         var marker:=V.point(p,4.4 if p==V.SHED else 7.4)
         if cam.is_position_behind(marker):continue
         var pt:=cam.unproject_position(marker)
+        if tip_left>0. and pt.y<213:continue
         if pt.y<120 or pt.y>size.y-(353 if clock.testing else 250) or pt.x<123 or pt.x>size.x-120:continue
         if p==V.SHED and state.kit and state.player.distance_to(p)>18.:continue
         if p==V.BARN and state.home_read:continue

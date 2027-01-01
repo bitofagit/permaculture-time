@@ -280,6 +280,16 @@ func _unhandled_input(event:InputEvent) -> void:
                 var amount:=b.factor if b.factor>0. else 1.
                 scroll(amount if b.button_index==MOUSE_BUTTON_WHEEL_DOWN else -amount)
             return
+        if trimmer.cutting.tool==trimmer.Cut.SAW and b.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+            var vertical:=b.button_index==MOUSE_BUTTON_RIGHT
+            if not b.pressed and vertical==trimmer.cutting.vertical and (dragging=="trim" or looking()):
+                dragging=""
+                trim_frame(0.)
+                trimmer.cutting.vertical=false
+                return
+            if b.pressed and looking():
+                saw_begin(vertical)
+                return
         if looking():
             if b.button_index==MOUSE_BUTTON_LEFT:
                 if cam.kind==Cam.Kind.LENS:

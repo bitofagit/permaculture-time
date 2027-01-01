@@ -149,8 +149,8 @@ func run()->void:
         game.action(KEY_SPACE)
         for n:int in 190:r.tick(s,game.estate,game.grove,1./60.,Vector2.ZERO)
         check(golf.strokes==1 and golf.stage==golf.Stage.AIM,"Short shot leaves a second approach")
-        for j:int in 18:
-            if golf.completed>=6:break
+        for j:int in 36:
+            if golf.completed>=I.Links.ORDER.size():break
             if golf.stage==golf.Stage.HOLED:game.action(KEY_SPACE)
             if golf.stage!=golf.Stage.AIM:break
             game.action(KEY_SPACE)
@@ -160,8 +160,8 @@ func run()->void:
             for n:int in 220:
                 r.tick(s,game.estate,game.grove,1./60.,Vector2.ZERO)
                 if j==1 and n==115:await view("flight")
-        check(golf.completed==6 and golf.total>=7,"Complete a round on the same six fairways")
-        await view("sixholes")
+        check(golf.completed==9 and golf.total>=16,"Complete all nine holes including the longer ridge loop")
+        await view("nineholes")
         game.pad_button(JOY_BUTTON_B,true)
         check(game.hud.menu=="" and c.current and not golf.playing and s.ings.parks==before,"Leave the green with no vehicle moved")
     game.travel(I.Road.MEET+Vector2(0,-2.))

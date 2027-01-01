@@ -70,3 +70,11 @@ Keep related edits together. Describe what you changed, why, and one way somebod
 Leave local saves, editor caches, personal settings and exported games out of a code change. Use assets you have permission to contribute and include their source and terms. If a gameplay rule changes, record the reason and a check in the [living design document](docs/DESIGN.md).
 
 **Next read** · [Follow a feature through the code](docs/CODE_MAP.md)
+
+## Rights and credits
+
+By submitting an original contribution for inclusion, you agree to share it under the [Permaculture Time Non-commercial Licence](LICENSE). You keep your copyright. This gives the project permission to share your work under those terms. Commercial use of your contribution requires separate written permission from you.
+
+Only submit work you have the right to share. For third-party material, include its source, creator, licence and required credits, and check that the terms allow distribution with the game.
+
+When sharing a build, include [LICENSE](LICENSE), [the engine notices](docs/THIRD_PARTY.txt), [the piano credits](docs/PARLOUR.md) and the font licences for [Caveat](art/caveat-OFL.txt), [DM Sans](art/dmsans-OFL.txt) and [Fraunces](art/fraunces-OFL.txt) alongside it. Keep any other required credits and identify your changes.

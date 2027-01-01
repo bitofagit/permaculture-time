@@ -9,7 +9,7 @@ const AT:Array[Vector2]=[Vector2(36,-426),Vector2(73,-426),Vector2(112,-426),
     Vector2(-324,-330),Vector2(-335,-350),Vector2(-198,-392),Vector2(-109,15)]
 const PLACES:Array[String]=["Spindle Dairy","Pear Tree Croft","Rooting End","Whin Fold","Bare Bank","Last Acre",
     "The vet","The doctor","Badger walk","Gran’s kitchen","Birch Wood","Chapel steps","Mossbeck byre"]
-const WHO:Array[String]=["Len • dairy farmer","Rani • fruit grower","Joe • pig keeper","Kit • shepherd",
+const WHO:Array[String]=["Len • dairy farmer","Rani • forest gardener","Joe • pig keeper","Kit • shepherd",
     "Fay • tenant farmer","Asha • last tenant","Mo • farm vet","Dr Ellis • village GP",
     "Professor Lint","Gran • Red Shawl Cottage","Robin • reserve warden","Edie • chair","Kit’s yard book"]
 const VOICES:Array[String]=[
@@ -166,7 +166,9 @@ func vote(option:int,day:int)->bool:
     return true
 
 func pack()->PackedInt32Array:
-    return PackedInt32Array([visits,badgers,agreed,future,started,muck_day,meals,helped,replies])
+    var saved:=PackedInt32Array([visits,badgers,agreed,future,started,muck_day,meals,helped,replies])
+    if enrolled:saved.append(course)
+    return saved
 
 func restore(a:PackedInt32Array)->void:
     visits=a[0]
@@ -178,11 +180,14 @@ func restore(a:PackedInt32Array)->void:
     meals=a[6]
     helped=a[7]
     replies=a[8]
+    enrolled=a.size()==10
+    course=a[9] if enrolled else 0
 
 static func valid(value:Variant,day:int)->bool:
     if not value is PackedInt32Array:return false
     var a:PackedInt32Array=value
-    if a.size()!=9 or a[0]<0 or a[0]>=1<<AT.size():return false
+    if a.size() not in [9,10] or a[0]<0 or a[0]>=1<<AT.size():return false
+    if a.size()==10 and (not (a[0]&(1<<ORCHARD)) or a[9]<0 or a[9]>STATIONS.size()):return false
     if a[1] not in [0,1,2] or a[3] not in [0,1,2,3] or a[7] not in [0,1]:return false
     for i:int in [2,4,5]:
         if a[i]< -1 or a[i]>day:return false
@@ -191,3 +196,52 @@ static func valid(value:Variant,day:int)->bool:
     if a[8]!=(a[8]&a[0]&LATER) or (a[8] and (not a[1] or day<=a[2])):return false
     if a[3] and (not a[1] or a[4]<=a[2] or a[8]!=LATER):return false
     return a[6]>=0 and a[6]<=3 and (a[3]==2 or a[6]==0)
+
+# Rani's teaching loop. All points are walking positions relative to her gate.
+const STATIONS:Array[Vector2]=[Vector2(0,3.6),Vector2(4.4,3.3),Vector2(9,3.6),Vector2(9.1,9),Vector2(5,11.3),Vector2(.35,9)]
+const LESSONS:Array[String]=["Observe","Soil","Water","Layers","Habitat","Harvest"]
+const INTRO:="I’m Rani. My first herb bed was a lovely long walk from the kitchen. In the rain I never picked a thing. Come round my food forest and design a patch you’ll actually use."
+const QUESTIONS:Array[String]=[
+    "Stand under the arch. You’re fetching herbs in the rain and checking the hens twice a day. Where should the herbs go?",
+    "Lift the mulch. Damp crumbs underneath, dry leaves on top. The green heap is packing down. What would you mix in?",
+    "Look at the roof and the little pool. The barrel is full before the next storm. Where will the overflow go?",
+    "See the light between the pear branches? I want another crop here and room to pick it. What fits below the currants?",
+    "That old hedge shelters the blossom. I need poles and the birds need cover. How would you cut it over several winters?",
+    "The neighbours want pears and I want next year’s crop. I have two baskets, bruised fruit and sound fruit. What’s the plan?"]
+const FIRST:Array[String]=["By the far boundary","Dry leaves and shredded stems","Over the path by the door","Another row of tall pears","Take one section each winter","Store everything together"]
+const SECOND:Array[String]=["Beside the path to the hens","Another heavy layer of wet grass","Into a planted hollow with a safe outlet","Alpine strawberries by the path","Cut the whole hedge at once","Share sound fruit and compost spoiled fruit"]
+const RIGHT:Array[int]=[1,0,1,1,0,1]
+const WHY:Array[String]=[
+    "A daily trip does two jobs. Watch where you already walk before drawing a path. That’s how I plan my zones.",
+    "The dry stems make air spaces. I put the heap a fork’s reach from the beds. A smaller load carried often beats one huge trip.",
+    "Trace the overflow before building a store. Watch the next storm and check where the excess actually goes.",
+    "Leave a gap in the canopy. Shrubs can catch side light and strawberries cover the soil. Keep a path to pick both.",
+    "One section supplies poles while the rest shelters the crop. Leave undisturbed cover and check for active nests before work.",
+    "That’s earth care, people care and fair shares at one table. Leave a little for wildlife too. Now draw a plan for your own gate."]
+const TRY_AGAIN:Array[String]=[
+    "Count the extra trips to the boundary on a wet morning. Could you combine two chores?",
+    "Press a handful together. More wet grass will close the last air spaces. What could hold them open?",
+    "Imagine carrying a full basket across that path in a downpour. Look for ground that can hold water.",
+    "Stand under a full crown and look up. How much light would the currants lose to a second canopy?",
+    "Where would the birds go in the first winter? Think about a harvest that moves along the hedge.",
+    "A bruised pear won’t keep as long. Who could use the sound surplus today?"]
+const PRACTICE:Array[String]=[
+    "Press M at home. Pin the gate, then find where two daily journeys cross. Use that meeting point for a bed.",
+    "Open F9 and find compost. Bring plant cuttings and bedding to the heap. Return the finished compost to a bed.",
+    "Use G for goggles and 3 for hydration. Compare a ridge with a hollow after rain. Press T to try a forecast.",
+    "Open K for Plants. Start beside the apple with one lower crop. Check its light in the goggles before adding more.",
+    "At the tool shed press I for Cutting. Try a vertical cut on hazel. Leave the next clump standing for shelter.",
+    "Pick a patch near home. Plan water, three heights of planting, a picking path and a share for someone else. Revisit it after rain."]
+var enrolled:=false
+var course:=0
+
+static func stop_at(p:Vector2)->int:
+    for i:int in STATIONS.size():
+        if p.distance_squared_to(AT[ORCHARD]+STATIONS[i])<2.05*2.05:return i
+    return -1
+
+func answer(p:Vector2,i:int,choice:int)->bool:
+    if not enrolled or i!=course or stop_at(p)!=i or i<0 or i>=LESSONS.size():return false
+    if choice!=RIGHT[i]:return false
+    course+=1
+    return true

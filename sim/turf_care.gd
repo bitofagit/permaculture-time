@@ -52,7 +52,7 @@ static func zone(p:Vector2)->int:
 static func measure()->void:
     if area[GREEN]>0:return
     for z:int in range(-152,64):
-        for x:int in range(96,298):
+        for x:int in range(96,int(Course.BOUNDS.end.x)):
             var k:=zone(Vector2(x+.5,z+.5))
             if k>=0:area[k]+=1
 

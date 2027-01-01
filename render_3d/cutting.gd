@@ -13,6 +13,7 @@ var head:=MeshInstance3D.new()
 var spray:=0.
 var hit:=Vector3.ZERO
 var cutting:=Cut.new()
+var timber:=preload("res://render_3d/timber.gd").new()
 var spin:=0.
 var fall:Array[MeshInstance3D]=[]
 var lengths:=PackedFloat32Array()
@@ -126,6 +127,7 @@ func plant(kind:int)->ArrayMesh:
     return m.bake()
 
 func _ready()->void:
+    add_child(timber)
     add_child(handle)
     for i:int in range(1,Cut.NAMES.size()):shears.append(blade(i))
     var reel:=J.new()
@@ -149,7 +151,7 @@ func scatter(p:Vector2,targets:Array[int],yaw:float)->void:
     lengths.clear()
     leans.clear()
     for index:int in targets:
-        if index>=0 or lengths.size()==fall.size():continue
+        if cutting.wood or index>=0 or lengths.size()==fall.size():continue
         var plant_node:=border[-index-1]
         var part:=fall[lengths.size()]
         part.mesh=plant_node.mesh
@@ -166,7 +168,7 @@ func sync(w:W,cam:Cam,actor:Person,dt:float)->void:
     for i:int in border.size():
         var node:=border[i]
         var p:=c.sites[i]
-        node.visible=c.standing(w,i)
+        node.visible=c.kinds[i]!=4 and c.standing(w,i)
         node.position=V.point(p,w.water.offset(p))
         var size:=c.regrowth(w,i)
         node.scale=Vector3(.44+size*.56,size,.44+size*.56)
@@ -199,9 +201,12 @@ func sync(w:W,cam:Cam,actor:Person,dt:float)->void:
     if k==Cut.SCYTHE:yaw+=.79*sin(c.stroke*TAU)
     if k==Cut.TRIM:yaw+=.19*sin(spin*.25)*swing
     if k==Cut.CLIP:pitch+=.38*swing
-    if k==Cut.SAW:pitch+=c.progress*.67
+    if k==Cut.SAW:
+        yaw=.28 if c.vertical else lerpf(-.14,.58,c.progress)
+        pitch=lerpf(-.64,.12,c.progress) if c.vertical else .28
     var offset:=Vector3(.41-.27*swing,.929+.09*swing,-.411-.161*swing)
-    if k==Cut.SAW:offset.y-=.22*c.progress
+    if k==Cut.SAW:
+        offset=Vector3(.29,1.28-.14*c.progress if c.vertical else .70,-.46-.23*c.progress)
     if k==Cut.AXE:
         var chop:=sin(PI*fposmod(c.progress*3.,1.))
         pitch=.51-1.41*chop
@@ -216,6 +221,7 @@ func sync(w:W,cam:Cam,actor:Person,dt:float)->void:
     if k!=Cut.SCYTHE and active:offset.y+=sin(spin*2.)*.019
     handle.position=actor.position+Basis(Vector3.UP,cam.yaw)*offset
     handle.rotation=Vector3(-pitch,cam.yaw+yaw,-.084+.11*swing)
+    if k==Cut.SAW and not c.vertical:handle.rotation.z=PI*.5
     head.visible=k==Cut.TRIM
     head.rotation.y=spin
     for arm:Node3D in actor.arms:arm.rotation.x=.67+.56*swing

@@ -159,6 +159,7 @@ static func waterline(p:Vector2)->float:
     return -INF
 
 static func deck(p:Vector2,h:float)->float:
+    if Vale.Canal.on_bank(p):return Vale.Canal.PATH
     if absf(p.x+161.)<=1.9 and absf(p.y+262.)<=6.:return -2.08
     if absf(p.x+81.)<3.72 and absf(p.y+264.)<8.:return -1.86
     if indoors(p):return HOUSE_Y

@@ -1,6 +1,6 @@
 extends "res://tests/controls.gd"
-## Try both entrances using normal play commands. Don't walk, aim, open
-## the book or warp to a vehicle before the first button press.
+## Approach the quad on foot from the yard. Inheritance still starts
+## within reach. Neither route needs the farm book to mount.
 const I:=W.Ings
 
 func frame(label:String)->void:
@@ -32,11 +32,22 @@ func run()->void:
         if story:game.command("story_skip")
         await frame(route+"_start")
         var bike:=w.ings.parks[I.QUAD]
+        if not story:
+            var margin:=V.lane(bike.x)-bike.y
+            check(bike.x<V.MABEL.x-2. and margin>1.9 and margin<3., "quad on the lane edge beyond Mabel")
+            check(game.local_target()<0 and not game.hud.climb_hint.contains("Ride Quad bike"),"gate free of the ride prompt")
+            c.yaw=(bike-w.player).angle_to(Vector2.UP)
+            c.movement=Vector2.UP
+            for step:int in 100:
+                c.step(w,game.grove,1./60.)
+                if w.player.distance_to(bike)<1.8:break
+            c.movement=Vector2.ZERO
+            await frame("lane")
         var seat:=V.point(bike)+Vector3.UP*.75
         print(route," ",w.player," quad ",bike," hint ",game.hud.climb_hint," context ",game.hud.context)
         check(c.current and c.is_position_in_frustum(seat),route+" quad in shot")
         check(game.grove.clear_position(bike) and r.access(bike,game.estate,game.grove,0.),route+" clear parking")
-        check(game.hud.climb_hint.contains("Ride Quad bike") and game.local_target()==I.QUAD,route+" immediate ride prompt")
+        check(game.hud.climb_hint.contains("Ride Quad bike") and game.local_target()==I.QUAD,route+" ride prompt in reach")
         var yaw:=c.yaw
         c.yaw+=PI
         check(game.local_target()<0,route+" can face away to jump")
@@ -56,7 +67,7 @@ func run()->void:
             if w.player.distance_to(bike)>21. and r.speed>19.:break
         print(route," reached ",w.player," speed ",r.speed)
         check(w.player.distance_to(bike)>21. and r.speed>19.,route+" ride straight out")
-        if not story:check(w.player.y<V.GATE,route+" through the gate")
+        if not story:check(w.player.x<V.BARN.x and absf(w.player.y-V.lane(w.player.x))<3.,"ride down the lane past the house")
         # A hill can now lift us during the old fixed-time approach.
         # Wait for tyre contact before asking to dismount.
         for j:int in 150:

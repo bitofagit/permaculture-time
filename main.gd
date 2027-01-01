@@ -95,8 +95,13 @@ func _ready() -> void:
     for i:int in V.COUNT:
         if not grove.clear_position(V.position_of(i),true):state.set_solid(i)
     wildlife.setup(grove)
+    estate.add_child(estate.hedges)
+    estate.hedges.setup(grove)
+    estate.hedges.rustle.connect(sound.play_take)
+    estate.nature(state,state.player,0.,0.)
     add_child(stock)
     add_child(trimmer)
+    trimmer.timber.cue.connect(sound.timber)
     hud.cut_kit=trimmer.cutting
     add_child(yard_rig)
     add_child(pip)
@@ -339,7 +344,17 @@ func _process(delta:float) -> void:
         last_play_usec=0
         if not away:
             var motion_input:=(Vector2(axis(KEY_A,KEY_D),axis(KEY_W,KEY_S))+pad_move).limit_length()
-            hud.ramble.update(dt,motion_input,cam.pad_sprint or hud.bindings.pressed(KEY_SHIFT))
+            var running:=cam.pad_sprint or hud.bindings.pressed(KEY_SHIFT)
+            hud.ramble.loudness=0.
+            hud.ramble.stop_animals=clock.paused
+            hud.ramble.update(dt,motion_input,running)
+            if not hud.ramble.journal and not clock.paused:
+                var footfall:=motion_input.length()*(.68 if running else .25)
+                var observer:=hud.ramble.pos+V.Reach.ORIGIN
+                if hud.ramble.seated:footfall=0.
+                estate.neighbours.wood.noise=footfall
+                estate.neighbours.wood.update(state.parish,observer,state.day(),state.minute,dt)
+                estate.nature(state,observer,dt,footfall)
             if hud.ramble.edge_contact:cam.pad_sprint=false
             if V.Reach.apron(hud.ramble.pos+V.Reach.ORIGIN)>=0.:
                 ramble_close()
@@ -359,6 +374,9 @@ func _process(delta:float) -> void:
         hud.queue_redraw()
         return
     var freeze:=away or hud.menu!="" or clock.confirm or hud.growing
+    if freeze and dragging=="trim" and trimmer.cutting.tool==trimmer.Cut.SAW:
+        dragging=""
+        trim_frame(0.)
     if hud.growing:growth_frame(dt)
     # Movement is bounded for collision safety. The clock uses the full
     # interval between active frames, even on a slower display.
@@ -462,7 +480,22 @@ func present(dt:float) -> void:
     hud.site_valid=false
     var centre:=cam.focus if overhead else p
     estate.quality(hud.high)
-    estate.update(state,centre,cam.forward(),overhead,dt,clock.paused)
+    # The lens, drone and map are not additional observers. Only physical
+    # footsteps, engines and working tools disturb a resident animal.
+    var live_wildlife:=not away and not clock.testing and not clock.confirm and not clock.waiting and not hud.growing and not rides.reversing and (hud.menu=="Riding" or (hud.menu=="" and not clock.paused))
+    var footfall:=clampf(state.pace.length()*.102,0.,.76)
+    if rides.id>=0:
+        footfall=clampf(.11*absf(rides.speed),.03,.78) if rides.id==Walk.Ings.HORSE else clampf(.55+.042*absf(rides.speed),.55,1.)
+    elif dragging=="trim" and trimmer.cutting.tool in [trimmer.Cut.SAW,trimmer.Cut.TRIM,trimmer.Cut.CLIP]:footfall=1.
+    elif trimmer.timber.falls.size()>0 and trimmer.timber.falls[-1].clock<1.45:footfall=1.
+    elif equipment.swing>.05:footfall=maxf(footfall,.44)
+    wildlife.live_dt=dt if live_wildlife else 0.
+    estate.trail.loudness=footfall
+    estate.wildlife_hold=not live_wildlife
+    estate.neighbours.hold_wood=not live_wildlife
+    estate.neighbours.wood.noise=footfall
+    estate.update(state,centre,cam.forward(),overhead,dt,clock.paused and hud.menu!="Riding")
+    estate.nature(state,p,wildlife.live_dt,footfall)
     # The reticle uses the middle of the screen on foot. In Ponder the pointer can
     # move independently. Both paths produce a ground position for the same planting
     # preview.
@@ -544,6 +577,7 @@ func present(dt:float) -> void:
     hud.cart_blocked=false
     yard_target()
     trimmer.visible=not cut
+    trimmer.timber.sync(state,trimmer.cutting,dt if hud.menu=="" and not away and not clock.testing else 0.)
     trimmer.sync(state,cam,farmer,dt)
     if boots_view.visible and trimmer.handle.visible:
         boots_view.grip(trimmer.handle,0,trimmer.grasps())
@@ -656,7 +690,7 @@ func present(dt:float) -> void:
         if not rides.bus.riding:rides.bus.run(dt,state.player)
         rides.traffic.run(dt,state,rides.id,estate.precinct.at)
     rides.club.sync(state.player,dt,state.minute,rides.golf.playing)
-    var near_links:=p.x>50. and p.x<363. and p.y> -218. and p.y<115.
+    var near_links:=p.x>50. and p.x<535. and p.y> -218. and p.y<115.
     if near_links:state.turf.update(state.minute,w.weather_seed,state.forced)
     land.fells.set_shader_parameter("dry_links",state.turf.straw if near_links else 0.)
     rides.club.morning(near_links and state.turf.running)

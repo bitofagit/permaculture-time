@@ -54,7 +54,7 @@ In the shed, **I → Cutting** opens the blades. To hang a favourite, unstar a t
 | Strimmer | A narrow strip of weeds or bramble |
 | Hedge trimmer | An established bush to leave its base growing |
 | Secateurs or loppers | Prune a fruit cane lightly or cut back woody growth harder |
-| Axe or chainsaw | Mature hazel, willow or alder for logs. Hold for three axe strokes or a continuous saw cut |
+| Axe or chainsaw | On mature hazel, willow or alder hold left / RT to coppice for a log. With the saw hold right / LT to pollard a limb for greens. The axe needs three strokes |
 
 ## A visit from the tup
 

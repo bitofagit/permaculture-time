@@ -188,7 +188,7 @@ func key(w:W,keycode:Key)->void:
     if golf.playing:
         if keycode in [KEY_Q,KEY_ESCAPE]:ride_out=true
         elif keycode in [KEY_SPACE,KEY_E,KEY_ENTER]:
-            if golf.completed>=6:ride_out=true
+            if golf.completed>=Course.ORDER.size():ride_out=true
             else:
                 golf.strike()
                 w.player=golf.stance()

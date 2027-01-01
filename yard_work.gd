@@ -281,10 +281,22 @@ func table_key(key:Key)->void:
             if hud.table_move(not hud.from_cart):changed=true
     elif key in [KEY_LEFT,KEY_RIGHT] and not hud.roundup:hud.from_cart=key==KEY_RIGHT
 
+func saw_begin(vertical:bool)->void:
+    var c:=trimmer.cutting
+    if c.tool!=c.SAW or cam.kind!=Cam.Kind.WALK or hud.menu!="" or clock.confirm:return
+    if c.progress>0.:sound.timber("cancel")
+    c.reset()
+    c.vertical=vertical
+    dragging="trim"
+    trimmer.timber.sync(state,c,0.)
+    trim_frame(0.)
+
 func trim_frame(dt:float)->void:
     var c:=trimmer.cutting
     if not c.tool:return
-    if cam.kind!=Cam.Kind.WALK or clock.testing or not cam.on_field() or not clock.editable():
+    if cam.kind!=Cam.Kind.WALK or clock.testing or not cam.on_field() or not clock.editable() or hud.menu!="" or clock.confirm:
+        if c.tool==c.SAW and c.progress>0.:sound.timber("cancel")
+        if dragging=="trim":dragging=""
         c.reset()
         return
     var targets:=c.select(state,cam.forward())
@@ -293,14 +305,24 @@ func trim_frame(dt:float)->void:
         var p:=c.sites[-id-1] if id<0 else state.garden.sites[id]
         if not grove.tool_clear(state.player,p,false):targets.remove_at(i)
     if targets.is_empty():c.target=Vector2.INF
+    if c.tool==c.SAW and c.progress>0. and (dragging!="trim" or c.contact!=c.target or c.last_limb!=c.limb):
+        sound.timber("cancel")
     if dragging!="trim":
         c.progress=0.
         return
+    if c.tool==c.SAW and not targets.is_empty() and dt>0.:
+        var elapsed:=(.78 if c.vertical else c.TIMES[c.SAW])*c.progress if c.contact==c.target and c.last_limb==c.limb else 0.
+        if elapsed==0.:sound.timber("chainsaw_limb" if c.vertical else "chainsaw_cut_wood")
+        if elapsed<.42 and elapsed+dt>=.42:sound.timber("tree_strain")
     var result:=c.work(state,targets,dt)
     if result!="":
         trimmer.scatter(c.strike,targets,cam.yaw)
         const CUTS:Array[String]=["","scythe_swing","strimmer_cut_grass","hedge_trimmer_cut","chainsaw_cut_wood","axe_chop_log","shears_cut","secateurs_snip","wheat_cut_hand"]
-        sound.play_take(CUTS[c.tool])
+        if c.wood:
+            var arm:=c.limb if c.tool==c.SAW and c.vertical else -1
+            trimmer.hit=trimmer.timber.drop(c.strike,arm,cam.forward())
+            if c.tool==c.SAW:dragging=""
+        if c.tool!=c.SAW:sound.play_take(CUTS[c.tool])
         hud.toast(result)
         changed=true
 

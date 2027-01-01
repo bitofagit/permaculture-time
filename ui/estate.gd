@@ -26,6 +26,8 @@ const Kennel:=preload("res://render_3d/kennel.gd")
 var kennel:Kennel
 var rides:Road
 const ParishBook:=preload("res://sim/neighbours.gd")
+var course_stop:=-1
+var rethink:=false
 var speaker:=-1
 var estate_tab:=0
 var station:=-1
@@ -111,9 +113,10 @@ func estate_view()->void:
     var home:=Ings.owns(state.player)
     if not home:txt(o+Vector2(43,158),"Shared ground    /    Ask before you plant. Your farm management pages reopen on your land.",20,MINT)
     elif not b.active:
-        estate_button("enter",o+Vector2(40,132),"Go to the longhouse",269,true,true)
-        estate_button("network",o+Vector2(324,132),"Village network",213)
-        estate_button("yard",o+Vector2(551,132),"Farm & crew",213)
+        estate_button("enter",o+Vector2(40,132),"Go to the longhouse",205,true,true)
+        estate_button("network",o+Vector2(256,132),"Village network",177)
+        estate_button("yard",o+Vector2(444,132),"Farm & crew",159)
+        estate_button("pdc_visit",o+Vector2(614,132),"Rani’s PDC   ·   Tutorial",235,true,true)
     for i:int in 5:
         if not home or (not b.active and i!=4):continue
         var title:String=["Homestead","Accounts","Contracts","Land & water","Rooms"][i]
@@ -121,6 +124,8 @@ func estate_view()->void:
     var p:=o+Vector2(43,221)
     if station>=0:
         station_card(p,day)
+    elif estate_tab==10:wider_sheet(p)
+    elif estate_tab==9:course_sheet(p)
     elif estate_tab==8:allotment_sheet(p)
     elif estate_tab==7:parish_sheet(p,day)
     elif estate_tab==6:ride_sheet(p)
@@ -192,18 +197,20 @@ func estate_view()->void:
 func parish_sheet(p:Vector2,day:int)->void:
     var book:=state.parish
     var next:=book.need(day)
-    txt(p,"Around the parish",29,SNOW,display)
-    txt(p+Vector2(243,0),"•  Met in person",16,MINT)
+    txt(p,"Around the parish",26,SNOW,display)
+    txt(p+Vector2(254,0),"•  Met in person",16,MINT)
     var order:=[12,0,1,2,3,4,5,6,7,8,9,10,11]
     for j:int in order.size():
         var k:int=order[j]
         var here:=p+Vector2(198*(j%2),19.+floorf(j/2.)*51.)
         var label:=("•  " if book.heard(k) else "")+ParishBook.PLACES[k]
-        estate_button("call_"+str(k),here,label,189,true,next==k)
+        if k==ParishBook.ORCHARD:label="Pear Tree  ·  PDC"
+        estate_button("call_"+str(k),here,label,189,true,next==k or k==ParishBook.ORCHARD)
     estate_button("allotments",p+Vector2(198,325),"Thimble End plots",189,true,true)
     var o:=p+Vector2(414,-24)
     panel(Rect2(o,Vector2(579,267)),LINEN,8,GILT)
-    txt(o+Vector2(22,34),book.title(day),27,WINE,display)
+    var rani:=speaker==ParishBook.ORCHARD and ParishBook.near(state.player)==speaker and book.heard(speaker)
+    txt(o+Vector2(22,34),"Permaculture Design Course" if rani else book.title(day),27,WINE,display)
     draw_line(o+Vector2(22,47),o+Vector2(556,47),GILT,1.)
     var there:=ParishBook.near(state.player)
     var live:=speaker>=0 and there==speaker and book.heard(speaker)
@@ -215,9 +222,10 @@ func parish_sheet(p:Vector2,day:int)->void:
     if live:
         voice=ParishBook.WHO[speaker]
         words=book.voice(speaker,day)
+    if rani:words=ParishBook.INTRO if not book.enrolled else "The gate’s always open. Follow the numbered boards round the garden. You can look back through any field notes you’ve collected."
     txt(o+Vector2(22,75),voice,19,WINE,bold)
     note(o+Vector2(22,107),words,534,INK,19)
-    txt(o+Vector2(22,245),book.next_step(day),18,WINE,bold)
+    txt(o+Vector2(22,245),("Pear Tree Croft    /    %d of 6 field notes"%book.course) if rani else book.next_step(day),18,WINE,bold)
     var a:=o+Vector2(0,282)
     if live and speaker==ParishBook.MEETING and next==ParishBook.MEETING:
         if not book.badgers:
@@ -227,6 +235,9 @@ func parish_sheet(p:Vector2,day:int)->void:
             estate_button("vote1",a,"Study wolves first",213)
             estate_button("vote2",a+Vector2(220,0),"Ranger cull & shared venison",357)
             estate_button("vote3",a+Vector2(0,54),"Protect young trees and leave the deer free",577)
+    elif rani:
+        estate_button("pdc_join",a,"Join Rani’s course" if not book.enrolled else ("Return to the path" if book.course<6 else "Walk the forest again"),577,true,true)
+        if book.course>0:estate_button("pdc_notes",a+Vector2(0,54),"Read your field notes",577)
     elif live and speaker==ParishBook.HOME:
         estate_button("bedding",a,"Cart a pair of bedding sacks to the heap",577,book.muck_day!=day,true)
         txt(a+Vector2(0,81),"One load per day    /    Use in Farm & crew",18,PALE)
@@ -341,6 +352,42 @@ var goal_pin:=-1
 func chart_point(sheet:Vector2,q:Vector2)->Vector2:
     return sheet+Vector2(112,63)-q*.78
 
+func wider_sheet(p:Vector2)->void:
+    var a:=p+Vector2(0,-16)
+    panel(Rect2(a,Vector2(413,394)),LINEN,8,GILT)
+    var plan:=Rect2(a+Vector2(18,12),Vector2(370,370))
+    draw_texture_rect(preload("res://art/parish_relief.png"),plan,false)
+    var scale_m:=plan.size.x/(Site.T.LIMIT*2.)
+    var route:=PackedVector2Array()
+    var low:=PackedVector2Array()
+    for z:int in range(int(Site.MIN.y),int(Site.MAX.y)+1,8):
+        route.append(plan.position+(Site.MAX-Vector2(Ings.Canal.centre(z),z))*scale_m)
+        low.append(plan.position+(Site.MAX-Vector2(Site.ORIGIN.x+Site.T.channel(z-Site.ORIGIN.y),z))*scale_m)
+    draw_polyline(low,Color("64979D"),1.7,true)
+    draw_polyline(route,Color("205460"),5.,true)
+    draw_polyline(route,Color("79C0BD"),2.4,true)
+    var b:=a+Vector2(449,25)
+    txt(b,"The wider parish",30,BRASS,display)
+    txt(b+Vector2(0,34),"Choose a place to visit on foot.",18,PALE)
+    for i:int in Ings.Canal.SITES.size():
+        var q:=Ings.Canal.SITES[i]
+        var spot:=plan.position+(Site.MAX-q)*scale_m
+        var at:=spot
+        if i==0:at+=Vector2(21,0)
+        if i==1:at+=Vector2(15,15)
+        if i==7:at+=Vector2(-22,3)
+        if i==4:at+=Vector2(0,-12)
+        if i==3:at+=Vector2(0,8)
+        if at!=spot:draw_line(spot,at,INK,1.8,true)
+        draw_circle(at,10.1,WINE)
+        centre(at+Vector2(0,5),str(i+1),14,SNOW)
+        var row:=b+Vector2((i%2)*279,55+floori(i*.5)*54)
+        estate_button("wider_"+str(i),row,"%d    %s"%[i+1,Ings.Canal.NAMES[i]],263,true,i==1)
+    var here:=plan.position+(Site.MAX-state.player)*scale_m
+    draw_circle(here,5.1,INK)
+    draw_circle(here,3.75,Color("FFDD70"))
+    note(b+Vector2(0,291),"Look for starlings over Curlew Moss at dusk. From the wharf, walk north to the aqueduct. M opens the survey.",530,MINT,18)
+
 func walking_sheet(p:Vector2)->void:
     var sheet:=p+Vector2(0,-20)
     var paper:=Rect2(sheet,Vector2(512,406))
@@ -401,7 +448,8 @@ func walking_sheet(p:Vector2)->void:
     draw_circle(dot,7.,Color("FCE739"))
     draw_colored_polygon(PackedVector2Array([dot+dir*17.,dot-dir*5.+dir.orthogonal()*6.,dot-dir*5.-dir.orthogonal()*6.]),Color("C13325"))
     var list:=p+Vector2(548,0)
-    txt(list,"Choose a bearing",26,BRASS,display)
+    txt(list,"Set a bearing",25,BRASS,display)
+    choice("estate_wider",list+Vector2(210,-32),"Wider parish",229,true)
     for i:int in Site.PLACES.size():
         var q:=Site.PLACES[i]-state.player
         var y:=list+Vector2(0,14+i*32)
@@ -586,7 +634,7 @@ func putting_view()->void:
     var key:=accept_label() if pad_active else "Space"
     var back:=back_label() if pad_active else "Q"
     var count:="1 shot" if g.strokes==1 else "%d shots"%g.strokes
-    var heading:="Moor End   /   %d     •     %d m     •     %s"%[g.Course.ORDER.find(g.hole)+1,ceili(g.lie.distance_to(g.pin)),count]
+    var heading:="%d of %d   •   %s   •   %d m   •   %s"%[g.Course.ORDER.find(g.hole)+1,g.Course.ORDER.size(),g.Course.NAMES[g.hole],ceili(g.lie.distance_to(g.pin)),count]
     var note:="Stick" if pad_active else "Mouse or A / D"
     note+=" to aim      "+key+"   Start swing"
     if g.lost:heading="Out of bounds    ·    Try from the same spot"
@@ -594,7 +642,7 @@ func putting_view()->void:
     if g.stage in [g.Stage.SWING,g.Stage.FLIGHT]:note="On the green" if g.putting else "Watch it land"
     if g.stage==g.Stage.HOLED:
         heading=("Hole in one!" if g.strokes==1 else "Down in %d"%g.strokes)+"    •    %d holes    /    %d shots"%[g.completed,g.total]
-        note=key+("   Finish round" if g.completed>=6 else "   Next tee")
+        note=key+("   Finish round" if g.completed>=g.Course.ORDER.size() else "   Next tee")
     plate(Rect2(o,Vector2(580,118)),14)
     txt(o+Vector2(23,33),heading,22,SNOW,display)
     if g.stage in [g.Stage.AIM,g.Stage.POWER]:
@@ -821,3 +869,38 @@ func allotment_sheet(p:Vector2)->void:
                 estate_button(str(["lot_key","lot_spiral","lot_bee"][i]),pos+Vector2(i*211,46),W.Lots.MARKS[i],201)
     else:
         note(pos+Vector2(0,17),"Follow the gold ring on the compass. Talk to a grower on each side and find three marks. Try the lock at the far end of the middle path." if not a.pact else "Plot XIII   /   Keys handed over. The bean dispute is settled for this season.",610,PALE,18)
+
+func course_sheet(p:Vector2)->void:
+    var book:=state.parish
+    var i:=course_stop
+    if i<0 or i>=6:return
+    txt(p,"Rani’s field school",30,SNOW,display)
+    txt(p+Vector2(0,32),"PEAR TREE CROFT     /     %d OF 6"%book.course,15,BRASS,caps)
+    for j:int in 6:
+        var label:="%02d     %s"%[j+1,ParishBook.LESSONS[j]]
+        if j<book.course:label+="    ✓"
+        estate_button("pdc_read"+str(j),p+Vector2(0,54+j*52),label,290,j<book.course or j==ParishBook.stop_at(state.player),j==i)
+    var o:=p+Vector2(318,-21)
+    panel(Rect2(o,Vector2(683,259)),LINEN,8,GILT)
+    var done:=i<book.course
+    var ahead:=i>book.course
+    var title:="Lesson %d    /    %s"%[i+1,ParishBook.LESSONS[i]]
+    if done and i==5:title="The food forest    /    Course complete"
+    txt(o+Vector2(24,42),title,27,WINE,display)
+    draw_line(o+Vector2(24,56),o+Vector2(659,56),GILT,1.)
+    var body:String=ParishBook.WHY[i] if done else ParishBook.QUESTIONS[i]
+    var task:String=ParishBook.PRACTICE[i] if done else (ParishBook.TRY_AGAIN[i] if rethink else "Look at the planting around this stop. Which choice fits this particular site?")
+    if ahead:
+        body="Let’s start where you left off. Follow the gold marker to stop %d, %s."%[book.course+1,ParishBook.LESSONS[book.course]]
+        task="Your completed field notes stay in the left column."
+    note(o+Vector2(24,88),body,634,INK,19)
+    txt(o+Vector2(24,163),"TRY THIS AT HOME" if done else ("SECOND LOOK" if rethink else "FIELDWORK"),15,WINE,caps)
+    note(o+Vector2(24,191),task,634,INK,18)
+    var a:=o+Vector2(0,274)
+    if done or ahead:
+        var next:="Continue to stop %d   ·   %s"%[book.course+1,ParishBook.LESSONS[book.course]] if book.course<6 else "Keep exploring"
+        estate_button("pdc_walk",a,next,680,true,true)
+        if book.course==6:estate_button("pdc_home",a+Vector2(0,51),"Return to the farm gate",680)
+    else:
+        estate_button("pdc_a",a,ParishBook.FIRST[i],680)
+        estate_button("pdc_b",a+Vector2(0,51),ParishBook.SECOND[i],680)

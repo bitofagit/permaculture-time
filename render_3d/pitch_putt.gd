@@ -1,5 +1,5 @@
 extends Node3D
-## An informal six on the actual hill. Time, camera and input are borrowed
+## An informal nine on the actual hill. Time, camera and input are borrowed
 ## from rides. There is no new vehicle and no change to the farm save.
 const V:=preload("res://sim/valley.gd")
 const Course:=preload("res://sim/links.gd")
@@ -83,7 +83,7 @@ func turn(amount:float)->void:
 
 func strike()->void:
     if stage==Stage.HOLED:
-        if completed<6:tee_off(Course.ORDER[(Course.ORDER.find(hole)+1)%6])
+        if completed<Course.ORDER.size():tee_off(Course.ORDER[(Course.ORDER.find(hole)+1)%Course.ORDER.size()])
         return
     if stage==Stage.AIM:
         stage=Stage.POWER
@@ -100,7 +100,7 @@ func strike()->void:
         if Course.bunker(landing):rest=landing
         # Keep the ball out of the pavilion and the farm. Re-play from
         # the previous lie if a shot runs beyond the boundary.
-        lost=not Rect2(113.,-141.,158.,172.).has_point(rest)
+        lost=not (Course.LOWER.has_point(rest) or Course.RIDGE.has_point(rest))
         duration=clampf(.52+sqrt(length)*.31,.64,2.95)
 
 func step(dt:float,stick:float)->void:

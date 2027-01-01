@@ -134,6 +134,11 @@ func front_start(route:String,confirmed:bool=false) -> void:
     changed=true
     rides.erase_tape()
     state.ings.park_for_start(route=="story")
+    estate.recall_wildlife(state,{})
+    wildlife.reset_wings()
+    if route=="quick" and not state.parish.enrolled:
+        hud.toast("New here?    F10   ·   Rani’s PDC tutorial at Pear Tree Croft")
+        hud.tip_left=7.
     if route=="story":
         state.begin_story()
         cam.yaw=.69
@@ -417,6 +422,7 @@ func ramble_open() -> void:
     hud.ramble.world=state
     var nearby:=V.Reach.apron(state.player)<=0.
     hud.ramble.pos=state.player-V.Reach.ORIGIN if nearby else V.Reach.T.HOME
+    hud.ramble.high_water=nearby and V.Reach.Vale.Canal.deck_at(state.player,cam.feet.floor_y(state,state.player)+cam.up)
     hud.ramble.pitch=cam.pitch if nearby else -.215
     hud.ramble.yaw=cam.yaw if nearby else 0.
     hud.ramble.seated=false
@@ -440,6 +446,7 @@ func ramble_close() -> void:
     cam.pad_sprint=false
     if V.Reach.apron(state.player)<=0. or V.Reach.apron(hud.ramble.pos+V.Reach.ORIGIN)>=0.:
         state.player=hud.ramble.pos+V.Reach.ORIGIN
+        cam.feet.up=V.Reach.Vale.Canal.PATH-cam.feet.floor_y(state,state.player) if hud.ramble.high_water and V.Reach.Vale.Canal.deck(state.player) else 0.
         state.pace=Vector2.ZERO
         cam.yaw=hud.ramble.yaw
         cam.pitch=hud.ramble.pitch

@@ -7,36 +7,11 @@ static func heron(m:J)->void:
 	var grey_dk:String="6C716C"
 	var grey_lt:String="A4A8A2"
 	var grey_mid:String="7A807A"
-	var white:String="E8E4D6"
-	var cream:String="F0EBDC"
 	var black:String="1E1E1C"
 	var ink:String="2C2C28"
-	var beak:String="C9A44A"
-	var beak_dk:String="A88838"
-	var beak_tip:String="3A3428"
-	var leg:String="B8A06A"
-	var leg_dk:String="9A8454"
-	var iris:String="D4B43A"
-	var pupil:String="1A1814"
 	var side:float=0.0
 	var zf:float=0.0
 	var yf:float=0.0
-	m.rod(Vector3(-0.058,0.012,0.028),Vector3(-0.058,0.012,0.092),0.007,leg,6)
-	m.rod(Vector3(-0.058,0.012,0.028),Vector3(-0.092,0.011,0.078),0.006,leg,6)
-	m.rod(Vector3(-0.058,0.012,0.028),Vector3(-0.028,0.011,0.076),0.006,leg,6)
-	m.rod(Vector3(-0.058,0.012,0.028),Vector3(-0.062,0.011,-0.018),0.0055,leg_dk,6)
-	m.rod(Vector3(0.058,0.012,0.012),Vector3(0.058,0.012,0.076),0.007,leg,6)
-	m.rod(Vector3(0.058,0.012,0.012),Vector3(0.024,0.011,0.062),0.006,leg,6)
-	m.rod(Vector3(0.058,0.012,0.012),Vector3(0.092,0.011,0.060),0.006,leg,6)
-	m.rod(Vector3(0.058,0.012,0.012),Vector3(0.062,0.011,-0.034),0.0055,leg_dk,6)
-	m.rod(Vector3(-0.056,0.068,0.018),Vector3(-0.058,0.014,0.028),0.011,leg,7)
-	m.rod(Vector3(0.056,0.068,0.002),Vector3(0.058,0.014,0.012),0.011,leg,7)
-	m.cone(Vector3(-0.054,0.255,0.042),Vector3(-0.056,0.072,0.018),0.016,0.012,leg_dk,7)
-	m.cone(Vector3(0.054,0.255,0.026),Vector3(0.056,0.072,0.002),0.016,0.012,leg_dk,7)
-	m.cone(Vector3(-0.048,0.492,0.028),Vector3(-0.054,0.258,0.042),0.028,0.017,grey_mid,7)
-	m.cone(Vector3(0.048,0.492,0.012),Vector3(0.054,0.258,0.026),0.028,0.017,grey_mid,7)
-	m.box(Vector3(-0.050,0.268,0.040),Vector3(0.034,0.028,0.036),grey_dk)
-	m.box(Vector3(0.050,0.268,0.024),Vector3(0.034,0.028,0.036),grey_dk)
 	m.box(Vector3(0.000,0.575,0.010),Vector3(0.198,0.168,0.355),grey)
 	m.box(Vector3(0.000,0.548,0.028),Vector3(0.168,0.118,0.292),grey_lt)
 	m.box(Vector3(0.000,0.612,0.006),Vector3(0.176,0.072,0.318),grey_dk)
@@ -60,6 +35,41 @@ static func heron(m:J)->void:
 	m.tri(Vector3(-0.028,0.542,-0.308),Vector3(0.000,0.538,-0.338),Vector3(0.028,0.542,-0.308),grey_dk)
 	m.box(Vector3(-0.072,0.548,0.118),Vector3(0.018,0.062,0.048),black)
 	m.box(Vector3(0.072,0.548,0.118),Vector3(0.018,0.062,0.048),black)
+	m.box(Vector3(-0.062,0.612,0.092),Vector3(0.028,0.048,0.062),grey_lt)
+	m.box(Vector3(0.062,0.612,0.092),Vector3(0.028,0.048,0.062),grey_lt)
+	m.beam(Vector3(-0.078,0.628,0.072),Vector3(-0.092,0.608,-0.048),0.014,grey_mid)
+	m.beam(Vector3(0.078,0.628,0.072),Vector3(0.092,0.608,-0.048),0.014,grey_mid)
+	for i:int in range(4):
+		side=-1.0 if i<2 else 1.0
+		zf=0.042-float(i%2)*0.048
+		m.box(Vector3(side*0.086,0.532,zf),Vector3(0.012,0.042,0.018),ink)
+
+static func heron_legs(m:J)->void:
+	var grey_dk:String="6C716C"
+	var grey_mid:String="7A807A"
+	var leg:String="B8A06A"
+	var leg_dk:String="9A8454"
+	m.rod(Vector3(-0.058,0.012,0.028),Vector3(-0.058,0.012,0.092),0.007,leg,6)
+	m.rod(Vector3(-0.058,0.012,0.028),Vector3(-0.092,0.011,0.078),0.006,leg,6)
+	m.rod(Vector3(-0.058,0.012,0.028),Vector3(-0.028,0.011,0.076),0.006,leg,6)
+	m.rod(Vector3(-0.058,0.012,0.028),Vector3(-0.062,0.011,-0.018),0.0055,leg_dk,6)
+	m.rod(Vector3(0.058,0.012,0.012),Vector3(0.058,0.012,0.076),0.007,leg,6)
+	m.rod(Vector3(0.058,0.012,0.012),Vector3(0.024,0.011,0.062),0.006,leg,6)
+	m.rod(Vector3(0.058,0.012,0.012),Vector3(0.092,0.011,0.060),0.006,leg,6)
+	m.rod(Vector3(0.058,0.012,0.012),Vector3(0.062,0.011,-0.034),0.0055,leg_dk,6)
+	m.rod(Vector3(-0.056,0.068,0.018),Vector3(-0.058,0.014,0.028),0.011,leg,7)
+	m.rod(Vector3(0.056,0.068,0.002),Vector3(0.058,0.014,0.012),0.011,leg,7)
+	m.cone(Vector3(-0.054,0.255,0.042),Vector3(-0.056,0.072,0.018),0.016,0.012,leg_dk,7)
+	m.cone(Vector3(0.054,0.255,0.026),Vector3(0.056,0.072,0.002),0.016,0.012,leg_dk,7)
+	m.cone(Vector3(-0.048,0.492,0.028),Vector3(-0.054,0.258,0.042),0.028,0.017,grey_mid,7)
+	m.cone(Vector3(0.048,0.492,0.012),Vector3(0.054,0.258,0.026),0.028,0.017,grey_mid,7)
+	m.box(Vector3(-0.050,0.268,0.040),Vector3(0.034,0.028,0.036),grey_dk)
+	m.box(Vector3(0.050,0.268,0.024),Vector3(0.034,0.028,0.036),grey_dk)
+
+static func heron_neck(m:J)->void:
+	var white:String="E8E4D6"
+	var cream:String="F0EBDC"
+	var ink:String="2C2C28"
 	m.cone(Vector3(0.000,0.612,0.168),Vector3(0.000,0.688,0.092),0.052,0.040,white,8)
 	m.cone(Vector3(0.000,0.688,0.092),Vector3(0.000,0.768,0.018),0.040,0.034,cream,8)
 	m.cone(Vector3(0.000,0.768,0.018),Vector3(0.000,0.848,-0.012),0.034,0.030,white,8)
@@ -70,6 +80,17 @@ static func heron(m:J)->void:
 	m.beam(Vector3(-0.014,0.748,0.028),Vector3(-0.012,0.828,-0.002),0.007,ink)
 	m.beam(Vector3(0.014,0.748,0.028),Vector3(0.012,0.828,-0.002),0.007,ink)
 	m.beam(Vector3(0.000,0.808,0.008),Vector3(0.000,0.888,0.018),0.007,ink)
+
+static func heron_head(m:J)->void:
+	var white:String="E8E4D6"
+	var cream:String="F0EBDC"
+	var black:String="1E1E1C"
+	var ink:String="2C2C28"
+	var beak:String="C9A44A"
+	var beak_dk:String="A88838"
+	var beak_tip:String="3A3428"
+	var iris:String="D4B43A"
+	var pupil:String="1A1814"
 	m.box(Vector3(0.000,1.018,0.108),Vector3(0.078,0.062,0.092),white)
 	m.box(Vector3(0.000,1.042,0.102),Vector3(0.068,0.028,0.078),cream)
 	m.box(Vector3(0.000,1.048,0.078),Vector3(0.062,0.018,0.072),black)
@@ -90,16 +111,11 @@ static func heron(m:J)->void:
 	m.rod(Vector3(0.000,1.050,0.054),Vector3(0.002,1.072,-0.042),0.0038,black,5)
 	m.tri(Vector3(-0.008,1.048,0.048),Vector3(-0.018,1.082,-0.022),Vector3(0.004,1.052,0.042),black)
 	m.tri(Vector3(0.006,1.050,0.046),Vector3(0.016,1.090,-0.032),Vector3(-0.002,1.054,0.040),ink)
-	m.box(Vector3(-0.062,0.612,0.092),Vector3(0.028,0.048,0.062),grey_lt)
-	m.box(Vector3(0.062,0.612,0.092),Vector3(0.028,0.048,0.062),grey_lt)
-	m.beam(Vector3(-0.078,0.628,0.072),Vector3(-0.092,0.608,-0.048),0.014,grey_mid)
-	m.beam(Vector3(0.078,0.628,0.072),Vector3(0.092,0.608,-0.048),0.014,grey_mid)
-	for i:int in range(4):
-		side=-1.0 if i<2 else 1.0
-		zf=0.042-float(i%2)*0.048
-		m.box(Vector3(side*0.086,0.532,zf),Vector3(0.012,0.042,0.018),ink)
 
-static func mallard(m:J)->void:
+static func mallard_hen(m:J)->void:
+	mallard(m,true)
+
+static func mallard(m:J,hen:bool=false)->void:
 	var green:String="1F6B3C"
 	var green_dk:String="14532C"
 	var green_lt:String="2E8A4A"
@@ -117,6 +133,18 @@ static func mallard(m:J)->void:
 	var spec:String="2A4A78"
 	var spec_lt:String="3A5E92"
 	var iris:String="3A2A18"
+	if hen:
+		green="B68C57"
+		green_lt="D3AC70"
+		green_dk="815C3C"
+		chestnut="AB7949"
+		chest_dk="87623D"
+		grey="996F44"
+		grey_lt="CFA366"
+		grey_dk="634631"
+		yellow="C77C37"
+		yellow_dk="774426"
+		cream="B58B54"
 	var side:float=0.0
 	var zf:float=0.0
 	m.box(Vector3(0.000,0.042,0.000),Vector3(0.168,0.108,0.368),grey)
@@ -150,12 +178,12 @@ static func mallard(m:J)->void:
 	m.beam(Vector3(-0.028,0.072,-0.228),Vector3(-0.032,0.078,-0.292),0.016,black)
 	m.beam(Vector3(0.000,0.074,-0.232),Vector3(0.000,0.082,-0.302),0.018,black)
 	m.beam(Vector3(0.028,0.072,-0.228),Vector3(0.032,0.078,-0.292),0.016,black)
-	m.cone(Vector3(-0.012,0.078,-0.278),Vector3(-0.018,0.108,-0.292),0.010,0.004,black,6)
-	m.cone(Vector3(0.012,0.078,-0.278),Vector3(0.018,0.108,-0.292),0.010,0.004,black,6)
+	if not hen:m.cone(Vector3(-0.012,0.078,-0.278),Vector3(-0.018,0.108,-0.292),0.010,0.004,black,6)
+	if not hen:m.cone(Vector3(0.012,0.078,-0.278),Vector3(0.018,0.108,-0.292),0.010,0.004,black,6)
 	m.tri(Vector3(-0.022,0.070,-0.288),Vector3(0.000,0.074,-0.312),Vector3(0.022,0.070,-0.288),black)
 	m.box(Vector3(-0.048,0.068,-0.208),Vector3(0.028,0.022,0.036),white)
 	m.box(Vector3(0.048,0.068,-0.208),Vector3(0.028,0.022,0.036),white)
-	m.cone(Vector3(0.000,0.092,0.168),Vector3(0.000,0.128,0.188),0.038,0.032,white,8)
+	m.cone(Vector3(0.000,0.092,0.168),Vector3(0.000,0.128,0.188),0.038,0.032,chestnut if hen else white,8)
 	m.box(Vector3(0.000,0.118,0.178),Vector3(0.072,0.018,0.048),cream)
 	m.cone(Vector3(0.000,0.132,0.188),Vector3(0.000,0.168,0.198),0.034,0.042,green,8)
 	m.box(Vector3(0.000,0.178,0.198),Vector3(0.078,0.062,0.078),green)
@@ -177,6 +205,15 @@ static func mallard(m:J)->void:
 		side=-1.0 if i<2 else 1.0
 		zf=0.018-float(i%2)*0.042
 		m.beam(Vector3(side*0.068,0.086,zf),Vector3(side*0.098,0.072,zf-0.028),0.012,grey_dk)
+	if hen:
+		m.box(Vector3(0,.211,.192),Vector3(.058,.008,.062),grey_dk)
+		for sign_x:float in [-1.,1.]:
+			m.beam(Vector3(.04*sign_x,.19,.159),Vector3(.04*sign_x,.18,.228),.009,grey_dk)
+			for i:int in 8:
+				var along:=-.125+i*.036
+				var x:=sign_x*(.024+.007*(i%2))
+				m.beam(Vector3(x,.103,along),Vector3(x*1.64,.103,along-.016),.008,grey_lt)
+				m.beam(Vector3(x,.104,along),Vector3(x*.65,.104,along-.014),.006,chest_dk)
 
 static func duckling(m:J)->void:
 	var yellow:String="D4B85A"

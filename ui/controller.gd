@@ -324,15 +324,22 @@ func pad_trigger(axis_id:int,down:bool)->void:
     if hud.menu in ["Riding","Chase"]:return
     if hud.visit:return # Triggers adjust the inspector optics continuously.
     if not down:
-        if axis_id==5 and pad_work:
+        if pad_work and axis_id==(4 if trimmer.cutting.vertical else 5):
             dragging=""
             previous_tip=Vector2.INF
             pad_work=false
+            if trimmer.cutting.tool==trimmer.Cut.SAW:
+                trim_frame(0.)
+                trimmer.cutting.vertical=false
         if pad_preview==(KEY_Z if axis_id==4 else KEY_X):
             end_growth()
             pad_preview=KEY_NONE
         return
     if pending_wheel>=0 or pad_menu() or hud.menu=="Valley" or cam.kind!=Cam.Kind.WALK or hud.growing:return
+    if axis_id in [4,5] and trimmer.cutting.tool==trimmer.Cut.SAW:
+        saw_begin(axis_id==4)
+        pad_work=true
+        return
     if axis_id==5 and trimmer.cutting.tool:
         dragging="trim"
         pad_work=true

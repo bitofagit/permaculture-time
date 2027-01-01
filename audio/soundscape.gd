@@ -33,6 +33,7 @@ func add_sound(id:String, repeating:bool, replacement:AudioStream=null) -> void:
     if repeating and DisplayServer.get_name()!="headless":player.play()
 
 func setup(folder:String) -> void:
+    set_process(false) # The timber mix only ticks while a cut or its tail is audible.
     var moving:=preload("res://audio/beckwater.wav") as AudioStreamWAV
     moving.loop_mode=AudioStreamWAV.LOOP_FORWARD
     moving.loop_end=roundi(moving.get_length()*moving.mix_rate)
@@ -130,6 +131,7 @@ func restore_mute(path:String) -> void:
 func mute() -> void:
     muted=!muted
     AudioServer.set_bus_mute(0,muted)
+    if muted:silence_timber()
     save_preferences()
 
 func save_preferences() -> void:
@@ -147,7 +149,7 @@ func sync(dt:float,rain:float,aerial:float,pace:float,rate:int,menu:bool,shelter
     var drops:=clampf(rain,0.,1.)
     var cover:=6. if sheltered else 0.
     fade("shower",linear_to_db(.0001+drops*.39)-damp-cover+dim+rain_trim,dt,.98)
-    fade("beck",-13.-hush-15.*pulse_mix-duck_music-rain*4.+dim,dt)
+    fade("beck",-13.-hush-15.*pulse_mix-duck_music-timber_duck-rain*4.+dim,dt)
     players["beck"].pitch_scale=lerpf(players["beck"].pitch_scale,1.+.15*log(float(rate))/log(2.),minf(1.,dt*2.))
     if not menu and aerial<.5:footsteps(dt,pace)
 
@@ -158,7 +160,7 @@ func time_music(dt:float,visits:int,pinned:bool,menu:bool) -> void:
     var gain:=-57.
     if pinned:gain=-26.+minf(6.,(visits-1)*1.5)
     elif visits>=3:gain=-37.
-    fade("turning",gain-hush-15.*pulse_mix-duck_music-(9. if menu else 0.),dt,1.3)
+    fade("turning",gain-hush-15.*pulse_mix-duck_music-timber_duck-(9. if menu else 0.),dt,1.3)
 
 func fade(id:String,db:float,dt:float,speed:float=5.) -> void:
     var player:=players[id]
@@ -213,7 +215,7 @@ func calendar(dt:float,t:int,unstable:bool,fast:bool,paused:bool)->String:
     for j:int in CUES.size():
         var id:=CUES[j]
         var on:=active and j==current_cue
-        var target:=GAIN[j]-hush+(2. if swiftly else 0.)-(9. if paused else 0.)
+        var target:=GAIN[j]-hush-timber_duck+(2. if swiftly else 0.)-(9. if paused else 0.)
         fade(id,target if on else -65.,dt,3.2 if on else 1.8)
         if not on and players[id].volume_db< -56.:players[id].stop()
     var length:float=[11.,17.,21.,23.][maxi(current_cue,0)]
@@ -231,7 +233,7 @@ func start_parlour()->void:
         players["turning"].stop()
 
 func score_tick(dt:float,menu:bool,away:bool)->void:
-    var level:=-1.5-hush-(8. if menu else 0.)-(30. if away else 0.)
+    var level:=-1.5-hush-timber_duck-(8. if menu else 0.)-(30. if away else 0.)
     parlour.tick(dt,db_to_linear(level-1.8*duck_music-36.*pulse_mix))
 
 var sampler:=preload("res://audio/field_player.gd").new()
@@ -254,8 +256,8 @@ func pulse(dt:float,pinned:bool,menu:bool)->void:
     var available:=sampler.playing if external_score else pulse_time>0.
     var on:=pinned and available and not menu and duck_music<3.
     pulse_mix=lerpf(pulse_mix,1. if on else 0.,1.-exp(-dt*1.7))
-    if external_score:sampler.mix(dt,pulse_mix)
-    else:fade("pulse",-4. if on else -62.,dt,1.6)
+    if external_score:sampler.mix(dt,pulse_mix*db_to_linear(-timber_duck))
+    else:fade("pulse",-4.-timber_duck if on else -62.,dt,1.6)
 
 # Optional player-recorded effects. Discover only requested stems. Misses are
 # cached too, so holding the strimmer never polls the disk every frame.
@@ -283,6 +285,7 @@ func find_takes(id:String)->PackedStringArray:
 ## Play the next available take, wrapping round to the first. When the clip finishes,
 ## remove its player so another sound can use the slot.
 func play_take(id:String)->void:
+    if id=="chainsaw_cut_wood" and timber_active.has(id):return
     var files:=find_takes(id)
     if files.is_empty() or muted or DisplayServer.get_name()=="headless":return
     var slot:="handler" if id.begins_with("handler_") else id
@@ -301,3 +304,101 @@ func play_take(id:String)->void:
         voices.erase(slot)
         voice.queue_free())
     voice.play()
+
+# Tree sounds are tied to motion, not a fixed recording of the entire fall.
+# A shorter limb can land while the crown of a full tree would still be moving.
+# Keep one reusable channel per stem and let main.finish() stop it with the rest.
+const TIMBER_DB:Dictionary[String,float]={
+    "chainsaw_cut_wood":-14.5, "chainsaw_limb":-15.,
+    "tree_strain":-11.5, "limb_snap":-9., "limb_rush":-16.,
+    "limb_land":-8., "trunk_crack":-7.5, "trunk_rush":-15.,
+    "trunk_land":-6.5, "twig_settle":-15.
+}
+var timber_active:Dictionary[String,AudioStreamPlayer]={}
+var timber_fading:Dictionary[String,bool]={}
+var timber_duck:=0.
+var timber_hold:=0.
+
+func timber_take(id:String)->AudioStreamWAV:
+    var files:=find_takes(id)
+    if files.is_empty():return null
+    var index:int=next_take.get(id,0)
+    for attempt:int in files.size():
+        var clip:=AudioStreamWAV.load_from_file(files[index])
+        index=(index+1)%files.size()
+        if clip and clip.get_length()>.01:
+            clip.loop_mode=AudioStreamWAV.LOOP_DISABLED
+            next_take[id]=index
+            return clip
+    return null
+
+func fade_timber(id:String)->void:
+    if timber_active.has(id):timber_fading[id]=true
+
+func silence_timber()->void:
+    for channel:AudioStreamPlayer in timber_active.values():
+        channel.stop()
+        channel.stream=null
+    timber_active.clear()
+    timber_fading.clear()
+    timber_duck=0.
+    timber_hold=0.
+    set_process(false)
+
+func timber(id:String)->void:
+    if id=="cancel":
+        fade_timber("chainsaw_cut_wood")
+        fade_timber("chainsaw_limb")
+        fade_timber("tree_strain")
+        timber_hold=minf(timber_hold,.04)
+        return
+    if muted or DisplayServer.get_name()=="headless" or not TIMBER_DB.has(id):return
+    if timber_active.has(id) and not timber_fading.has(id):return
+    if id=="chainsaw_cut_wood" and voices.has(id):return
+    match id:
+        "trunk_crack","limb_snap":
+            fade_timber("chainsaw_cut_wood")
+            fade_timber("chainsaw_limb")
+            fade_timber("tree_strain")
+        "trunk_land":fade_timber("trunk_rush")
+        "limb_land":fade_timber("limb_rush")
+    var take:=timber_take(id)
+    # Honour recording names from earlier editions as second choices.
+    if not take and id=="tree_strain":take=timber_take("branch_creak")
+    if not take and id=="chainsaw_limb":take=timber_take("chainsaw_cut_wood")
+    var clip:AudioStream=take
+    if not clip:clip=load("res://audio/timber/"+id+".wav") as AudioStream
+    if not clip:return
+    if not players.has(id):
+        players[id]=AudioStreamPlayer.new()
+        add_child(players[id])
+    var channel:=players[id]
+    channel.stop()
+    channel.stream=clip
+    channel.volume_db=minf(-10.,TIMBER_DB[id]) if take else TIMBER_DB[id]
+    channel.pitch_scale=1. if take else randf_range(.954,1.043)
+    timber_fading.erase(id)
+    timber_active[id]=channel
+    timber_hold=maxf(timber_hold,.78 if id!="twig_settle" else .32)
+    set_process(true)
+    channel.play()
+
+func _process(dt:float)->void:
+    if muted:
+        silence_timber()
+        return
+    for id:String in timber_active.keys():
+        var channel:=timber_active[id]
+        if timber_fading.has(id):
+            channel.volume_db-=dt*865.
+            if channel.volume_db< -58.:channel.stop()
+        if not channel.playing:
+            channel.stream=null
+            timber_active.erase(id)
+            timber_fading.erase(id)
+    # Decibels are relative to the existing menu, time and seasonal mixes.
+    # The score keeps its place and comes back behind the falling twigs.
+    timber_hold=maxf(0.,timber_hold-dt)
+    var focused:=timber_hold>0. or timber_active.has("trunk_rush") or timber_active.has("limb_rush")
+    timber_duck=move_toward(timber_duck,9. if focused else 0.,dt*(110. if focused else 10.))
+    if timber_active.is_empty() and timber_duck==0.:set_process(false)

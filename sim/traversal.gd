@@ -5,6 +5,7 @@ const Walk:=preload("res://sim/walk.gd")
 const Grove:=preload("res://render_3d/orchard.gd")
 const Steps:=preload("res://sim/footholds.gd")
 const GRAVITY:=14.
+const Canal:=V.Reach.Vale.Canal
 const TAKEOFF:=5.65
 const REACH:=1.20
 const DURATION:=.47
@@ -135,6 +136,13 @@ func move(w:Walk,g:Grove,dt:float) -> void:
         if is_zero_approx(w.pace[axis]):continue
         var p:=w.player
         p[axis]+=w.pace[axis]*dt
+        # The same X/Z can be a lane or a towpath. Only walkers who
+        # entered on a high bank may cross above the piers.
+        var route:=Canal.passage(w.player,p,Canal.deck_at(w.player,feet))
+        if route!=0:
+            if route>0 and not w.holding.barrow.pushing:w.player=p
+            else:w.pace[axis]=0.
+            continue
         var id:=Steps.at(p,feet)
         var lip:=Steps.height_at(p,id)
         var hold:=g.hold_at(p)
@@ -176,7 +184,10 @@ func move(w:Walk,g:Grove,dt:float) -> void:
     var at:=Steps.at(w.player,feet)
     var top:=Steps.height_at(w.player,at)
     var outer:=g.hold_at(w.player)
-    if outer.is_finite():
+    if Canal.span(w.player.y) and Canal.deck_at(w.player,feet):
+        top=Canal.PATH
+        at=Steps.NONE
+    elif outer.is_finite():
         at=Steps.OUTSIDE
         top=outer.y
     # The door and the loft share a footprint. Keep indoor jumps below the beams.

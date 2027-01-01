@@ -29,7 +29,7 @@ The farm is fictional. The arrangement of the hay meadows, outlying barn and wal
 
 ### Scope
 
-The walking area measures 1,440 by 1,440 metres. Detailed planting, tools and the water ledger still belong to the original garden. The four lower parcels respond to restoration and time at field scale. The wider landscape supports exploration and existing reserve activities. The mill wheel is scenery. Menus, tractor work and the special reserve controls hold the clock. Regular walking uses the normal farm clock.
+The walking area measures 2,016 by 2,016 metres. Detailed planting, tools and the water ledger still belong to the original garden. The four lower parcels respond to restoration and time at field scale. The wider landscape supports exploration and existing reserve activities. The mill wheel is scenery. Menus, tractor work and the special reserve controls hold the clock. Regular walking uses the normal farm clock.
 
 The map is a route diagram. It marks the main destinations and omits much of the outer moor. Sparse objects such as plants and small decorations can be walked through. The bridges and longhouse have defined walking surfaces. Special activities and other scenarios retain their own rules.
 
