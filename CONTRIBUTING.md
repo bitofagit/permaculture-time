@@ -73,7 +73,7 @@ Leave local saves, editor caches, personal settings and exported games out of a 
 
 ## Rights and credits
 
-By submitting an original contribution for inclusion, you agree to share it under the [Permaculture Time Non-commercial Licence](LICENSE). You keep your copyright. This gives the project permission to share your work under those terms. Commercial use of your contribution requires separate written permission from you.
+By submitting an original contribution for inclusion, you agree to share it under the [Permaculture Time Non-commercial Licence](LICENSE). You keep your copyright. This gives the project permission to share your work under those terms. Under section 3A, creators can show your contribution in free-to-watch YouTube videos, Shorts and livestreams and earn YouTube ad revenue. Other commercial uses of your contribution require separate written permission from you.
 
 Only submit work you have the right to share. For third-party material, include its source, creator, licence and required credits, and check that the terms allow distribution with the game.
 

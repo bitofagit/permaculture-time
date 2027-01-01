@@ -2,7 +2,9 @@
 
 Explore the valley around Mossbeck, tend a forest garden and watch the seasons change in this 3D permaculture game. To play from source, import [project.godot](project.godot) in Godot 4.6.2 and press **F5**.
 
-**[Source available for non-commercial use](LICENSE)** · You can play, study, change and share the game at no charge for non-commercial purposes. Keep the credits and licence with your copy and describe any changes. Commercial use, including paid courses, requires separate written permission from the relevant rights holders.
+**[Source available for non-commercial use](LICENSE)** · You can play, study, change and share the game at no charge for non-commercial purposes. Keep the credits and licence with your copy and describe any changes. Commercial uses such as paid courses and sponsored promotions require separate written permission from the relevant rights holders.
+
+**Making a YouTube video?** You can post gameplay, reviews, tutorials, Shorts and livestreams and earn YouTube ad revenue without asking us. Keep them free to watch. You don’t need to attach the game licence to your video. See [section 3A of the licence](LICENSE) for the full permission.
 
 [Make your first contribution](CONTRIBUTING.md) · [Engine notices](docs/THIRD_PARTY.txt) · [Font licences](art/) · [Piano scores](docs/PARLOUR.md)
 
